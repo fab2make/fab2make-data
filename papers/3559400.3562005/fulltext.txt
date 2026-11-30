@@ -1,0 +1,549 @@
+[page 1]
+AmiGo: Computational Design of Amigurumi Crochet Patterns
+
+                Michal Edelstein                                   Hila Peleg
+          Technion - Israel Institute of Technology                 Technion - Israel Institute of Technology
+                          Haifa, Israel                                                 Haifa, Israel
+                  smichale@cs.technion.ac.il                                   hilap@cs.technion.ac.il
+
+                Shachar Itzhaky                               Mirela Ben-Chen
+          Technion - Israel Institute of Technology                 Technion - Israel Institute of Technology
+                          Haifa, Israel                                                 Haifa, Israel
+                   shachari@technion.ac.il                                    mirela@cs.technion.ac.il
+
+                                                            Segment 0
+                                                      =========
+                                                                                 1: 8sc in a ring [8]
+                                                                                 2: 6inc,sc,inc [15]
+                                                                                 3: sc,(inc,sc)*2,(sc,inc)*5 [22]
+                                                                                 4: sc,inc,2sc,(inc,sc)*2,(2sc,inc)*2,
+                                                                                         (2sc,inc,sc)*2 [29]
+                                                                                 5: 2sc,inc,sc,(2sc,inc,3sc,inc)*2,
+                                                                                          2sc,(sc,inc,sc)*3 [37]
+                                                                                                                                            ....
+                                                                                                                                            ....
+
+                   (a)                              (b)                                   (c)                                (d)
+
+Figure 1: Given an input 3D model and a seed point (a) we automatically generate a crochet graph (b) which is translated into
+human-readable crochet instructions (c). When crocheted and stuffed, the output is a toy similar to the input shape (d).
+
+ABSTRACT                           KEYWORDS
+We propose an approach for generating crochet instructions (pat-      computational knitting, crochet, geometry processing
+terns) from an input 3D model. We focus on Amigurumi, which are
+                                           ACM Reference Format:knitted stuffed toys. Given a closed triangle mesh, and a single point                                                                       Michal Edelstein, Hila Peleg, Shachar Itzhaky, and Mirela Ben-Chen. 2022.
+specified by the user, we generate crochet instructions, which when      AmiGo: Computational Design of Amigurumi Crochet Patterns. In Sympo-
+knitted and stuffed result in a toy similar to the input geometry.                                                                      sium on Computational Fabrication (SCF ’22), October 26–28, 2022, Seattle, WA,
+Our approach relies on constructing the geometry and connectivity      USA. ACM, New York, NY, USA, 11 pages. https://doi.org/10.1145/3559400.
+of a Crochet Graph, which is then translated into a crochet pattern.      3562005
+We segment the shape automatically into chrochetable components,
+which are connected using the join-as-you-go method, requiring    1  INTRODUCTION
+no additional sewing. We demonstrate that our method is applica-
+                                                      Hand making toys is a popular and ancient craft. Knitting toys and
+ble to a large variety of shapes and geometries, and yields easily
+                                                                              stuffing them is one of the most popular approaches, as it allows for
+crochetable patterns.
+                                                                        great flexibility in the color and texture of the final product, does not
+                                                                       require sophisticated tools, and the technique can be easily taught,
+CCS CONCEPTS                                           even to small children. Knitting approaches are mostly divided into
+• Computing methodologies -> Mesh geometry models; •     methods which use a single hook or needle, usually classified as
+Applied computing -> Computer-aided manufacturing.          Crochet, and techniques which use two needles, which are generally
+                                                                         called Knitting. Despite some superficial similarities, crochet and
+                                                                       knitting yield very different fabrics, and the knitting patterns are
+Permission to make digital or hard copies of part or all of this work for personal or       different as well.
+classroom use is granted without fee provided that copies are not made or distributed        Computational knitting has been recently investigated in the
+for profit or commercial advantage and that copies bear this notice and the full citation
+on the first page. Copyrights for third-party components of this work must be honored.      graphics and fabrication communities [Yuksel et al. 2012], as knit-
+For all other uses, contact the owner/author(s).                                    ting machines became available and popular. Crochet, on the other
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                  hand, cannot be as easily automated, and to-date there is no existing
+©  2022       Copyright                 held by the owner/author(s).                                crochet-machine [Seitz et al. 2021]. Furthermore, the research onACM     ISBN           978-1-4503-9872-5/22/10.
+https://doi.org/10.1145/3559400.3562005                                      computational methods for generating crochet patterns is similarly
+
+[page 2]
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                                    Michal Edelstein, Hila Peleg, Shachar Itzhaky, and Mirela Ben-Chen
+
+lacking. On the other hand, the crochet community has increased      beginners), and therefore we need to adapt our sampling rate ac-
+dramatically in recent years [Burns and Van Der Meer 2021], and      cordingly (see Section 7.1.2). Furthermore, short rows are much less
+Amigurumi, or crochet stuffed toys, became very popular. As the     common in crochet, and we avoid them to generate patterns which
+availability of computational techniques for pattern generation is      appeal to beginner crocheters. The user only needs to supply an
+quite limited, most designers rely on trial and error methods which      input seed point, instead of constraints on the time function as in
+are tedious and time consuming. Furthermore, novice crocheters      AutoKnit, (e.g., two or more seed points), or a manual segmentation
+are limited to producing existing patterns, and cannot easily express      as in Popescu et al. [2018]. Finally, our simpler approach and the
+their creativity by generating patterns themselves.                  low resolution needed for crochet also leads to shorter processing
+  Our goal in this paper is to address this gap, and suggest a com-      times, where generating the instructions takes a few minutes, when
+putational method for generating a crochet pattern from an input     compared to tens of minutes for AutoKnit. Hence opening the door
+3D model. Given a single point on the model chosen by the user,      to interactive editing and design of patterns in future work.
+denoted as the seed, and a user-selected stitch size, we automatically
+generate a crochet graph. The graph is then used for generating a
+crochet pattern, which after crocheting and stuffing, resembles the         Crochet. A recent technical report [Seitz et al. 2021] provides an
+                                                                         excellent background about the concept of computational crochet.input model. We additionally provide a visualization of the expected
+                                                       The authors discuss pattern representation, as well as differencescrocheted shape, and thus the user can experiment with different
+                                                           between crochet and knitting, and the lack of crochet machines.seeds and different yarn sizes. We demonstrate that our algorithm
+                                                     One of the first approaches to computational crochet was presentedis applicable to a large variety of shapes, and compares favorably
+                                                         by Igarashi et al. [2008b], which provided an interactive tool forto prior work.
+                                                                     sketching a model and producing crochet instructions. Later, Nakjan
+                                                                               et al. [2018] suggested a method that allows the user to design dolls
+1.1  Related Work                                           using 2D sketches and generated from them crochet instructions.
+                                                          Beyond sketching, Igarashi et al. [2008a] also allow the user
+   Knitting. The literature on computational knitting (as opposed to
+                                                                       to start from a 3D model. There, the mesh is covered with evenlycrochet) is quite large, and we mention some of it here for complete-
+                                                                  spaced winding strips, which are then sampled at constant distancesness. Note that, in general, crochet and knitting are two related,
+                                                                         to compute the pattern. Their method requires a manual segmenta-but very different, methods of fabric generation, and converting
+                                                                       tion of the input, and the resulting knitted models are often veryknitting patterns to crochet and vice versa is very challenging, even
+                                                                           different visually from the input. More recently, Çapunaman etfor human experts. Thus, a computational knitting pipeline cannot
+                                                                                              al. [2017] suggested a method that infers the stitch directions andbe used "as-is" for crochet.
+                                                                    connectivity from the (𝑢, 𝑣) parameterization of a given surface.  The Stitch Meshes line of work [Yuksel et al. 2012] deals with
+                                                               Thus, this approach requires a parameterized surface, whose pa-representing 3D models at the yarn level using polygonal meshes
+                                                               rameter directions align with the required stitch directions. It iswhose faces represent different types of stitches, and on top of that
+                                                                   unclear how to achieve such a parameterization for a general sur-considering knitability [Wu et al. 2019] and wearability [Wu et al.
+                                                                                 face. Finally, Guo et al. [2020] extended the Stitch Mesh framework2021]. Our crochet graph representation, on the other hand, is more
+                                                                       to crochet by defining new faces that represent crochet stitchesabstract, representing only stitch heads/bases and stems, instead
+                                                           and new edge types that represent the current loop. They produceof the full yarn-level representation. However, for crochet this
+                                                                   crochet instructions for 3D models and simulate the expected ge-is sufficient. Specifically, the crochetability constraint of coupled
+                                                                 ometry. However, the crocheted item can differ greatly from therows, which directly translates into an algorithm for creating the
+                                                                          original model.instructions, can be easily enforced on our crochet graph.
+                                                               There are a few publicly available software projects that allow  Our representation has some resemblance to the representation
+                                                                    users to generate instructions from very simple geometries. Theof AutoKnit [2018], where the nodes represent two stacked stitches
+                                                                 Crochet Sphere Calculator [Avtanski 2012b] generates instructionsand the edges represent the connectivity and stitch size. They build
+                                                                          for crocheting spheres with a given number of rows. The Crochet
+the graph using a user specified time function and a set of constraints
+                                                                 Lathe [Avtanski 2012a] generates crochet instructions for surfacesthat guarantee machine knittability. They additionally propose
+                                                                       of revolution, by allowing the user to design the profile curve.tracing and scheduling algorithms to produce the machine knitting
+                                                            These are very basic, and do not allow the user to input a generalinstructions. Popescu et al. [2018] build a similar graph by manually
+                                                   3D model.dividing the shape into patches and covering them with contours,
+which are later sampled to produce the instructions. Kaspaer at
+al. [2021] also generate machine-knitting instructions based on
+a stitch graph. The graph is computed by sampling 2D garment     1.2  Contribution
+patterns according to a specified time function designed by the user.    We propose an automatic method for generating crochet instruc-
+Other approaches focus on knitting compilers [McCann et al. 2016],      tions (patterns) from a closed input 3D model, a seed point, and a
+interactive design of knit templates [Jones et al. 2021], and complex       stitch size. The generated instructions are crochetable, use only sim-
+knit structures and multi-yarn [Nader et al. 2021].                       ple crochet stitches, and are based on the "join-as-you-go" method,
+  When compared to machine knitting algorithms our approach     and thus do not require any sewing. When crocheted and stuffed
+is better tailored to hand-crocheting. First, the crocheted models      the models are similar to the input 3D shape, much more so than
+are in many cases very low resolution (e.g., if they are aimed for     any previous approach for crochet instructions generation.
+
+[page 3]
+AmiGo: Computational Design of Amigurumi Crochet Patterns                                                SCF ’22, October 26–28, 2022, Seattle, WA, USA
+
+                                                           1: 7sc in a ring [7]
+                                                           2: (inc,sc)*2,3inc [12]
+                                                           3: inc,sc,(inc,2sc)*2,(inc,sc)*2 [17]
+                                                           4: 2sc,inc,3sc,inc,2sc,(2sc,inc,sc)*2 [21]
+                                                           5: 4sc,inc,10sc,inc,5sc [23]
+                                                           6: 12sc,inc,10sc [24]
+                                                           7: 24sc [24]
+                                                           8: 3sc,dec,6sc,dec,7sc,dec,2sc [21]
+                                                           9: sc,dec,3sc,dec,sc,(3sc,dec)*2,2sc [17]
+                                                      10: sc,dec,(sc,dec,sc)*2,(sc,dec)*2 [12]
+                                                      11: dec,(dec,sc,dec)*2 [7]
+                                                    Fasten off.
+
+Figure 2: (left) The Crochet Graph of a sphere, with row edges R in red, and column edges C in blue. (middle) The corresponding
+instructions (pattern) for crocheting the sphere. (right) The crocheted sphere.
+
+                                                                                    Specifically, we define the Crochet Graph G = (S, R ∪C), whose
+                                                                            vertices S are tops/bases of stitches, where a vertex (𝑖, 𝑗) ∈S is the
+                                                                 base of the 𝑗-th stitch in row 𝑖, and the vertices in each row are
+                                                                   consecutively ordered. The column edges C are stems of stitches,
+                                                           and the connectivity between the bases in each row is represented
+                                                            by the row edges R. We denote the total number of rows by 𝑁. Fig-
+Figure 3: (left) Crochet stitches inc,dec marked using yarn      ure 2 (left) shows the crochet graph corresponding to the crocheted
+on a crocheted patch. (right) The anatomy of crochet stitches,      sphere in Figure 2 (right).
+marked are the top/bottom of the stitch in red and the stem     A crochet graph is an intermediate representation between the
+in green.                                                          input triangle mesh 𝑀, and the output instructions 𝑃. Our goal is
+                                                                       to generate a graph such that it is (1) translatable to valid crochet
+                                                                        instructions 𝑃, and (2) when 𝑃is crocheted and stuffed, the result
+2  REPRESENTATION                                     resembles the input mesh. Note that there exist multiple instruc-
+                                                                       tions 𝑃for the same graph G, and within this space we aim for
+2.1  Background and Notations                             instructions which are human-readable.
+Given a closed manifold triangle mesh 𝑀= (V, E), a seed vertex      We base our algorithm on the following observations.
+𝑠∈𝑉, and a stitch width 𝑤∈R, our goal is to generate human-
+                                                                Definition 2.1. A coupling [Gold and Sharir 2018]𝐶= (𝑐1, ..,𝑐𝑘)readable instructions 𝑃(𝑀,𝑠,𝑤) for crocheting 𝑀from the point 𝑠,
+with the given stitch width 𝑤.                                     between two sequences 𝐴= (𝑝1, .., 𝑝𝑛) and 𝐵= (𝑞1, ..,𝑞𝑚) is an
+  Crochet has a wide variety of stitches, and we focus here on      ordered sequence of distinct pairs of points from 𝐴× 𝐵, such that
+                                                                        𝑐1 = (𝑝1,𝑞1),𝑐𝑘= (𝑝𝑛,𝑞𝑚) andthe simple stitch used for Amigurumi, named single crochet (sc).
+This is an approximately square stitch, thus covering 𝑀with sc     𝑐𝑟= (𝑝𝑠,𝑞𝑡) ⇒𝑐𝑟+1 ∈  (𝑝𝑠+1,𝑞𝑡), (𝑝𝑠,𝑞𝑡+1), (𝑝𝑠+1,𝑞𝑡+1)  ,  ∀𝑟< 𝑘.
+stitches is equivalent to constructing a quad re-mesh of 𝑀, where                                                                                (1)
+each quad is a square, and all the edge lengths are constant. This
+                                                              Definition 2.2. Let S𝑖, S𝑖+1, 1 ≤𝑖< 𝑁, be the vertices of twois of course not possible unless the surface is developable, i.e. has
+zero Gaussian curvature. In practice, curved geometry is accom-      consecutive rows of G = (S, R ∪C), where S𝑖=   (𝑖, 1), .., (𝑖,𝑛𝑖)  ,
+modated in crochet by introducing stitches which locally increase      where (𝑖, 𝑗) ∈S, and 𝑛𝑖is the number of vertices in row 𝑖. If there exists
+(inc(x)) or decrease (dec(x)) the amount of stitches by 𝑥. Figure 3     a coupling 𝐶between S𝑖and S𝑖+1 such that for all 𝑝𝑠∈S𝑖,𝑞𝑡∈S𝑖+1
+(left) shows an example of the inc and dec stitches on a crocheted     we have that (𝑝𝑠,𝑞𝑡) ∈𝐶if and only if (𝑝𝑠,𝑞𝑡) ∈C, then the two rows
+patch. Crochet instructions for Amigurumi typically include rows,      are coupled.
+where each row is a series of sc, inc, dec stitches. Figure 2       Observation 2.3.  If all the pairs of consecutive rows of G are
+(middle) shows the instructions (pattern) for crocheting the sphere                                                                           coupled, then there exist valid crochet instructions 𝑃(G) that use only
+in Figure 2 (right).
+                                                                        the instructions sc, inc(x) and dec(x).
+                                                                Definition 2.4. Let 𝑋G  : S →𝑀be an embedding of the vertices2.2  The Crochet Graph
+                                                                            of G on 𝑀. An embedded edge of G is a shortest geodesic between
+A crochet stitch is composed of a top, a base and a stem, where the
+                                                                        the embedding of two vertices of G which share an edge, or between
+inc,dec stitches have multiple stems, see Figure 3 (right). The top
+                                                                        the embedding of the first and last vertices on the same row.of one stitch is always the base of some stitch on the next row, and
+similarly, each stitch has a base on the previous row. Therefore, a        Definition 2.5. Let (𝑝,𝑞) ∈𝑀be two points whose geodesic
+natural abstraction of the stitch pattern is to consider the stitches       distance is larger than some constant that depends on the stitch width
+and their interconnections as a graph.                            𝑤, and let𝛾𝑝,𝑞be the shortest geodesic between them. If𝛾𝑝,𝑞intersects
+
+[page 4]
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                                    Michal Edelstein, Hila Peleg, Shachar Itzhaky, and Mirela Ben-Chen
+
+some embedded edge of an embedding 𝑋G, for any two such points,     Table 1: Curvature obstructions to crochetability, see the text
+then we say that 𝑋G covers 𝑀.                                     for details.
+                                                                 Mean
+  Observation 2.6. Let 𝑋G  : S →𝑀be an embedding of the                  Curvature
+vertices of G which covers 𝑀, and 𝑃(G) valid crochet instructions for        Gaussian                 Positive          Negative
+G. If all the edge lengths induced by 𝑋G are equal to 𝑤, then when        Curvature
+𝑃(G) will be crocheted and stuffed the result will be "similar" to 𝑀.                Positive         Crochetable       Preprocessing
+  We discuss Observation 2.3 in section 5.1, where we show how             Negative        Crochetable  Sampling modification
+to translate the graph into valid instructions. The Observation 2.6
+is in fact true only for a subset of meshes, as we discuss in the next
+                                                                     the shape, and crocheting the segments in an iterative manner. Wesection.
+                                                                     explain this in detail in Section 7.2.
+
+2.3  Crochetable Models                                               We first explain the generation of the crochet pattern for a sim-
+   Curvature. Crocheting the patterns yields an empty flexible shell      ple non-branching model with positive mean curvature, and then
+of fabric, which obtains its final shape by stuffing. Whether the      discuss how we handle negative mean curvature and branching.
+stuffed model obtains the intended shape depends on how the
+model is stuffed (lightly, firmly, uniformly), as the yarn has some
+                                               3 OVERVIEWflexibility and will extend to accommodate if the model is over-
+                                                           Given a 3D mesh 𝑀, a seed point 𝑠and a stitch width 𝑤, we firststuffed. We will assume that the model is stuffed enough to attain
+                                                          compute a crochet graph G and its embedding 𝑋G such that theymaximal volume, but not too much to cause the yarn to stretch and
+                                                               adhere to Observations 2.3 and 2.6 (Section 4). Then we computegenerate gaps. Thus, we expect the resulting stitch size to be similar
+                                                                    the crochet pattern 𝑃(G) (Section 5).to the edge lengths induced by the embedding of the crochet graph.
+                                                          To generate G and 𝑋G, we first compute the embedding of theIf for a given graph G its embedding in 3D with edge lengths 𝑤is
+                                                                            vertices S on 𝑀(Section 4.1), and then derive from that the connec-unique, we expect the crocheted and stuffed shape to be similar to
+                                                                                 tivity of G, i.e. the row edges R and column edges C (Section 4.2).the input surface.
+                                                        To compute the pattern 𝑃(G), we first translate the graph into   Importantly, unless the shape is convex, the edge lengths alone
+                                                               a program using standard code synthesis tools (Section 5.1), and
+(i.e., the metric) do not contain enough information to uniquely                                                               then apply loop unrolling to make the pattern human-readabledetermine the shape of a non-stuffed model. For example, a surface
+                                                                       (Section 5.2). See Algorithm 1.that has a "crater" leads to edge lengths which can be realized
+either as a crater or as a "hill". However, if we add the maximal
+volume assumption, only the hill is possible. This in fact implies    4 MESH TO CROCHET GRAPH
+that surfaces which have "craters", or more formally, regions of     4.1  Geometry
+negative mean curvature with positive Gaussian curvature, cannot      Observation 2.3 implies that the vertices S should be grouped into
+be realized by crocheting and stuffing alone. This is similar to the      ordered rows, where in each row the vertices have a well defined
+observation made by Konakovich et al. [2018], that surfaces which       order. We address this requirement by computing two non-negative
+have negative mean curvature cannot be realized by maximizing the      monotonically increasing, constant speed functions 𝑓,𝑔: 𝑀→R
+volume with a given conformal metric (i.e., only isotropic scaling     which define the row-order and column-order of every point on
+is allowed relative to the flat configuration). We handle this case                                                      𝑀. Furthermore, Observation 2.6 implies that the distance between
+similarly, by preprocessing the model so that it does not contain     embedded rows, and between embedded vertices in the same row
+"craters" (Section 7.1.1).                                            should be 𝑤. We address this by sampling 𝑓,𝑔appropriately.
+   Furthermore, in our case, since we allow anisotropic scaling, neg-
+ative mean curvature with negative Gaussian curvature is in fact       Row order 𝑓. Our models are closed (so they can be stuffed), and
+possible, but requires a modified sampling rate, which we discuss      therefore the first and last rows in the graph G contain a single
+in Section 7.1.2. To conclude, in terms of geometric obstructions
+to crochetability, the four possible curvature situations are sum-
+                                           ALGORITHM 1: An outline of our algorithmmarized in Table 1. Note that, as with any sampling-dependent
+method, if the sampling rate (namely, the number of rows 𝑁) is        Input: A triangle mesh 𝑀, seed 𝑠, stitch width 𝑤
+too small compared to the feature size of the model, the crocheted        Output: Embedded crochet graph G = (S, R ∪C),𝑋G,
+                                                                               crochet pattern 𝑃(G)output will lose some of the geometric detail.
+                                                  Mesh to Graph ; // Section 4
+   Branching. Observation 2.6 requires that the crochet graph em-           Geometry S,𝑋G ; // Section 4.1
+bedding 𝑋G covers the input surface 𝑀. Because of the special             Connectivity R, C ; // Section 4.2
+structure of this graph, this induces additional constraints on the
+                                                      Graph to pattern ; // Section 5
+possible geometries. Intuitively, models that branch (see Figure 7)
+                                                               Graph to program ; // Section 5.1cannot be covered in this way. Mathematically, this means that
+                                                                Program to pattern 𝑃(G) ; // Section 5.2the geodesic distance function on 𝑀from the embedding of the
+seed vertex 𝑠cannot have saddles. This is solved by segmenting
+
+[page 5]
+AmiGo: Computational Design of Amigurumi Crochet Patterns                                                SCF ’22, October 26–28, 2022, Seattle, WA, USA
+
+                                                                                                                             ד
+
+                (a)                           (b)                     (c)             (d)
+
+Figure 4: (a) The isolines of 𝑓, with the seed (red), the maxima of 𝑓(blue), and the cut (black) marked. (b) The 𝑓,𝑔parameterization,
+and the sampled grid S, (c) The pushed forward points 𝑋G. (d) The output crochet graph G, with red row edges R and blue
+column edges C.
+
+vertex. The first row contains only the seed 𝑠, and its function value         Let 𝑥,𝑦∈S be two consecutive vertices on the 𝑖-th row. Then
+is 𝑓(𝑠) = 0. We take 𝑓(𝑣), 𝑣∈V to be 𝑓(𝑣) = 𝑑(𝑣,𝑠), where 𝑑is the    we have that 𝑓(𝑥) = 𝑓(𝑦) = 𝑓0 and |𝑔(𝑥) −𝑔(𝑦)| = 𝑤. Therefore,
+geodesic distance. Thus, the isolines of 𝑓are rows, and two points       𝑑𝛾(𝑓0) 𝑋G(𝑥),𝑋G(𝑦) = 𝑤, where 𝛾(𝑓0) is the isoline of 𝑓0 on 𝑀,
+𝑝,𝑞∈𝑀are on the same row if 𝑓(𝑝) = 𝑓(𝑞). If 𝑓has more than     and 𝑑𝛾(𝑓0) is the distance along the isoline. Hence, the Euclidean
+one maximum, then we need to handle branching (see Section 7.2).      distance between the embedded vertices ||𝑋G(𝑥) −𝑋G(𝑦)|| ≤𝑤,
+Otherwise, the vertex that attains the maximum of 𝑓, denoted as     and the distance tends to 𝑤for a "small enough" stitch size. Here,
+𝑓𝑀will be the single vertex on the last row.                            "small enough", means on the order of the square root of the ra-
+                                                                    dius of curvature of 𝛾(𝑓0), which is given in terms of the normal
+  Column order 𝑔. We first cut 𝑀along a geodesic from 𝑠to 𝑓𝑀,      curvature in direction 𝐽∇𝑓.
+so that our model and the graph that we compute have the same
+topology, and denote the cut model by 𝑀𝐶. The requirements are       Column edges C. First, Observation 2.3 requires that all pairs of
+                                                                   consecutive rows are coupled. Let 𝐶𝑖be the coupling correspond-
+that within each row the vertices of G have a well defined order. A
+                                                                  ing to rows S𝑖, S𝑖+1, and let (𝑝𝑠,𝑞𝑡) ∈𝐶𝑖. Since 𝑝𝑠and 𝑞𝑡are onrow is an isoline of 𝑓, and therefore the rate of change along the
+                                                                   consecutive rows, and therefore embedded on isolines of 𝑓which
+isoline is given by the directional derivative of 𝑔in the direction of
+                                                                                differ by 𝑤, the minimal distance ||𝑋G(𝑝𝑠) −𝑋G(𝑞𝑡)|| is close tothe tangent to the isoline. Specifically, the tangent to the isoline of
+                                                           𝑤. Therefore, if among all couplings we seek the minimizer of:
+𝑓at a point 𝑝∈𝑀is given by 𝐽∇𝑓, where 𝐽is the rotation by 𝜋/2
+in the tangent plane of 𝑝. Thus to find 𝑔, we solve an optimization                 min    ∑︁   ||𝑋G(𝑝𝑠) −𝑋G(𝑞𝑡)||,           (2)
+                                                                                                         (𝑝𝑠,𝑞𝑡)∈𝐶𝑖problem whose objective is to minimize ∫𝑀𝐶|⟨𝐽∇𝑓, ∇𝑔⟩−1|2, s.t.                    𝐶𝑖:𝑐𝑜𝑢𝑝𝑙𝑖𝑛𝑔
+𝑔(B) = 0. Here, B ⊂V is the longest connected path of boundary      then the length of the column edges will be close to 𝑤.
+vertices of 𝑀𝐶along which 𝑓is strictly monotone.              A minimal coupling between every pair of consecutive rows is
+                                                            found by Dynamic Time Warping (DTW) [Gold and Sharir 2018;
+   Sampling. The functions 𝑓,𝑔define a parameterization of 𝑀𝐶      Sakoe and Chiba 1978].
+to the plane. We conjecture that this parameterization is bijective
+(as it was in all of our experiments), but leave the proof to future    5 CROCHET GRAPH TO INSTRUCTIONS
+work. The parameterization may have a large metric distortion,
+                                                         5.1  Graph to Programhowever, if 𝑓(𝑝) = 𝑓(𝑞) = 𝑓0 for some two points 𝑝,𝑞∈𝑀, then
+|𝑔(𝑝) −𝑔(𝑞)| is equal to the length of the isoline of 𝑓0 between 𝑝       In order to turn the crochet graph into instructions, we rely on the
+and 𝑞. Therefore, we uniformly sample 𝑓,𝑔on a 2𝐷grid of width 𝑤,      following observation: crochet instructions (patterns) constitute
+yielding the vertices of S with indices (𝑓/𝑤,𝑔/𝑤). Pushing forward     an instruction set, and as such, crocheting is an execution and the
+the sampled points to the mesh 𝑀𝐶yields the embedding of S on      finished object is an execution result. Moreover, because of the
+𝑀𝐶(and therefore 𝑀), namely 𝑋G.                                  nature of a crocheted object, it is not only a result but a step-by-
+                                                                       step execution trace.
+                                                                         Therefore, given a crochet object, or in this case its graph repre-
+4.2  Connectivity                                              sentation G, deriving instructions constitutes a form of execution
+  Row edges R. Each two consecutive vertices of S on the same       reconstruction [Zuo et al. 2021], a method for reconstructing the set
+row are connected by a row edge. Namely, R = Ð𝑁𝑖=1 R𝑖, and R𝑖=      of instructions that lead to an execution trace. While reconstruct-
+   (𝑖, 𝑗), (𝑖, 𝑗+1)   | 𝑗∈{1, ..,𝑛𝑖−1}  . Here 𝑛𝑖= S𝑖 =  {(𝑖, 𝑗) ∈S} ,      ing an execution trace generally requires searching an exponential
+namely the number of vertices in the 𝑖-th row.                        space of possible instruction sequences, the crochet instruction set
+
+[page 6]
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                                    Michal Edelstein, Hila Peleg, Shachar Itzhaky, and Mirela Ben-Chen
+
+Figure 5: The state of the transducer before (top) and after (bottom) producing a stitch. Vertices at the head of the rows are
+marked in green, unconsumed vertices in purple, and consumed vertices in yellow. See the text for details.
+
+is limited enough that reconstituting a trace is done in linear time      In order to do this, we employ a disassembly technique called loop
+using a transducer.                                                      folding [Lee et al. 1994], which finds maximal repetitions of in-
+   In order to reconstruct the trace, the degree of the graph vertices      structions and turns them into loops. Loop folding of crochet in-
+in both the current row S𝑖and next row S𝑖+1 must be considered.      structions occurs at three different levels: repeating rows, repeating
+Therefore, an execution reconstruction transducer accepts two con-      sequences of stitches, and repeating stitches. In order to find maxi-
+secutive rows and their connecting edges, and advances on the     mal repeating sequences, the order in which loops are folded must
+rows based on the vertex degrees in either row. For example, if at       be: sequences first, and then repeating stitches. In the above exam-
+S𝑖+1, the transducer is at a vertex with one edge connecting it to       ple, if repeating stitches were folded first, row 2 after this initial
+the previous row S𝑖, and at the current head of S𝑖there is only a      folding would be sc, inc, 3sc, inc, 3sc, inc, 2sc, which
+connection to the current head of S𝑖+1, the transducer will yield a     means the repetition that can be identified within the row would
+sc. If there are 𝑥> 1 connected vertices in S𝑖to the head of S𝑖+1,     have been smaller. Instead it is first folded to find the repeating
+the transducer will advance on S𝑖to consume them all, advance      sequence (sc, inc, sc, sc)*3, which is maximal, and then the
+on a single vertex on S𝑖+1, and produce a dec(x). Analogously, for       internal sequence is re-folded to identify the 2sc. Finally, identical
+𝑥> 1 connected vertices in S𝑖+1 to the head of S𝑖, the transducer     rows are folded together.
+will advance on S𝑖+1 to consume them, advance on a single vertex
+on S𝑖and then produce a inc(x). Figure 5 (left, middle) shows an    6 CROCHET GRAPH TO 3D EMBEDDING
+illustration of the different situations. This is entirely analogous to    We generate a 3D embedding 𝑌G of the crochet graph G using
+the way crocheting the row is done.                            ShapeUp [Bouaziz et al. 2012], in order to obtain a visualization
+  Because the transducer chooses its transition based on which       of the expected result. Interestingly, using purely geometric condi-
+vertex at the current heads of the rows has a degree larger than 1,      tions the expected result is quite similar to the crocheted model in
+it is not technically deterministic. However, for a non-deterministic       practice. We use the following constraints for ShapeUp: (1) The col-
+choice to exist, both the head of S𝑖should be connected to multiple    umn edges which represent sc stitches, as well as the row edges are
+vertices in S𝑖+1 and vice versa. This is impossible, since all the pairs      constrained to have length 𝑤, (2) the embedding of the seed point
+of consecutive rows of G are coupled (see Figure 5(right)). Thus,      𝑠is fixed to the position of the seed vertex, and (3) smoothness. We
+under the constraints of the input, i.e. a valid crochet graph G, all        initialize 𝑌G using the sampled points 𝑋G. Some of the figures (see
+the transitions are mutually exclusive, rendering the transducer’s       for example Figure 6) show in addition to the embedded crochet
+behavior essentially deterministic.                                graph 𝑋G the ShapeUp result 𝑌G.
+
+5.2  Program to Human-readable Pattern          7  OBSTRUCTIONS TO CROCHETABILITY
+The instructions in a reconstituted trace can get quite repetitive.     7.1  Negative mean curvature
+The raw output can contain the following rows:                  As curvature computations are not scale invariant, all the models
+                                                                      are normalized to have surface area equal to 1, so that we can use
+row 2: sc, inc, sc, sc, sc, inc, sc, sc, sc, inc, sc, sc
+                                                                    the same parameters across all the models.
+row 3: sc, inc, sc, sc, sc, inc, sc, sc, sc, inc, sc, sc
+indicating that row 2 is constructed via an sc instruction followed        7.1.1   Positive Gaussian curvature. Crocheting and stuffing a model
+                                                         which has "craters", i.e. regions of positive Gaussian curvature
+by an inc then another two sc, repeating three times, then row 3 is
+                                                          and negative mean curvature, will not yield a geometry that isconstructed the same way. To make the instructions both succinct
+                                                                        similar to the input mesh. Thus, we apply a pre-processing stepand more human-readable, it is customary to convert this code to:
+                                                                          (similarly to Konakovic et al. [2018]) to smooth out the craters.
+rows 2-3: (sc, inc, 2sc)*3                                            Specifically, we apply Conformal Mean Curvature Flow [Kazhdan
+
+[page 7]
+AmiGo: Computational Design of Amigurumi Crochet Patterns                                                SCF ’22, October 26–28, 2022, Seattle, WA, USA
+
+         (a)                  (b)               (c)           (d)             (e)                (f)
+
+Figure 6: A model with negative mean curvature (a) and negative Gaussian curvature (b) in the same region. The corresponding
+embeddings 𝑌G (c,d) and knitted objects (e,f), with curvature-adapted (c,e) and uniform (d,f) sampling rate of 𝑔. Note that the
+uniform sampling rate does not lead to a model that is similar to the input, whereas curvature-adapted sampling yields a better
+result.
+
+           (a)                (b)                  (c)                  (d)                       (e)
+
+Figure 7: (a) The isolines of 𝑓for the marked red seed point, and the saddles (cyan) and maxima (blue) of 𝑓. (b) The resulting
+segments. (c) The crochet graph G,𝑋G. (d) The embedding 𝑌G of the crochet graph. (e) The final knitted model. Different
+segments were crocheted in different colors for better visualization.
+
+et al. 2012] localized to these areas until the mean curvature is      In these cases, the model is automatically decomposed into multiple
+positive everywhere.                                              segments, each of which can be crocheted using the approach de-
+                                                                        scribed in Sections 4 and 5. The segments are attached by a method
+7.1.2  Negative Gaussian curvature. The sampling rate of the iso-      called "join-as-you-go" [Bennett 2020], meaning each segment is
+lines of 𝑓is determined by the directional derivative of 𝑔w.r.t. the      crocheted onto the last row of the previous segment, and therefore
+tangent to the isoline, namely by ⟨∇𝑔, 𝐽∇𝑓⟩. If the curvature in the     no additional sewing is required. Furthermore, the segment bound-
+direction of the isoline 𝑘𝐽∇𝑓is large compared to the stitch width 𝑤,      aries are not visible in the crocheted object. The more common
+a uniform sampling rate is inadequate, and does not result in a simi-     method, in contrast, involves sewing together closed segments,
+lar geometry. We therefore adjust the sampling rate in these regions     which requires accuracy to achieve geometric details such as sym-
+by setting ⟨∇𝑔, 𝐽∇𝑓⟩= ℎ(𝑘𝐽∇𝑓). We take ℎ(𝑥) = tanh(−𝑥/𝛼)/2+1,      metry. In this section we describe the modifications required to
+to avoid degenerate sampling rates, with 𝛼= 10. Figure 6 shows     accommodate such objects.
+an example of such a model. In the central region, the model has
+negative mean and Gaussian curvature (a,b). Using a uniform sam-
+pling rate does not fully reconstruct the negative curvature (d,f),       7.2.1  Mesh to Graph. Given a seed 𝑠let 𝑓(𝑥) = 𝑑(𝑠,𝑥). Let Π =
+whereas a curvature adapted sampling does (c,e).                         (𝜎1, .., 𝜎𝑚) be the saddle points of 𝑓, sorted by 𝑓𝑖= 𝑓(𝜎𝑖). Namely
+                                                                                     𝑓1 ≤𝑓2 ≤... ≤𝑓𝑚. For each 𝜎𝑖in order, we compute the isoline of
+                                                                                                       𝑓𝑖, denoted by 𝛾𝑖, and slice a new segment for each connected com-
+7.2  Branching                                            ponent of 𝛾𝑖. Meaning, the segments are obtained by slicing along
+If for a given seed 𝑠, the geodesic function 𝑓(𝑥) = 𝑑(𝑠,𝑥) has      the isolines of the saddle points, ordered by increasing geodesic
+multiply-connected isolines, the graph G cannot cover the model.      distance to the seed. Figure 7(a) shows the isolines of 𝑓for the seed
+
+[page 8]
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                                    Michal Edelstein, Hila Peleg, Shachar Itzhaky, and Mirela Ben-Chen
+
+                  (a)                                   (b)
+
+Figure 8: (a) The cut location (brown) on a segmented model. (b) The crocheted model with the cut marked using a piece of yarn.
+
+point 𝑠marked in red, as well as the saddles (cyan), and maxima        full row. Instead, the last rows of all attached segments are arranged
+(blue).                                                     and filtered to include only vertices that have a connecting edge
+   In addition to the segmentation, we generate a directed graph       to the new segment’s row, constituting a “joint” previous row. The
+𝐺𝜎, whose vertices are the segments, and where an edge (𝑠,𝑡)      transducer then takes stock of when its consumption of the previ-
+exists if the segments 𝑀𝑠and 𝑀𝑡share a boundary, and 𝑓values      ous row skips stitches, splits segments, skips segments, or spans
+on 𝑀𝑠are smaller than 𝑓values on 𝑀𝑡. The crocheting order of      multiple parent segments, and includes this information in the row
+the segments is determined by a topological sort of 𝐺𝜎. Figure 7(b)       instructions.
+shows the resulting segments. Very thin segments might not be
+sampled (marked in black in Figure 7(b) and other figures), and are                                               8  LIMITATIONS
+skipped and not crocheted.
+                                                        Our method only handles closed surfaces, since we aim for Amigu-
+                                                           rumi models, which are stuffed. The segmentation approach may
+   Geometry. Any resulting segment 𝑀𝑙is either a half sphere or a
+                                                                  generate thin segments, which are harder to crochet. While we
+cylinder, and thus can be covered by a crochet graph G𝑙. While 𝑓is
+                                                                                         filter out very thin segments, we believe that small modificationscomputed for the whole model before segmentation, 𝑔is computed
+                                                                         to the singularity locations can yield a better segmentation withoutfor each segment separately. The cut for 𝑔is made from the maxima
+                                                                   considerably affecting the shape. Our approach does not take theof 𝑓in the segment to the closest point on the segment’s boundary.
+                                                          symmetry of the model into account, and thus discretization errorsIf 𝑓attains its maximum on one of the boundaries of the segment
+                                                                          for low resolution patterns may lead to non-symmetric crocheted(there are at most two boundaries), then cut is computed to the
+                                                                  models. Our current setup also has limited design freedom. Whileclosest point on the other boundary.
+                                                                   using a single seed is simple, it does not give the user control of the   Figure 8 shows an example of the location of the cut, where we
+                                                                        knitting direction throughout the shape.show the front and the back of the model. We show the location
+of the cut in brown on the segmented model (a), as well as the
+location of the cut in the crocheted model (b). To mark the location    9  RESULTS
+of the cut during crocheting a piece of yarn was used to mark the
+                                                         9.1  Implementation Details
+beginning/end of the row.
+                                            We implemented our algorithm in Matlab and C++. We use Heat
+   Connectivity. For every two segments 𝑀𝑠, 𝑀𝑡which share an      Geodesics [Crane et al. 2017] for computing geodesic distances,
+edge (𝑠,𝑡) in 𝐺𝜎, we add an additional condition that the last row of     where we took the recommended time parameter 𝑡, namely the
+𝑀𝑠is coupled to the first row of 𝑀𝑡. Figure 7(c) shows the crochet      average edge length squared. In some cases, the mesh has too many
+graph for all the segments of the Homer model. Finally, (e) shows      geometric details, leading to neighboring saddles/extrema of the
+the crocheted model, where each segment was crocheted with a      distance function. In this case, we take advantage of the tunability
+different color for better visualization.                                   of heat geodesics, and repeated multiply 𝑡by an increasing power of
+                                                                 2 until there are no more neighboring saddles/extrema. For comput-
+7.2.2  Graph to instructions. The same simulation of the crochet      ing geodesic paths we use [Sharp and Crane 2020]. Table 2 provides
+operations is applied to the first row of a new segment, but the      the statistics for all the models. Algorithm running times were
+sequence of stitches that is used as its previous row is no longer a     measured on a desktop machine with an Intel Core i7.
+
+[page 9]
+AmiGo: Computational Design of Amigurumi Crochet Patterns                                                SCF ’22, October 26–28, 2022, Seattle, WA, USA
+
+       Table 2: Statistics for the crocheted models.
+
+ Model           Rows  Segments   Stitches  Time (min)
+ Teddy, Fig 1, Fig 10    60       6        3670         2.5
+ Teddy, Fig 10         30       6        880          2.1
+ Homer, Fig 7         50       6        1605         2.0
+ Mushroom, Fig 9      30       1        365          0.2
+ Man, Fig 8           45       6        1643         1.5
+ C, Fig 10             40       1        1118         0.3
+  Fish, Fig 10           40       1        1020         0.3
+ Bob, Fig 10           30       4        854          1.0              (a)               (b)                      (c)
+ Bunny, Fig 10         45       5        2470         0.8
+ Moomoo, Fig 10      60       8        2491         6.9         Figure 9: (a) The isolines of 𝑓for the marked red seed point,
+  Pretzel, Fig 10        30       7        586          1.5        and the maxima of 𝑓(marked blue). (b) The crochet graph
+                                                          with BLO edges (green) and FLO edges (cyan) (c) The final knit-
+                                                               ted model.
+
+9.2  Gallery
+Figures 1, 7, 6 demonstrate our results. Figure 10 shows additional
+                                                                   example, [Wu et al. 2019] allow for creases, but they use a different
+models, where we show the (a) segmented shape and seed, (b) the
+                                                                      technique.
+crochet graph G and its embedding 𝑋G on the input mesh, (c) the
+embedding 𝑌G generated from the edge lengths, and (d) the final
+crocheted object. The sixth row of Figure 10 shows an example of a    10  CONCLUSIONS AND FUTURE WORK
+pretzel model, which cannot be scheduled for machine-knitting as    We presented a novel automatic approach for generating crochet
+discussed at AutoKnit [Narayanan et al. 2018] (see Figure 25 there).      knitting instructions for Amigurumi from an input triangle mesh.
+Our method, on the other hand, generates crochetable instructions.     Given a single seed point and a stitch size, we generate human-
+The last two rows of Figure 10 show the results for the same model,      readable instructions that use only simple crochet stitches (sc, inc,
+seed point, yarn type and hook but using different stitch width 𝑤.      dec). Our method is applicable to a variety of geometries, and leads
+Note that while manually adapting the pattern to different sizes is a       to crocheted models which are visually similar to the input shape. In
+difficult task, our algorithm preforms it automatically. Note that the      the future we plan to incorporate our method within an interactive
+shapes are similar to the input, and the segment boundaries are not     framework that allows the user to move the seed point, change
+visible in the output crocheted models. Therefore, we can achieve      the yarn and the gauge and see the expected shape of the output.
+varied geometries without visibly segmenting the shape, leading      Furthermore, we plan to add colors and texture, as well as support
+to more visually pleasing results than the approach by Igarashi et       for additional types of stitches.
+al. [2008a] (see Figure 11 there). Furthermore, our results have a       With the wide popularity of Amigurumi, and crochet in general,
+closer resemblance to the input, compared to the method by Guo      in recent years, we believe that tools that allow novice users, as
+et al. [2020] (see Figure 12 there).                                      well as pattern designers, to generate crochet instructions from 3D
+                                                              models would be quickly adopted and built upon by the crocheters
+                                                          and makers communities. Our approach provides an important
+9.3  Creases
+                                                                    stepping stone in this direction, and we expect that it will sow the
+Since stuffed items tend to be smooth, there exist crochet shaping
+                                                                   seeds for further research in comptuational crochet.
+techniques that allow the generation of creases. Specifically, instead
+of inserting the hook under both loops of the stitch, the hook is
+                                  ACKNOWLEDGMENTSinserted only in the front loop (denoted Front Loop Only FLO), or
+only in the back loop (denoted Back Loop Only BLO). The BLO (resp.     M. Edelstein acknowledges funding from the Jacobs Qualcomm
+FLO) stitch allows creases which are positively (resp. negatively)      Excellence Scholarship and the Zeff, Fine and Daniel Scholarship.
+curved with respect to the columns direction (i.e. orthogonal to the     M. Ben Chen acknowledges the support of the Israel Science Foun-
+knitting direction).                                                 dation (grant No. 1073/21), and the European Research Council
+  We define crease vertices as vertices that have large maximum ab-     (ERC starting grant no. 714776 OPREP). We also thank SHREC’07
+solute curvature, and their maximum absolute curvature direction     and Josh Holinaty for providing models.
+is orthogonal to the knitting direction. For any two consecutive
+crease vertices on the same row, we mark all the stitches based on   REFERENCES
+these vertices as BLO or FLO, depending on the sign of the curvature.       Alexander Avtanski. 2012a. Crochet Lathe.  http://avtanski.net/projects/crochet/lathe
+We allow the user to choose whether to enable this option or not.       Alexander Avtanski. 2012b. Crochet Sphere Calculator.  http://avtanski.net/projects/
+                                                                                           crochet
+Figure 9 shows an example of a model where this shaping tech-       Cheryl Bennett. 2020. Joining Amigurumi Limbs.  https://www.crochet365knittoo.
+nique was used. The BLO (resp. FLO) edges are marked in green (resp.          com/joining-amigurumi-limbs-an-easy-technique
+cyan) in (b). Note the corresponding sharp crease in the knitted        Sofien2012.Bouaziz,Shape-up:MarioShapingDeuss,discreteYuliy geometrySchwartzburg,with projections.Thibaut Weise,In Computerand MarkGraphicsPauly.
+object (c). We note that creases have also been used in knitting. For          Forum, Vol. 31. Wiley Online Library, 1657–1667.
+
+[page 10]
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                                    Michal Edelstein, Hila Peleg, Shachar Itzhaky, and Mirela Ben-Chen
+
+                                 (a)              (b)                (c)               (d)
+
+Figure 10: A gallery of our results. (a) The segmentation. (b) The crochet graph G,𝑋G (c) The embedding 𝑌G of the crochet
+graph. (d) The crocheted model. Note that the locations of the segments is not visible in the final output.
+
+[page 11]
+AmiGo: Computational Design of Amigurumi Crochet Patterns                                                SCF ’22, October 26–28, 2022, Seattle, WA, USA
+
+Pippa Burns and R Van Der Meer. 2021. Happy Hookers: findings from an international           Transactions on Graphics (TOG) 35, 4 (2016), 1–11.
+   study exploring the effects of crochet on wellbeing. Perspectives in Public Health       Georges Nader, Yu Han Quek, Pei Zhi Chia, Oliver Weeger, and Sai-Kit Yeung. 2021.
+   141, 3 (2021), 149–157.                                                                      KnitKit: A flexible system for machine knitting of customizable textiles. ACM
+Özgüç Bertuğ Çapunaman, Cemal Koray Bingöl, and Benay Gürsoy. 2017. Computing           Transactions on Graphics (2021).
+   stitches and crocheting geometry. In International Conference on Computer-Aided        Pikanate Nakjan, Sukanya Ratanotayanon, and Natchayar Porwongsawang. 2018.
+   Architectural Design Futures. Springer, 289–305.                                        Automatic Crochet Pattern Generation from 2D Sketching. In 2018 10th International
+Keenan Crane, Clarisse Weischedel, and Max Wardetzky. 2017. The heat method for           Conference on Knowledge and Smart Technology (KST). IEEE, 170–175.
+   distance computation. Commun. ACM 60, 11 (2017), 90–99.                          Vidya Narayanan, Lea Albaugh, Jessica Hodgins, Stelian Coros, and James Mccann.
+Omer Gold and Micha Sharir. 2018. Dynamic time warping and geometric edit distance:           2018. Automatic machine knitting of 3D meshes. ACM Transactions on Graphics
+   Breaking the quadratic barrier. ACM Transactions on Algorithms (TALG) 14, 4 (2018),         (TOG) 37, 3 (2018), 1–15.
+   1–17.                                                                        Mariana Popescu, Matthias Rippmann, Tom Van Mele, and Philippe Block. 2018. Auto-
+Runbo Guo, Jenny Lin, Vidya Narayanan, and James McCann. 2020. Representing         mated generation of knit patterns for non-developable surfaces. In Humanizing
+   crochet with stitch meshes. In Symposium on Computational Fabrication. 1–8.                Digital Reality. Springer, 271–284.
+Yuki Igarashi, Takeo Igarashi, and Hiromasa Suzuki. 2008a. Knitting a 3D model. In        Hiroaki Sakoe and Seibi Chiba. 1978. Dynamic programming algorithm optimization
+   Computer Graphics Forum, Vol. 27. Wiley Online Library, 1737–1743.                         for spoken word recognition. IEEE transactions on acoustics, speech, and signal
+Yuki Igarashi, Takeo Igarashi, and Hiromasa Suzuki. 2008b.  Knitty: 3D Modeling            processing 26, 1 (1978), 43–49.
+   of Knitted Animals with a Production Assistant Interface.. In Eurographics (Short        Klara Seitz, Jens Lincke, Patrick Rein, and Robert Hirschfeld. 2021. Language and
+   Papers). 17–20.                                                                                      tool support for 3D crochet patterns: virtual crochet with a graph structure. Vol. 137.
+Benjamin Jones, Yuxuan Mei, Haisen Zhao, Taylor Gotfrid, Jennifer Mankoff, and           Universitätsverlag Potsdam.
+   Adriana Schulz. 2021. Computational Design of Knit Templates. ACM Transactions        Nicholas Sharp and Keenan Crane. 2020. You can find geodesic paths in triangle meshes
+   on Graphics (TOG) 41, 2 (2021), 1–16.                                             by just flipping edges. ACM Transactions on Graphics (TOG) 39, 6 (2020), 1–15.
+Alexandre Kaspar, Kui Wu, Yiyue Luo, Liane Makatura, and Wojciech Matusik. 2021.       Kui Wu, Hannah Swan, and Cem Yuksel. 2019. Knittable stitch meshes. ACM Transac-
+   Knit sketching: from cut & sew patterns to machine-knit garments. ACM Transac-            tions on Graphics (TOG) 38, 1 (2019), 1–13.
+    tions on Graphics (TOG) 40, 4 (2021), 1–15.                                         Kui Wu, Marco Tarini, Cem Yuksel, James Mccann, and Xifeng Gao. 2021. Wearable 3D
+Michael Kazhdan, Jake Solomon, and Mirela Ben-Chen. 2012. Can mean-curvature          machine knitting: automatic generation of shaped knit Sheets to cover real-world
+   flow be modified to be non-singular?. In Computer Graphics Forum, Vol. 31. Wiley            objects. IEEE Transactions on Visualization and Computer Graphics (2021).
+   Online Library, 1745–1754.                                        Cem Yuksel, Jonathan M Kaldor, Doug L James, and Steve Marschner. 2012. Stitch
+Mina Konaković-Luković, Julian Panetta, Keenan Crane, and Mark Pauly. 2018. Rapid          meshes for modeling knitted clothing with yarn-level detail. ACM Transactions on
+   deployment of curved surfaces via programmable auxetics. ACM Transactions on           Graphics (TOG) 31, 4 (2012), 1–12.
+   Graphics (TOG) 37, 4 (2018), 1–13.                                                    Gefei Zuo, Jiacheng Ma, Andrew Quinn, Pramod Bhatotia, Pedro Fonseca, and Baris
+Tsing-Fa Lee, AC-H Wu, Youn-Long Lin, and Daniel D Gajski. 1994. A transformation-            Kasikci. 2021. Execution reconstruction: Harnessing failure reoccurrences for failure
+   based method for loop folding. IEEE Transactions on Computer-Aided Design of           reproduction. In Proceedings of the 42nd ACM SIGPLAN International Conference on
+   Integrated Circuits and Systems 13, 4 (1994), 439–450.                                 Programming Language Design and Implementation. 1155–1170.
+James McCann, Lea Albaugh, Vidya Narayanan, April Grow, Wojciech Matusik, Jennifer
+   Mankoff, and Jessica Hodgins. 2016. A compiler for 3D machine knitting. ACM

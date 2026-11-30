@@ -1,0 +1,693 @@
+[page 1]
+PneuMesh: Pneumatic-driven Truss-based Shape Changing
+                        System
+
+            Jianzhe Gu                  Yuyu Lin                    Qiang Cui
+          jianzheg@cs.cmu.edu                linyuyu@stanford.edu            cui-q18@mails.tsinghua.edu.cn
+       Carnegie Mellon University               Zhejiang University                 Tsinghua University
+              Pittsburgh, USA                   Hangzhou, China                          Beijing, China
+                                                 Stanford University
+                                           San Francisco, USA
+
+           Xiaoqian Li                                Jiaji Li                    Lingyun Sun
+     xiaoqian_li@mymail.sutd.edu.sg                lijiaji@zju.edu.cn                    sunly@zju.edu.cn
+           Zhejiang University                  Zhejiang University               International Design Institute,
+           Hangzhou, China                   Hangzhou, China                   Zhejiang University
+                                                                             Hangzhou, China
+
+          Fangtian Ying              Guanyun Wang                   Lining Yao
+            yingft@zju.edu.cn                  guanyun@zju.edu.cn                 liningy@cs.cmu.edu
+           Zhejiang University                  Zhejiang University               Carnegie Mellon University
+           Hangzhou, China                   Hangzhou, China                        Pittsburgh, USA
+
+ABSTRACT                                  ACM Reference Format:
+From transoceanic bridges to large-scale installations, truss struc­       Jianzhe Gu, Yuyu Lin, Qiang Cui, Xiaoqian Li, Jiaji Li, Lingyun Sun, Fangtian
+                                                                               Ying, Guanyun Wang, and Lining Yao. 2022. PneuMesh: Pneumatic-driven
+tures have been known for their structural stability and shape
+                                                                           Truss-based Shape Changing System. In CHI Conference on Human Factors
+complexity. In addition to the advantages of static trusses, truss
+                                                                                     in Computing Systems (CHI ’22), April 29-May 5, 2022, New Orleans, LA, USA.
+structures have a large degree of freedom to change shape when     ACM, New York, NY, USA, 12 pages. https://doi.org/10.1145/3491102.3502099
+equipped with rotatable joints and retractable beams. However, it
+is difcult to design a complex motion and build a control system
+for large numbers of trusses. In this paper, we present PneuMesh,
+                                               1  INTRODUCTION
+a novel truss-based shape-changing system that is easy to design
+                                                Among various shape-changing structures such as linear pin ar­and build but still able to achieve a range of tasks. PneuMesh ac­
+                                                                     rays [30], infatable bladders [22, 37], and origami [28], meshes andcomplishes this by introducing an air channel connection strategy
+                                                                       trusses have been widely adopted for their advantages in modu­and reconfgurable constraint design that drastically decreases the
+                                                                                      larity, reconfgurability, and high volume-weight ratio. Mesh ornumber of control units without losing the complexity of shape-
+changing. We develop a design tool with real-time simulation to      truss-based shape-changing structures have been seen as modeling
+                                                                            toolkits computationally augmented for both sensing [16] and ac­assist users in designing the shape and motion of truss-based shape-
+                                                                      tuation [24, 33]. Mesh or truss-based structures have been used tochanging robots and devices. A design session with seven partici­
+                                                                       construct dynamic [14] and static [36] artifacts and devices throughpants demonstrates that PneuMesh empowers users to design and
+build truss structures with a wide range of shapes and various      diferent actuation and morphing techniques as well. Beyond HCI,
+                                                                         truss structures are also commonly used in industry and architec­functional motions.
+                                                                      ture due to their structural stability and modularity [6, 11, 18]. A
+CCS CONCEPTS                                                    truss typically consists of multiple triangular units constructed from
+                                                                         straight beams whose ends are connected at joints. By replacing
+• Human-centered computing;
+                                                                    passive beams with linear actuators that can change length inde­
+                                                                       pendently, researchers enable a truss structure to locomote, change
+KEYWORDS                                                               shape drastically, or manipulate objects [31]. Truss devices do not
+Shape-changing Interface, Computational fabrication                have specifc morphology or motions: they can be assembled into
+                                                                        arbitrary shapes, and each part of their bodies can be an actuator.
+                                                       By changing the body shape with a large number of actuators, truss
+                                                                       devices can execute various motions, including linear or volumetric
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                                    scaling, rotation, twisting, and adapting to diferent environments.
+                                                                    Despite their versatility and adaptiveness, truss devices sufer
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                          from an increasingly scaled complexity of the control system. As
+© 2022 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9157-3/22/04.                                       each beam is controlled independently, the number of control units
+https://doi.org/10.1145/3491102.3502099                                                    (e.g. air tubings, wires, motors) is proportionally scaled with regard
+
+[page 2]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                           Gu et al.
+
+                                                                        units with correspondingly higher wiring and control complexity,
+                                                                               cost, and weight.
+                                                          As the number of beams and time span increase, the search space
+                                                                         of the stopper positions, channel connectivity, and control signals
+                                                                           scales up proportionally. Thus, we build an online design tool that
+                                                                   allows users to edit and simulate the device motions without try­
+                                                                    and-error in the physical world.
+                                                         Our main contributions are as follows:
+                                                               • A multifunctional truss-based shape-changing system with
+                                                                            small numbers of air channels as the control. The system can
+                                                                                 act on various motions through adjusting beam contraction
+                                                                                           ratio, channel confguration, and airfow control signals.
+                                                               • A computational design tool that assists users to edit, simu­
+                                                                                       late and export the shape-changing device.
+                                                               • Digital designs and physical prototypes that demonstrate
+                                                                          the design potential of the system.
+
+                                               2  RELATED WORK
+                                                         2.1  Pneumatic Shape-changing Interface
+                                                              Pneumatic interface design is a fast-growing sphere in HCI. Many
+                                                                    previous works [10, 22, 29, 37] have demonstrated shape-changing
+                                                          and deformable interfaces through pneumatically-actuated soft
+Figure 1: PneuMesh consists of a computation design plat­     composite materials like rubber, paper and fabrics using actuation
+form and a set of novel hardware design improvements for     and stifness control techniques. Taking it a step further, pneumatic
+Truss-based morphing and locomotion robots.                     interfaces have been studied which support sensing [21], haptic
+                                                                   feedback [7], tunable stifness [5, 23] and physical afordances [32].
+                                                             Other researchers applied feedback mechanisms to improve the
+to the complexity of shape and motion. To reduce the control com­      health of people through rehabilitation and physical ftness [25].
+plexity, researchers use a small number of beams [34], or set most         In terms of the shape design and control strategy, most of the
+of the beams as passive units [14]. However, these design strategies       existing works can be divided into two types: one type of structure
+often compromise the resolution of the shape (i.e., the number of        is fabricated with a specifc shape following the targeted function
+the truss units), or the complexity of the motion. In this paper, we        (e.g., a haptic glove that consists of a grid of air bubbles in [22]),
+seek an approach that can give us a certain degree of control over      thus requiring only a single air channel; the second type consists of
+every individual beam but still keep a relatively simple physical
+setup.
+  We propose PneuMesh, a pneumatic truss-based shape-changing
+system that can achieve multiple tasks with a small number of con­
+trol units (Figure 1). PneuMesh is composed of adjustable pneumatic
+linear actuators (beams) with air channels inside, multi-way joints
+that direct air to separate channels, and airfow valves controlling
+each channel. We introduce 1) a partial connection strategy of divid­
+ing the entire truss structure into multiple channel compartments,
+with each compartment containing multiple beams that share an
+airfow valve and connect through algorithmically generated joints,
+and 2) a replaceable stopper structure that controls the minimum
+beam length under negative air pressure by restricting contraction.
+The interconnected beams within one compartment are actuated
+simultaneously yet have individually reconfgurable contraction ra­
+tios. By carefully designing the connection strategy, we allow users
+to actuate a large number of beams (up to more than 118) with only
+a few air channel controllers (fewer than or equal to four in this
+                                                             Figure 2: A six-leg walker with only two channels com­paper), but still create rich motions through the combinations of
+                                                         partments can move ahead efectively, designed in thestopper locations and airfow signals. For example, a six-leg walker
+                                                  PneuMesh platform. In contrast, most typical six-leggedcan achieve forward motion plus left and right turns with only
+                                                              robots have more control units (12 linear actuators in Truss-two air ports and two tubings (Figure 2). Trussformer [14] showed
+                                                     Former [14])a similar design with 12 individually controllable linear actuator
+
+[page 3]
+PneuMesh: Pneumatic-driven Truss-based Shape Changing System                                        CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA
+
+multiple modules with each module individually controlled by an      physical embodiments for mobile communication agents by mim­
+air channel [21, 32]. While the modular approach provides fexibil­      icking animal motions [19], educational and tangible toys[26], and
+ity and shape reconfguration, it often requires many air tubes. To      construction toolkits[24].
+leverage the advantages of the modular design yet tackle the chal­       Our computational workfow is highly inspired by some existing
+lenge of complexing tubing arrangements, our research explores      computational tools for designing robotic systems in HCI. For ex­
+the pneumatic actuation control on piston actuators to form a truss      ample, the keyframe animation interface is inspired by tools such as
+structure deformable robotic system. The additional design features      Trussformer [14] and the movement pattern sequencer in [19]. Our
+such as channel compartment and adjustable beam contraction      idea of building up a truss structure with a user-directed forward
+ratio help to minimize the total number of channels needed. For      process is also inspired by Trussformer. However, Trussformer lim­
+example, we have demonstrated that a truss structure made of 24       ited the truss units to tetrahedra and octahedra to ensure decent
+active linear actuators only needs two air channels to achieve target       structural stability, whereas we allow users to build up the structure
+locomotion (Figure 2).                                           with individual beams to allow larger geometrical fexibility. (Our
+                                                                     idea of the channel compartment can also help simplify the con­
+                                                                                  trol setups.) Additionally, while the majority and default beams in
+2.2  Truss Robots and Morphing Structure             Trussformer are passive, our beams are all active by default, which
+    Design                                                  supporting a larger shape transformation potential. Lastly, while
+                                                                     the design goals between Trussformer and our system overlap in tar­
+Variable geometry trusses (VGT) [27, 35] have been introduced
+                                                                     geting truss-based shape-changing structures, Trussformer mostly
+previously to HCI for computational fabrication [15] and large-
+                                                              emphasizes large-sized kinetic structures as its target application
+scale kinetic structure designs [14]. VGT structures change member
+                                                                         context, while we target shape transformation and locomotion be­
+beams’ lengths resulting in changes in geometry, and have been
+                                                                         haviors. Our structures are made to be lightweight and small, and
+proposed as robotic manipulators [12], locomotion systems [39],
+                                                 we envision some future application examples such as tabletop
+and adaptive morphing structures [2, 8, 31]. Some truss robots
+                                                                   educational toys that kids can assemble at home, or an animated
+are developed to be partially modular and reconfgurable as well,
+                                                                      tabletop agent that can represent digital information (such as a
+such as Morpho and Tetrobots [9, 38]. Traditional VGT robots are
+                                                                     voice agent) and interact with humans.
+limited by the small extension ratio of the linear actuating beams.
+The untethered isoperimetric robot from Usevitch et. al.[34] is an
+example of a pneumatic reel actuator that is an extensible design of
+a self shape deforming robot used for modular locomotive functions    3 PNEUMESH SYSTEM
+based on its high extension ratio. Roller modules were also used to
+                                            We present PneuMesh, a pneumatic truss-based shape-changing
+design compressible truss robots [34].
+                                                             system that can achieve multiple tasks with a small number of
+  However, while a handful of virtual VGTs have been envisioned
+                                                                     control units. To change beam lengths on the same channel, we
+with a great geometrical complexity [20], the physical prototypes
+                                                                          frst introduce a passive stopper structure that stops the contraction
+are often relatively simple and consist of a much smaller number
+                                                                       of the beam at a specifc length. The stopper can be manually
+of beams or units. This is due to multiple requirements of the
+                                                                   replaced to adjust the contraction ratio of the beam without any
+actuators, including a high extension ratio, a decent load carrying
+                                                                           controller modules. Second, to reduce the complexity of the control
+capacity, and a lightweight structure. Also, if each actuator has
+                                                              system of traditional truss devices without losing shape-changing
+to be controlled individually for each beam, wiring becomes very
+                                                                         capacity, we introduce the partial connection strategy: each air
+complex for a VGT structure that consists of tens or hundreds of
+                                                                 channel connects a portion of the beams through multi-way joints,
+beam units.
+                                                         where the interconnected beams are actuated simultaneously but
+   In our work, we try to balance multiple factors including the
+                                                                  independently from beams on other channels. The combination of
+controllability (i.e., controlled extension ratio of each beam), the
+                                                                                  air channel connection, stopper locations and air fow signals enable
+shape complexity (i.e., aiming at structures that consist of large
+                                                      PneuMesh to achieve multiple complex motions with a limited
+numbers of beams), and the lightweight control system with mini­
+                                                      number of air channels. Below we will describe the four main
+mized wiring tasks. We do so by introducing the idea of channel
+                                                                   design features in more details:
+compartments and manually reconfgurable contraction ratio of
+                                                                                     (1) Adjustable Contraction Ratio of Active Beams. Our linear ac­
+each beam.
+                                                                      tuators are constructed with a shell, a piston, an adapter, and a
+                                                                  stopper structure that can be relocated on the piston (Figure 3a).
+                                                           Each stopper can be manually plugged in to one of three grooves
+2.3  Computational Design of VGT and Other                                                          on the 3D printed piston such that the contraction of the piston will
+    Robots in HCI                                        be stopped at the stopper location (Figure 3b). In short, when being
+In robotics, a lot of computational design eforts for VGT robots      infated, every beam actuator will extend to the same full length.
+focus around control policy optimization [1, 17]. In the context    When defated, they will contract by a certain percentage based on
+of HCI, the major focus has been around user-centered interac­      the constraint position. Based on our design and measurement, the
+tive tools that provide both simulation and fabrication instructions,      actuator can be set to one of four diferent contraction ratios under
+such as in Trussformer [14]. In addition, HCI researchers have de­      defation as shown in Figure 3c. Figure 3d, e show the designed and
+veloped robotic systems for other interaction purposes including       fabricated single actuator unit, respectively. We demonstrate how
+
+[page 4]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                           Gu et al.
+
+the adjustable contraction ratio of each beam can be leveraged to
+transform a tetrahedron in Figure 4a, b.
+
+                                                             Figure 4: Examples of diferent design variables enabled
+                                                      by the platform. (a) A tetrahedron with no blockers (top)
+                                                         uniformly contracts after defation. (b) A tetrahedron with
+                                                             blockers deforms into an irregular shape. (c) An actuator
+                                                         with full contraction is replaced with a passive beam and
+                                                         keeps the same transformation. This is our strategy of keep­
+                                                             ing the desired transformation behaviors as designed while
+                                                             decreasing the weight of the structure.
+
+                                                                     the channel connection and stopper replacement, users can explore
+                                                                    various geometries and shape-changing behaviors.
+
+Figure 3: (a) Each pneumatic linear actuator is composed of
+a shell, a customized piston, and a tubing adaptor. Flexible
+rubber tubing connects the adapter to the multiway joints.
+(b) The stopper structure can be placed onto any of the three
+grooves on the piston to control the contraction ratio in      Figure 5: Partial connection strategy. A tetrahedron is com­
+(c). (d) The physically fabricated structure. (e) The computer     posed of beams from two channel compartments. (a) Both
+model of the actuator unit.                                  channels are actuated. (b) Channel 2 is defated. (c) Channel
+                                                         1 is defated.
+
+   (2) Passive Beams. To accommodate complex geometry while
+simplifying the fabrication tasks, we allow users to convert actu­
+ation (active) beams that have been set with full contraction into    4  USER WORKFLOW
+geometrically equivalent passive beams, Figure 4c.                 To assist novice users to design PneuMesh artifacts, we devel­
+   (3) Reconfgurable Channel Compartment. We design 3D printable     oped an online design tool that allows editing and simulating the
+multi-way joints each allowing diferent channels to go through     PneuMesh setting, as well as exporting 3D printable joint models
+separately.                                                   and assembly instructions. We will go through the user’s workfow
+   (4) Control Signals. Since we allow reconfgurable channel com­      in the bellow section.
+partments, each compartment can be actuated separately. Users can        Step 1: Shape design. Users can build arbitrary truss structures
+design a set of motions or transformations sequentially by merely     by using fve interactive tools iteratively (Figure 6). The shape
+changing the control signals which change the state (ON or OFF)      design starts with a single tetrahedron under the defated status.
+of each compartment (Figure 5).                                     Users can 1) click "Add Beam" to add one actuator with a new joint
+  Through 3D printable multi-way joints, our system allows mul­     onto an existing joint, 2) drag the new joint to change its location,
+tiple channel compartment design. Users can individually actuate       3) select multiple joints connect an isolated joint to other joints
+each compartment, or combine multiple compartments at the same      with new beams (the joint position would automatically adjust
+time. Users can also manually adjust the contraction of every single      such that beams are of the same minimum length, 4) undo/redo
+beam with the adjustable actuator design. With the combination of       edits with "ctrl-z" and remove a joint and all connected beams with
+
+[page 5]
+PneuMesh: Pneumatic-driven Truss-based Shape Changing System                                        CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA
+
+Figure 6: Shape editing function. (a-b) Choose "Add Joint"
+and click a joint to append a beam. (c-d) Choose multiple
+joints and click "Connect Joints" to add beams between each
+pair of selected joints. Iteratively doing (a-d) and eventually
+fnish a shape design, e.g., a lobster (e).
+
+"Remove Joint", and fnally 5) fx the positions of joints by selecting
+joints and clicking "Fix", which is useful when creating stationary
+                                                             Figure 7: Channel setting and validation. (a) Check "Channel
+applications.
+                                                            Color" to visualize the channel compartment assignment.
+  Step 2: Channel compartment confguration. Users can as­
+                                                 Beams of the same color belong to the same compartment
+sign each beam with a channel compartment to connect by selecting
+                                                     and will be actuated by a single air channel. (b) Choose
+the beams and corresponding compartments (Figure 7). A channel
+                                                   beams and assign them with corresponding channel com­
+validation algorithm will reject edits causing discontinuous chan­
+                                                         partments by clicking the compartment icons. (c) Beams
+nels (Figure 7 c). Users can change the air port locations of each
+                                                           belonging to the same channel compartment must be con­
+channel by selecting a joint and the corresponding air channel of
+                                                           nected through neighboring joints. (d) Users can then switch
+the port.
+                                                   on the control signal of each channel channel compartment
+  Step 3: Stopper locating and length setting. Users can change
+                                                     and simulate the transformation.
+minimum beam lengths as well as the PneuMesh shape at fully
+contracted status by either setting a beam as passive by clicking
+"Active/Passive", or changing the contraction ratio of an active
+beam. For passive beams, users can further change the static length
+of the beam. For active beams, a stopper will be visualized on the
+corresponding position (Figure 8).
+  Step 4: Airfow signal editing. The signal editor is in the left
+bottom corner of the screen. Users can frst change the number
+of time frames of the signal, with each time frame lasting for 2.5
+seconds (500 simulation time steps). Users can then toggle the      Figure 8: Beam contraction ratio. By selecting actuators and
+infation/defation status of each channel at every time frame. The     moving the slider of "Contraction", users can change the con­
+PneuMesh will repeat the control signals according to the script      traction ratio. The location of the stopper is shown in black.
+(Figure 9).
+  Step 5: Simulate. If "Simulate" is toggled on, a mass-spring­
+based numerical simulator will run in the background and animate
+the PneuMesh structure. The simulator includes the tensile energy
+of beams, bending energy of joints, the air volume in the channels.
+The terrain mode includes gravity, ground, and friction. Real-time
+simulation can be run at any step during the design process, allow­                                                             Figure 9: Airfow control signals. Users can edit the control
+ing interactive design.                                                                 signal panel to control the infation/defation status of each
+  Step 6: Export Fabrication Instructions. The "Export" func­                                                     compartment at each time frame. The colors of the squares
+tion uses an air channel generation algorithm to create 3D printable                                                          correspond to the color of channel compartments. Each col­
+models of multiway joints incorporating our optimized channel                                          umn indicates a time frame.
+geometries (Figure 10). The air channels are routed to prevent them
+from colliding or intersecting. To enable assembly without it “being
+a puzzle,” a number is shown on each printed joint model as well        Step 7: Physical Assembly and Control. Figure 11 show the
+as in the design tool. Users can assemble the PneuMesh referring       fabricated and assembled structure of a lobster. By manually switch­
+to the numbers on the joints and the positions of stoppers.             ing the blockers of the yellow channel, the lobster can be converted
+
+[page 6]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                           Gu et al.
+
+                                                             Figure 11: (a) With the top-left confguration, The lobster
+                                                             grabs two cups and slowly moves forward (12 cycles, 47 sec-
+                                                                 onds). (b) The lobster quickly moves forward (5 cycles, 22
+                                                                 seconds).
+
+Figure 10: (a-c) Multi-way joints generated for additive man­
+ufacturing. (d) Hardware components are fabricated before
+the fnal assembly.
+
+between two modes. By receiving the actuation signal for diferent
+channels, the lobster can enact 1) grabbing plus slowly moving
+(Figure 11 a) in the frst mode or 2) quickly moving in the other
+mode (Figure 11 b).                                                             Figure 12: The design space of PneuMesh for diferent goals,
+                                                               behaviors, and interactions. Lines with the same color indi­
+5 DEMONSTRATION OF DESIGN SPACE              cate the design space of one of the four shapes (bug, turtle,
+Although the basic building block is simply a length-changing beam,      lobster, and fox).
+when a large number of such beams assemble and move program­
+matically under a temporal sequence, the design space increases
+exponentially. As Figure 12 shows, PneuMesh can potentially be
+used to design structures for locomotion, manipulation, and shape
+transformation. The shape change behavior can also act as a way
+to interact with the environment, people, or other objects nearby.
+   Pill-bug We showed a basic crawling robot designed to move         Figure 13: A crawling pillbug robot moving forward.
+forward with three control channels (Figure 13). The bug uses
+crawling motion and gait to locomote on the ground.
+   Turtle The turtle shows the capability of switching locomotion        Fox We implemented the fox to show the capabilities of switching
+behavior by merely changing the control signals Figure 14. In this      transformation behaviors by changing both the contraction ratio of
+case, neither the contraction ratio of the beams nor the initial geom­       selective beams and the control signals. While Figure 15 a shows the
+etry (physical assembly) has been changed. Figure 14 b also shows      fox is moving forward, Figure 15 b shows that the fox can transform
+additional sensors, such as an IR sensor, that can be attached to the      shape by bending down its head to travel through a constrained
+robot to make it interact with the human hand.                         space.
+
+[page 7]
+PneuMesh: Pneumatic-driven Truss-based Shape Changing System                                        CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA
+
+                                                                    design tool and share their feedback to reveal existing problems or
+                                                      show future improvements.
+                                                                               Participants. We recruited seven participants(two males, aged
+                                                                          19-26). Four of them were students majoring in industry designs,
+                                                          one in architecture, one in material science, and one in art. Four
+                                                                       participants reported to have basic CAD design experience and
+                                                                    three were profcient in CAD modeling and design. During each
+                                                                           session, each participant created one to four designs except for P7
+                                                 who didn’t fnish the design within the given time.
+                                                                                  Process. The design session took 2 hours. Participants frst went
+                                                                through a tutorial to understand the basic knowledge of the shape-
+                                                                changing truss and the challenges when building large shapes. They
+                                                          were then asked to build three basic shape-changing structures
+                                                                         (twisting column, bending strip, expanding sphere) to get familiar
+                                                              with the tool and its functions. Next, users were guided to build
+                                                                         several basic shapes and get familiar with the tool. After that, they
+                                                            were asked to build their own design. Following the design session,
+                                                                         participants went through a semi-structured interview. Questions
+                                                                      included: “What problems did you fnd?”,“Could you create the
+                                                                 design you had in mind?”, “Without PneuMesh, how would you
+                                                                   design the device you want?”.
+                                                                             Overall, participants responded positively to PneuMesh’s design
+                                                                               tool: “I appreciate the tool being intuitive and easy to use, but
+                                                               can still create many complicated designs” (P3). “Pretty interesting
+                                                                       project that gives the user easy access to the design of a complex
+                                                                                interface.” (P6). “I really enjoy the pipeline of interactively editing
+                                                          and seeing the result in the real-time, it made my life easier in
+Figure 14: The turtle switches locomotion modes (a - c) by
+                                                                  designing shape-changing interface”. (P1). They found the tool
+the changes of control signals.
+                                                                   “easy and fun to learn” (P2). They thought “the color-coding of
+                                                                   diferent channels and the correspondence between the channel
+                                                                         color and the control script block color gives an intuitive visual cue
+                                                                        that helps me to understand the channel connection strategy and
+                                                             improve my design.” (P4)
+                                                                      Learning curve. Participants improved greatly during the design
+                                                                         session. In under two hours, P1 was able to fnish fve designs of
+                                                                       increasing shape and motion complexity. (Figure 16 P1). Participants
+                                                                           started to understand “how to build and allocate actuating beams if
+                                                                                                     I want to build a twisting beam or a bending fower after using the
+                                                                          tool for a while” (P2).
+                                                                   Design space. Participants appreciated the large design space
+                                                                       of the system and the design tool that lowers the barrier to the
+                                                        PneuMesh system. To build the same design without PneuMesh, P4
+                                                          would “frst use some plasticine and sticks to prototype the shape
+                                                            and then use Arduino with motor and linkage system to implement.”
+                                                              But they could imagine that would require “tedious and repetitive
+                                                                   design iterations” (P4). P1 mentioned that without the editing tool,
+                                                                they would use a traditional CAD tool to sketch and iterate on
+                                                                   the shape, but it would be non-intuitive and error-prone as the
+Figure 15: The fox switches geometry and locomotion by      structure scales up and the number of units increases.
+changing control signals. (a) Moving ahead. (b) Lowering the        Feedback and improvements. Participants also pointed out exist­
+head and traveling through a constrained space.                 ing problems and gave suggestions for new features in the tool.
+                                                    One main complaint was the lack of common CAD functions, for
+                                                                example, mirroring and trimming (P7, P3, P2). Users mentioned
+6  QUALITATIVE DESIGN SESSION                       that the process of building a large number of beams was tedious,
+To validate the usability of PneuMesh, we conducted a qualitative     and suggested a tool that automatically converts mesh into tetrahe­
+design session with seven participants. In the design session, users      drons(P7, P5). They also mentioned that it would be helpful to give
+were asked to create shape-changing devices with the PneuMesh
+
+[page 8]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                           Gu et al.
+
+a library of basic shapes to save time, such as twisting units, elon­         Theoretically, the actuating force from the air pressure is con­
+gation units, and expansion units. Finally, participants proposed       stantly fa = p · s, where p is the air pressure and s is the inner cross
+some inverse kinematics algorithms and optimization methods that       section area of the linear actuator. If the loading force expanding (if
+could automatically generate the channel connection by assigning      the pressure is inner negative) or compressing (if the inner pressure
+a target shape or target motion.                                                 is positive) the actuator is larger or equal to the actuating force,
+                                                                     the actuating status of the actuator will be switched. To verify this
+                                                                        theory, we frst fxed the end of the linear actuators with negative
+                                                                        pressure, applied an expanding/tension force with a thrust meter,
+                                                                   slowly increasing the force (Figure 17 a). We then fxed the body of
+                                                                    the linear actuators with positive pressure, applied a compressing
+                                                                      force along the axis, and slowly increased the force (Figure 17 b).
+                                                        The results aligned with our assumption. We did 18 tests on three
+                                                                          linear actuators, including nine with positive pressure and nine
+                                                              with negative pressure. The average maximum tension force for
+                                                                    negative pressure is 9.2 ± 0.03 N and maximum compression force
+                                                                           for positive pressure is 8.3 ± 0.03N.
+
+                                                             Figure 17: (a) The threshold tension force of the actuator
+                                                        through a tension test, (b) the threshold compressing force
+                                                               of the actuator through a compression test, (c) measurement
+Figure 16: Designs created by six participants with the      of the maximum and minimum bending angles, and the
+PneuMesh editing tool. P1 designed three self-rolling poly­     bending force to deform the rubber tubing, and (d) measure­
+gons and two dancing robots; P2 and P3 designed two fow­    ment of the shear friction between the rubber tubing and
+ers; P4 designed a claw; P5 designed a globefsh; P6 designed       joints.
+two adjustable pillars.
+
+                                                         The joint is composed of multi-way joints and fexible rubber
+   Participants’ designs. Figure 16 shows a series of designs by par­                                                                       tubings. The joints and the tubings are frmly connected by the
+ticipants. We observed that users like to build things that are related                                                                              friction and tension of the tubing. Each joint has a maximum and
+to their life or work. For example, P6 is an architect who built Fig­                                                   minimum bending angle and maximum shear friction. We frst
+ure 16 P6 which represents an interactive column that changes                                                             measure the maximum bending angle of the joints (Figure 17 c). We
+height and diameter and can twist. It turned out that users who                                                                      did 15 tests on fve 3-way joints. We frst fxed one side of the beam
+want to build a motion prefer changing the channel connection,                                                          on the table, and slowly changed the angle of the free beam until it
+while users who want to build specifc shapes have a higher chance                                                                       broke. We recorded the average maximum bending angle as 91.2 ±
+to change the contraction ratio. The reason might be that channel                                                                                            0.2°. We then measure the maximum shear friction of the tube, over
+connection change gives a large change in the global shape and mo­                                                            which the joint will detach (Figure 17 d). We did nine tests on three
+tion but might miss the shape detail, while contraction ratio change                                                                   tubings and recorded the average maximum shear force is 3.42 ±
+enables users to better control the shape details. We also noticed                                                                         0.03 N with a standard deviation of 0.42N. The measured bending
+that participants like to use the tool to build bio-inspired objects                                                                         force (Figure 17 c) is smaller than 0.1 N at a radius of 51 mm, which
+that have organic shapes and irregular motions, such as fowers                                                                                           is ignorable compared to the shear friction and is therefore left out
+(Figure 16 P2, P3), globefsh (Figure 16 P5) and claws (Figure 16 P4).                                                                        of the simulation.
+
+7  IMPLEMENTATION                                                         7.2  Simulation
+7.1  Characterization                           We used JavaScript to develop a position-based dynamics model for
+To determine the parameters of the simulation, we measured es­     PneuMesh structures. The PneuMesh structure uses rigid plastic
+sential mechanical parameters of the basic units with a constant-      for the beams and joints and fexible rubber tubing to connect the
+pressure pump with positive air pressure at 7.5 ± 0.3 psi and negative     beams and joints. The self-deformation is driven by the pneumatic
+pressure at -7.5 ± 0.3 psi.                                             actuation force along the axial direction of actuators as well as
+
+[page 9]
+PneuMesh: Pneumatic-driven Truss-based Shape Changing System                                        CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA
+
+the bending resistance force from the tubing. However, due to the     7.3  Joint Generation
+softness of the tubing and the structural stability of triangles, we
+consider the self-deformation only governed by the axial actuation
+force. In addition to the axial actuation force, the simulation also
+includes the ground contact and friction.
+  To simplify the model, we consider the beams as rigid bodies
+and joints as point masses. During simulation, we update the target
+length of each beam based on the actuation speed and update the
+joint positions following the length constraint. To achieve real-time
+performance, we allow deviation from the length constraint and use
+the beam strain energy as a soft penalty. We compute forces applied
+to joints by minimizing the beam strain energy and updated velocity
+and displacement of each joint by forward Euler integration.
+  Target Length. At every time step, each actuator has a target
+length lд based on the volume inside the beam and the blocker
+position. We defne lд = kalM + (1 − ka )(lM σM , lM − db ), where ka
+equals to 1 if the channel is under infation or 0 otherwise, lM is the
+maximum length of actuators, and σM is the maximum contraction
+ratio of actuators. db is the beam displacement which equals to
+ta  · vb , where ta is the time of the current actuation, vb is the
+expanding/contraction speed of beams. For passive beams, σM and      Figure 18: Joint generation. (a) The tunnels are initialized as
+db are constantly 0.                                                 straight lines sharing nodes in the middle, with endpoints
+  Beam Strain Energy. To keep the length of the beams ap­     fxed. (b) The optimization pushes channels apart, where t
+proximating their target lengths, we introduce the strain energy      represents time steps. (c,d) Grasshopper generates the 3D
+Es = ks (l − lд )2 , where ks is the weight of the energy. In the ex­    model with separated channels for 3D printing.
+periment, we use a rubbery mat as the ground, which gives enough
+friction and stabilizes the device. Accordingly, we assume that the      A joint is composed of ports connecting beams to a joint sphere,
+ground absorbs all impact by setting the z-component of velocity to     and air tunnel networks inside the sphere. The air tunnel network
+0 for the joints moving against the ground. We use Coulomb’s model      consists of multiple air tunnels intersecting at one point, where
+of friction with the static friction factor as 0.72 and the dynamic      each air channel connects one beam on the joint. Each air tunnel
+friction factor as 0.36.                                          network connects all the beams belonging to the same channel. In
+  Durability validation. Tubing detachment and the inversion of      other words, if beams on the joint belong to the same channel, only
+actuators’ actuation are two factors that cause the most instability.     one air tunnel network will be generated, where all the air tunnels
+The tubing is the weakest part of the PneuMesh structure, and it       will simply intersect in the center and remain straight. Otherwise,
+is fxed to adapter structures by friction and internal tension. The      multiple air tunnel networks will coexist inside the joint sphere and
+structure may break down due to the detachment of the tubing     must be separated from each other. There are a few requirements
+rather than other parts. Although the two parts of an actuator are       to ensure joint quality. First, there is a minimum distance between
+considered to be rigid bodies, the movement between the two parts      tunnels from diferent networks to ensure isolation. Second, a larger
+might be inverted due to the load on the beam (e.g. a tall structure      radius of the channel gives rise to a larger airfow. Third, a shorter
+gives a huge load on the beams at the bottom). Specifcally, an     and straighter tunnel has a higher printing success rate and larger
+infating actuator can be compressed and a defated actuator can be      airfow. We frst initialize all the air tunnels straight and connect
+stretched. We only consider the former case because, under large     them to the center point of the sphere. We then discretize each
+tension, the tubing will be detached before the latter case happens.       air tunnel into N points. Air tunnels in the same network have
+At the end of each time step, we validate the force applied on the      a shared point in the center of the sphere. We then optimize the
+beam and the tube. If they exceed the threshold value we found      nodes’ locations by minimizing a weighted sum of tensile energy
+through characterization, the tool throws a warning. Similarly, the     and repulsive energy P = argminP ke Ee + kr Er , where P is the set
+tool evaluates the bending angle of each beam attached to the joint       of all point positions (Figure 18 a,b).
+and throws a warning once any angle exceeds the threshold angle.        Tensile energy. We set tensile energy to every neighboring pair
+   Directional surface. We found that adding a directional fric­      of points in the same network as Ee = d2, where d is the distance
+tion surface 3D-printed with PLA, which only provides friction in     between the points and is initialized as 0.05mm. Minimizing this
+one defned direction, on the bottom of the mesh makes the locomo­     energy gives relatively short and smooth channels, which have a
+tion more efcient. To simulate it, for each joint with a directional      higher fabrication success rate.
+surface, we calculate a forward direction by optimizing a vector        Repulsive energy. We set repulsive energy to every pair of
+that minimizes the angle diference between the vector and all the      points belonging to diferent networks as Er = −1/d, d < dm , Er =
+neighboring edges compared to the initial setting.                          0, d ≥ dm , where dm is a minimum interference distance we set as
+                                                             0.4mm. This resembles the electrostatic potential energy following
+                                                              Coulomb’s law, which pushes networks apart from each other. The
+
+[page 10]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                           Gu et al.
+
+cutof distance reduces the computational cost considering the      the complexity of the shape and time of actuation increases, the
+O(N 2) complexity of the long-range force energy.                     discrepancy between the experiment and simulation also increases.
+  We do not update the position of the points on the end, which      For example, for the fox in Figure 15, the position of the left-front
+will be connected to the channel of beams. We used Python with     node was displaced for (34.6 ± 1.8, -4.5 ± 0.4) mm after 5 cycles of
+the NumPy library to implement air tunnel optimization then store       actuation, while in simulation the locomotion is (36.4, 0.3) mm. The
+the result as a JSON fle. We use Rhino 6 with Grasshopper to read      diference is 5.3% (compared to the total locomotion distance). To
+the JSON fle in real-time and generate the joint models for 3D      improve our accuracy in the future, in addition to implementing a
+printing (Figure 18 c,d).                                              high-order simulator with smaller time steps, we could add acceler­
+                                                                      ation sensors to measure the location and adjust the simulator on
+7.4  GUI Implementation Details                         the fy.
+We used JavaScript with React-Three-Fiber library (a WebGL-based
+                                                         8.3  Fabrication Parametersgraphics library) [4] to implement the design tool, simulator, dura­
+bility validation, and GUI. The whole platform is implemented and    We reported the fabrication parameters of each application in Table
+tested on a quad-core Macbook Pro. The browser-based design        1. From the result, we can see that we use a very limited number of
+tool has been tested on Google Chrome, Safari 14, and Edge. The      channels to actuate large numbers of actuators.
+code has been released open-sourced (https://github.com/riceroll/
+PneuMesh) and a demo can be accessed through (https://riceroll.
+github.io/pneumesh/).
+
+7.5  Fabrication Details
+For positive pressure, we used ASLONG AP-370 air compressor
+with 7.73psi maximum pressure, and 0.5 ∼ 1.5L/min; for nega­
+tive pressure, we used PYP370 vacuum pump rated at −7.15psi
+and 0.5 ∼ 2.5L/min. We used Arduino UNO and electromagnetic     Table 1: The parameters of each application, including (from
+valves to control the pneumatic actuation. We used Z Rapid iSLA600       left) the building time, the time using the design tool, num­
+printer to print the joints, pistons, and adaptors and used silicone     ber of beams, number of linear actuators, number of joints,
+tubing with a 50 durometer and 1.5 mm inner diameter. We used    number of channel compartments, number of static shapes,
+polypropylene black pipe with 6 mm inner diameter and used a     and weights.
+manual electric grinder machine to cut the pipes.
+
+8  EVALUATION
+8.1  Actuation Speed                                               9  LIMITATIONS
+The speed of actuation is afected by both the structural complexity                                                                Speed As reported previously, there is a limit in speed due to the
+and power of the pumps we used. In our test, we use the same                                                 fow rate of the pumps and the maximum air pressure the struc­
+physical setup detailed in the Fabrication Details section. Theoreti­                                                                         ture can withstand. Currently, the physical prototypes are aimed at
+cally, the time from starting actuation to fnishing equals ta = v/k,                                                                        tabletop interfaces, such as construction toolkits for design, educa­
+where v is the volume of the channels, including the beams, joints,                                                                                tion, or physically embodied agents. Higher speeds would require
+and connection parts, and k is the fow rate of the pump. In reality,                                                                      increasing the power of the pump and changing the design of the
+the actuation time varies due to the friction and structure deforma­                                                                 connecting parts to withstand higher air pressure.
+tion as shape complexity increases. To verify our assumption and                                                                      Unit Size and Shape Resolution To increase the number of beam
+quantify the performance, we measured the time of actuation with                                                                       units and shape resolution for more complex geometries without
+regard to the number of beams. We used fve structures, each with                                                                     sacrifcing actuation speed, each unit must be miniaturized. Cur­
+nine active actuators without blockers, as well as a varied number                                                                              rently, the unit size is limited by both the beam and joint designs.
+of passive beams. We tested the time of a cycle of full actuation.                                                          Each requires an air channel; this channel cannot be too narrow
+The time varies from 1.2s to 20.8s. We posit two major reasons for                                                           due to both our 3D printing resolution and the required fow rate
+the variation of the actuation speed: 1) Fabrication inconsistency,                                                                       of air for a given actuation speed. Diferent printing methods, or
+including printing and assembly qualities. 2) Small distortion in the                                                                    diferent speed goals, could allow further miniaturization.
+tubing changes the friction of the linear actuator which requires                                                                 Asynchronous Actuation of Diferent Beam Units We have men­
+higher accumulated air pressure to actuate and takes more time.                                                                    tioned in our evaluation section how the speed of actuation could
+                                                                 vary given the same beam number and geometrical complexity, and
+8.2  Simulation Accuracy                                       this is largely due to the fabrication quality and varied extent of
+We evaluate the accuracy of our simulation by measuring the dif­     deformation at joints (due to the diferent transformation design).
+ference of corresponding joint positions between experiments and      Indeed, these two factors also cause some asynchronous actuations
+simulations after actuation. For simple shapes such as a single tetra­      of diferent beam units. For relatively complex structures shown
+hedron, the experiment result aligns well with our simulation. As      in this paper, some beams will take a longer time to actuate than
+
+[page 11]
+PneuMesh: Pneumatic-driven Truss-based Shape Changing System                                        CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA
+
+others. For now, our simulation does not take this factor into ac­             2007. Tetrahedral robotics for space exploration. In 2007 IEEE Aerospace Confer­
+count, and this will sometimes cause discrepancies between the               ence. IEEE, 1–9.
+                                                                                                  [3] Stephane Doncieux, Nicolas Bredeche, Jean-Baptiste Mouret, and Agoston E Gusz
+simulation results and the physical performance. We believe both              Eiben. 2015. Evolutionary robotics: what, why, and where to. Frontiers in Robotics
+improving hardware design (e.g., removing the soft tubing at each           and AI 2 (2015), 4.
+joint) and adapting more sophisticated fuid mechanics simulations          [4] drcmda. 2021. React-Three-Fiber, github repository. https://github.com/pmndrs/
+                                                                                                 react-three-fber.
+to better capture how air fows within our channels will help tackle          [5] Sean Follmer, Daniel Leithinger, Alex Olwal, Nadia Cheng, and Hiroshi Ishii.
+this challenge.                                                                              2012. Jamming user interfaces: programmable particle stifness and sensing for
+                                                                                           malleable and shape-changing devices. In Proceedings of the 25th annual ACM
+  Load Carrying Capacity This is a lightweight structure and not           symposium on User interface software and technology. 519–528.
+optimized for loading. The load-carrying capability is largely limited          [6] Kevin C. Galloway, Rekha Jois, and Mark Yim. 2010. Factory foor: A robotically
+by the soft rubber tube connections we are using. We may improve             reconfgurable construction platform. In 2010 IEEE International Conference on Ro­
+                                                                                                            botics and Automation. 2467–2472. https://doi.org/10.1109/ROBOT.2010.5509878
+the joint design with methods introduced in previous truss-based          [7] Kristian Gohlke and Eva Hornecker. 2018. A stretch-fexible textile multitouch
+robotics such as the fexible joint design in Trussformer[14], so we             sensor for user input on infatable membrane structures &amp; non-planar sur­
+can have fexible joints with varying deformation angles yet being               faces. In The 31st Annual ACM Symposium on User Interface Software and Tech­
+                                                                                           nology Adjunct Proceedings. 191–193.
+rigid and load-bearing. Instead of printing communicating tubes as          [8] Sachin Sean Gupta, Dhileep Kumar Jayashankar, Naresh D Sanandiya, Javier G
+joints, we 3D print a scafold for structural stability and connect­            Fernandez, and Kenneth Tracy. 2019.  Prototyping of chitosan-based shape-
+                                                                                     changing structures. (2019).
+ing fexible tubes for air to pass through respectively. However, a          [9] Gregory J Hamlin and Arthur C Sanderson. 2013. Tetrobot: A modular approach
+more sophisticated (or articulated) joint design may bring higher               to reconfgurable parallel robotics. Vol. 423. Springer Science &amp; Business
+requirements for the printing resolution and limit the minimum            Media.
+                                                                                            [10] Takayuki Hirai, Satoshi Nakamaru, Yoshihiro Kawahara, and Yasuaki Kakehi.
+size of our structure.                                                                     2018.  xslate: A stifness-controlled surface for shape-changing interfaces. In
+   Optimization and Inverse Design                                                Extended Abstracts of the 2018 CHI Conference on Human Factors in Computing
+   Since users might wish to design quite complex truss structures             Systems. 1–4.
+                                                                                            [11] David Hjelle and Hod Lipson. 2009. A robotically reconfgurable truss. In 2009
+with many adjustable beam units, it could take the users a lot of           ASME/IFToMM International Conference on Reconfgurable Mechanisms and Robots.
+trial-and-error in a forward design process until they achieve a             73–78.
+                                                                                            [12] Peter C Hughes, Wayne G Sincarsin, and Kieran A Carroll. 1991. Trussarm—a
+transformation or locomotion behavior they like. In addition, what             variable-geometry-truss manipulator. Journal of Intelligent Material Systems and
+the users have designed may not be most optimized in the sense              Structures 2, 2 (1991), 148–160.
+that fewer air channels may be able to reach the same locomotion        [13] S Jain and SN Kramer. 1990. Forward and inverse kinematic solution of the
+                                                                                                 variable geometry truss robot based on an N-celled tetrahedron-tetrahedron
+behavior given more time to try other design options. For example,               truss. (1990).
+the lobster design took us about 1.5 hours. For the next step, to better        [14] Robert Kovacs, Alexandra Ion, Pedro Lopes, Tim Oesterreich, Johannes Filter,
+facilitate the design process of complex truss structures, we will              Philipp Otto, Tobias Arndt, Nico Ring, Melvin Witte, Anton Synytsia, et al. 2018.                                                                                      TrussFormer: 3D printing large kinetic structures. In Proceedings of the 31st
+implement an inverse design process with tailored optimization in            Annual ACM Symposium on User Interface Software and Technology. 113–125.
+the future. Inverse kinematics [13] or evolutionary robotics design        [15] Robert Kovacs, Anna Seufert, Ludwig Wall, Hsiang-Ting Chen, Florian Meinel,
+                                                                                                     Willi Müller, Sijing You, Maximilian Brehm, Jonathan Striebel, Yannis Kommana,
+[3] are potential references.                                                                  et al. 2017. Trussfab: Fabricating sturdy large-scale structures on desktop 3d
+                                                                                                           printers. In Proceedings of the 2017 CHI Conference on Human Factors in Computing
+10  CONCLUSION                                                               Systems. 2606–2616.
+                                                                                            [16] Vincent LeClerc, Amanda Parkes, and Hiroshi Ishii. 2007. Senspectra: A com­
+In this paper, we showed a novel design concept of truss-based              putationally augmented physical modeling toolkit for sensing and visualization
+shape-changing systems with a small number of control units for              of structural strain. In Proceedings of the SIGCHI conference on Human factors in
+                                                                                      computing systems. 801–804.
+complex geometries, morphing and locomotion behaviors. While        [17] Woo Ho Lee and Arthur C Sanderson. 1999. Dynamics and distributed control of
+this paper focuses on the computational design of basic shape and             Tetrobot modular robots. In Proceedings 1999 IEEE International Conference on
+morphing (output), we see a great design potential to add inter­             Robotics and Automation (Cat. No. 99CH36288C), Vol. 4. IEEE, 2704–2710.                                                                                            [18] Danny Leen, Raf Ramakers, and Kris Luyten. 2017. StrutModeling: A low-fdelity
+activity to augment truss-based shape-changing structures. For             construction kit to iteratively model, test, and adapt 3D objects. In Proceedings
+example, as we briefy showed in our design example of the turtle,              of the 30th Annual ACM Symposium on User Interface Software and Technology.
+                                                                                          471–479.
+we could develop modular sensors as attachments to the structure        [19] Stefan Marti and Chris Schmandt. 2005. Physical embodiments for mobile com­
+and make the robots interactive to human inputs or environmental            munication agents. In Proceedings of the 18th annual ACM symposium on User
+stimuli. Inspired by previous works that have shown how difer­              interface software and technology. 231–240.
+                                                                                            [20] Andrea Mazzone and Andreas Kunz. 2005. Sketching the future of the SmartMesh
+ent morphing behaviors of shape-changing interfaces can convey            wide area haptic feedback device by introducing the controlling concept for such
+diferent emotions, physically embody virtual information, and aug­            a deformable multi-loop mechanism. In Proceedings of theFirst Joint Eurohaptics
+ment human-information or human-robot interactions, we could             Conference and Symposium on Haptic Interfaces for Virtual Environment and                                                                                                   Teleoperator Systems. IEEE.
+envision various desktop interface designs made with PneuMesh        [21] Ryosuke Nakayama, Ryo Suzuki, Satoshi Nakamaru, Ryuma Niiyama, Yoshihiro
+platform. We will further explore potential application scenarios            Kawahara, and Yasuaki Kakehi. 2019. MorphIO: Entirely Soft Sensing and Actua­
+                                                                                                   tion Modules for Programming Shape Changes through Tangible Interaction. In
+and we believe the technique detailed in this paper will enrich the             Proceedings of the 2019 on Designing Interactive Systems Conference. 975–986.
+toolboxes for such shape-changing interfaces                                  [22]  Jifei Ou, Mélina Skouras, Nikolaos Vlavianos, Felix Heibeck, Chin-Yi Cheng,
+                                                                                           Jannik Peters, and Hiroshi Ishii. 2016. aeroMorph-heat-sealing infatable shape-
+REFERENCES                                                               changesium onmaterialsUser Interfacefor interactionSoftware anddesign.Technology.In Proceedings121–132.of the 29th Annual Sympo­
+ [1] Miguel Abrahantes, Aaron Silver, and Luke Wendt. 2007. Gait design and model­        [23]  Jifei Ou, Lining Yao, Daniel Tauber, Jürgen Steimle, Ryuma Niiyama, and Hiroshi
+     ing of a 12-tetrahedron walker robot. In 2007 Thirty-Ninth Southeastern Sympo­                Ishii. 2014. jamSheets: thin interfaces with tunable stifness enabled by layer
+     sium on System Theory. IEEE, 21–25.                                                 jamming. In Proceedings of the 8th International Conference on Tangible, Embedded
+ [2] Steven Curtis, Matthew Brandt, Greg Bowers, Gary Brown, Cynthia Cheung,           and Embodied Interaction. 65–72.
+     Caner Cooperider, Mike Desch, Noah Desch, John Dorband, Kyle Gregory, et al.
+
+[page 12]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                           Gu et al.
+
+[24] Amanda Parkes and Hiroshi Ishii. 2010. Bosu: a physical programmable design            room-scale shape-changing interfaces. In Proceedings of the Fourteenth Interna­
+     tool for transformability with soft mechanics. In Proceedings of the 8th ACM               tional Conference on Tangible, Embedded, and Embodied Interaction. 143–151.
+     Conference on Designing Interactive Systems. 189–198.                                  [33] Yasaman Tahouni, Isabel PS Qamar, and Stefanie Mueller. 2020. NURBSforms:
+[25] Panagiotis Polygerinos, Frederick Sebastian, Qiushi Fu, and Marco Santello. 2019.        A Modular Shape-Changing Interface for Prototyping Curved Surfaces. In Pro­
+     Soft robotic haptic interface with variable stifness for rehabilitation of sensori­             ceedings of the Fourteenth International Conference on Tangible, Embedded, and
+    motor hand function. US Patent App. 16/212,205.                                    Embodied Interaction. 403–409.
+[26] Hayes Solos Rafe, Amanda J Parkes, and Hiroshi Ishii. 2004. Topobo: a con­        [34] Nathan S Usevitch, Zachary M Hammond, Mac Schwager, Allison M Okamura,
+     structive assembly system with kinetic memory. In Proceedings of the SIGCHI                Elliot W Hawkes, and Sean Follmer. 2020. An untethered isoperimetric soft robot.
+     conference on Human factors in computing systems. 647–654.                                  Science Robotics 5, 40 (2020).
+[27] Marvin D Rhodes and MM Mikulas Jr. 1985. Deployable controllable geometry        [35] Ben K Wada, James L Fanson, and Edward F Crawley. 1990. Adaptive structures.
+      truss beam. (1985).                                                                      Journal of Intelligent Material Systems and Structures 1, 2 (1990), 157–174.
+[28] Anne Roudaut, Abhijit Karnik, Markus Löchtefeld, and Sriram Subramanian.        [36] Guanyun Wang, Humphrey Yang, Zeyu Yan, Nurcan Gecer Ulu, Ye Tao, Jianzhe
+     2013. Morphees: toward high" shape resolution" in self-actuated fexible mobile            Gu, Levent Burak Kara, and Lining Yao. 2018. 4DMesh: 4D printing morphing
+      devices. In Proceedings of the SIGCHI Conference on Human Factors in Computing             non-developable mesh surfaces. In Proceedings of the 31st Annual ACM Symposium
+     Systems. 593–602.                                                                on User Interface Software and Technology. 623–635.
+[29] Harpreet Sareen, Udayan Umapathi, Patrick Shin, Yasuaki Kakehi, Jifei Ou, Hi­        [37] Lining Yao, Ryuma Niiyama, Jifei Ou, Sean Follmer, Clark Della Silva, and Hiroshi
+     roshi Ishii, and Pattie Maes. 2017. Printfatables: printing human-scale, functional                 Ishii. 2013. PneUI: pneumatically actuated soft composite materials for shape
+    and dynamic infatable objects. In Proceedings of the 2017 CHI Conference on            changing interfaces. In Proceedings of the 26th annual ACM symposium on User
+    Human Factors in Computing Systems. 3669–3680.                                              interface software and Technology. 13–22.
+[30] Alexa F Siu, Son Kim, Joshua A Miele, and Sean Follmer. 2019. shapeCAD:        [38] Chih-Han Yu, Kristina Haller, Donald Ingber, and Radhika Nagpal. 2008. Morpho:
+   An accessible 3D modelling workfow for the blind and visually-impaired via        A self-deformable modular robot inspired by cellular structure. In 2008 IEEE/RSJ
+      2.5 D shape displays. In The 21st International ACM SIGACCESS Conference on              International Conference on Intelligent Robots and Systems. IEEE, 3571–3578.
+     Computers and Accessibility. 342–354.                                                  [39] Juan Cristobal Zagal, Cristobal Armstrong, and Shuguang Li. 2012. Deformable
+[31] AYN Sofa, DM Elzey, and HNG Wadley. 2009. Shape morphing hinged truss            octahedron burrowing robot. In Artifcial Life Conference Proceedings 12. MIT
+      structures. Smart Materials and Structures 18, 6 (2009), 065012.                                Press, 431–438.
+[32] Ryo Suzuki, Ryosuke Nakayama, Dan Liu, Yasuaki Kakehi, Mark D Gross, and
+     Daniel Leithinger. 2020. LiftTiles: constructive building blocks for prototyping

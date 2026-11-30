@@ -1,0 +1,930 @@
+[page 1]
+MechSense: A Design and Fabrication Pipeline for Integrating
+        Rotary Encoders into 3D Printed Mechanisms
+
+       Marwa Alalawi            Noah Pacik-Nelson                  Junyi Zhu
+           malalawi@mit.edu                    Accenture Labs                       MIT, CSAIL
+              MIT, CSAIL                     USA                        USA
+             USA
+
+        Ben Greenspan              Andrew Doan                Brandon Wong
+            Accenture Labs                       MIT, CSAIL                        MIT, CSAIL
+             USA                        USA                        USA
+
+      Benjamin Owen-Block              Shanti Mickens             Wilhelm Schoeman
+             MIT, CSAIL                        MIT, CSAIL                        MIT, CSAIL
+             USA                        USA                        USA
+
+         Michael Wessely             Andreea Danielescu               Stefanie Mueller
+           wessely@mit.edu            andreea.danielescu@accenture.com         stefanie.mueller@mit.edu
+             MIT, CSAIL                       Accenture Labs                       MIT, CSAIL
+             USA                        USA                        USA
+
+Figure 1: (a) MechSense allows 3D printed mechanisms to sense their direction of rotation, speed, and angular position using a
+foating capacitor on the moving part and sensor patches on the static part of the mechanism. (b) A smart linkage-based lamp
+that changes the intensity of the light when the top linkage bars is moved, (c) a distance measuring wheel that can measure
+the dimension of surfaces, (d) a planetary gear box that can sense its own state, and (e) a fshing rod shaped controller that
+interfaces with a 2D game.
+
+ABSTRACT                                                MechSense editor allows users to integrate the encoder with a ro­
+We introduce MechSense, 3D-printed rotary encoders that can be       tating mechanism and exports fles for 3D-printing. We contribute
+fabricated in one pass alongside rotational mechanisms, and report      a sensor topology and a computational model that can compensate
+on their angular position, direction of rotation, and speed. Mech-       for print deviations. Our technical evaluation shows that MechSense
+Sense encoders utilize capacitive sensing by integrating a foating      can detect the angular position (mean error: 1.4°) across multiple
+capacitor into the rotating element and three capacitive sensor       prints and rotations, diferent spacing between sensor patches, and
+patches in the stationary part of the mechanism. Unlike existing      diferent sizes of sensors. We demonstrate MechSense through three
+rotary encoders, MechSense does not require manual assembly but      application examples on 3D-printed tools, tangible UIs, and gear­
+can be seamlessly integrated during design and fabrication. Our      boxes.
+
+                                      CCS CONCEPTS
+This work is licensed under a Creative Commons Attribution International                • Human-centered computing → Human computer interac­
+4.0 License.                                                        tion (HCI).
+
+CHI ’23, April 23–28, 2023, Hamburg, Germany
+© 2023 Copyright held by the owner/author(s).                 KEYWORDS
+ACM ISBN 978-1-4503-9421-5/23/04.
+https://doi.org/10.1145/3544548.3581361                             3D printed mechanisms, printed electronics, capacitive sensing.
+
+[page 2]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                            Marwa Alalawi et. al
+
+ACM Reference Format:                                              the design software they most commonly use, we conducted a sur­
+Marwa Alalawi, Noah Pacik-Nelson, Junyi Zhu, Ben Greenspan, Andrew      vey of 20 hardware design professionals. Based on the survey results
+Doan, Brandon Wong, Benjamin Owen-Block, Shanti Mickens, Wilhelm     and the overall popularity of SolidWorks in industry, we built a
+Schoeman, Michael Wessely, Andreea Danielescu, and Stefanie Mueller.    3D editor add-on for SolidWorks that automatically integrates the
+2023. MechSense: A Design and Fabrication Pipeline for Integrating Ro­                                                                  sensor layout into the mechanism’s geometry and exports fles
+tary Encoders into 3D Printed Mechanisms. In Proceedings of the 2023
+                                                                          for 3D printing. In our technical evaluation, we determine the an­
+CHI Conference on Human Factors in Computing Systems (CHI ’23), April
+                                                                     gular position estimation error for sensors with diferent spacing23–28, 2023, Hamburg, Germany. ACM, New York, NY, USA, 14 pages.
+https://doi.org/10.1145/3544548.3581361                              between them, the efect of the sensor patch size, and the impact
+                                                                       of the proximity of the user’s hand near the MechSense encoder.
+                                             We demonstrate its usefulness with three application examples for
+1  INTRODUCTION                                            tangible user interfaces, construction tools, and gearboxes.
+Advances in 3D printing over the last decades have enabled increas­
+                                                                      In summary, we contribute:
+ingly complex 3D printed objects, including objects with moving
+                                                               • a sensor layout based on a foating capacitor that can beparts that contain mechanisms, such as gears, linkages, and wheels
+(Grafter [15]). While early 3D printed mechanisms were fully pas­             integrated with 3D printable rotational mechanisms to deter­
+sive, researchers have started exploring how to augment 3D printed           mine their direction of rotation, speed, and angular position
+mechanisms with sensors to enable interactive applications.               (mean error: 1.4°);
+                                                               • a 3D editor extension that automatically integrates sensors  To sense the motion of these 3D printed mechanisms, researchers
+traditionally used external sensors. For instance, researchers have             into mechanical components and generates the fles for 3D
+used acoustic sensing via external microphones (Lamello [16]) or              printing;
+                                                               • a Java/Processing tool that converts the raw sensor data intoused hall efect sensors and magnets (MechaMagnets [24]) to de­
+termine the interaction with 3D printed objects. Using external            angular position, direction of rotation, and speed 1.
+                                                               • a technical evaluation of the angular position accuracy forsensors, however, requires additional assembly, it can be difcult to
+augment mechanisms in the interior of a design, and many of-the­            diferent spacing between sensors, the efect of the sensor
+shelf sensors require to distribute wires throughout the 3D print as            patch size, and the infuence of a user’s hand in proximity
+conductive flament often has a too high resistance, especially for             to the capacitive sensor;
+                                                               • four applications that demonstrate sensing integrated withlarger prints.
+   Recently, the advent of multi-material 3D printing with conduc­            various rotational mechanisms for tangible user interfaces,
+tive flament has enabled the integration of sensors with 3D printed             construction tools, and gearboxes.
+geometries. For instance, researchers have shown how to print
+capacitive sensors from conductive flament to integrate touch sen­    2  RELATED WORK
+sors (Capricate [18]) and deformation sensors (MetaSense [5]) with     Our work is related to research that investigates how to fabricate
+3D printed object geometries. Thus, a variety of diferent sensors      rotary encoders, 3D print sensors, and integrate sensors into me­
+can now be 3D printed together with the object geometry in one      chanical elements.
+pass, facilitating the creation of interactive objects.
+   For rotational mechanisms, such as gears, linkages, and wheels,     2.1  Rotary Encoders Using Capacitive Sensing
+however, no sensor design has been proposed yet that can be 3D     Many rotational mechanisms use encoders to retrieve data on the
+printed in one pass. To sense direction of rotation, speed, and an­      position and the speed of the rotating element. Most commercial
+gular position of rotational mechanisms, existing encoder designs      encoders utilize optical or inductive sensing approaches, but re­
+require additional manual assembly. For instance, SteelSense [22]      searchers have also investigated ways to fabricate capacitive en­
+enables high-resolution sensing of rotational elements , but requires      coders since the sensor elements do not require contact between the
+metal casting of the sensing elements that afterwards have to be      stationary sensor and the rotating element. For example, Cermak
+manually integrated into a 3D printed casing. Similarly, Karali et       et al. [3], Gasulla et al. [4], Ferrari et al. [2], and Karali et al. [10] de­
+al. [10] demonstrate a capacitive rotation sensor that utilizes two      veloped rotational encoders that consist of two stationary circular
+patterned copper plates that change their capacitance depending on      conductive plates opposite of one another, where one of the plates
+the relative angle to each other. However, the copper plates cannot        is segmented into electrodes that acts as a capacitive pair with the
+be 3D printed together with the object geometry, and thus, require      other stationary plate. The two stationary plates are separated by
+manual assembly.                                                a rotating insulator or a conductive plate that triggers changes
+   In this paper, we introduce MechSense, a fabrication pipeline      in the capacitance for each electrode. In all these approaches, the
+based on conductive multi-material 3D printing that can print the      suggested encoder geometry consists of at least three plates that
+geometry of the mechanisms and sensors together in one pass with­     have to be individually fabricated, for example, by copper etching,
+out the need to assemble the conductive and non-conductive parts.     and have to be manually mounted on a motor shaft. Additionally,
+We focus on rotating mechanisms and develop a sensor layout that     Zheng et al. [25], Hou et al. [8] and Wang et al. [23] demonstrated
+utilizes tracking of a foating capacitor which can augment various      approaches that utilize a pair of conductive circular plates, with
+rotational mechanisms with the ability to sense their direction of ro­     one being a stator and one being a foating conductive rotor that is
+tation, speed, and angular position (Figure 1). To better understand
+user’s familiarity with multi-material 3D-printing and to identify       1https://github.com/HCIELab/MechSense
+
+[page 3]
+MechSense: A Design and Fabrication Pipeline for Integrating Rotary Encoders into 3D Printed Mechanisms               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+segmented into two parts via a complex pattern that trigger changes     works do not show how to integrate sensing with rotating mechan­
+in capacitance when the rotor plate is in motion. All of these meth­       ical elements, such as gears and linkages. While SteelSense [22]
+ods require manual assembly of the capacitive copper plates into a      focuses on rotating mechanical elements, such as gears, hinges,
+(3D printed) mechanism. In contrast, MechSense enables users to      screws, and bearings, it requires assembly since the conductive
+print the entire object with integrated mechanisms and rotational      parts are metal-cast separately from the rest of the 3D print.
+sensors in one pass.                                                     In summary, the existing work either requires multiple fabri­
+                                                                     cation steps and manual assembly, or does not support rotating
+2.2  3D Printed Sensors                                   mechanisms, such as gears, linkages, and wheels. In contrast, Mech-
+                                                                    Sense provides an end-to-end fabrication pipeline for integratingMore recently, researchers started to use 3D printing with conduc­
+                                                              MechSense encoders into 3D printable mechanism, provides a sen­tive flament to fabricate objects with integrated sensors in one go.
+                                                                      sor layout that generalizes across diferent rotational mechanisms,
+One example of this is the integration of direct touch sensing with
+                                                            and contributes a computational model to convert raw sensor data
+3D printed objects. Capricate [18] and PrintPut [1], for instance,
+                                                                        into angular position, direction of rotation, and rotational speed.provide editors to embed touch sensors, sliders and touch pads
+into 3D printable objects. Similarly, Let’s Frets! [14] is a 3D printed
+                                               3  SURVEY OF HARDWARE DESIGN
+capacitive fretboard that detects the user’s fngers to help teach
+guitar playing. In addition to 3D printing the sensor geometry, Mod-      PROFESSIONALS
+Elec [7] also automatically creates the internal conductive circuit    We conducted an exploratory survey of product design engineer­
+traces necessary to route the sensor to an external microcontroller.      ing professionals at a cross-industry consulting company with a
+  Rather than using 3D printing with conductive flament for di­      small hardware design division to understand their familiarity with
+rect touch sensing, researchers also investigated how to embed      multi-material 3D printing, other smart materials, and the design
+sensors that interact with other objects, such as capacitive surfaces.      engineering process in general. In doing so, we hoped to identify
+For instance, Flexibles [20] are tangible objects with embedded con­      features that may make our design tool more efective, particularly
+ductive material whose deformation can be sensed via a capacitive      in regard to existing utilized tools. 20 professionals responded to
+touch screen. CAPath [11] extends this work by also providing tan­      the survey including mechanical engineers (7), electrical engineers
+gible sliders and knobs. itsy-bits [19] are 3D printed tangibles with        (7), industrial designers (5), and a product manager (1).
+embedded conductive markers that can be used to identify which       One key insight was the prevalence of participants who stated
+tangible is used on a capacitive screen. Similarly, 3D-Auth [13] are      they had challenges integrating mechanical and electrical systems
+3D printed tangibles with conductive patterns, which allow for two-      (50%). P17 explains ‘mechanical constraints are sometimes in con­
+factor authentication. Of-line sensing [17] 3D prints conductive       fict with electrical requirements’ and P13 goes on to say ‘electronic
+sensors inside 3D objects connected to channels that contain liq­     component placement vs. mechanical volumetric constrains [are
+uids. When the object moves, the liquid bridges the gap between the      often a challenge].’ Additionally, 14 participants shared interest in
+capacitive areas, which can be used to detect orientation. However,      using or have already used advanced materials and manufacturing
+none of these works investigate how to use conductive 3D printing      methods, such as multi-material 3D printing, with 18 being inter­
+to embed sensing into mechanical elements.                            ested in creating smart products with these materials and methods
+                                                                       in the future. Broadly, such responses indicated a need for better
+2.3  Integrating Sensing into Mechanical                 integration of mechanical and electrical components, and an oppor­
+    Elements                                                     tunity to accelerate and simplify prototyping in electro-mechanical
+                                                                      products.
+Over the last decade, the majority of work that added sensing to                                                                        In terms of existing design tools used by our respondents, we
+3D printed mechanical elements used external sensors. For exam­                                                              found SolidWorks is the most commonly used CAD modeling soft­
+ple, Lamello [16] uses acoustic sensing to detect interaction with                                                          ware (n=10), followed by Rhino (n=5) and Fusion360 (n=2). Based
+physical sliders and rotary knobs, i.e. when the mechanism gets                                                          on these results and the prevalence of SolidWorks as a CAD tool in
+rotated or moved, it makes a noise which can be sensed with a                                                                    industry and academic settings more broadly with a market share
+microphone. MechaMagnets [24] integrates hall efect sensors and                                                                       of 22%(2021)2, we created an add-on for SolidWorks that allows
+magnets into 3D printed objects for haptic and physical motion                                                                   designers to automatically integrate the sensing directly into the
+feedback. StrutModeling [12] uses rotational encoders in the metal                                                                  design of the mechanical components for faster and easier proto­
+connectors of 3D printed strut elements to sense how users assem­                                                                        typing. The demonstrated functionalities of our UI are agnostic of
+ble the struts. 3D Printing Wireless Connected Objects [9] 3D prints                                                                a particular CAD system and could also be implemented in other
+gears and springs and adds conductive copper tape after printing                                           CAD systems.
+has fnished to create wif signals when the mechanisms move.
+  More closely related to our work is research that uses conductive    4  MECHSENSE
+multi-material 3D printing to integrate sensing into mechanical
+                                                          MechSense is a method that uses multi-material 3D printing withstructure. MetaSense [5] uses conductive 3D printing to integrate
+                                                                   conductive flament to augment 3D printed rotational mechanisms,shear sensing into mechanical metamaterials. FlexKeys [6] similarly
+                                                             such as gears, linkages, and shafts, with sensing capabilities. Ituses conductive multi-material 3D printing to create deformable
+springs that require no support material and can be used as sensors       2https://www.cnccookbook.com/cnccookbook-2021-cad-survey-market-share­
+integrated with input devices such as keyboards. However, these        customer-satisfaction/
+
+[page 4]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                            Marwa Alalawi et. al
+
+uses capacitive sensing to detect the speed of rotation, direction of       identical, diferences in print quality create diferent conductivity
+rotation, and angular position.                                        across patches which results in diferent peaks for each sensor.
+
+                                                              Local Minimum (Full Overlap): When the foating capacitor and
+4.1  Sensor Design
+                                                                   the active sensor patch are aligned, we observe a local minimum.
+We developed a capacitive sensor design that incorporates a foating     The reason for this is that the foating capacitor has no overlap
+capacitor into the rotating component, such as the gear, and three      with the neighboring patches but is still in close proximity to them,
+sensor patches arranged in a circle around the static component,      leading to a small but measurable coupled capacitance (Figure 3 at
+such as a shaft or a base plate (Figure 2) that can be fully 3D printed       180°) that is still higher than the global minimum where the foating
+in one pass. Using capacitive sensing with this geometry eliminates      capacitor has no overlap with the sensing patch (Figure 3 at 360°).
+the need for direct contact to the sensor patch in the moving com­
+ponent of the mechanism, thus allowing the moving component to                                            max(2)                                                                                 Capacitance       max(1)                                ﬂoating
+rotate freely, providing a consistent sensor signal.                               (pF)                                                         capacitor
+
+             Assembled          Floating        Sensor                                                                   grounded
+               System           Capacitor        Patches                                                                         patches
+
+                                                                                                                                        sensor patches
+ connected
+  to sensor
+                                                                                       global min                  local min                  global min   board
+
+                              Conductive     Non-conductive(PLA)                                                                 Time (s)
+
+                                                                                             0°       60°      120°    180°     240°     300°     360°
+Figure 2: Our sensor layout consists of a foating capacitor in
+the moving part of the mechanism and three sensor patches      Figure 3: Signal profle of one sensor patch when the foating
+on the static part of the mechanism that are wired to a capac­     capacitor overlaps by diferent amounts and corresponding
+itance sensing board.                                       angular positions. We observe maxima and minima of the
+                                                            sensor signal at distinct positions of the foating capacitor.
+
+  The sensor patches on static part of the mechanism are con­
+nected to a capacitance sensing board (FDC2214 Sensor Board). The
+foating capacitor is integrated into the moving part of the mecha­     4.3  Sensing Angular Position
+nism and is not wired to the circuitry. Instead, the foating capacitor     Our goal is to derive the angular position from the capacitance
+creates a coupled capacitance system between neighboring sensing      values that we read from each of the sensor patches while the
+patches. The amount of overlap between the foating capacitor and      foating capacitor is rotating over them. To do that, we proceed
+the sensor patches impacts the capacitance of the system, which                                                               with the following steps: (1) We preprocess the sensor data with a
+we utilize to determine the location of the foating capacitor. This      low-pass flter to reduce noise; (2) We determine the capacitance
+enables us to track the moving part of the mechanism while it is      values of each extremum in the signal (e.g., the local minimum); (3)
+freely rotating.                                   We divide the signal into 5 segments with each segment located
+                                                            between two extrema (Figure 4a); (4) We normalize the segments
+4.2  Sensor Signal Properties                                 that are not in the global minimum and ft a polynomial to the sensor
+Figure 3 shows the signal of one sensor patch while the foating      values that approximates the signal within each segment (Figure 4b).
+capacitor is rotating by 360°. We observe four diferent features in    We can compute the angular position of the rotating element by
+the signal: (1) a global minimum, (2+3) two maxima, and (4) a local      determining the current signal segment it is in and estimating
+minimum.                                                         the current angle using the polynomial of this segment; and (5)
+                                                 we estimate the angle across all 3 sensor patches and calculate
+Global Minimum (No Overlap): When the foating capacitor
+                                                                   the average of all estimates. Since the sensor signal is constant in
+and the active sensor patch have no overlap, we observe a global
+                                                                   the global minimum across 120°(i.e., the foating capacitor has no
+minimum in the signal (Figure 3 at 300° - 60°). The reason for this
+                                                                    overlap with the sensor patch), we cannot derive any angle in this
+is that the foating capacitor is not coupled with the sensor patch
+                                                                        region. Thus, we designed the sensor to contain 3 sensor patches
+and thus the detected capacitance is lower than in the other states.
+                                                             such that the foating capacitor in the moving element always
+Maxima #1 and #2 (Half Overlap): When the foating capacitor      overlaps with at least one sensor patch at all times. If more than
+evenly overlaps with the active sensor patch and one of the neigh­     one sensor patch is not in the global minimum and outputs an angle
+boring patches, we observe two maxima at 120° and 240° (Figure 3).      estimate, we average between multiple sensor patch estimates.
+Since the neighboring patches are grounded by being connected to
+the sensing board, the coupled capacitance of the system is maximal      Preprocessing of Raw Sensor Data: The raw sensor data contains
+in these positions. Although the shape of the sensing patches is      noise that leads to the occurrence of multiple false local extrema.
+
+[page 5]
+MechSense: A Design and Fabrication Pipeline for Integrating Rotary Encoders into 3D Printed Mechanisms               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+                                                   maximum #2 if rotating clockwise (Figure 4a). Thus, we keep track
+            Capacitance              max (2)
+              (pF)        max (1)                                              of our last visited extrema and threshold only for the next possible
+                                                            extremum.
+
+                                                        Segmenting the Sensor Signal: We divide the sensor signal into
+                                                              5 segments where 4 segments are between two neighboring ex­
+                                                             trema of the signal and the ffth segment lies within the global               global                                         global
+              min                   local min              min    Angle            mininum (Figure 4a). Within each segment, the sensor signal is
+              Segment  Segment  Segment Segment  Segment  Segment (degrees)
+   a                (5)           (1)          (2)         (3)          (4)           (5)                           strictly monotonically increasing or decreasing which means that
+               0°       60° 120°      180°     240°       300°     360°                     for a specifc sensing value there is only one possible angle position.
+                                             We segment the sensor signal because one sensing value can have
+          1                            1                            1                           1                      multiple possible angle positions throughout the entire signal.
+                                                                   Fitting a polynomial to each segment: Our goal is to derive
+                                                               a function that approximates all sensing values per segment and
+          0                            0                           0                            0                     outputs an angular position for a sensor reading. To do that, we frst
+           captured sensor       captured sensor      captured sensor     captured sensor         ran an experiment by rotating a gear with an integrated MechSense
+  b      data                 data (mirrored)       data                data (mirrored)
+                                                              encoder 50 times and captured the generated sensor data (3mm           ﬁtted polynomial      ﬁtted polynomial      ﬁtted polynomial     ﬁtted polynomial
+                                                                 patch distance, 765��2 sensor patch size, 10 RPM, Figure 19). We
+                                                                 then segmented and normalized the sensor data as described above
+                                                                       (Figure 4b). We ftted the data to several approximation functionsFigure 4: Processing of sensor data to estimate the angular
+                                                                   including polynomials of degrees 3, 4, and 5 and a Fourier func­position of the rotating element. (a) Segmenting the sensor
+                                                                                 tion. While all functions showed very similar approximation errorssignal into 5 segments. For each segment, there is only one
+                                                                           (<0.1°diference), we found that a 4th degree polynomial shows thepossible angle for a sensorvalue. (b) Approximating segment
+                                                                             least amount of error. Thus, we ftted a 4th degree polynomial to1-4 with a 4th-degree polynomial with segment 2 and 4 in­
+                                                                each of the 4 segments (that are not the constant global minimum),verted such that all segments are monotonically increasing.
+                                                                                                     i.e. we generated 200 polynomials (50 rotations x 4 segments). Fi­
+                                                                                 nally, we averaged the coefcients across all 200 polynomials. The
+Hence, we apply a moving average flter to smooth the data. We      resulting polynomial of the form � (�) = ��4 + ��3 + ��2 + �� + �
+chose a window size of 8 that is large enough to obtain a smooth      has the coefcients � = 1.74 ∗ 10−7, � = −2.86 ∗ 10−5, � = 0.00131,
+signal but is also small enough to preserve the magnitude of the     � = 0.0034, and � = −0.00863.
+extrema.                                                              After defning our approximation polynomial, we can now ap­
+                                                                   ply the polynomial directly to the normalized live sensing values
+    (pF)                                     smoothed          of each segment which generates our angle estimation. We use
+                                                sensor data         the same polynomial for all angular position estimations across
+                                                                      multiple prints and for all segments. Diferent sensor values at the
+                                           raw sensor        extrema are compensated through the normalization step as well
+                                               data
+                                                                    as thresholds for outliers, i.e. the magnitude of the minima and        Capacitance                                                       maxima might be diferent for an individual print which gets scaled
+              Angle(deg)                                                                        to a range between 0 and 1 through the normalization step.
+
+                                                              Detecting the current segment for Real-Time Sensing: When
+Figure 5: Smoothing sensor data. We apply a moving average                                                                          starting the sensor, the rotating element might be in an unknown
+flter (windows size = 8) to the raw sensor data to attenuate                                                                            position. To initially detect its position, we frst identify the current
+local fuctuations.                                                                         signal segment by rotating through two extrema. While detecting
+                                                                  only one extremum already allows us to detect its current position,
+                                                                                                       it is necessary to go through two extrema in order to determine the
+Detecting Extrema in the Sensor Signal: The key features for                                                                     current segment and thus, its direction of rotation.
+our angle estimation algorithm are the minima and maxima in the                                                                          In our implementation, we store the current location of the rotat­
+sensor signal over a full rotation. We fnd these extrema during                                                                    ing element even when the sensor is unplugged. This allows us to
+an initial calibration step which has to be done once before using                                                             keep track of the angular position also without an initial rotation
+the sensor (Section 4.4). In this calibration step, we fully rotate the                                                                through 2 extrema in case the foating capacitor has not been moved.
+mechanism 3 times and use a peak detection method to identify the                                                                     In any other case, our algorithm can detect the angular position
+extrema. After storing the sensor values for these extrema, we use                                                           and the direction of rotation after passing through 2 extrema.
+them for detecting extrema in live data by thresholding all incoming
+sensor values for these extrema points. We also take into account
+that the rotating element cannot randomly jump from one angular     4.4  Calibration Phase
+position to another, i.e. if the rotating element just passed through      Before our computational model can estimate the angular position
+the local minimum, the next possible extremum can only be the       of the rotating element, we need to perform a calibration in which
+
+[page 6]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                            Marwa Alalawi et. al
+
+we detect the sensing values at the extrema of the sensor signal, i.e.,     4.5  Compensating for Sensing Value Variations
+the local/global minima/maxima. To do that, we rotate the printed          at Extrema
+mechanism three times by 360° to collect sensor values for each
+                                                                                              It is possible that the sensor values at extrema change over time,
+feature (3 rotations x 4 features = 12 extrema values total). We
+                                                                                           e.g., due to a change in position or angle of the gear, humidity
+detect the extrema by taking into account all 3 sensor signals of the
+                                                             changes that infuence the print material, or by the proximity of
+patches. The direction of rotation is critical during the calibration
+                                                                     other capacitive objects like a human hand. To compensate for such
+step to detect the maxima in the right order. Thus, we require the
+                                                                       variations we (1) modify the angular position estimation method
+calibration to be done only rotating clockwise or counterclockwise.
+                                                                       to be robust against under- and overshooting of the senor values
+Our software tool allows users to set the direction of rotation before
+                                                                             at extrema, and (2) we update the current estimation of the sensor
+starting the calibration.
+                                                                    values at extrema throughout multiple rotations.
+
+                                                          Robustness of Extrema Detection: To compensate for overshoot­
+                                                                  ing at extrema points, we clamp the sensor values after normal­
+                                                                         ization to cut out the outliers to 1 if they are larger than 1 and to
+                                                               0 if they are smaller than 0. Once the sensor values surpass 1, we
+                                                                local                       detect that as an extremum and switch from one segment to the
+                    Capacitance   max (1) minimum max (2)                                                                   next segment. It is also possible that sensor values undershoot, i.e.,
+                       (pF)
+                                                                they never reach a value of 1. In this case, we take into account
+                                                                     the sensor values of the neighboring patches. If one of the patches    Sensor
+    Patch 1                                                             detects an extremum (i.e. the sensor values reach 1), we switch to
+                                                                    the next segment globally even if the other sensor patches do not
+    Sensor                                                             detect an extremum.
+    Patch 2                                                       Updating for Extrema varations: To compensate for changes
+                                                                       in the extrema values over multiple rotations we continuously
+    Sensor                                                     update the extrema value using a moving average. For example,
+    Patch 3                                                                        to update the sensor value for the local minimum, we identify the
+                                          Angle (degrees)            smallest value that we measured after passing through the local
+                                                        minimum. Next, we take the average between the old estimate of
+                                                                    the local minimum and newly detected value, i.e., ����������� =Figure 6: Detecting extrema during calibration using sensor
+                                                                          0.5 ∗(����������� + �����������). We update all other extremadata of multiple patches.
+                                                                         in the same manner.
+
+                                                         4.6  Detecting Speed and Direction of Rotation
+                                                              Speed: We compute the speed of rotation by measuring the change
+Global Minimum: We detect all sensor values that fall into the                                                                          of angular position within a time frame. To do that, we attach a time
+global minimum by fnding the smallest and the largest sensing                                                             stamp to the sensor data before sending it from the microcontroller
+value throughout all rotations and defne all values to be in the                                                                         to our implementation of the computational model and convert the
+global minimum if they are within the lowest 20% percentile of                                                             change in angular position into Revolutions per Minute (RPM).
+sensor values.
+                                                             Direction of Rotation: To detect the direction of rotation, we
+Maximum #1: To fnd the value for the frst maximum, we take                                                                         frst determine in which segment the sensor is currently. Each seg­
+into account the location of the global minima of the neighboring                                                         ment has monotonically increasing or decreasing values if rotated
+sensor patches. We detect the frst maximum as the largest value                                                                       clockwise. For example, segment 1 only shows increasing values if
+that we read for sensor patch 1 while sensor patch 3 is in the global                                                                     rotated clockwise. In the case that the sensor outputs decreasing
+minimum (Figure 6). With the same strategy, we can detect the frst                                                                      values while being in segment 1, we can identify a counterclockwise
+maximum for patch 2 if patch 1 is in the global minimum, and for                                                                           rotation. The same principle can be applied to all other segments
+patch 3 if patch 2 is in the global minimum.                                                                with the exception of the global minimum which is nearly constant.
+Maximum #2: Similarly to detecting the frst maximum, we can      Since only one sensor patch can be in the global minimum at a
+detect the second maximum of sensor patch 1 by fnding the largest       time, we can estimate the direction of rotation using the other two
+sensing value of patch 1 while sensor patch 2 is in the global mini­      sensor patches.
+mum. We can detect the second maximum of sensor patch 2, when
+the sensor value of patch 3 is in the global minimum, and the second    5  APPLICATIONS
+maximum of patch 3, while sensor patch 1 is in the global minimum.
+                                                        Our technique allows us to integrate sensing with various rotating
+Local Minimum: To detect the local minimum we take into ac­     mechanisms to enable a wide range of applications, such as a dis­
+count the values that we found for the two maxima and fnd the      tance measuring wheel, a linkage based lamp, and a planetary gear
+minimum value that is between these two extrema.                    box.
+
+[page 7]
+MechSense: A Design and Fabrication Pipeline for Integrating Rotary Encoders into 3D Printed Mechanisms               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+5.1  Distance Measuring Wheel
+
+We integrated a MechSensor into a measurement wheel. If a user
+rolls the wheel over a surface, it can measure the distance traveled.
+We made this wheel by integrating 3 sensor patches (765��2 patch
+size, 3mm separation) and a foating capacitor into the wheel using
+our SolidWorks plugin. The entire device is fully 3D printed with
+the exception of the handle that we attach after the print. Next, we
+connected the sensor patches to our sensing board and added to our
+Processing UI a conversion from angle degree to cm by taking into
+account the diameter of the 3D printed wheel. Our software esti­
+mates the distance traveled with a mean error of 1.45mm according     Figure 9: This planetary gearbox can sense its own angular
+to the results of our technical evaluation 7. Since these wheels are      position and rotational velocity.
+often used for long-distance measurements, the tolerance can be
+acceptable for many use cases.
+                                                         5.3  Planetary Gear Box
+
+                                                                      Integrating sensors directly into a mechanisms geometry is par­
+                                                                              ticularly useful in space-constrained applications. One example of
+                                                                              this is a planetary gearbox, which integrates multiple gears into a
+                                                           confned volume (Figure 9). Such gearboxes can be integrated into
+                                                                       robotic arms and connected to a motor for actuation. By printing
+                                                                   the static part of the sensors into the motor casing and the mov­
+ a      b       c       d                                                          .     ing part into the geometry of the planetary gears, we are able to
+                                                           measure the angular position and the rotational velocity without
+Figure 7: A distance measuring wheel with integrated sensing      increasing the overall size of the joint or requiring extra geometry
+that can measure perimeters of irregular geometries and       for mounting an external encoder.
+large open spaces.
+                                                         5.4  Fishing Rod Game Controller
+
+5.2  Augmenting Everyday Objects
+
+MechSense can also be used to augment everyday objects with
+smart behavior that adapts to the user’s needs. We printed a smart
+desk lamp (Figure 8), which consists of two bars with linkages
+where the upper linkage contains a MechSensor (76��2 patch size
+with 3mm separation). When users want to look at something on      a                       b
+a table more closely (e.g., when working with small objects like
+soldering SMD components), they can lower the lamp which our
+                                                              Figure 10: This fshing rod can sense its own angular position,system detects and increases brightness. When the user wants to
+                                                                   rotational velocity, and number of rotations and can be usedhave regular ambient light again, the user can pull the lamp back to
+                                                               as a controller for gaming and VR experiences.the standard position which lowers the brightness to the standard
+level.
+                                                              MechSense can also be utilized to fabricate rotary controllers for
+                                                          games and Virtual Reality (VR) experiences [21]. One such example
+                                                                                        is a fshing rod-shaped controller, which was printed in one pass
+                                                                with a MechSense encoder (Figure 10). In this example, the fshing
+                                                               rod interfaces with a 2D fshing game, where the user rotates the
+                                                                 rod a certain number of turns to catch fsh. The same controller can
+                                                              be used beyond 2D interfaces for VR to enhance experiences that
+                                                                hinge on rotational motion.
+
+                                               6  CREATING MECHSENSE OBJECTS
+Figure 8: The smart desk lamp allows the user to change the     Our MechSense plugin for SolidWorks is written using C# to fa­
+brightness of the light by rotating the top linkage. To do so,       cilitate the creation of objects with integrated sensing. The plugin
+we integrated a Mechsense encoder at the joint connecting      automatically integrates the sensor design into a CAD model of the
+the top and bottom linkages.                                mechanism and then enables exporting fles for multi-material 3D
+                                                                           printing. After 3D printing the mechanism, users need to wire the
+                                                                     sensors to the microcontroller, and upload the sensing code which
+
+[page 8]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                            Marwa Alalawi et. al
+
+                                                                                                                      floating    drawing traces
+                                     MechSense                                                      capacitor    via Solidworks                                                                                   3D Sketchtool                                  Menu
+                a
+
+                                                                                 conductive
+                                                                                           parts       generated
+                                                                                                                    cylindrical
+                         facefor interaction                                                    geometry
+                                                                              sensor
+                                    centerof                                patches
+                                        rotation
+
+                                                     selected
+                b                      c          face       d                  e
+
+                  Figure 11: Integrating sensing into a mechanism using the MechSense 3D editor plugin.
+
+streams raw sensor data to a computer connected via a serial port.      at a convenient location on the geometry. Our MechSense plugin
+We developed an implementation of our computational model and a      converts this path into a cylindrical geometry of 2mm diameter for
+UI for Java/Processing. The Processing UI enables users to calibrate     3D printing upon the user selecting the “Conductive Routing Path”
+the sensors. After fnishing the calibration, our software converts      button.
+the raw sensor data into the estimations for the angular position,
+                                                          Exporting Geometry and Sensing Code: On export, the Mech-
+direction of rotation, and the speed of the rotating element. The
+                                                               Sense editor separates the meshes for the conductive and non-
+computational model is implemented as a Java library that can be
+                                                                  conductive parts and generates separate .stl fles for each of these
+imported to user-generated UIs and applications.
+                                                               components. The .stl fles can be loaded into a slicing software for
+                                                  3D printing where each fle gets assigned a non-conductive and a
+6.1  Designing the Mechanism                            conductive flament, respectively.
+
+We developed a plugin for Solidworks that facilitates the integration
+of the sensor topology into a 3D mesh.                           6.2  3D Printing
+                                                          To manufacture the mechanism with integrated sensors in one pass,
+Integrating Sensor Patches into the Static Part: To integrate the
+                                                                    users load both non-conductive and conductive flament into a
+sensor patches into the static part of the mechanism, the user selects
+                                                                       multi-material FDM 3D printer. Below, we provide more details on
+the ‘static part’ option from the menu (Figure 11a). Next, the user
+                                                                     the conductive flament we used, the 3D printer hardware and print
+selects the plane that should hold the sensor patches and the shaft
+                                                                              settings, as well as considerations regarding build plate adhesion.
+that defnes the center of rotation for the sensor patches. Given that
+information, our plugin generates the three sensor patches with     Conductive Material: We use Electrif flament from Multi3d3
+3mm distance between them, keeping a 1mm distance from the out­      since it has the highest conductivity (0.006 Ω cm) among commer­
+lines of the static part geometry. Subsequently, our software creates       cially available conductive thermoplastic flaments to date.
+separate meshes for 3D printing the sensor patches with conductive
+                                               3D Printer Hardware and Print Settings: We use an Ultimaker
+flament and the rest of the geometry with non-conductive flament.
+                                                               S5 3D printer with a 0.6mm CC printcore from Ultimaker to accom­
+Integrating the Floating Capacitor into the Moving Part: The     modate the Electrif conductive flament. The Electrif flament is
+user frst selects the ‘Moving Part’ option from the menu bar (Fig­      considerably softer than regular PLA flament and thus produces
+ure 11). Next, the user selects the face onto which the foating       better print qualities with the use of a larger, abrasive material re­
+capacitor should be integrated and the shaft of the mechanism that       sistant printcore. To avoid grinding the softer conductive material
+defnes the center of rotation. Our MechSense plugin integrates the      during extrusion, we manually set the distance between the fla­
+foating capacitor geometry with the moving part of the mechanism     ment gears to the lowest feeder tension for our printer. In addition,
+by subtracting it from the original geometry to generate separate      to ensure that enough time is given to the conductive material to
+fles for the conductive and non-conductive parts for multi-material      cool prior to the deposition of new layers, we set our print speed for
+3D printing.                                                             Electrif to 10 mm/s- 7mm/s, and non conductive PLA to 40 mm/s.
+                                                       The layer height was set to 0.15mm and wall thickness was set to
+Creating Traces: Users can integrate conductive traces to connect
+                                                             0.8mm. The print and build plate temperatures used were based on
+the sensor patches to the sensing board and microcontroller by
+                                                              vendor recommendations.
+using the built-in SolidWorks tool “3D Sketch”. The user can draw
+lines for the conductive traces directly onto the geometry of the
+mechanism to connect the sensor patches to a connection point        3https://www.multi3dllc.com/product/electrif/
+
+[page 9]
+MechSense: A Design and Fabrication Pipeline for Integrating Rotary Encoders into 3D Printed Mechanisms               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+Build Plate Adhesion: Electrif flament does not adhere well       sequential channels for capacitive sensing, with a capacitive sensing
+to glass substrates such as the print platform of our 3D printer.      resolution of up to 28 bits (range: 1�� to 250�� ) at a sampling rate
+Thus, we frst print a layer of PLA on which the conductive traces       of 27ms.
+can be reliably printed with sufcient adhesion. This frst layer is
+automatically generated by our MechSense plugin for SolidWorks.
+(Figure 12).
+
+                                              2mm
+                                                                        conductive material
+                        1mm non-
+                                     conductive material
+
+                                                            Figure 13: Calibrating and viewing MechSense sensor data
+                                                        through MechSense Sensor UI
+
+                   Non-conductive (PLA)          Conductive
+
+                                                         6.4  MechSense UI to Process Raw Sensor Data
+Figure 12: Build plate adhesion can be improved by printing
+                                                        To make MechSense accessible to a wide range of users, we de­a layer of PLA flament underneath the conductive flament.
+                                                                veloped a Java/Processing implementation that supports users in
+                                                               performing the calibration step and converts the raw sensor data
+Nozzle Print Speed: The Electrif flament can smudge easily      into angular position, direction of rotation, and rotational speed.
+during printing. In particular, if two conductive areas, like the     To do the inital calibration, the user clicks on the button “Start
+sensor patches, are close to each other, smudging can lead to short       Calibration”. This loads a progress bar that asks users to do 3 ro­
+circuits between adjacent patches. This material behavior can be       tations. When the calibration is completed, it reads the streamed
+attributed to the low melting temperature of Electrif, which can      data from the sensors and displays the angle, speed, and direction
+render it soft if not given enough time to cool down sufciently.      of rotation on the screen. The processing of the raw sensor data
+To alleviate print failures due to smudging, we reduced our print        is implemented as a Java library that can be imported to any Java
+speeds from 15 mm/s to 7mm/s when printing the sensor patches,     program and enables users to leverage MechSense for customized
+wires, and the foating capacitor to allow the conductive flament       applications.
+to cool down before a new layer is printed on top.
+                                               7  TECHNICAL EVALUATION
+6.3  Connecting Sensors and Streaming Data                                              We ran a technical evaluation to determine the error in the angular
+Users connect their 3D printed mechanisms to the sensing board      position estimation for diferent spacing between sensor patches,
+and upload code to the microcontroller that streams the raw sensor      the efect of diferent sensor patch sizes, and the infuence of capac­
+values to the serial port.                                                       itive objects (such as the user’s hand) on the sensing accuracy. We
+                                                            compared all angular position estimation to a commercial rotationalConnecting Sensors to the Sensing Board: Since Electrif has
+                                                               magnetic encoder (14 bit encoder, AS5048) that acts as our grounda high contact resistance, it is difcult to connect wires to printed
+                                                                             truth.traces just by taping them on. Instead, we integrate wires directly
+into the conductive material of the sensors by heating up the tip of
+the wires with a soldering iron and pushing them into the Electrif
+traces. The hot tip melts the flament which allows us to push the
+wires in. This technique brings a large part of the wire’s surface
+in contact with the conductive flament. After cooling down, the
+wires are tightly and reliably connected to the printed sensor.
+
+Uploading Code and Retrieving Sensor Values: Users next
+upload our code to a microcontroller that is connected to a capac­
+itive sensing board (FDC2214). Our code collects the read sensor
+values from the board using an open source library4 to read data
+from the sensing board and streams them with a time stamp to our     Figure 14: Evaluation Experiment Setup. (a) We connected
+Processing UI via the serial port.                               a stepper motor with an integrated rotational encoder to a
+Sensing Board: We use a resonance-based capacitive sensor board     MechSense gear with an integrated foating capacitor. (b) The
+that utilizes an RLC circuit (FDC2214, $50). This board has four      gear was mounted on a base plate with three sensor patches.
+
+4https://www.arduino.cc/reference/en/libraries/fdc2214
+
+[page 10]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                            Marwa Alalawi et. al
+
+                 3mm PLA Separation            5mm PLA Separation            7mm PLA Separation
+
+                                14                                         median                                                  median                                                   median
+                                13                                                        outlier                                                                     outlier                                                                       outlier
+                                12
+                                   11
+                                10                                    (degrees)  9
+                                 8
+                                 7                    Error  6
+                                 5
+                                 4
+                                 3                                Absolute  2
+                                 1
+                                 0
+
+                            Print (1)    Print (2)    Print (3)            Print (1)    Print (2)    Print (3)            Print (1)    Print (2)    Print (3)
+
+Figure 15: Error values retrieved from the angular position estimation for 50 rotations across 3 diferent prints for 3mm, 5mm,
+and 7mm PLA separation gaps between adjacent patches. The data demonstrates similar median error values (1.1°- 1.5°), but
+also shows an increase in the number of outlier values as the separation distance increases.
+
+7.1  Spacing Between Sensors                                     PLA Separation Distances
+
+To determine the infuence of the separation distance between the
+sensor patches on the angular sensing accuracy, we conducted an
+experiment that evaluated the angular position estimations with
+sensor patches that have a separation of 3mm, 5mm, and 7mm.
+
+Apparatus: We printed a contraption that can hold a removable        3mm         5mm         7mm
+base plate with three sensor patches that has a shaft in the middle
+to hold the gear with the foating capacitor. We added a washer      Figure 16: Separation distances between sensor patches: 3mm,
+between the plate and the gear, to ensure a constant distance of 1mm    5mm, and 7mm.
+and minimize friction between the rotor-stator pair, and connected
+the gear to an axle that was mounted to a stepper motor (NEMA 17,
+1.8◦ step size) (Figure 14a). We maintain a fxed minimum distance          Capacitance                  Theslope of
+                                                                                                        (pF)                         the graphs at(2mm) between the foating capacitor and sensor patches (1mm                                                                                                                 the extrema                        separation3mm PLA
+washer thickness, 1mm PLA layer thickness). We considered only                                      decreases as
+the minimal distance as it provides the maximum signal amplitude,                                     PLAseparation               5mm PLA
+                                                                                                                             increases                          separation
+and reduces the efect of environmental noise to the signal.
+  We evaluated 3 diferent spacings between sensor patches by                                                 7mm PLA                                                                                                                                                                 separation
+printing 3 base plates with sensor patches separated by 3mm, 5mm,                                                                                         Angle (degrees)
+and 7mm (Figure 15) while keeping the total surface area constant at
+765��2. We also printed 3 matching gears whose foating capacitor                                                            Figure 17: Comparison of the signal shape at a maximum
+area corresponded to the sensor patch area on the base plate. To                                                               for 3mm, 5mm, and 7mm PLA separation. We see a slight
+capture variations in the sensing accuracy caused by the quality                                                              decreasing slope of the signal for increasing PLA separation
+of the 3D print, we printed each plate-gear pair three times (3                                                                   distances.
+conditions x 3 prints = 9 plate-gear pairs). For each plate-gear pair,
+we connected all three sensor patches to our sensing board and
+then placed each of the base plates and the matching rotating gears
+                                                         model to convert the read data into the angular position estima­
+into the contraption.
+                                                                                tion. Finally, we compared our estimate to the ground truth of the
+  We also attempted to print a plate with 1mm separation but
+                                                                         rotational encoder in the connected stepper motor and computed
+noticed that, due to the printing resolution of our current 3D printer,
+                                                                    the error. Results: Figure 15 shows the results of the experiment.
+the conductive material layers were not perfectly separated and
+created a short circuit between plates.                                                                          All 9 plate-gear pairs show similar median errors between 1.1°- 1.5°.
+                                                       The 75th Percentile of all captured error values reached up to 3%
+Procedure: We frst calibrated each sensor by rotating the gear
+                                                                       error across all experiment conditions, and the box plot whiskers
+three times to generate the extrema estimations. After that, we cap­
+                                                                (which are at the value of the 75th Percentile + 1.5 * range between
+tured the raw sensor data for each plate-gear pair for 50 rotations at
+                                                                   the 25th and 75th Percentile) reached up to 7° for the 3mm PLA
+a speed of 10 RPM with micro-stepping, and used our computational
+                                                                          separation, up to 5.9° for the 5mm PLA separation, and up to 5.5° for
+                                                                     the 7mm PLA separation. We found that the majority of these larger
+
+[page 11]
+MechSense: A Design and Fabrication Pipeline for Integrating Rotary Encoders into 3D Printed Mechanisms               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+                   765 mm2 (100% Area)            450 mm2 (~60% Area)         178 mm2 (~20% Area)
+
+                               20
+                               19
+                                                             median                                         median                                         median                               18
+                               17                                                 outlier                                                         outlier                                                         outlier
+                               16
+                               15
+                               14
+                               13                                        (degrees) 12
+                                 11
+                               10                      Error 9
+                                8
+                                7
+                                6
+                                5                                    Absolute 4
+                                3
+                                2
+                                1
+                                0
+                                 Print (1)    Print (2)    Print (3)               Print (1)    Print (2)    Print (3)                Print (1)    Print (2)    Print (3)
+
+Figure 18: Angular position estimation error for sensor patches of 765��2 , 450��2 , 178��2 surface area. We observe similar
+mean errors between all samples but an increase in outliers for smaller sensor sizes.
+
+errors stem from misdetection of extrema near segment changes. In        total). Since the 765��2 sized gear with 3mm separation between
+addition, we found an increasing amount of outliers for larger PLA      sensor patches is identical to the experiment setup of section 7.1
+separations. While the 3mm PLA separation had nearly no outliers,       for the 3mm separation case, we reused the captured sensor data in
+with one print having 0.28% of the captured data in the outlier       this experiment and compare it to the sensor patches with 450��2,
+range and an error of up to 7°, the 5mm PLA separation prints had a     and 178��2 patch surface area.
+maximum of 1.89% of sensor values as outliers within a single print,
+and a maximum error of approximately 8°. The 7mm print’s error            peak to   Capacitance
+                                                                                            peak     (pF)value reached a maximum of around 13° for 2.57% of its sensor data             height
+as outliers. This increasing error can be explained by the change in
+the signal’s shape for larger PLA separations. The distance between          (100%765 mmarea)2                                           smallvaluespeakmaketo peakthe
+the plates leads to a wider shape of the sensor signal at maxima                                                          sensor signal more
+                                                                                                                                         susceptible to noise
+(Figure 17) which leads to errors in our polynomial for 5mm and           450 mm2
+                                                                                      (60% area)
+7mm patch distances since we trained it on a 3mm patch distance
+sample.
+
+7.2  Efect of Sensor Size on Sensing Accuracy                176 mm2
+                                                                                       (20% area)
+To determine the infuence of sensor patch size on the angular
+position estimation error, we conducted an experiment that evalu­
+                                                                                                  Angle (degrees)
+ated the angular position estimation with sensor patches that had
+a surface area of 765��2(100%), 450��2(60%), and 178��2(20%)
+                                                            Figure 20: Sensor signal for patches with a total area of
+(Figure 19).
+                                                      765��2 , 450��2, and 176��2 . Smaller sensor patches produce
+                   Sensor Patch Area                        a smaller overall capacitance which makes them susceptible
+                                                                 to external noise.
+
+                                                            Procedure: For each plate-gear pair we conducted an initial cali­
+  178mm² (~20%)       450mm²(~60%)      765mm²(~100%)                                                                     bration as described previously. Then, we rotated the gears at 10
+                                             RPM for 50 rotations each. We recorded the signal for each of the
+ Figure 19: Evaluation with diferent sensor patches sizes.                                                                  sensor patches and used our computational model to convert the
+                                                       raw sensor data into the angular position estimation. Finally, we
+                                                              used the rotational encoder in our stepper motor to generate the
+Apparatus: We used the same experimental setup as in section 7.1,     ground truth that we compare the sensor values to.
+but this time we printed gears of diferent sizes with corresponding
+smaller sensor patch surface areas. We used a 3mm separation      Results: Figure 18 shows the results of the experiment. We found
+distance between sensor patches. We printed gears and base plates       that the mean error across all conditions was similar with 1.4°(765��2),
+with matching foating capacitor and sensor patch areas three times      2.0°(450��2), and 2.1°(178��2). However, we observed a growing
+for each combination (3 conditions x 3 prints = 9 plate-gear pairs in     amount of outliers for smaller sensor sizes, with 1.74% outliers
+
+[page 12]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                            Marwa Alalawi et. al
+
+and a maximum error of 18.2° using the 450��2 surface area.For      Results: We observe a similar mean error of approximately 1.6° with
+178��2, we had 4.1% outliers with up to 18.9° error in the worst      the user’s hand at a distance of 50cm, 20cm, and 10cm from the
+case. The increasing error for smaller sensor sizes can be explained     MechSense encoder. The amount of outliers also remains small with
+by the change in signal strength of the captured data. In Figure 20,      0.064% (50cm), 0.042% (20cm), and 0.6% (10cm) of all sensor values
+we can see that the amplitude of the signal decreases for smaller      with a maximum error of 15.6°(10cm). The mean error and amount
+sensor sizes. This makes the sensor values at extrema less distinct,      of outliers increased when the user’s hand is at a distance of 5cm or
+i.e., the change in capacitance becomes smaller, and may lead to       less (mean error= 2.1° (5cm) and 3.3° (direct touch)). The number of
+misdetections at the extrema.                                              outliers increased to 3.24% (maximum error: 47.8°) of the sensor data
+                                                                           for 5cm, and to 9.76% (maximum error: 58.3°) when directly touch­
+7.3  Efect of User’s Hand Proximity on                 ing the base with the sensor patches. This indicates that MechSense
+    MechSense                                              encoders experience increased angular position estimation errors in
+                                                                     the presence of a user’s hand below 10cm distance. Figure 23 shows
+We evaluated the angular position estimation error with a user’s
+                                                                   the change in capacitance when a user’s hand is present at 5cm
+hand at 5 diferent distances from the MechSense encoder.
+                                                                           distance. The capacitance values show a global increase that leads
+                                                                         to detection errors of the extrema in our computational model. Our
+                                                                computational model updates the increased extrema values after
+                                                                a few rotations, thus, the majority of estimation errors stem from
+                                                                   the frst rotation after the hand approaches the sensor. However,
+                                                                            this also indicates that the rapidly changing position of a user’s
+                                                          hand will lead to further increases in angle detection errors as our
+                                                                 computational model cannot adapt quickly enough.
+
+                                                                                                      60                                                                                                      55                                                                                                      50       median                                                                                                      45                                                                                                      40                                                                                                      35          outlier                                                                                                      30                                                                                                      25                                                                                                      20
+                                                                                                      15                                                                                                                                                                                                   (degrees)1413
+                                                                                                      12
+                                                                                                             11                                                                                                            Error10
+                                                                                                      9
+                                                                                                      8
+                                                                                                      7
+                                                                                                      6
+                                                                                                      5
+Figure 21: Experiment setup: user hand placed at diferent                                                                                                                                                                             Absolute43
+heights on top of rotating gear apparatus.                                        2
+                                                                                                      1
+                                                                                                      0
+                                                                                  Away       50cm     20cm     10cm     5cm     0cm
+                                                                                                                                                                                   (Direct Touch)                                                                                              Distance from Sensor
+Apparatus: We used the same setup as in the previous evaluations
+but mounted a height-adjustable arm rest next to the MechSense
+                                                            Figure 22: Angular position estimation error with a user’sencoder (Figure 21). We added the arm rest to provide the user a
+                                                  hand in 6 distances above the rotating gear: 50cm, 20cm,stable support to keep their hand at a constant distance from the
+                                                        10cm, 5cm, direct touch, and no hand in proximity.MechSense encoder over a longer period of time. The sensor patches
+had an area of 765��2 and a PLA separation of 3mm between each
+patch.
+                                               8  LIMITATIONS AND FUTURE WORK
+Procedure: We calibrated the sensor by rotating the gear three    We next discuss the limitations of our work and potential avenues
+times without a user’s hand in proximity. Next, we captured the       for future research.
+angular position estimation error by rotating the gear 50 times at
+                                                           Generating Conductive Traces: In our current user interface, the
+10RPM with a user’s hand at a fxed distance from the MechSense
+                                                                    user has to manually route the traces, i.e., draw the path from the
+encoder. We asked a participant to place their hand on the arm rest
+                                                                  sensor patch to a location where they would like to connect the
+which we set to a custom height and let them hover with their hand
+                                                                          trace of the sensor patch to the sensing board. For future work, we
+above the rotating gear. We repeated this procedure for 5 gear-hand
+                                                                  plan to auto-route the traces.
+distances: 50cm, 20cm, 10cm, 5cm, and 0cm (direct touch on the
+base plate). We measured the distance between the hand and the     Other Sensor Layouts: We also experimented with alternative
+gear with a ruler and asked the participant to keep the hand as      sensor layouts (Figure 24). One sensor layout uses only two sensor
+steady as possible. Each experiment took 5 minutes. In addition, we      patches (Figure 24a) requiring only two sensor channels on the
+ran one experiment with no hand in proximity to the MechSense      sensing board, but it does not allow us to sense the direction of
+encoder to generate a baseline that allowed us to compare the error      rotation since three sensor signals are required to eliminate ambi­
+values with a hand in proximity.                                          guity. The second layout (Figure 24b) used a double-sized foating
+
+[page 13]
+MechSense: A Design and Fabrication Pipeline for Integrating Rotary Encoders into 3D Printed Mechanisms               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+          Capacitance                                              behaves similarly to a global lift-up of the original sensor signal on
+           (pF)
+                                                                                        all three sensor patches, it might be possible to instantly remove
+            hand                   hand
+          away from              5cm from                          these deviations by calculating the change at a global minimum and
+              sensor                     sensor                            subtract this value from all sensor values. Since at least one sensor
+ change in
+ capacitance                                                         patch is in the global minimum at any time, this compensation
+                                                                  could be computed almost instantly.
+
+                                                      Sampling Rate & Speed Limitation: Our sensing board has a
+                                                                 sampling rate of 27ms per sample which generates sensor data that
+                                                               approximates the true capacitance of the sensor at low rotational
+ change in                                                              speed. However, at a higher rotational speed, the produced sensor capacitance
+                                                                     data profle becomes less smooth with visible linear segments (Fig­
+                                                  Angle (degrees)                                                                   ure 25, 200RPM). One can see extrema are not perfectly captured at
+                                                                          that rotational speed, which will introduce errors in our polynomial
+Figure 23: Capacitance change in the presence of a user’s       ftting and lead to an increasing sensing error. Application scenarios
+hand. We observe a global increase in capacitance in the       that require high rotation speed will have to utilize a sensing board
+presence of the user’s hand (5cm distance).                         that ofers a higher sampling rate.
+
+capacitor. This produces a signal with three maxima corresponding                Capacitance
+to 25%, 50%, and 25% overlap as the foating capacitor moves across       Sensor    (pF)                                                              Patch 1
+the sensor patch. For future work, we plan to further explore this                                                                         local
+sensor patch design to extract additional features based on slopes                                            minimum
+and intersections. Finally, we considered a gradient sensor layout
+(Figure 24c) in which the foating capacitor area increases. This
+allows us to extract the direction of rotation from one sensor patch                                                Angle(degree)
+only. However, we found that 3D printing the thin part of the gra­
+dient sensor patch was difcult to achieve but could be a promising                                                              Figure 25: Sampling of the sensor signal at 200RPM at a sam­
+method for larger mechanisms.                                                                pling rate of 27ms. Fewer samples lead to a less smooth signal
+                                                                that results in larger angular estimation errors.
+       a            b               c
+ Sensor
+ Design
+                                                                  Infll Density & Pattern: In this work, we used vendor-recommended
+                                                                               infll settings (100% infll density and line pattern) to maximize the
+ Signal                                                             conductivity of the sensing elements, and to eliminate any poten­
+ Proﬁle                                                                                          tial coupling that might occur due to gaps in the geometry. In the
+                                                                           future, we plan to explore the efect of diferent infll settings on
+                                                                     the capactive signal, and develop a computational model that maps
+Figure 24: Alternative sensor layouts: (a) two sensor patches      these changes to the expected signal profle.
+on the static part, (b) double-sized foating capacitor on the
+moving part, (c) gradient foating capacitor on the moving    9  CONCLUSION
+part.                                                                        In this paper, we investigated how to integrate sensing into rotating
+                                                         mechanisms via conductive multi-material 3D printing to enable
+                                                        them to sense their direction of rotation, speed, and angular posi­
+Simulation of Sensor Signals: We plan to develop a computa­
+                                                                                tion. We showed how a sensor layout that integrates sensors with
+tional prediction model to estimate the capacitance values of ar­
+                                                                     the static part of a mechanism and a foating capacitor with the mov­
+bitrary sensor patch geometries and arrangements. This allows
+                                                                  ing part of the mechanism generalizes across diferent rotational
+designing customized MechSensors that can be adapted to a spe­
+                                                            mechanisms, such as gears, linkages, and wheels. We presented
+cifc prototype geometry. It thereby allows for rapid exploration of
+                                                          an editor that facilitates the integration of the sensors with the
+the parameter space, including the sensor patch shape and size and
+                                                        mechanism geometry, and that exports the 3D printable fles. We
+the dielectric strengths of the insulating material, which we could
+                                                                          also contribute a Java/Processing tool that uses our computational
+use in future work to enhance our computational prediction model
+                                                         model to convert the raw sensor data into angular position esti­
+for higher angular position accuracy.
+                                                                   mation, direction and speed of rotation. We evaluated the angular
+Compensating for Proximity of a User’s Hand: In future work,      position estimation error for diferent spacing between sensors, the
+we want to compensate for noise induced by a user’s hand by taking       size of the sensor patches, and the infuence of the proximity of a
+into account the change in capacitance for our global minimum.      user’s hand near a MechSense encoder. For future work, we plan to
+Since the increase in capacitance in proximity to a user’s hand      explore how to increase the robustness of our sensing method to
+
+[page 14]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                            Marwa Alalawi et. al
+
+external noise, and develop 3D printable sensors that can monitor              in Computing Systems (Honolulu, HI, USA) (CHI ’20). Association for Computing
+other types of mechanisms.                                                         Machinery, New York, NY, USA, 1–12.  https://doi.org/10.1145/3313831.3376189
+                                                                                            [14] Karola Marky, Andreas Weiß, Florian Müller, Martin Schmitz, Max Mühlhäuser,
+                                                                                 and Thomas Kosch. 2021. Let’s Frets! Mastering Guitar Playing with Capacitive
+ACKNOWLEDGMENTS                                                    Sensing and Visual Guidance. In Extended Abstracts of the 2021 CHI Conference on
+                                                                     Human Factors in Computing Systems (Yokohama, Japan) (CHI EA ’21). Association
+This project was supported by funding from Accenture LLP. We are              for Computing Machinery, New York, NY, USA, Article 169, 4 pages.  https:
+grateful to Dr. Eric Gallo for his guidance and insightful discussions,             //doi.org/10.1145/3411763.3451536
+and Taylor Tabb for his assistance with the design tool user study.        [15] Thijs Jan Roumen, Willi Müller, and Patrick Baudisch. 2018. Grafter: Remixing 3D­
+                                                                                               Printed Machines. In Proceedings of the 2018 CHI Conference on Human Factors in
+We also thank the reviewers for their constructive feedback.                  Computing Systems (Montreal QC, Canada) (CHI ’18). Association for Computing
+                                                                                        Machinery, New York, NY, USA, 1–12.  https://doi.org/10.1145/3173574.3173637
+REFERENCES                                                                    [16] ValkyrieMysore, andSavage,WilmotAndrewLi. 2015.Head,Lamello:Björn Hartmann,Passive AcousticDan B.SensingGoldman,for GauthamTangible
+ [1] Jesse Burstyn, Nicholas Fellion, Paul Strohmeier, and Roel Vertegaal. 2015. Print-             Input Components. In Proceedings of the 33rd Annual ACM Conference on Human
+      Put: Resistive and Capacitive Input Widgets for Interactive 3D Prints. In Human-              Factors in Computing Systems (Seoul, Republic of Korea) (CHI ’15). Association
+     Computer Interaction – INTERACT 2015, Julio Abascal, Simone Barbosa, Mirko              for Computing Machinery, New York, NY, USA, 1277–1280.  https://doi.org/10.
+      Fetter, Tom Gross, Philippe Palanque, and Marco Winckler (Eds.). Springer Inter­            1145/2702123.2702207
+     national Publishing, Cham, 332–339.                                                   [17] Martin Schmitz, Martin Herbers, Niloofar Dezfuli, Sebastian Günther, and Max
+ [2] V. Ferrari, A. Ghisla, D. Marioli, and A. Taroni. 2004. Capacitive angular-position            Mühlhäuser. 2018. Of-Line Sensing: Memorizing Interactions in Passive 3D­
+     sensor with electrically-foating conductive rotor and measurement redundancy.             Printed Objects. In Proceedings of the 2018 CHI Conference on Human Factors in
+     In Proceedings of the 21st IEEE Instrumentation and Measurement Technology            Computing Systems (Montreal QC, Canada) (CHI ’18). Association for Computing
+     Conference (IEEE Cat. No.04CH37510), Vol. 1. 195–200 Vol.1.  https://doi.org/10.            Machinery, New York, NY, USA, 1–8.  https://doi.org/10.1145/3173574.3173756
+     1109/IMTC.2004.1351027                                                              [18] Martin Schmitz, Mohammadreza Khalilbeigi, Matthias Balwierz, Roman Lisser­
+ [3]  P.L. Fulmek, F. Wandling, W. Zdiarsky, G. Brasseur, and S.P. Cermak. 2002. Capac­           mann, Max Mühlhäuser, and Jürgen Steimle. 2015.  Capricate: A Fabrication
+      itive sensor for relative angle measurement. IEEE Transactions on Instrumentation              Pipeline to Design and 3D Print Capacitive Touch Sensors for Interactive Objects.
+    and Measurement 51, 6 (2002), 1145–1149.  https://doi.org/10.1109/TIM.2002.             In Proceedings of the 28th Annual ACM Symposium on User Interface Software &
+     808052                                                                               Technology (Charlotte, NC, USA) (UIST ’15). Association for Computing Machin­
+ [4] M. Gasulla, Xiujun Li, G.C.M. Meijer, L. van der Ham, and J.W. Spronck. 2002.               ery, New York, NY, USA, 253–258.  https://doi.org/10.1145/2807442.2807503
+   A contactless capacitive angular-position sensor. In SENSORS, 2002 IEEE, Vol. 2.        [19] Martin Schmitz, Florian Müller, Max Mühlhäuser, Jan Riemann, and Huy Viet Viet
+     880–884 vol.2. https://doi.org/10.1109/ICSENS.2002.1037224                                 Le. 2021. Itsy-Bits: Fabrication and Recognition of 3D-Printed Tangibles with
+ [5] Jun Gong, Olivia Seow, Cedric Honnet, Jack Forman, and Stefanie Mueller. 2021.            Small Footprints on Capacitive Touchscreens. In Proceedings of the 2021 CHI
+     MetaSense: Integrating Sensing Capabilities into Mechanical Metamaterial. In             Conference on Human Factors in Computing Systems (Yokohama, Japan) (CHI ’21).
+     The 34th Annual ACM Symposium on User Interface Software and Technology             Association for Computing Machinery, New York, NY, USA, Article 419, 12 pages.
+      (Virtual Event, USA) (UIST ’21). Association for Computing Machinery, New             https://doi.org/10.1145/3411764.3445502
+     York, NY, USA, 1063–1073.  https://doi.org/10.1145/3472749.3474806                   [20] Martin Schmitz, Jürgen Steimle, Jochen Huber, Niloofar Dezfuli, and Max
+ [6] Ben Greenspan, Eric M. Gallo, and Andreea Danielescu. 2022. FlexKeys: Rapidly            Mühlhäuser. 2017.  Flexibles: Deformation-Aware 3D-Printed Tangibles for
+     Customizable 3D Printed Tactile Input Devices with No Assembly Required. In             Capacitive Touchscreens. In Proceedings of the 2017 CHI Conference on Hu­
+     Emilio Rossi and Massimo Di Nicolantonio (eds) Additive Manufacturing, Modeling         man Factors in Computing Systems (Denver, Colorado, USA) (CHI ’17). Asso­
+     Systems and 3D Prototyping (AHFE (2022)). AHFE International, USA.  https:              ciation for Computing Machinery, New York, NY, USA, 1001–1014.   https:
+     //doi.org/10.54941/ahfe1001587                                                            //doi.org/10.1145/3025453.3025663
+ [7] Liang He, Jarrid A. Wittkopf, Ji Won Jun, Kris Erickson, and Rafael Tico Ballagas.        [21] Dishita G. Turakhia, Harrison Mitchell Allen, Kayla DesPortes, and Stefanie
+     2022. ModElec: A Design Tool for Prototyping Physical Computing Devices              Mueller. 2021. FabO: Integrating Fabrication with a Player’s Gameplay in Exist­
+     Using Conductive 3D Printing. Proc. ACM Interact. Mob. Wearable Ubiquitous             ing Digital Games. In Creativity and Cognition (Virtual Event, Italy) (C&C ’21).
+      Technol. 5, 4, Article 159 (dec 2022), 20 pages. https://doi.org/10.1145/3495000              Association for Computing Machinery, New York, NY, USA, Article 21, 10 pages.
+ [8] Bo Hou, Zhang Tian, Cao Li, Qi Wei, Bin Zhou, and Rong Zhang. 2017. A             https://doi.org/10.1145/3450741.3465239
+      capacitive rotary encoder with a novel sensitive electrode. In 2017 IEEE SENSORS.        [22] Tatyana Vasilevitsky and Amit Zoran. 2016. Steel-Sense: Integrating Machine
+     1–3. https://doi.org/10.1109/ICSENS.2017.8234143                                      Elements with Sensors by Additive Manufacturing. In Proceedings of the 2016 CHI
+ [9] Vikram Iyer, Justin Chan, and Shyamnath Gollakota. 2017. 3D Printing Wireless             Conference on Human Factors in Computing Systems (San Jose, California, USA)
+     Connected Objects. ACM Trans. Graph. 36, 6, Article 242 (nov 2017), 13 pages.            (CHI ’16). Association for Computing Machinery, New York, NY, USA, 5731–5742.
+     https://doi.org/10.1145/3130800.3130822                                                    https://doi.org/10.1145/2858036.2858309
+[10] M. Karali, A. T. Karasahin, O. Keles, M. Kocak, and M. A. Erismis. 2018. A new        [23] Hewen Wang, Kai Peng, Xiaokang Liu, Zhicheng Yu, and Ziran Chen. 2021.
+      capacitive rotary encoder based on analog synchronous demodulation. Electrical            Design and Realization of a Compact High-Precision Capacitive Absolute Angular
+     Engineering 100 (2018), 975–1983. https://doi.org/10.1007/s00202-018-0677-9                Position Sensor Based on Time Grating. IEEE Transactions on Industrial Electronics
+[11] Kunihiro Kato, Kaori Ikematsu, and Yoshihiro Kawahara. 2020. CAPath: 3D­              68, 4 (2021), 3548–3557. https://doi.org/10.1109/TIE.2020.2977540
+     Printed Interfaces with Conductive Points in Grid Layout to Extend Capacitive        [24] Clement Zheng, Jeeeun Kim, Daniel Leithinger, Mark D. Gross, and Ellen Yi-Luen
+    Touch Inputs. Proc. ACM Hum.-Comput. Interact. 4, ISS, Article 193 (Nov. 2020),           Do. 2019. Mechamagnets: Designing and Fabricating Haptic and Functional
+     17 pages. https://doi.org/10.1145/3427321                                                Physical Inputs with Embedded Magnets. In Proceedings of the Thirteenth Inter­
+[12] Danny Leen, Raf Ramakers, and Kris Luyten. 2017. StrutModeling: A Low-Fidelity             national Conference on Tangible, Embedded, and Embodied Interaction (Tempe,
+     Construction Kit to Iteratively Model, Test, and Adapt 3D Objects. In Proceedings             Arizona, USA) (TEI ’19). Association for Computing Machinery, New York, NY,
+      of the 30th Annual ACM Symposium on User Interface Software and Technology           USA, 325–334.  https://doi.org/10.1145/3294109.3295622
+     (Québec City, QC, Canada) (UIST ’17). Association for Computing Machinery,        [25] Dezhi Zheng, Shaobo Zhang, Shuai Wang, Chun Hu, and Xiaomeng Zhao. 2015. A
+    New York, NY, USA, 471–479.  https://doi.org/10.1145/3126594.3126643                     Capacitive Rotary Encoder Based on Quadrature Modulation and Demodulation.
+[13] Karola Marky, Martin Schmitz, Verena Zimmermann, Martin Herbers, Kai Kunze,             Instrumentation and Measurement, IEEE Transactions on 64 (01 2015), 143–153.
+     and Max Mühlhäuser. 2020. 3D-Auth: Two-Factor Authentication with Personal­             https://doi.org/10.1109/TIM.2014.2328456
+      ized 3D-Printed Items. In Proceedings of the 2020 CHI Conference on Human Factors

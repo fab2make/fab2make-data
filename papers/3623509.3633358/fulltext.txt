@@ -1,0 +1,888 @@
+[page 1]
+Loom Pedals: Retooling Jacquard Weaving for Improvisational
+                    Design Workflows
+
+           Shanel Wu                    Xavier Corr                 Sasha de Koninck
+          ATLAS Institute                ATLAS Institute          Intermedia Art, Writing and Performance
+      University of Colorado Boulder       University of Colorado Boulder         University of Colorado Boulder
+             Boulder, CO, USA                     Boulder, CO, USA                      Boulder, CO, USA
+        shanel.wu@colorado.edu              xavier.corr@colorado.edu          sasha.dekoninck@colorado.edu
+
+          Robin Bowers                    Xi Gao                   Laura Devendorf
+    Department of Computer Science           Independent Designer      ATLAS Institute & Information Science
+      University of Colorado Boulder               Boulder, CO, USA              University of Colorado Boulder
+            Boulder, CO, USA                  gaoxisk8@gmail.com                    Boulder, CO, USA
+       robin.bowers@colorado.edu                                               laura.devendorf@colorado.edu
+
+Figure 1: A large Jacquard weaving by one of the authors, woven (left to right) with the Loom Pedals prototype interface on a
+TC2 Digital Jacquard loom. At various points, the weaver stepped on a “Loom Pedal", triggering the design to change based on
+specific operations. Rather than modifying their design file in software, the user can playfully design the fabric at the loom
+with a sequence of Pedal steps.                                                      Foot pedal icon by Daniel McDonald from the Noun Project.
+
+ABSTRACT                                                      prototype, design process, and conceptual reflections on weaving
+We present the Loom Pedals, an open-source hardware/software      as a human-machine dialog between a weaver, the loom, and many
+interface for enhancing a weaver’s ability to create on-the-fly, im-      other agents.
+provised designs in Jacquard weaving. Learning from traditional
+handweaving and our own weaving experiences, we describe our   CCS CONCEPTS
+process of designing, implementing, and using the prototype Loom       • Human-centered computing →Interactive systems and
+Pedals system with a TC2 Digital Jacquard loom. The Loom Pedals       tools; • Applied computing →Arts and humanities.
+include a set of modular, reconfigurable foot pedals which can be
+mapped to parametric Operations that generate and transform dig-   KEYWORDS
+ital woven designs. Our novel interface integrates design and loom                                                                  Jacquard weaving, interactive fabrication, craft, design interfaces
+control, providing a customizable workflow for playful, improvi-
+sational Jacquard weaving. We conducted a formative evaluation    ACM Reference Format:
+of the prototype through autobiographical methods and collabora-      Shanel Wu, Xavier Corr, Sasha de Koninck, Robin Bowers, Xi Gao, and Laura
+                                                                          Devendorf. 2024. Loom Pedals: Retooling Jacquard Weaving for Improvisa-tively developed future Loom Pedals features. We contribute our
+                                                                                      tional Design Workflows. In Eighteenth International Conference on Tangible,
+                                                                    Embedded, and Embodied Interaction (TEI ’24), February 11–14, 2024, Cork,
+                                                                                        Ireland. ACM, New York, NY, USA, 16 pages. https://doi.org/10.1145/3623509.
+This work is licensed under a Creative Commons Attribution-Share Alike               3633358
+International 4.0 License.
+
+TEI ’24, February 11–14, 2024, Cork, Ireland                          1  INTRODUCTION
+© 2024 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-0402-4/24/02.                               Many researchers in HCI and other computing fields recognize that
+https://doi.org/10.1145/3623509.3633358                                             textile technologies formed the foundations of early computing.
+
+[page 2]
+TEI ’24, February 11–14, 2024, Cork, Ireland                                                                                          Wu, et al.
+
+History credits weaving with “the first computer", for the Jacquard      as we continue to develop and explore the system with a broader
+loom of the first Industrial Revolution was the first widely-adopted     community of weavers.
+technology to be programmed using punch-cards [23, 33, 64]. Fit-       Our contribution consists of: the Loom Pedals prototype, source
+tingly, this legacy continues through the researchers who have      code, and bill of materials as an open-source project; the review of
+brought Jacquard looms into their labs to weave prototypes for      various loom mechanics as a resource for other interaction design-
+future e-textiles and wearables [11, 28]. Yet, the Jacquard loom is      ers interested in weaving and craft; and the preliminary findings
+only a modern addition to the weaving family. When the first loom      from our design inquiry. We hope that our experiences will inspire
+predates written language [7], weaving offers a far richer source of      readers to also investigate weaving as both craft and technology –
+inspiration for future interactive technologies when we consider       joining us in a web of warp and weft, humans and machines, digital
+its entire history.                                             and analog, histories and futures.
+   In this work, we challenge TEI researchers to look to older loom
+traditions as the community of textile-based HCI research grows.    2  RELATED WORK
+Most often, the complex weaving in HCI prototypes uses a particu-
+                                                         2.1  Weaving in Digital Fabrication
+lar model: the TC2 Digital Jacquard loom, one of the only prototype-
+                                                                           Textiles have been a rich domain for digital fabrication to explore,scale Jacquard looms on the market. Jacquard looms may be able
+                                                                           offering techniques, besides weaving, such as: knitting [50], crochetto weave designs that are infeasible on traditional wooden floor
+                                                                              [61], spinning yarn [74, 83], and embroidery [39]. Technologistslooms, but the reverse is also true: some things are easier to weave
+                                                              have used these techniques to create novel artifacts like soft roboticson floor looms.
+                                                                       [47] and e-textile circuitry [66]. Using weaving, researchers have   Floor loom weavers can weave dramatically different pieces in a
+                                                                   leveraged its complex, grid-based structures to create sensors [18,single setting, playfully combining frames of algebraically encoded
+                                                                     68] and wearable devices [36, 84]. Its diversity of methodologies canpatterns and sequences of footsteps to give rise to emergent out-
+                                                              even generate 3D objects, such as garments [51] and multi-layeredcomes. In contrast, Jacquard looms like the TC2 require the weaver
+                                                                       folding shapes [49, 73].to prepare a bitmap image (the modern punch-card format) that
+                                                          From an HCI perspective, these works have renewed interest inrepresents the entire fabric, and load it into the loom. The weaver
+                                                                                  textile crafts, by introducing traditional practices into the realm ofweaves the file row-by-row, advancing through the predetermined
+                                                           computing research. Besides crafted items, researchers have alsodesign by pressing a foot pedal. Revisions to this process are costly:
+                                                                      investigated craft processes themselves. Works like EscapeLoomthe weaver must leave the loom, return to design software, revise
+                                                                              [15], personal Jacquard weaving [6], and open-source DIY loomsthe bitmap, and re-load the new design before they can resume
+                                                                            [1] consider the potential benefits of digital fabrication for makingweaving. In an insightful deconstruction of the Jacquard-loom-as-
+                                                                         novel, accessible weaving tools. Furthermore, a growing domain ofcomputer narrative, Ellen Harlizius-Klück writes: “Jacquard’s cards
+                                                                         interactive fabrication and flexible fabrication leverages both theare the end of this story [of weavers’ embodied algebra and com-
+                                                             complex machinery of weaving, 3D printing, and other techniques,putation], rather than its beginning, reducing the weaving from a
+                                                                  while recognizing the value of a human designer’s participation incoder of weaves, to an operator who had to step on a single [foot
+                                                          making [5, 29, 44, 85].pedal] repeatedly" [34]. The current Jacquard workflow can be slow
+to iterate, which prevents rapid prototyping. More generally, it
+prevents a weaver from responding to their materials and explor-     2.2  Textile Crafts in TEI/HCI
+ing alternate possibilities, a key aspect of the creative process in     Weaving – as an embodied process, cultural practice, even political
+traditional weaving which has enabled so much of its historical      statement – has been a provocative action for many designers.
+innovation.                                                          In HCI, Fernaeus et al. investigated a mill with original, wooden
+  Our work responds to the limitations of Jacquard weaving by      Jacquard looms, dating back to the Industrial Revolution, and found
+designing an interface for a TC2 Digital Jacquard loom by learning      design lessons for modern computers in the looms’ longevity and
+from simpler looms—primarily floor looms, but also tapestry looms       historical uses [23]. A collaborative study conducted by Zhang et
+and other types. Implicitly, we also challenge how notions of “high         al. with communities of Malaysian Songket weavers offered insight
+tech" usually exclude historical textile knowledge, and marginalize      into the innovation embedded in grassroots infrastructures and
+innovations by those preserving handcraft traditions, particularly      highlighted the value of tradition in this sociotechnical context
+Indigenous communities and women [25, 57, 76].                         [93]. Finally, Oogjes et al. reflected on the bodily experience of
+   In the following paper, we present the Loom Pedals system and     weaving as part of a human-machine-material ecological network
+our prototyping process as a case study in promoting improvisa-       [62], providing language for our own practices of noticing, thinking,
+tional, playful creativity in a design interface. We first contextualize     and making.
+our work with the history of loom design and review different      We characterize these aforementioned works, or specific artifacts,
+types of traditional looms. Next, we describe our design process,      as case studies that explore themes shared in this research. More
+the system implementation, and the new Jacquard weaving work-      broadly, we look to methodologies such as autobiographical design
+flow which developed. We report on the formative evaluation we       [16, 58], embodied interaction and somaesthetics [8, 37, 88], as well
+conducted amongst the authors as weavers, finding lessons for play      as embodied knowledge and craft-based inquiry [24, 26, 79] to im-
+and improvisation in weaving and refinements for the prototype.     merse ourselves in our subjective experiences and to understand the
+Finally, we conclude with future directions for the Loom Pedals       role of weaving in generating our design. While our work does not
+                                                                            directly engage with the sociopolitical dimensions of weaving, we
+
+[page 3]
+Loom Pedals                                                                                                            TEI ’24, February 11–14, 2024, Cork, Ireland
+
+Figure 2: Simplified cartoons that illustrate each of the weaving hardware components discussed. (a) A loom that consists of a
+frame with two beams holding the back and front of the warp, equivalent to a tapestry loom. (b) A loom with one shaft that
+lifts half of the warps with one motion, using heddles around the selected warps, equivalent to rigid heddle looms and many
+backstrap looms. (c) A loom with two shafts, both tied to one treadle, which will lift the same shed as in (b). However, now it is
+possible to select which shafts are associated with the treadle, equivalent to shaft or frame looms.
+
+strove to honor how crafts and textiles have been historically deval-      playfulness and embracing improvisation within the traditionally
+ued as low-tech knowledge, and how textile traditions are vehicles       rigid process of Jacquard weaving.
+of resilience and political resistance for Indigenous communities
+[25, 54]
+
+2.3  Improvisation and Playfulness in             3 BACKGROUND: LOOM HARDWARE AND
+     Fabrication                          THE WEAVER’S DESIGN PROCESS
+As interest in digital fabrication has grown over the last several     Our reasoning for modifying the existing Jacquard workflow relies
+years, so too have discussions that explore how to integrate chance,     on our prior experiences weaving on other types of looms, primarily
+playfulness, and otherwise improvisational experiences into the     on traditional floor looms (henceforth referred to as “shaft looms"
+making process. Early projects in interactive fabrication, such as       for consistency). To provide readers with the same context, we will
+Constructable [56] and Protopiper [3], sought to enable improvi-     review the core mechanics of three types of looms (tapestry, shaft,
+sation by offering direct manipulation to the design in-progress,     and Jacquard) and compare how their hardware influences play
+like using a laser pointer to modify a laser-cut design on-the-fly.     and improvisation in weaving. We have also included a glossary of
+Others frame improvisation as inviting various forces to participate     key terms in Appendix A.
+in the design and creation process, augmenting the voices of the
+machine and/or materials. Threadsteading [4] and Exquisite Fabri-
+cation [31] show how playfulness can be applied literally as well,
+                                                         3.1  Tapestry Loomsby integrating games into the making process.
+   Playfulness can also be subversive, because these projects pri-      In general, looms are machines for weaving: interlacing sets of
+oritize unexpected outcomes, rather than conventional fabrication     yarns to create fabric. The oldest and most fundamental loom
+metrics like precision and throughput. For instance, Dew & Rosner’s     mechanism is a frame that holds one set of yarns, the warp, in
+work in timber construction focused on living materialities as part       place, so that the weaver can interlace a perpendicular set of yarns,
+of making, which meant the post-making process of the materials’      the weft, into the desired structure. Tapestry looms only require
+decay became a factor as well [20]. Similarly, recent fabrication       this basic frame (Fig. 2a), and thus, are sometimes called “frame
+research has examined unmaking as a valuable kind of interaction      looms". A tapestry weaver creates fabric by manually manipulating
+[81], creating a dialogue between fabrication and sustainable design      the weft and warp, often with their fingers and a large needle
+and materials. Overall, these projects frame improvisation as an       [52, 55]. In essence, a tapestry loom allows one to draw free-hand
+interaction between humans and technology that can foster deep      with yarn, creating different imagery and textures. Consequently,
+material engagement.                                                 tapestry weaving tends to incorporate long loops, knotted fringe,
+  Our study participates in this larger conversation regarding play       twists, and other textured structures beyond strict over-and-under
+as it applies to looms, of many origins and uses, as a kind of human-     weaving [77]. The loom’s simplicity imposes very few constraints
+machine cooperative interface of interest. It does so by augmenting     on how the weaver’s hands can move in and out to manipulate the
+these systems with hardware peripherals that are aimed at inviting      yarns, encouraging these unusual techniques.
+
+[page 4]
+TEI ’24, February 11–14, 2024, Cork, Ireland                                                                                          Wu, et al.
+
+                                                                      are assigned to treadles) and their treadling (what order the trea-
+                                                                         dles are pressed) to create variations on a structure [27, 41]. Shaft
+                                                        loom drafts are divided into four sections (Fig. 3b) to reflect how
+                                                              weavers can experiment with each configuration and iterate upon
+                                                                       multiple designs using the same threading [40]. We briefly note that
+                                                                        shaft loom weavers are also free to play with different yarns and
+                                                                         materials, and integrate tapestry and hand techniques. However,
+                                                             merely discussing the loom mechanisms already illustrates how
+                                                                        shaft looms give rise to complex fabrics and open a large field of
+                                                                         creative possibilities for weavers to explore.
+Figure 3: Weaving drafts and how they represent the cloth’s
+structure as well as the fabrication method. (a) Comparisons
+of three common weave structures (plain weave, twill, and     3.3  Jacquard Looms
+satin) in photos of the cloth, as well as their drafts. The drafts
+                                                                 Jacquard looms enable even greater complexity in woven fabrics
+are formatted for Jacquard looms. (b) A draft for shaft looms
+                                                          by exchanging shafts and treadles for the Jacquard mechanism,
+that shows the additional sections required: threading, tie-
+                                                         which lowers and raises each yarn independently, rather than in
+up, and treadling. The upper-left section represents the same
+                                                                        fixed sets (illustrated in Fig. 4). A weaver executes a design on a
+twill as the Jacquard draft. Alternative threading or treadling
+                                                                 Jacquard loom by loading the draft into a punch card, or a digital
+can dramatically alter the woven structure.
+                                                              bitmap equivalent, then inserting the card into the machine to be
+                                                                   read row-by-row [23] (Fig. 3). This system opens up a much larger
+                                                                            possibility space for woven design, as the Jacquard loom can lift
+3.2  Shaft Looms
+                                                            warps in any arbitrary pattern [35, 59]. While some Jacquard looms
+Shaft looms introduce two mechanisms to the basic frame. The first                                                                     are entirely automated, others still require a weaver to physically
+are heddles, grouped into sets which share common shafts [9], al-      insert the wefts. The TC2 is one such loom, which we will discuss
+lowing the weaver to simultaneously lift a set of warps and quickly                                                                         in 4.2. At the loom, the weaver is free to change their weft materi-
+pass the weft through (Fig. 2b). The second are treadles, foot pedals        als, but they are still working within a predetermined design file.
+which can lift multiple shafts (Fig. 2c). Both shaft loom and Jacquard                                                                   Jacquard drafts require much more planning and preparation com-
+weaving designs rely on such lifting mechanisms to interlace wefts                                                                 pared to shaft looms. A draft needs to encode every interlacement
+over and under the warps in specific patterns. These patterns, rep-                                                                       into a pixel, and the weaver might spend hours creating a draft
+resented by drafts, also denote different woven structures and      before they can weave anything [59, 78]. To change the draft, the
+fabric properties, as seen in Fig. 3.                                                           weaver must swap a different file or redesign a new file, reload
+   Setting up a shaft loom (a.k.a. “warping") starts with threading,      the draft, then resume weaving. This does not make improvisation
+assigning each warp to one of the shafts [12, 63]. Threading a shaft      impossible; but it does impose a significant time cost.
+loom is analogous to preparing a file for a Jacquard loom—these
+looms need configuration before they are ready to weave specific
+designs. Yet unlike a Jacquard weave file, a shaft loom’s threading     3.4  The Broader Space of Looms
+does not specify a particular pattern; rather, it provides a selection
+                                                             While our design was most heavily inspired by the looms described
+of related patterns. Weavers can choose their tie-up (how shafts                                                                    above, it is worth noting that this history of loom design presents
+                                                                  only a small subset of the mechanisms and equipment used for weav-
+                                                                               ing. Looms such as warp-weighted looms and backstrap looms have
+                                                             been used longer than there is written history [67, 69]. They have
+                                                             encoded patterns in the body, song, and environment, and require
+                                                                         collaboration amongst multiple parties [71, 86]. Some of these looms
+                                                                     are portable, some are made with found materials; each brings its
+                                                 own unique approach to encoding and reproducing patterns. We
+                                                                       believe this history can be of interest to the TEI community as
+                                                                                                   it shows multiple modes of embodied creative processes among
+                                                           humans, machines, and materials in the computational process of
+                                                                weaving.
+
+                                               4  DESIGNING FOR IMPROVISATIONAL
+Figure 4: A simplified Jacquard loom. The Jacquard mech-     JACQUARD WEAVING
+anism is an abstract, invisible component that can control    How can we bring improvisation into Jacquard weaving through
+each heddle individually. The loom uses a foot pedal (right)      the loom’s user interface, and what experiences or possibilities
+to advance the punch-card to the next row.                    emerge in designing such a system?
+
+[page 5]
+Loom Pedals                                                                                                            TEI ’24, February 11–14, 2024, Cork, Ireland
+
+4.1  Improvisation and Play in Handweaving         4.3  Conceptualizing the Loom Pedals
+In the context of weaving, improvisation is the ability to “jump on        4.3.1  Methods. We looked to craft-based design inquiries in HCI
+the loom and weave"—more formally, a weaver can start without      to guide our research, with a particular emphasis on “creating
+a full plan or draft, and they are able to to change the design at     knowledge through deep, embodied engagement" [26]. This prin-
+the loom. Thus far, we have discussed how weavers design dif-      ciple led us toward autobiographical design [16, 58], where our
+ferently depending on the type of loom they use. In general, the     own embodied weaving experiences would shape the design of the
+more mechanically complex the loom, the more a weaver needs     Loom Pedals. Not ones to work in isolation, we sourced ideas from
+to plan their design in advance. Conversely, simpler looms such       crafters and artists who spoke of their own embodied experiences
+as tapestry looms offer more flexibility with planning a woven de-     with woven design: such as Harlizius-Klück’s writing on the alge-
+sign. Shaft looms fall in the middle of this spectrum, allowing the      braic complexity of shaft looms. We also valued input from our
+weaver to alter their design by reconfiguring the loom, or simply    own community of practitioners, which led us to seek their ideas
+their own actions. Even the set-up phase presents opportunities      through collaborative design [17, 53, 72].
+for improvisational play, as weavers can experiment with differ-
+ent colors and textures in the warp as they set up the loom [22].       4.3.2  Design Metaphors. Two metaphors emerged during the Loom
+Weavers start a design by “sampling", trying different ideas by weav-      Pedals’ design process which helped clarify both improvisation and
+ing samples of potential designs. In the words of Amanda Rataj,      play in the prototype.
+a contemporary weaving instructor, “sampling is like making a       Weaving as Music: Musical concepts and practices directly
+sketch—you learn more about your materials...and how the fin-     informed several of our design choices. For example, we consid-
+ished textile behave...[But it] isn’t all just about practical weaving      ered why improvisation felt easier when weaving on a shaft loom,
+knowledge—[it’s] also about having fun and trying something I     and in doing so, developed a conceptual model of improvisational
+wouldn’t typically make" [70]. Improvisation and play are crucial to      weaving. Treadles were key, as they provided a well-defined set
+a weaver’s design process, often leading to unexpected discoveries.      of choices for the weaver. In the same way musical notes form
+  With these facets of playful weaving in mind, our design pri-     chords and leitmotifs, treadles enable a woven pattern to emerge
+oritizes: reconfigurability, lowering the cost of making changes;     from treadling sequences. Similarly, musical effects pedals enable
+and modularity, in the form of sampling functions that can quickly      musicians to apply various effects while performing. If we wanted
+generate ideas.                                                        to improvise on a Jacquard loom, we reasoned that we would: 1)
+                                                            add more hardware inputs so users can edit their drafts on-the-fly
+                                                                  while weaving; and 2) add these inputs as extra foot pedals, as this
+4.2  The TC2: Existing Interface, Sampling           would build on existing pedals in Jacquard looms.
+    Workflow, Frustration Points                     Weaving as Conversation: This work involved several fluid
+                                                                        processes, in which multiple agents responded to one another. For
+In the decade since its release, the TC2 loom has accumulated a                                                                    one, weaving is a conversation between humans and machines.
+worldwide community of users, ranging from independent artists, to                                            We note that we are not the first to investigate fabrication as a
+industry researchers, and academic institutions. The TC2’s design                                                                    conversation between humans and the more-than-human [42, 43],
+process is typical for a Jacquard loom; designers use computer-                                                             such as the rhythmic movements of a weaver’s body interacting
+aided design (CAD) software, e.g. Arahweave [21] or JacqCAD [38]                                                              with the loom’s mechanisms while weaving. To improvise while
+to prepare their Jacquard draft. First, the designer creates a dig-                                                            weaving is to involve the design and the fabrication processes in a
+ital image file, then defines regions in the fabric corresponding                                                        two-way conversation. Lastly, like any craft, weaving also brings
+to different features, and finally fills the regions with the desired                                                     humans in conversation with each other to exchange ideas and
+weave structure [35]. Afterwards, the designer takes their file to                                                                         culture [2, 26]. We saw that our prototyping and evaluation process
+the loom. TC2 users most commonly use Adobe Photoshop for                                                                      (Section 6) should likewise be part of a conversation, iteratively
+their drafts, loading their weave structures as Photoshop Patterns                                                                        integrating feedback from multiple weavers.
+[78]. At the loom, weavers can play with different materials, and
+can even apply hand techniques (e.g. tapestry and embellishments)
+within the emerging cloth to create effects that are impossible in    5 LOOM PEDALS SYSTEM OVERVIEW
+fully-automated weaving. For this complex design possibility and      In this section, we briefly describe how the current Loom Pedals
+creative freedom, the TC2 is popularly used for prototyping as well      prototype blends the design and fabrication phases of Jacquard
+as art-making. However, weavers still need to endure the laborious      weaving.
+cycle of preparing a file, sampling, and iterating. Furthermore, this
+workflow assumes that the weaver has already developed an idea
+enough to create the initial draft. In our own experiences, as well     5.1  Weaving with the Loom Pedals
+as anecdotally from other TC2 weavers, the sampling process is     The Loom Pedals system has three interactive components: the
+generally tedious and frustrating. Often, more time is spent in the      Pedals, the TC2 digital Jacquard loom, and the Draft Player—a
+editing software than at the loom. By separating the file design and      software interface where users both control the loom and edit their
+fabrication phases, this workflow limits the weaver’s ability to im-      designs. To accompany the following walkthrough, we also present
+provise, disrupting the generative relationship between designing     an example workflow using the Loom Pedals in Fig. 5, documented
+and making in weaving.                                           while evaluating the system by weaving a large project.
+
+[page 6]
+TEI ’24, February 11–14, 2024, Cork, Ireland                                                                                          Wu, et al.
+
+Figure 5: Key user interactions for the Loom Pedals weaving workflow. a) Before starting a weaving session, the user configures
+the number of connected Pedals and assigns Operations to each Pedal that control design edits and weaving progression. b)
+While weaving, they can step on a Pedal at any point to execute the assigned Operation. In this example, the user stepped
+on a Pedal that horizontally stretches the draft, and this moment of change is visible in the fabric (indicated). c) With these
+interactions delegated to their feet, the user is able to get more creative with their hands like a tapestry weaver, such as manually
+inserting a free-form accent yarn.                                                   Foot pedal icon by Daniel McDonald from the Noun Project.
+
+  To start weaving with the Loom Pedals, the weaver (user) first      For instance, using the Loom Pedals, a weaver can: flip their draft,
+turns on the TC2, then connects to the Draft Player on their personal      switch from satin to twill, activate or deactivate certain yarns in
+device. They plug in the desired number of Pedals, arrange the      the design.
+modules as desired, and prepare their yarns. In the Draft Player,       The Draft Player opens with a default plainweave draft, so the
+they map Operations to each connected Pedal. When pressed, a     weaver could start weaving without preparing a file. They can also
+Pedal triggers its associated Operation, which can apply a specific      choose from some basic preset drafts, and they can still load a
+transformation to the design or switch to a different draft entirely.     premade draft into the Draft Player. When the weaving starts, the
+
+[page 7]
+Loom Pedals                                                                                                            TEI ’24, February 11–14, 2024, Cork, Ireland
+
+Figure 6: Diagram of the inter-device connections and user
+inputs in the Loom Pedals system. The elements are roughly
+arranged as they would appear in the physical world. a) User
+interactions on-the-loom during weaving. b) The Pi indexes
+the connected Pedals and monitors when the user steps on
+one. c) User-defined Operation mappings to the Pedals.
+
+TC2 lifts the warps for the first row of the draft. Then, the weaver
+passes through their first weft and steps on the “forward" Pedal
+                                                            Figure 7: A single Pedal module and its physical enclosure.
+for the next row. From here, the weaver can continue row-by-row
+                                                                          (a-b) an earlier iteration used for evaluation (Section 6) which
+through the draft, or at any point, step on a different Pedal to change
+                                                                 established the enclosure’s basic parts (c): a two-part base for
+what they are weaving. The weaver now has a number of choices
+                                                              the electronics, and a top plate covering the foot switch. d) In
+for spontaneously altering their design as it emerges through the
+                                                      newer versions of the Pedal’s physical design, the top plate is
+weaving. The result is a more improvisational and playful kind of
+                                                                           tilted for more comfortable stepping. e) The enclosure houses
+weaving, one which engages the weaver in a dialogue between
+                                                           a PCB and includes slots on two of the sides for interconnects.
+themselves, the loom, and their own imagination.
+
+5.2  Implementation                                      minimizes the effort required by the user to add or remove pedals,
+The Loom Pedals replace the existing TC2 interface with custom      as they only need to (un)plug one end. Fig. 7 shows an earlier and a
+components. Besides the previously mentioned foot pedal, the TC2       later version of the Pedal modules’ enclosure and circuitry, showing
+relies on an external user device (e.g. a personal computer) to con-     our process of refining the physical design requirements. In partic-
+trol the loom and send design files via WiFi. We re-implemented        ular, we realized that Pedals needed to be easily pressed and have a
+some functions of the driver software in Node.JS for a Raspberry      large top plate, as many weavers often work barefoot or in socks
+Pi (“Pi"). The Pi also manages the connected Pedals and maintains       (ourselves included). As an aside, we intentionally show the earlier
+a connection to the cloud-based design software. The user accesses     “handmade" Pedal circuitboard to pay homage to musicians who
+the loom control functions through the Draft Player within the       similarly build their own pedals “from scratch" [14]. The Pedals use
+design software, as well as the Pedal configuration (see Fig. 6) In     3PDT stomp switches, the same hardware that is commonly used
+the version used for evaluation, the user still needs to bring a per-      in these musicians’ DIY pedals.
+sonal device to access the design GUI. In later iterations, we aim to        While foot pedals remain our core interaction, we also note that
+consolidate the loom controls, Pedals hardware, and draft editing      the prototype establishes a template for connecting other types
+features to use a single device. All materials are publically available      of physical inputs to the loom, such as hand-based buttons for
+on GitHub1.                                                                accessibility or customization purposes. We have included further
+  To ensure flexibility in our modified TC2 workflow, weavers       details on the Loom Pedals system in Appendix B.
+are able to add or remove Pedals and customize the functions ac-
+cording to their preferences. We designed each Pedal module to be     5.3  User Interface: The Draft Player
+reconfigurable and interchangeable. Each module can be connected      For the Loom Pedals GUI, we built upon AdaCAD [19, 28], an
+in a chain, with only the first Pedal directly connected to the Pi.      open-source software tool2 for designing weave drafts. AdaCAD’s
+Through the wired connection, the Pi reads how many Pedals are      generative design approach was compatible with the Loom Pedals,
+in the chain, as well as the input state of each one. This design      using drafts as inputs and outputs for parameterized Operations.
+
+1https://loompedals.github.io                                                                2https://adacad.org/
+
+[page 8]
+TEI ’24, February 11–14, 2024, Cork, Ireland                                                                                          Wu, et al.
+
+Figure 8: Overview of the Draft Player, the Loom Pedals’ interface in AdaCAD. a) The Player will start with a default tabby
+draft, and the first connected Pedal is automatically mapped to “forward". b) Users can select an Operation to map to the Pedal.
+c) Any changes to the draft on the loom will be displayed, as well as the weaver’s progress through the draft (yellow bar). d-e)
+Users can load a pre-made draft from the main AdaCaAD interface with a new “Play" button.
+
+We created an AdaCAD extension which would allow users to map    6  FORMATIVE EVALUATION
+Pedal inputs as triggers for Operations. As a result, we gained access     As alluded to previously, we evaluated the Loom Pedals prototype
+to a number of discrete transformations such as: flipping a design,     while actively iterating upon the system’s design. This formative
+swapping it for a random draft, or stretching/squashing a motif                                                                        evaluation was crucial for refining the prototype beyond basic func-
+to adjust the aspect ratio. AdaCAD’s main interface is called the       tionality [75, 87]. While our study was informal and conducted
+“Draft Mixer", where users assemble a tree of drafts and Operation     amongst the authors, it revealed several considerations for con-
+to generate large, complex designs from small building blocks. If      ducting larger, more systematic user studies in the future. We will
+the Draft Mixer interface could be described as “composing the       refer to individual authors with numbers (A1-A6) for brevity and
+score", then weaving a draft would be analogous to “playing the      consistency.
+track". Thus, we named our extension the Draft Player.
+   Users can start directly in the Draft Player with one of the several     6.1  Timeline
+basic building block drafts, as shown in Fig. 8a–c. However, if
+                                                        The first author (A1, Wu) implemented a basic working version of
+they have prepared a draft in the Mixer, they can transition to
+                                                                    the Loom Pedals prototype (white enclosures in Fig. 7) which was
+the Player by clicking the Play button on a selected draft node
+                                                                  ready at the start of 2022. Over the course of the next 4 months, A1
+(Fig. 8d), which then loads the draft into the Player (Fig. 8e). The
+                                                                         recruited the other authors as both pilot participants and collabora-
+Draft Player will display the number of Loom Pedals currently
+                                                                                  tors. Throughout the remainder of the year and up to present day,
+connected and some basic loom configurations, such as the number
+                                                                      the authors remained in contact about the work, including one (A2,
+of warps on the loom. Each Pedal displayed has an associated menu
+                                                                    Corr) who worked with A1 during September - December 2022 to
+of Operations the user can map to it. Most are ported over from
+                                                                 develop new features for the Loom Pedals.
+AdaCAD’s existing Operations, with the exception of three Player-
+specific Operations which represent the user’s progress through                                                         6.2  Recruitment
+the draft: forward, reverse, and refresh. The first two Operations
+                                                                          Participants were recruited to gain insight into how the Loom Ped-are equivalent to basic functions in the TC2 software that let a user
+                                                                              als might provoke new ideas for weavers, particularly ideas thatprogress forwards/backwards in a draft. Meanwhile, the refresh
+                                                         would suggest features to add in order to accommodate a rangeOperation lets a user repeat the current row of the draft without
+                                                                       of weaving practices. We recruited weavers who also had someprogressing.
+                                                          knowledge of physical computing, coding, or digital fabrication,
+
+[page 9]
+Loom Pedals                                                                                                            TEI ’24, February 11–14, 2024, Cork, Ireland
+
+Table 1: Comparison of the authors’ weaving experiences    7  FINDINGS: IMPROVISATIONAL WEAVING
+and disciplinary backgrounds.                    WITH THE LOOM PEDALS
+                                                           Through the sampling sessions and extended weaving test amongst
+   Author         TC2 exp?  background   yrs weaving
+                                                                     the authors, we came to better understand the relationship between
+   [A1] Wu        ✓      engineering       5               improvisation and weaving, and how the Loom Pedals might sup-
+   [A2] Corr         ×         design          0∗               port novel Jacquard weaving. This section is organized around the
+   [A3] de Koninck    ✓          textiles         12             key findings, highlighting individual narratives that support each
+   [A4] Bowers       ×       comp. sci        15               one. We acknowledge that this work’s autobiographical approach
+   [A5] Gao         ×         design          0∗            comes with its own limitations (e.g. generalizability), discussed by
+   [A6] Devendorf    ✓       comp. sci        5               Desjardins & Ball [16]. As such, our claims are limited to a small
+     ∗Corr and Gao began learning to weave at the start of the collaboration.            set of viewpoints. However, we take our findings as a starting set of
+                                                                         possible codes for future studies and thematic analyses that involve
+                                                                 a broader community of weavers.
+to minimize the amount of onboarding necessary for understand-
+ing the Loom Pedals and modifying the prototype (see Table 1).     7.1  Interactions Felt Musical
+Because of the collaborative research process, we agreed that the      Across the collaborative sessions, all of the authors referenced
+weavers would be recognized as co-authors. As this agreement did      musical practices at least once. While not all of us had experience
+not involve anyone outside the weavers, we did not seek approval     making music, we had all heard and felt music, making it an easy
+from an institutional review board.                                   reference point. A2’s experience with audio production inspired
+                                                                          their Sequencer feature (see 8.1). A5 noted how the TC2 felt and
+6.3  Feedback Process and Testing                      behaved like a piano. A4, who has struggled with improvisation in
+                                                               weaving, compared (and contrasted) the experience to a live jazzA1 conducted an initial meeting with each collaborator upon recruit-
+                                                                  performance.ment, scheduling one collaborative sampling session that lasted
+                                                                During their extended text, A1 noted how improvising with thebetween 2 and 3 hours. These meetings had three parts: 1) a semi-
+                                                    Loom Pedals recalled their experiences as an amateur musician. Likestructured interview, 2) a guided tutorial of the Loom Pedals inter-
+                                                                             their past jam sessions with violins and drums, the weaving beganface followed by open weaving time, and 3) a reflective discussion of
+                                                              with finding a base beat or motif. Following this initial discoveryeach other’s weaving practices. The sessions were audio-recorded
+                                                                     phase, A1 wove the rest of the piece in a cyclical process: startingfrom beginning to end, then transcribed.
+                                                                with an idea, weaving different motifs based on that idea until one  The interviews consisted of a few prepared questions targeting
+                                                                  stood out, and repeating this new structure to complete the work.the author’s use of weaving tools, their interest in the TC2/Loom
+Pedals, as well as their design processes. During the tutorial, A1
+prompted the other author to preview several simple structures     7.2  Weavers Needed to Trust the Machine
+using different transformations, until they settled on a starting draft.    We found that the musicality of weaving also reflects how weavers
+With yarn in hand, we began weaving, allowing the collaborator to      develop deep relationships with their tools, as musicians deeply
+iterate on the loom for as long as they wanted. Once they finished,       relate to their instruments. The TC2 has undeniable agency when
+A1 asked them to share feedback regarding how they might use the     working with it, and its sheer physicality could intimidate new users
+Loom Pedals and what features would be helpful in implementing      (A2, 4, 5). However, A4 and A5 presented an interesting contrast
+those uses.                                             when first encountering the TC2. When asked why they were intim-
+  A1 reviewed the transcripts, identifying key traits within each       idated, A5 replied, “because it is a machine...it is not my hands." For
+participant, such as: their relationship with improvisation while     someone primarily experienced in hand tools, like sewing needles,
+weaving, their use of reference materials, and how they learned      using the TC2 meant surrendering a great deal of control on their
+new techniques. All authors documented their woven samples (Fig.       part. On the other hand, A4 had learned to weave on shaft looms
+9, noting the physical actions taken during weaving and which      as a child, and was thus very comfortable with a loom controlling
+Operations were most provocative.                                  the warp. They explained, “I just get [the loom] threaded, then
+  To test the Loom Pedals’ usability beyond sampling, A1 also      play with the patterns...the threading steers you to a cluster of
+an extended test of the Loom Pedals by using the prototype for        [possibilities]." Framing this relationship between weaver and loom
+a multi-day, large-scale weaving. Over the course of 5 days, they      as trust reflects how the embodied process of handweaving builds
+spent a total of 20 hours at the loom and avoided using premade       familiarity and intimacy with one’s tools.
+design files. The process was recorded in multiple ways: a timelapse       As the lead developer on the prototype, A1 felt an additional layer
+video, a screen recording of the Draft Player while weaving, and       of trust with the TC2. In weaving, knowing and trusting one’s tools
+real-time videos of key moments e.g. when a special technique was      seems tightly intertwined with the ability to modify those tools. A4
+used. The fabric shown in Figs. 1 and 5 is the result of this test.         shared how their weaving experience included “bolting on 2x4’s [to
+   After the sampling sessions, A2-A6 were involved with the pro-      existing looms]" and making looms from repurposed materials. In
+totype in varying degrees. A6 and A1 were able to schedule another        fact, "weaving hacks" are so common that large online communities
+sample-weaving session, while others were unable to find time to      have formed around sharing them [32]. Our experiences in hacking
+use the Loom Pedals again.                                        Jacquard weaving felt comparable to a musician building their
+
+[page 10]
+TEI ’24, February 11–14, 2024, Cork, Ireland                                                                                          Wu, et al.
+
+Figure 9: Selected samples woven by the authors with the Loom Pedals, and the draft used. a) A5’s first try on the TC2, exploring
+tabby/plainweave and alternating colors. b) A large twill and its inverse woven by A1 and A6. c) A4’s first try on the TC2 using
+the “random" Operation. d) A3’s experiment with a “make symmetric" Operation to generate unique structures.
+
+own synthesizer, situating this research within a larger culture of      a weaver’s muscle memory not only includes their body, but their
+creative expression, improvisation, and reconfiguration [80].          workspace as well. Consequently, those experienced with the TC2
+                                                                       (A1, 3, 5) had developed strong personal preferences for how they
+7.3  The Pedals Inspired Happy Accidents             arranged their tools, prepared materials, and moved around the
+                                                                  loom. On positioning their foot pedal, A3 said that they “preferred it
+We theorize that this trust between weaver and loom further pro-
+                                                                          to their right, near the [controller computer]" and would sometimes
+motes improvisation by inviting “happy accidents". Most of the
+                                                                     place a small dumbbell behind to prevent it from shifting. A1 dif-
+authors were not able to weave larger pieces partly because we
+                                                                               fered, preferring the pedal “in the center of the loom, so [they] can
+worried about fitting the weaving into a larger project (A3, 4), or
+                                                                               shift side to side while weaving and avoid locking [their] knees."
+otherwise wasting time and materials (A2, 3, 4, 5). A1 was only
+                                                 When A6 wove with the Loom Pedals, they repeatedly missed Pedal
+able to overcome this inertia and planning paralysis by taking the
+                                                            modules with their foot, as they instinctively stepped where they
+extended weaving test as a personal challenge.
+                                                                     usually placed the TC2 pedal. Experience could help fluency, but
+   In one key moment, A1 accidentally reassigned a Pedal to gener-
+                                                                    could also hinder creativity and novelty. To illustrate, A3 compared
+ate a random draft structure and altered the design drastically. They
+                                                           hand knitting with weaving at the TC2: “I find knitting to be really
+decided to embrace the mistake as a “happy accident", and switched
+                                                                     improvisational for me because I know much less about it." Accus-
+to a contrasting yarn to further highlight the change. Maintain-
+                                                          tomed to the standard TC2 drafting workflow, they unconsciously
+ing their improvisational momentum seemed to be an exercise in
+                                                                                  resist changing their design while making it. “It’s harder for me to
+letting go of their desire for control, keeping the design open to
+                                                                      get loose with [weaving] in the same way I do with knitting—add
+external inputs. A2 picked the starting set of yarns for A1, and A6
+                                                        some stitches here, make this lumpy bit here." In contrast, as some-
+later informed one experiment through an offhand comment about
+                                                          one new to both knitting and weaving, A5’s lack of experience
+“squiggles". In the same way, mistakes and happy accidents can be
+                                                                  allowed them to approach these crafts with a fearless curiosity. We
+seen as inputs from more-than-human voices.
+                                                              cannot be certain these findings will apply to more weavers, but
+                                                                 they suggest tensions in the Jacquard weaving process which the
+7.4  Improvisation Required (Un)Learning          Loom Pedals prototype leaves unresolved.
+Through these reflections, we realized how instincts, emotions,
+and chance shaped the knowledge we embodied while weaving.
+Weaving is a repetitive activity, physically and cognitively. Through
+practicing this structured dance between themselves and their loom,
+
+[page 11]
+Loom Pedals                                                                                                            TEI ’24, February 11–14, 2024, Cork, Ireland
+
+Figure 10: An example configuration for the Operation Sequencer, a new component in the Draft Player. (top) The Sequencer
+has been loaded with the following Operations to execute from left to right: tabby structure, (chain) horizontal stretch, vertical
+stretch, slope, (chain) shift right, make symmetric. The “hstretch" and “shift" stages are chained Operations to perform a single
+transformation multiple times. (bottom) The Draft Player output as the Sequencer progresses.
+
+Figure 11: Key differences in the Draft Player in the Remixing and Treadle views. a) Remixing: Pedals are divided between the
+Drafts in the mix. The forward/reverse pedal for each Draft is highlighted in yellow. A “Playback" component has been added
+underneath the Drafts, which also indicates which Draft each row was selected from. b) Treadles: Pedals that are configured as
+Treadles are grouped and condensed into a separate component from the Pedals that execute Operations.
+
+8 MAPPING FUTURE DIRECTIONS                      act as a single transformation, they can also add Operations to the
+Based on the above themes, we identified a number of possible      Sequencer, a queue of Operations, to apply at certain time intervals.
+features to expand the expressive range of the Loom Pedals. We
+present these ideas as a secondary set of findings, as the forma-
+tive evaluation was intended to clarify how we could improve the                                                         8.2  Draft Inputs: Remixing and Emulating
+prototype. The Loom Pedals are currently limited to fairly simple
+                                                           Even with the Sequencer, the Loom Pedals interface can only handledrafts, and we propose to expand the system’s capabilities along
+                                                            one Jacquard draft at a time. However, the system can be modifiedthree axes of weaver inputs: time-dependence, drafts, and physical
+                                                                         to handle multiple drafts, treating each as a separate track to remixinputs.
+                                                                while weaving (Fig. 11a). The connected Pedals would be divided
+                                                            amongst the different drafts, each following a separate progression
+8.1  Time Inputs: the Operation Sequencer            through set Operations. A new Playback component could record
+A1 and A2 collaboratively developed a new “Sequencer" interface      each row woven, highlighting when the weaver alternated between
+for the Draft Player, exploring how the Loom Pedals might con-       drafts.
+tinue to expand base AdaCAD Operations. Generating a draft while      We can also consider how the Loom Pedals might handle non-
+weaving, instead of using CAD software before weaving, introduces      Jacquard drafts, such as shaft loom drafts (see Fig. 3). To use another
+a time component to Jacquard drafts. When no longer confined      technological analogy, we can turn the TC2 into a shaft loom emu-
+to a static image, a legacy of the punch-card, we can reimagine        lator, as shown in Fig. 11b. The user would connect one Pedal per
+Jacquard drafts as a sequence of dynamic Operation inputs. In Fig.       treadle. Additional Pedals could be connected to apply Operations
+10, we show the Operation Sequencer interface component, which      during weaving. However, instead of applying the Operation to the
+we designed to enable more complex Operation mappings to the     drawdown, these Operations are applied to either the threading or
+Loom Pedals. Not only can the user chain together Operations to       tie-up, augmenting the flexibility of traditional shaft looms.
+
+[page 12]
+TEI ’24, February 11–14, 2024, Cork, Ireland                                                                                          Wu, et al.
+
+Figure 12: Two examples of weaving Operations that could be controlled with analog inputs. a) A knob that the weaver turns to
+adjust the “column shift" parameter of the Slope Operation. b) A slider that allows two different drafts to be woven side-by-side,
+where the slider’s position corresponds to divisions in the weaving rows.      Slider and gear icons by Lluisa Iborra from the Noun Project.
+
+8.3  Physical Inputs: Sliders and Knobs                What would adding foot pedals to a 3D printer look like? What
+While our prototype only incorporates foot-controlled Pedals, we       interactive mechanisms in printers might one draw out and exag-
+realized that hand-activated inputs would also fit into the rhythmic      gerate as a result? If foot-based interactions have distinct influences
+flow of weaving. For example, a user might prefer to press a button     on the user’s experience [89], how might playing with your feet,
+or keyboard to select an Operation. Beyond binary on/off inputs,      rather than twisting knobs or pushing buttons, free the hands for
+we can also consider analog inputs like sliders and dials. In Fig. 12,      other forms of participation? How would this whole-body modality
+we present two examples of how analog inputs can be combined       affect what users fabricate with the machine, whether for proto-
+with parameterized Operations to enable even more responsive      typing or creative expression? Peripheral devices may introduce
+draft editing. This feature draws upon our experiences with hand      novelty and playfulness to existing machines, unlocking unique
+tools like crochet hooks and manual weaving techniques, as we       interactions and design opportunities.
+found ourselves wanting a direct connection with the materials.
+                                                         9.2  Learning from Historical Technologies
+                                                          To close, we consider how our design process was informed by older
+9  DISCUSSION
+                                                                forms of weaving. The Loom Pedals’ design was heavily influenced
+Looking back on our design and development process, we reflect     by the design of shaft looms, and to a lesser extent, tapestry looms.
+on our original inquiry, the lessons learned, and how these insights      Unlike most “dated" technologies, for example gramophones or
+will guide future development of the Loom Pedals. Primarily, we       cassette tapes, traditional looms are not considered obsolete to
+learned about the experience of improvising in the realm of textile     contemporary weavers and still see use alongside modern looms.
+craft, specifically weaving. Although, we focus our discussion on      Thus, we believe that the Loom Pedals presents a case study in how
+the unique facets of this project as they relate to broader discus-     an interface can use history to inform its design and support the
+sions of improvisation and playful, creative interactions in the HCI       creative needs of its users, a case in which the existing technologies
+community.                                                   have a unique relationship with history.
+                                                                         In HCI, an ongoing research agenda is augmenting existing ob-
+                                                                                 jects and spaces to enable connected interactivity [48, 92], including
+9.1  Playful Peripherals for Digital Fabrication        intimate contexts such as showering at home [45]. We note that
+As discussed, one of our primary goals in designing the Loom Pedals      nearly two decades ago, Wyche et al. called for researchers to sen-
+was reimagining the Jacquard workflow in ways that invited playful       sitize themselves to past tools and cultural values in their design
+improvisation. Besides the insights we gained in the context of       contexts, particularly when developing ubiquitous devices for the
+weaving, we found connections to other works investigating playful     home [91]. Beyond the fact that textile crafts are often associated
+improvisation in the HCI community, particularly in interactive      with home settings, designing for both of these domains can in-
+digital fabrication.                                                  volve intimate, body-centered interactions. Generally, researchers
+  As technologies such as 3D printers and laser cutters become      understand that users of these augmented objects will be carrying
+increasingly accessible to the general populace, these machines      over habits and associations in the form of embodied knowledge
+have also become sites for exploring interactions with fabrication,     and cognition [46]. Thus, designing technology to sense and re-
+physical materials, and data. [30, 90] Research projects often build      spond to these kinds of intuitions, such as how to hold horsehair for
+bespoke machines, such as a wall-sized vertical plotter [13], or      embroidery [24] or how weather can elicit sentimental responses
+augment existing systems with new sensors and input modalities to       [10], can enrich tangible interactive systems for users. In that sense,
+enable novel interactions [60, 65, 82]. The Loom Pedals prototype     embodied knowledge is a kind of history inscribed into our bodies
+does neither; it is a peripheral to an existing Jacquard Loom that     and communities, where past interactions with technology inform
+expands one of the TC2’s current input modalities. We highlight      future behaviors. As such, historical technologies within our do-
+this fact to emphasize peripheral devices as an avenue for further     main provide a wealth of possibilities for exploring new designs,
+design explorations in digital fabrication.                             rooted in older interactions.
+
+[page 13]
+Loom Pedals                                                                                                            TEI ’24, February 11–14, 2024, Cork, Ireland
+
+  By unlearning terms like outdated, obsolete, and low-tech, we   REFERENCES
+can reexamine modern problems through the lens of past designs.         [1] 2017. Frame Loom.  https://theinterlaceproject.com/portfolio/frame-loom/
+Because a majority of shaft loom usage was pre-industrialization,          [2] Glenn Adamson. 2019. Thinking Through Craft (reissue edition ed.). Bloomsbury
+                                                                                              Visual Arts.
+their mechanics offered a unique take on improvisation, distinct          [3] Harshit Agrawal, Udayan Umapathi, Robert Kovacs, Johannes Frohnhofen,
+from newer Jacquard looms. This distinction helped anchor our            Hsiang-Ting Chen, Stefanie Mueller, and Patrick Baudisch. 2015. Protopiper:
+initial ideation for how to reimagine the TC2 workflow and it guided             Physically Sketching Room-Sized Objects at Actual Scale. In Proceedings of the
+                                                                                            28th Annual ACM Symposium on User Interface Software & Technology (UIST
+us throughout the design process, as a point of reference.                             ’15). Association for Computing Machinery, New York, NY, USA, 427–436.
+                                                                                                 https://doi.org/10.1145/2807442.2807505
+                                                                                                  [4] Lea Albaugh, April Grow, Chenxi Liu, James McCann, Gillian Smith, and Jennifer
+                                                                                          Mankoff. 2016. Threadsteading: Playful Interaction for Textile Fabrication Devices.
+                                                                                                  In Proceedings of the 2016 CHI Conference Extended Abstracts on Human Factors in
+10  CONCLUSION                                                     Computing Systems (CHI EA ’16). Association for Computing Machinery, New
+                                                                                               York, NY, USA, 285–288.  https://doi.org/10.1145/2851581.2889466
+In summary, we began this paper by discussing the state of Jacquard          [5] Lea Albaugh, Scott E. Hudson, Lining Yao, and Laura Devendorf. 2020. Investi-
+weaving in textiles design and prototyping, and the limitations of             gating Underdetermination Through Interactive Computational Handweaving.
+the current workflow, as it relates to other types of weaving, par-             In Proceedings of the 2020 ACM Designing Interactive Systems Conference (DIS
+                                                                                                                    ’20). Association for Computing Machinery, New York, NY, USA, 1033–1046.
+ticularly weaving on traditional shaft looms. We reviewed recent              https://doi.org/10.1145/3357236.3395538
+developments in HCI, where researchers have developed digital          [6] Lea Albaugh, James McCann, Lining Yao, and Scott E. Hudson. 2021. Enabling
+fabrication tools that make fabrication techniques and hardware             Personal Computational Handweaving with a Low-Cost Jacquard Loom. In Pro-
+                                                                                               ceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+more accessible, expressive, and collaborative. Given the related            (CHI ’21). Association for Computing Machinery, New York, NY, USA, 1–10.
+research in digital fabrication, we saw opportunities to design alter-             https://doi.org/10.1145/3411764.3445750
+                                                                                                  [7] Alfred Barlow. 1878. The History and Principles of Weaving: By Hand and by Power.
+native hardware and software interfaces for Jacquard weaving that            Low, Marston, Searle, & Rivington. Google-Books-ID: dpISAQAAMAAJ.
+centered on playful improvisation, rather than meticulous planning.         [8] Sharon Baurley, Bruna Petreca, Paris Selinas, Mark Selby, and Martin Flintham.
+Our contribution consists of the documentation of our design and              2020. Modalities of Expression: Capturing Embodied Knowledge in Cooking. In
+                                                                                                  Proceedings of the Fourteenth International Conference on Tangible, Embedded, and
+prototyping process, findings in the form of design lessons, and the           Embodied Interaction (TEI ’20). Association for Computing Machinery, Sydney
+resulting open-source interface to the TC2 digital Jacquard loom.           NSW, Australia, 785–797.  https://doi.org/10.1145/3374920.3375005
+  To review, the Loom Pedals are a hardware/software system          [9] Eric Broudy. 1993. The Book of Looms: A History of the Handloom from Ancient
+                                                                                     Times to the Present. UPNE.
+of modular, interchangeable pedal inputs for the TC2, one of the        [10] Sophia Brueckner and Rachel Freire. 2018. Embodisuit: a wearable platform for
+few commercially-available models of Jacquard loom accessible to           embodied knowledge. In Proceedings of the 2018 ACM International Symposium
+                                                                                    on Wearable Computers (ISWC ’18). Association for Computing Machinery, New
+consumers. The customizable interface allows a weaver to place             York, NY, USA, 242–247.  https://doi.org/10.1145/3267242.3267297
+as many Pedals as desired, assign functions to them, which dy-        [11] Alice Buso, Holly McQuillan, Milou Voorwinden, and Elvin Karana. 2023. Weav-
+namically generate and transform drafts, then begin weaving an             ing Textile-form Interfaces: A Material-Driven Design Journey. In Proceed-
+                                                                                                 ings of the 2023 ACM Designing Interactive Systems Conference (DIS ’23). As-
+emergent design with little to no preparation. As a mixed group             sociation for Computing Machinery, New York, NY, USA, 608–622.   https:
+of experienced and novice Jacquard weavers, our own weaving             //doi.org/10.1145/3563657.3596086
+practices informed this prototype. First, we implemented the core        [12] Deborah Chandler. 2009.  Learning to Weave.  Penguin.  Google-Books-ID:                                                                          T4BIEAAAQBAJ.
+functionality, then collaborated amongst ourselves to design addi-        [13] Tingyu Cheng, Bu Li, Yang Zhang, Yunzhi Li, Charles Ramey, Eui Min Jung, Yepu
+tional features for the Loom Pedals, to accommodate our varied             Cui, Sai Ganesh Swaminathan, Youngwook Do, Manos Tentzeris, Gregory D.
+                                                                            Abowd, and HyunJoo Oh. 2021. Duco: Autonomous Large-Scale Direct-Circuit-
+weaving experiences. Reflecting on the process of designing and            Writing (DCW) on Vertical Everyday Surfaces Using A Scalable Hanging Plotter.
+using the Loom Pedals, we found common themes that influenced              Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technolo-
+improvisation and play in our weaving practices.                                      gies 5, 3 (Sept. 2021), 92:1–92:25. https://doi.org/10.1145/3478118
+                                                                                            [14] Nicolas Collins. 2020. Handmade Electronic Music (3rd edition ed.). Routledge,
+  We present the collaboratively generated features as expansions         New York.
+to the Loom Pedals along three distinct axes of system inputs: draft        [15] Himani Deshpande, Haruki Takahashi, and Jeeeun Kim. 2021. EscapeLoom:
+inputs, physical inputs, and time-based inputs. Finally, we conclude             Fabricating New Affordances for Hand Weaving. In Proceedings of the 2021 CHI
+                                                                                          Conference on Human Factors in Computing Systems (CHI ’21). Association for
+with discussion points that relate to broader themes in our research           Computing Machinery, New York, NY, USA, 1–13.   https://doi.org/10.1145/
+community. We see the Loom Pedals as a system which brings the             3411764.3445600
+                                                                                            [16] Audrey Desjardins and Aubree Ball. 2018. Revealing Tensions in Autobiographical
+machine, design data, and human weaver into a direct dialogue            Design in HCI. In Proceedings of the 2018 Designing Interactive Systems Conference
+with one another – a dynamic echoed in a world which increasingly             (DIS ’18). Association for Computing Machinery, New York, NY, USA, 753–764.
+links virtual and physical agents, as well as humans and the more-             https://doi.org/10.1145/3196709.3196781
+                                                                                            [17] Laura Devendorf, Katya Arquilla, Sandra Wirtanen, Allison Anderson, and Steven
+than-human.                                                                                       Frost. 2020. Craftspeople as Technical Collaborators: Lessons Learned through
+                                                                                an Experimental Weaving Residency. In Proceedings of the 2020 CHI Conference
+                                                                                  on Human Factors in Computing Systems (CHI ’20). Association for Computing
+ACKNOWLEDGMENTS                                                   [18] Machinery,Laura Devendorf,New York,SashaNY,de USA,Koninck,1–13.andhttps://doi.org/10.1145/3313831.3376820Etta Sandry. 2022. An Introduction to
+We thank Tronrud Engineering, the Praxis Fiber Workshop, and          Weave Structure for HCI: A How-to and Reflection on Modes of Exchange. In
+                                                                                             Designing Interactive Systems Conference (DIS ’22). Association for Computing Ma-
+the Open Hardware Summit for fostering communities for weaving              chinery, New York, NY, USA, 629–642.  https://doi.org/10.1145/3532106.3534567
+geeks. A special thanks to friends who provided encouragement,        [19] Laura Devendorf, Kathryn Walters, Marianne Fairbanks, Etta Sandry, and Emma R
+documentation assistance, and (much needed) proofreading: Etta             Goodwill. 2023. AdaCAD: Parametric Design as a New Form of Notation for
+                                                                               Complex Weaving. In Proceedings of the 2023 CHI Conference on Human Factors in
+Sandry, Netta Ofer, Ran Zhou, Eldy Lazaro, Wesley & Herman Wu,           Computing Systems (CHI ’23). Association for Computing Machinery, New York,
+AcaDHD. This work has been supported by NSF grant #1943109           NY, USA, 1–18.  https://doi.org/10.1145/3544548.3581571
+and the OSHWA Trailblazers fellowship.
+
+[page 14]
+TEI ’24, February 11–14, 2024, Cork, Ireland                                                                                          Wu, et al.
+
+[20] Kristin N. Dew and Daniela K. Rosner. 2018. Lessons from the Woodshop: Culti-        [40] Susan Kesler-Simpson. 2021. Creative Treadling with Overshot: Explorations in
+     vating Design with Living Materials. In Proceedings of the 2018 CHI Conference           Weave Structure & 36 Projects. Stackpole Books, Guilford, Connecticut.
+     on Human Factors in Computing Systems (CHI ’18). ACM, New York, NY, USA,        [41] Susan Kesler-Simpson. 2022. Crackle Weave Simply: Understanding the Weave
+     585:1–585:12.  https://doi.org/10.1145/3173574.3174159 event-place: Montreal              Structure 27 Projects to Practice Your Skills. Stackpole Books, Lanham, MD.
+    QC, Canada.                                                                          [42] Jeeeun Kim. 2017. Shall We Fabricate? Collaborative, Bidirectional, Incremental
+[21] Arahne d.o.o. 2023. ArahWeave: Arahne CAD/CAM for weaving.  https://www.              Fabrication. In Adjunct Proceedings of the 30th Annual ACM Symposium on User
+     arahne.si/products/arahweave/                                                                   Interface Software and Technology (UIST ’17 Adjunct). Association for Computing
+[22] Deb Essen. 2016. Easy Weaving with Supplemental Warps: Overshot, Velvet, Shibori,            Machinery, New York, NY, USA, 83–86.  https://doi.org/10.1145/3131785.3131844
+     and More. Interweave.                                                                 [43] Jeeeun Kim, Haruki Takahashi, Homei Miyashita, Michelle Annett, and Tom
+[23] Ylva Fernaeus, Martin Jonsson, and Jakob Tholander. 2012. Revisiting the jacquard             Yeh. 2017.  Machines as Co-Designers: A Fiction on the Future of Human-
+     loom: threads of history and current patterns in HCI. In Proceedings of the SIGCHI             Fabrication Machine Interaction. In Proceedings of the 2017 CHI Conference Ex-
+     Conference on Human Factors in Computing Systems (CHI ’12). Association for             tended Abstracts on Human Factors in Computing Systems (CHI EA ’17). As-
+    Computing Machinery, New York, NY, USA, 1593–1602.  https://doi.org/10.1145/             sociation for Computing Machinery, New York, NY, USA, 790–805.   https:
+     2207676.2208280                                                                          //doi.org/10.1145/3027063.3052763
+[24] Patricia Jean Flanagan and Angelo Fraietta. 2019. Tracing the intangible: the        [44] Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ashbrook,
+     curious gestures of crafts’ cultural heritage. In Proceedings of the 2019 ACM In-           and Tom Yeh. 2018. Compositional 3D Printing: Expanding & Supporting Work-
+      ternational Joint Conference on Pervasive and Ubiquitous Computing and Pro-             flows Towards Continuous Fabrication. In Proceedings of the 2Nd ACM Sympo-
+     ceedings of the 2019 ACM International Symposium on Wearable Computers            sium on Computational Fabrication (SCF ’18). ACM, New York, NY, USA, 5:1–5:10.
+      - UbiComp/ISWC ’19. ACM Press, London, United Kingdom, 49–52.   https:             https://doi.org/10.1145/3213512.3213518 event-place: Cambridge, Massachusetts.
+     //doi.org/10.1145/3341162.3343799                                                     [45] Hyosun Kwon, Joel E. Fischer, Martin Flintham, and James Colley. 2018. The
+[25] Amapola Rangel Flores. 2021. Weaving Textile Futures: Indigenous Resistance            Connected Shower: Studying Intimate Data in Everyday Life. Proceedings of the
+     and Intellectual Property. Ethnographic Praxis in Industry Conference Proceedings        ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies 2, 4 (Dec. 2018),
+     2021, 1 (2021), 224–239.  https://doi.org/10.1111/epic.12071                                 176:1–176:22. https://doi.org/10.1145/3287054
+[26] Raune Frankjær and Peter Dalsgaard. 2018. Understanding Craft-Based Inquiry        [46]  Jessica Lingel. 2016. The Poetics of Socio-Technical Space: Evaluating the Internet
+     in HCI. In Proceedings of the 2018 Designing Interactive Systems Conference (DIS              of Things Through Craft. In Proceedings of the 2016 CHI Conference on Human
+      ’18). Association for Computing Machinery, New York, NY, USA, 473–484.  https:              Factors in Computing Systems (CHI ’16). Association for Computing Machinery,
+     //doi.org/10.1145/3196709.3196750                                      New York, NY, USA, 815–826.  https://doi.org/10.1145/2858036.2858399
+[27] Margaret Franklin. 2018. Weaving Bateman Blend: My Own Journey. FriesenPress.        [47] Yiyue Luo, Kui Wu, Tomás Palacios, and Wojciech Matusik. 2021.  KnitUI:
+     Google-Books-ID: 5JlWDwAAQBAJ.                                                      Fabricating Interactive and Sensing Textiles with Machine Knitting. In Pro-
+[28] Mikhaila Friske, Shanel Wu, and Laura Devendorf. 2019. AdaCAD: Crafting             ceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+     Software For Smart Textiles Design. In Proceedings of the 2019 CHI Conference            (CHI ’21). Association for Computing Machinery, New York, NY, USA, 1–12.
+     on Human Factors in Computing Systems (CHI ’19). ACM, New York, NY, USA,             https://doi.org/10.1145/3411764.3445780
+     345:1–345:13.  https://doi.org/10.1145/3290605.3300575 event-place: Glasgow,        [48] Bernardo Marques, Raphael Carvalho, Paulo Dias, and Beatriz S. Santos. 2019.
+     Scotland Uk.                                                                            Pervasive augmented reality for indoor uninterrupted experiences: a user study.
+[29] Karl Joseph Gifford, Daniel Joseph Hutchison, Tai Dung Nguyen, and Tue Nguyen.             In Adjunct Proceedings of the 2019 ACM International Joint Conference on Per-
+     2015. Systems and methods for 3D printing with multiple exchangeable print-             vasive and Ubiquitous Computing and Proceedings of the 2019 ACM Interna-
+     heads.  https://patents.google.com/patent/US20150174824A1/en                              tional Symposium on Wearable Computers (UbiComp/ISWC ’19 Adjunct). As-
+[30] Jun Gong, Fraser Anderson, George Fitzmaurice, and Tovi Grossman. 2019. In-             sociation for Computing Machinery, New York, NY, USA, 141–144.   https:
+     strumenting and Analyzing Fabrication Activities, Users, and Expertise. In Pro-             //doi.org/10.1145/3341162.3343759
+     ceedings of the 2019 CHI Conference on Human Factors in Computing Systems        [49] Anita Luvera Mayer. 1984. Clothing from the Hands that Weave. Interweave Press.
+     (CHI ’19). Association for Computing Machinery, Glasgow, Scotland Uk, 1–14.            Google-Books-ID: FxRUAAAAMAAJ.
+     https://doi.org/10.1145/3290605.3300554                                               [50] James McCann, Lea Albaugh, Vidya Narayanan, April Grow, Wojciech Matusik,
+[31] Bruna Goveia da Rocha, Johannes M. L. van der Kolk, and Kristina Andersen.            Jen Mankoff, and Jessica Hodgins. 2016. A compiler for 3D machine knitting.
+     2021. Exquisite Fabrication: Exploring Turn-taking between Designers and Digital        ACM Transactions on Graphics 35, 4 (July 2016), 1–11.  https://doi.org/10.1145/
+     Fabrication Machines. In Proceedings of the 2021 CHI Conference on Human Factors             2897824.2925940
+      in Computing Systems (CHI ’21). Association for Computing Machinery, New        [51] Holly McQuillan. 2019. Hybrid zero waste design practices. : Zero waste pattern
+     York, NY, USA, 1–9.  https://doi.org/10.1145/3411764.3445236                                for composite garment weaving and its implications.  http://urn.kb.se/resolve?
+[32] Facebook Group. 2023. Weaving Hacks for Tools & Accessories.  https://www.            urn=urn:nbn:se:hb:diva-21031
+     facebook.com/groups/658841770924033/                                               [52] Rebecca Mezoff and Sarah C. Swett. 2020. The Art of Tapestry Weaving: A Complete
+[33] Robin Hammerman and Andrew L. Russell (Eds.). 2015. Ada’s Legacy: Cultures            Guide to Mastering the Techniques for Making Images with Yarn. Storey Publishing,
+      of Computing from the Victorian to the Digital Age. Association for Computing            LLC, North Adams, MA.
+    Machinery and Morgan & Claypool, New York, NY, USA.  https://doi.org/10.        [53] Svetlana Mironcika, Annika Hupfeld, Joep Frens, Jessica Asjes, and Stephan
+     1145/2809523                                                                 Wensveen. 2020. Snap-Snap T-Shirt: Posture Awareness Through Playful and
+[34] Ellen  Harlizius-Klück.  2017.    Weaving  as  Binary  Art  and  the  Al-            Somaesthetic Experience. In Proceedings of the Fourteenth International Confer-
+     gebra  of  Patterns.    TEXTILE  15,  2  (April  2017),  176–197.      https:             ence on Tangible, Embedded, and Embodied Interaction (TEI ’20). Association for
+     //doi.org/10.1080/14759756.2017.1298239      Publisher:  Routledge  _eprint:           Computing Machinery, New York, NY, USA, 799–809.  https://doi.org/10.1145/
+     https://doi.org/10.1080/14759756.2017.1298239.                                          3374920.3375013
+[35]  Julie Holyoke. 2013. Digital Jacquard Design (illustrated edition ed.). Bloomsbury        [54] Valentina Montero and Sandra De Berduccy. 2021. Spinning the Conductors of
+     Academic, London ; New York.                                                  an Indigenous Tradition: Toward a Continuity of Traditional Andean Weaving
+[36] Kunpeng Huang, Ruojia Sun, Ximeng Zhang, Md. Tahmidul Islam Molla, Margaret            with New Electronic Technologies. Proceedings of the ACM on Computer Graphics
+    Dunne, Francois Guimbretiere, and Cindy Hsin-Liu Kao. 2021. WovenProbe:           and Interactive Techniques 4, 2 (Aug. 2021), 26:1–26:12.  https://doi.org/10.1145/
+     Probing Possibilities for Weaving Fully-Integrated On-Skin Systems Deployable            3465622
+      in the Field. In Designing Interactive Systems Conference 2021 (DIS ’21). Association        [55] Maryanne Moodie. 2016. On the Loom: A Modern Weaver’s Guide. Abrams, New
+      for Computing Machinery, New York, NY, USA, 1143–1158.  https://doi.org/10.             York, NY.
+     1145/3461778.3462105                                                                 [56] Stefanie Mueller, Pedro Lopes, Konstantin Kaefer, Bastian Kruck, and Patrick
+[37] Kristina Höök, Steve Benford, Paul Tennent, Vasiliki Tsaknaki, Miquel Alfaras,             Baudisch. 2013. constructable: interactive construction of functional mechanical
+     Juan Martinez Avila, Christine Li, Joseph Marshall, Claudia Daudén Roquet, Pedro              devices. In ACM SIGGRAPH 2013 Talks (SIGGRAPH ’13). Association for Comput-
+     Sanches, Anna Ståhl, Muhammad Umair, Charles Windlin, and Feng Zhou. 2021.             ing Machinery, New York, NY, USA, 1.  https://doi.org/10.1145/2504459.2504508
+     Unpacking Non-Dualistic Design: The Soma Design Case. ACM Transactions on        [57] Muskrat Magazine. 2013. INDIGENOUS PEOPLES’ RESISTANCE TIMELINE.
+    Computer-Human Interaction 28, 6 (Nov. 2021), 40:1–40:36.  https://doi.org/10.             http://muskratmagazine.com/indigenous-peoples-resistance-timeline/
+     1145/3462448                                                                          [58] Carman Neustaedter and Phoebe Sengers. 2012. Autobiographical Design in HCI
+[38] JacqCAD International. 2019. JacqCAD Master: Textile Design Software.  https:             Research: Designing and Learning Through Use-it-yourself. In Proceedings of the
+     //www.jacqcad.com/index.html                                                        Designing Interactive Systems Conference (DIS ’12). ACM, New York, NY, USA,
+[39] Jeyeon Jo and Cindy Hsin-Liu Kao. 2021. SkinLace: Freestanding Lace by Ma-            514–523.  https://doi.org/10.1145/2317956.2318034
+     chine Embroidery for On-Skin Interface. In Extended Abstracts of the 2021 CHI        [59] Frankie Ng and Jiu Zhou. 2013. Innovative Jacquard Textile Design Using Digital
+     Conference on Human Factors in Computing Systems (CHI EA ’21). Association              Technologies. Elsevier. Google-Books-ID: sf5DAgAAQBAJ.
+      for Computing Machinery, New York, NY, USA, 1–6.  https://doi.org/10.1145/        [60] Hideaki Ogawa, Martina Mara, Christopher Lindinger, Matthew Gardiner, Roland
+     3411763.3451756                                                                        Haring, David Stolarsky, Emiko Ogawa, and Horst Hörtner. 2012. Shadowgram: a
+
+[page 15]
+Loom Pedals                                                                                                            TEI ’24, February 11–14, 2024, Cork, Ireland
+
+     case study for social fabrication through interactive fabrication in public spaces.        [82] Evgeny Stemasov, Alexander Botner, Enrico Rukzio, and Jan Gugenheimer. 2022.
+     In Proceedings of the Sixth International Conference on Tangible, Embedded and           Ephemeral Fabrication: Exploring a Ubiquitous Fabrication Scenario of Low-
+     Embodied Interaction (TEI ’12). Association for Computing Machinery, New York,               Effort, In-Situ Creation of Short-Lived Physical Artifacts. In Sixteenth International
+     NY, USA, 57–60.  https://doi.org/10.1145/2148131.2148145                                 Conference on Tangible, Embedded, and Embodied Interaction (TEI ’22). Association
+[61] Momoko Okazaki, Ken Nakagaki, and Yasuaki Kakehi. 2014. metamoCrochet:              for Computing Machinery, New York, NY, USA, 1–17.  https://doi.org/10.1145/
+    augmenting crocheting with bi-stable color changing inks. In ACM SIGGRAPH             3490149.3501331
+     2014 Posters (SIGGRAPH ’14). Association for Computing Machinery, New York,        [83] Studio HILO. 2023. Open Tools.  https://www.studiohilo.com/open-tools
+     NY, USA, 1.  https://doi.org/10.1145/2614217.2633391                                  [84] Haochen Sun, Lei Wu, Xiang Li, and Xiangxu Meng. 2022. Style-woven Attention
+[62] Doenja Oogjes and Ron Wakkary. 2022. Weaving Stories: Toward Repertoires for           Network for Zero-shot Ink Wash Painting Style Transfer. In Proceedings of the
+     Designing Things. In Proceedings of the 2022 CHI Conference on Human Factors in             2022 International Conference on Multimedia Retrieval (ICMR ’22). Association for
+     Computing Systems (CHI ’22). Association for Computing Machinery, New York,           Computing Machinery, New York, NY, USA, 277–285.  https://doi.org/10.1145/
+     NY, USA, 1–21.  https://doi.org/10.1145/3491102.3501901                                 3512527.3531391
+[63] Peggy Osterkamp. 2005. Weaving and Drafting Your Own Cloth. Lease Sticks        [85] Lingyun Sun, Li Jiaji, Chen Yu, Yue Yang, Zhi Yu, Danli Luo, Jianzhe Gu, Lining
+      Press. Google-Books-ID: fV04AAAACAAJ.                                               Yao, Ye Tao, and Guanyun Wang. 2021. FlexTruss: A Computational Threading
+[64] Sungmee Park, Kenneth Mackenzie, and Sundaresan Jayaraman. 2002. The wear-          Method for Multi-material, Multi-form and Multi-use Prototyping. 12.  https:
+     able motherboard: a framework for personalized mobile information processing             //doi.org/10.1145/3411764.3445311
+     (PMIP). In Proceedings of the 39th conference on Design automation - DAC ’02. ACM        [86] Anthony Tuck. 2006. Singing the Rug: Patterned Textiles and the Origins of
+      Press, New Orleans, Louisiana, USA, 170.  https://doi.org/10.1145/513918.513961            Indo-European Metrical Poetry. American Journal of Archaeology 110, 4 (Oct.
+     ISSN: 0738100X.                                                                               2006), 539–550.  https://doi.org/10.3764/aja.110.4.539 Publisher: The University
+[65] Laura Perovich, Philippa Mothersill, and Jennifer Broutin Farah. 2014. Awak-             of Chicago Press.
+     ened Apparel: Embedded Soft Actuators for Expressive Fashion and Functional        [87] Brygg Ullmer, Orit Shaer, Ali Mazalek, and Caroline Hummels. 2022. Evaluating
+     Garments. In Proceedings of the 8th International Conference on Tangible, Em-             TEI. In Weaving Fire into Form: Aspirations for Tangible and Embodied Interaction.
+     bedded and Embodied Interaction (TEI ’14). ACM, New York, NY, USA, 77–80.             Association for Computing Machinery, New York, NY, USA.  https://doi.org/10.
+     https://doi.org/10.1145/2540930.2540958                                                 1145/3544564.3544576
+[66] Irene Posch. 2017. Crafting Tools for Textile Electronic Making. In Proceedings        [88] Laurene Vaughan. 2006. Embodying Design: The Lived Relationship Between
+      of the 2017 CHI Conference Extended Abstracts on human factors in computing              Artefact, User and the Lived Experience of Design. In Proceedings of the Ninth
+     systems. ACM, 409–412.  https://doi.org/10.1145/3027063.3052972 Conference             Conference on Participatory Design: Expanding Boundaries in Design - Volume 1
+     Proceedings.                                                             (PDC ’06). ACM, New York, NY, USA, 41–46.  https://doi.org/10.1145/1147261.
+[67] Virginia Postrel. 2020. The Fabric of Civilization: How Textiles Made the World.            1147268 event-place: Trento, Italy.
+     Basic Books. Google-Books-ID: KSUBEAAAQBAJ.                                    [89] Eduardo Velloso, Dominik Schmidt, Jason Alexander, Hans Gellersen, and An-
+[68] Emmi Pouta and Jussi Ville Mikkonen. 2022. Woven eTextiles in HCI — a             dreas Bulling. 2015.  The Feet in Human–Computer Interaction: A Survey
+     Literature Review. In Designing Interactive Systems Conference (DIS ’22). As-             of Foot-Based Interaction.  Comput. Surveys 48, 2 (Sept. 2015), 21:1–21:35.
+     sociation for Computing Machinery, New York, NY, USA, 1099–1118.  https:             https://doi.org/10.1145/2816455
+     //doi.org/10.1145/3532106.3533566                                                     [90] Karl D.D. Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin, and Mark D. Gross. 2010.
+[69] Frances Pritchard (Ed.). 2022. Crafting Textiles: Tablet Weaving, Sprang, Lace and              Interactive fabrication: new interfaces for digital fabrication. In Proceedings of
+     Other Techniques from the Bronze Age to the Early 17th Century. Oxbow Books.               the fifth international conference on Tangible, embedded, and embodied interaction
+[70] Amanda Rataj. 2020. Tips for Weaving Samples.  https://www.gistyarn.com/             (TEI ’11). Association for Computing Machinery, New York, NY, USA, 69–72.
+     blogs/how-to-weave/tips-for-weaving-samples                                            https://doi.org/10.1145/1935701.1935716
+[71] Katharina Rebay-Salisbury, Ann Brysbaert, and Lin Foxhall. 2014. Knowledge        [91] Susan Wyche, Phoebe Sengers, and Rebecca E. Grinter. 2006. Historical analysis:
+     Networks and Craft Traditions in the Ancient World: Material Crossovers. Routledge.            using the past to design the future. In Proceedings of the 8th international confer-
+     Google-Books-ID: yXM9BAAAQBAJ.                                                      ence on Ubiquitous Computing (UbiComp’06). Springer-Verlag, Berlin, Heidelberg,
+[72] Annamaria Recupero, Patrizia Marti, and Simone Guercio. 2021. Balancing guid-            35–51.  https://doi.org/10.1007/11853565_3
+     ance and flexibility in the design of an inclusive handweaving loom: Balancing        [92] Clint Zeagler. 2017. Where to wear it: functional, technical, and social consid-
+     guidance and flexibility. In European Conference on Cognitive Ergonomics 2021              erations in on-body location for wearable technology 20 years of designing for
+    (ECCE 2021). Association for Computing Machinery, New York, NY, USA, 1–4.              wearability. In Proceedings of the 2017 ACM International Symposium on Wearable
+     https://doi.org/10.1145/3452853.3452892                                             Computers (ISWC ’17). Association for Computing Machinery, New York, NY,
+[73] Ann Richards. 2012. Weaving Textiles That Shape Themselves. Crowood Press.           USA, 150–157.  https://doi.org/10.1145/3123021.3123042
+     Google-Books-ID: ni_7ygAACAAJ.                                                    [93] Min Zhang, Corina Sas, Zoe Lambert, and Masitah Ahmad. 2019. Designing
+[74] Michael L. Rivera and Scott E. Hudson. 2019. Desktop Electrospinning: A Single              for the Infrastructure of the Supply Chain of Malay Handwoven Songket in
+     Extruder 3D Printer for Producing Rigid Plastic and Electrospun Textiles. In            Terengganu. In Proceedings of the 2019 CHI Conference on Human Factors in
+     Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems            Computing Systems (CHI ’19). Association for Computing Machinery, New York,
+     (CHI ’19). Association for Computing Machinery, New York, NY, USA, 1–12.           NY, USA, 1–15.  https://doi.org/10.1145/3290605.3300716
+     https://doi.org/10.1145/3290605.3300434
+[75] Yvonne Rogers, Helen Sharp, and Jennifer Preece. 2023. Interaction Design: Beyond
+    Human-Computer Interaction (6th edition ed.). Wiley, Indianapolis.       A  GLOSSARY OF WEAVING TERMS
+[76] Daniela K. Rosner, Samantha Shorey, Brock R. Craft, and Helen Remick. 2018.
+    Making Core Memory: Design Inquiry into Gendered Legacies of Engineering      draft – binary encoding of a weaving pattern
+    and Craftwork. In Proceedings of the 2018 CHI Conference on Human Factors in     heddle – a needle-like component used to raise and lower a single
+    Computing Systems - CHI ’18. ACM Press, Montreal QC, Canada, 1–13.  https:
+     //doi.org/10.1145/3173574.3174105                                warp thread
+[77] Allyson Rousseau. 2023. Contemporary Weaving: Bold Colour, Texture & Design     interlacement – one crossing of a warp thread with a weft; one
+     on the Frame Loom. C&T Publishing / Stash Books, Lafayette, CA.                   cell/pixel in a draft
+[78] Alice Schlein and Bhatki Ziek (Eds.). 2007. The woven pixel: designing for Jacquard
+    and Dobby Looms using Photoshop (2. print ed.). Bridgewater Press, Greenville,     Jacquard mechanism – a loom component which can indepen-
+     SC.                                                              dently control each heddle according to a punch-card program
+[79] Sarah Schoemann and Michael Nitsche. 2017. Needle as Input: Exploring Prac-
+      tice and Materiality When Crafting Becomes Computing. In Proceedings of the     loom – a machine used to weave fabric
+     Eleventh International Conference on Tangible, Embedded, and Embodied Interac-      shaft – a loom component which groups several heddles in order
+      tion (TEI ’17). Association for Computing Machinery, Yokohama, Japan, 299–308.      to raise a set of warps simultaneously
+     https://doi.org/10.1145/3024969.3024999
+[80] Christopher Scoates (Ed.). 2013. Brian Eno: visual music. Chronicle Books, San     threading – the mapping of warps to shafts
+     Francisco.                                                      tie-up – the mapping of shafts to treadles
+[81] Katherine W Song and Eric Paulos. 2021. Unmaking: Enabling and Celebrating the
+     Creative Material of Failure, Destruction, Decay, and Deformation. In Proceedings      treadle – a loom component that is connected to one or more
+      of the 2021 CHI Conference on Human Factors in Computing Systems (CHI ’21).       shafts, raising them all when stepped on
+     Association for Computing Machinery, New York, NY, USA, 1–12.  https://doi.      treadling – the sequence in which a weaver steps on treadles
+     org/10.1145/3411764.3445529
+                                                   warp – a set of yarns set up in parallel, to prepare for weaving
+
+[page 16]
+TEI ’24, February 11–14, 2024, Cork, Ireland                                                                                          Wu, et al.
+
+weaving – the process of interlacing sets of yarns to create fabric     B.2  Driver
+weft – a set of yarns that is interlaced with the warp after set-up     The Loom Pedals use both wired and wireless connections to com-
+woven structure – a specific pattern of interlacements that achieves     municate between the TC2 and the design software. The TC2 trans-
+certain effects or characteristics in the fabric                         mits data via TCP/IP over WiFi and takes foot pedal input from a
+yarn – long, flexible materials used in weaving                        physical port. The Raspberry Pi acts as an intermediary hub, man-
+                                                                  aging both of these connections with its WiFi capability and GPIO
+B  SYSTEM COMPONENTS                                    pins, respectively. Furthermore, the Pi tracks all connected Pedals
+The source files and assets for the Loom Pedals are divided into     and facilitates a connection to the design software, which is a cloud-
+three components: hardware design, driver software, and design      based web application. The routines for all of these communications
+interface, each in a separate Git repository3.                           are handled in a Node.JS application. We modeled the Pi, the TC2,
+                                                           and the design software as three separate, but tightly coordinated,
+                                                                             state machines.
+                                                         The TC2 has an established protocol for sending weaving data
+                                                                over TCP/IP. However, we had to define a unique protocol for
+                                                                   the design software and the Pi to communicate in the cloud. To
+                                                                  accomplish this, we created a set of nodes using a Firebase Realtime
+                                                                     Database, which stores data as key-value nodes in a JSON, syncing
+                                                                   rapidly-changing data across clients.
+
+Figure 13: Overview of how the system components connect
+to the TC2 and with each other. Lines with only one arrow-
+head indicate one-way communication between components
+(output to input). Dashed lines represent wired communica-
+tions (via TCP/IP or other networking protocols). Solid lines
+represent wired connections between components.
+
+B.1  Hardware
+The Loom Pedals are reconfigurable and interchangeable due to
+the digital logic circuit built around each Pedal module’s physical
+switch. Each module can be connected in a chain, with only the
+first Pedal directly connected to the controller. Additionally, the
+controller receives a count of how many Pedals are in the chain, as
+well as the input state of each one. This design minimizes the effort
+required by the user to add or remove pedals, as they only need to
+(un)plug one end.
+   In addition to the Pedal modules, the hardware includes a power
+relay, also controlled by the Raspberry Pi, which connects to the
+TC2 in place of the existing foot pedal. This relay ensures that user
+inputs are correctly sent between the TC2 and the Pi.
+  The Pedal enclosures are divided into: a top panel for ease of
+stepping and a case to mount the switch, with the circuit board
+underneath (Fig. 7). The circuit boards include header connections
+on either side, so that the user can add/remove Pedals by physically
+attaching modules. The case also has openings on each side to
+enable these connections.
+
+3Following these recommendations: https://www.oshwa.org/sharing-best-practices/

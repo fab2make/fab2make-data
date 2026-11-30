@@ -1,0 +1,704 @@
+[page 1]
+Speed-Modulated Ironing: High-Resolution Shade and Texture
+           Gradients in Single-Material 3D Printing
+
+       Mehmet Ozdemir            Marwa AlAlawi             Mustafa Doga Dogan
+      Delft University of Technology             MIT CSAIL                    MIT CSAIL
+              Netherlands                     Cambridge, MA, US                  Cambridge, MA, US
+       mehmet.ozdemir@tudelft.nl              malalawi@mit.edu                   doga@mit.edu
+
+   Jose Francisco Martinez Castro          Stefanie Mueller               Zjenja Doubrovski
+      Delft University of Technology             MIT CSAIL                   Delft University of Technology
+              Netherlands                     Cambridge, MA, US                      Netherlands
+      j.martinezcastro@outlook.com           stefanie.mueller@mit.edu               e.l.doubrovski@tudelft.nl
+
+Figure 1: Speed-Modulated Ironing is a novel 3D printing technique for FDM 3D printers to continuously program visual and
+tactile properties at a high resolution. It works by using one nozzle to lay down the flament, followed by the second nozzle
+that activates the temperature response of the material by "ironing" the printed layer at varying speeds, changing the achieved
+property. Our method can be used for diferent temperature-responsive flaments.
+
+ABSTRACT                                               examples demonstrating the new design capabilities enabled by
+We present Speed-Modulated Ironing, a new fabrication method      Speed-Modulated Ironing.
+for programming visual and tactile properties in single-material
+3D printing. We use one nozzle to 3D print and a second nozzle to   CCS CONCEPTS
+reheat printed areas at varying speeds, controlling the material’s        • Human-centered computing → Human computer interac­
+temperature-response. The rapid adjustments of speed allow for      tion (HCI).
+fne-grained reheating, enabling high-resolution color and texture
+variations. We implemented our method in a tool that allows users   KEYWORDS
+to assign desired properties to 3D models and creates correspond­    3D printing, multi-property printing, gradients, personal fabrica­
+ing 3D printing instructions. We demonstrate our method with       tion, rapid prototyping, temperature-responsive flaments
+three temperature-responsive materials: a foaming flament, a fla­
+                                           ACM Reference Format:
+ment with wood fbers, and a flament with cork particles. These
+                                                          Mehmet Ozdemir, Marwa AlAlawi, Mustafa Doga Dogan, Jose Francisco
+flaments respond to temperature by changing color, roughness,
+                                                                       Martinez Castro, Stefanie Mueller, and Zjenja Doubrovski. 2024. Speed-
+transparency, and gloss. Our technical evaluation reveals the capa­                                                                      Modulated Ironing: High-Resolution Shade and Texture Gradients in Single-
+bilities of our method in achieving sufcient resolution and color       Material 3D Printing. In The 37th Annual ACM Symposium on User Interface
+shade range that allows surface details such as small text, photos,       Software and Technology (UIST ’24), October 13–16, 2024, Pittsburgh, PA, USA.
+and QR codes on 3D-printed objects. Finally, we provide application     ACM, New York, NY, USA, 13 pages. https://doi.org/10.1145/3654777.3676456
+
+                                               1  INTRODUCTION
+                                                                    Material extrusion 3D printing is becoming a widespread tech­
+                                                             nology that is being used for an increasing number of applica­
+This work is licensed under a Creative Commons Attribution-NonCommercial
+International 4.0 License.                                                        tions. With the ultimate goal of fabricating 3D objects in one go,
+                                                                     researchers and makers aspire towards the ability of 3D printers
+UIST ’24, October 13–16, 2024, Pittsburgh, PA, USA                                 to process parts with multiple properties [2]. Printing parts with
+© 2024 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-0628-8/24/10                                          diferent colors, textures, and other visual properties and doing so
+https://doi.org/10.1145/3654777.3676456                                            at a high resolution is essential for many applications.
+
+[page 2]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                          Ozdemir et al.
+
+  For multi-color or multi-property printing, the standard work­     2.1  Multi-Property FDM 3D Printing
+fow is to use multiple materials, each with their own properties [12].    3D printed objects that result from FDM 3D printing typically only
+However, in this approach, a material can only be assigned to a dis­     have a limited number of material properties since each extruder can
+crete region in the 3D print, making it impossible to assign values      only be assigned a single material at a time. To overcome this limita­
+"in-between" and to fabricate graded transitions. Other methods       tion, researchers investigated how to fabricate gradients of diferent
+include a pre-processing of the flament prior to 3D printing [14]       materials. For instance, researchers showed how to create gradient
+or mixing materials in the nozzle [30], all of which require addi­      color by interleaving black and white flaments to create grayscale
+tional hardware or printer modifcations. Alternatively, approaches     images [11, 24]. A diferent approach to fabricating gradients of
+based on using the temperature response of some specifc flaments      diferent materials is to use custom hardware that feeds multiple
+have been proposed. These include foaming flaments [19] and      flaments into a single mixing nozzle at varying rates [7, 25]. Since
+wood-flled flaments [16]. With these materials, heat can be used      diferent print temperatures and print speeds required by diferent
+to locally vary the resulting properties during printing. In existing      materials limit what materials can be mixed together, Takahashi et
+work, the printing nozzle temperature is used to vary, for example,        al. proposed to pre-fabricate a flament that consists of individual
+the color or roughness of the printed part. However, nozzle tem­     segments made from diferent materials [15, 29]. While this allows
+perature cannot be rapidly changed, which signifcantly limits the       for a more diverse range of materials, the flaments need to be pre­
+resolution of the achievable property variations.                        fabricated for each individual 3D-printed object. Addressing this
+   Eliminating the dependency on the slow nozzle temperature       issue, Mosaic provides a custom hardware add-on that can assemble
+change and allowing high-resolution, fne-grained control of visual      a flament from diferent flament spools on the fy depending on
+and tactile properties, we present Speed-Modulated Ironing. Our      the 3D model that is being printed1. However, the properties of
+novel method works by using one nozzle of an unmodifed dual-      the 3D-printed object are still limited to the number of spools the
+extruder 3D printer to lay down the flament and the second nozzle     hardware can process in one print job.
+to control the temperature response by passing over the deposited
+layer, exposing it to varying levels of heat. The key idea that enables     2.2  Leveraging Material Response to 3D
+continuous property variations is to vary the heat the second nozzle
+                                                        Printing Parameters
+applies by modulating its speed rather than the slow heating and
+cooling of the nozzle. The rapid changes in the applied heat also     The 3D print quality, surface fnish, and mechanical properties of
+                                             FDM printed parts are dependent on process parameters (e.g., nozzleallow for high-resolution variations in the resulting properties. We
+present a design tool that implements Speed-Modulated Ironing, and      temperature, print speed) and slicing settings (e.g., layer height, line
+                                                                     width, infll density, and type) [6, 23]. Thus, these parameters allowa user interface that allows users to assign desired visual and tactile
+properties to 3D models, which, on export, are converted into 3D       controlling certain properties of the printed part, such as strength
+printing process instructions (gcode) for Speed-Modulated Ironing.     and toughness [10, 27], or shape memory [20, 26].
+  We discuss results from our technical evaluation that provide        While the previously mentioned works use common flaments to
+insight into how the ironing parameters, temperature, and speed     program material properties, there are also flaments with additives
+infuence the achieved variations in properties. Finally, we provide      that can be triggered by heat to obtain a signifcant and visible
+application examples that demonstrate the new design capabilities      response. For example, flaments with wood particles become darker
+enabled by Speed-Modulated Ironing, such as single-material objects     when printed at a higher temperature and have been used to vary
+with varying color shade, translucency, and tactile texture across       color shade in a print [16]. Another category is foaming flaments [9,
+                                                                              18]. These flaments contain a foaming agent that, when extruded,their surface.
+                                                               expands the material volume into a closed-cell foam structure. The
+  Our main contributions are summarized as follows:                 properties of the 3D printed foam depend on the heat applied,
+                                                               which, when varied, can produce various visual and haptic [19],
+ • a fabrication technique, called Speed-Modulated Ironing, that      as well as mechanical properties [3, 4, 21]. While researchers have
+    enables continuous programming of temperature-responsive      presented strategies to apply such flaments at diferent states in 3D
+    flaments to provide fne-grained control over visual and tactile      printed objects, all of the strategies rely on using the relatively slow
+    properties of objects 3D-printed with a single material.            temperature change of the printing nozzle. This leads to limited
+ • a design tool that allows the assignment of these properties to     freedom and resolution in locally varying properties. We discuss
+   3D models for Speed-Modulated Ironing.                           these challenges in more detail in Section 3.
+ • a set of applications with continuously varying properties cre­
+    ated with our design tool.                                  2.3  Modifed 3D Printing Strategies
+ • a technical evaluation of how ironing parameters relate to                                                        To expand the capabilities of 3D printers, researchers have de­
+    achievable details and property variations.                                                               veloped a number of custom 3D printing strategies. For instance,
+                                                                     WirePrint [17] moves the print head along the z-axis to create tool-
+                                                                   paths that 3D print the objects as a wireframe for fast prototyping.
+2  RELATED WORK                                            Furbrication [13] uses rapid movements of the print head to create
+Our work is related to multi-property FDM 3D printing, leveraging       hair-like structures by leveraging the stringing properties of the
+material response to 3D printing parameters, and modifed 3D
+printing strategies.                                                               1https://www.mosaicmfg.com/products/palette-3-pro
+
+[page 3]
+Speed-Modulated Ironing: High-Resolution Shade and Texture Gradients in Single-Material 3D Printing                 UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+Figure 2: The process of the Speed-Modulated Ironing. A) Printing: One layer of material is deposited at a low temperature
+by the frst nozzle. B) Programming: After the layer is printed, the second nozzle irons over the layer at a high but constant
+temperature. By varying the ironing speed, the amount of reheating and, therefore, activation of the material is controlled. C)
+Thermal camera image of the Speed-Modulated Ironing process. One region is ironed at a low speed, signifcantly re-heating the
+printed layer. Another region is ironed at a high speed, not visibly reheating the layer. The nozzle temperature and nozzle
+height are kept constant. D) A print with a color gradient image is fabricated with our method
+
+flament. DefeXtiles [5] uses diferent rates of under-extrusion to      agent that causes the flament to convert into a closed-cell structure
+produce textile-like structures with varying fexibility within 3D     when heat is applied. The higher the applied heat, the more the
+printed objects. Similarly, Velocity Painting uses under-extrusion     foam expands, leading to larger cells. The cells in the foam structure
+due to rapid print speed changes to create visual patterns on the       scatter light, resulting in a brighter color appearance and increased
+object’s surface [32]. Expressive FDM [28] modifes the height of       opacity. In addition, the cells result in a coarser tactile feel of the
+the extruder in conjunction with the amount of deposited mate­      surface. The type of foaming flament used in this work is LW­
+rial, which results in diferent printed patterns, thereby forming     PLA2. As the second and third material, we use PLA flled with
+various haptic structures. All of these works have in common that     wood fbers (Woodfll3) and with cork fbers (Corkfll 4) respectively.
+they enable new 3D printing capabilities without modifying the 3D     The last two flaments have a comparable temperature response,
+printing hardware. Our work is in line with these related papers      they obtain a progressively darker color shade when exposed to
+in that we leverage the existing unmodifed hardware and embed­      higher temperatures due to pyrolysis [16].
+ded control systems to fabricate parts in an unconventional and
+new way. Unique in our approach is that we separate the printing     3.2  Challenge: Fine-Grained Control of Applied
+from the programming step to achieve the desired visual and haptic        Heat
+properties, expanding the capability of the 3D printer.
+                                                       Our goal is to be able to create 3D prints with local property vari­
+                                                                      ations that are continuous and have a high resolution. While the
+3 METHOD: SPEED-MODULATED IRONING                                                                  temperature-response of flaments has been used before to locally
+Speed-Modulated Ironing is a novel fabrication technique to achieve      vary appearance or other properties in 3D prints [16] [19], none of
+high-resolution shade and texture gradients by continuous fne-      the existing methods is capable of reproducing high-resolution
+grained programming of temperature-responsive flaments. In our      shade and texture details, since they rely on changing the printing
+method, every layer is frst printed and then re-heated by a second      nozzle temperature, which is very slow and challenging to control.
+nozzle, which irons over the layer at a constant temperature but at      For example, to obtain signifcant color change in Woodfll flament,
+precisely controlled speeds, see Figure 2. By separating the printing      the nozzle temperature must vary between 195◦C and 300◦C, which
+step from the programming step, we address the inability of a      takes tens of seconds on most 3D printers. Since rapid changes in
+printing nozzle to change temperature rapidly. This allows us to      nozzle temperature are not possible, existing approaches rely on
+locally vary the applied heat with precision and thus, to change      segmenting the 3D geometries into discrete regions, each printed
+properties of temperature-responsive flaments at an unprecedented       at one temperature. The temperature changes are then done in-
+resolution. In this section, we introduce the used materials, discuss     between printing the segments. Furthermore, the nozzle needs to
+the challenges of fne-grained temperature control, explain the      be purged frequently when a flament that has been exposed to a
+working principle of our method, and present our theoretical model      high temperature is present in the nozzle, but the next part needs
+of ironing-induced heating.                                            to be printed at a lower activation level. This results in long print
+                                                                       times, and increased material waste. The segmentation imposes
+3.1  Temperature-Responsive Filaments                 signifcant limits to the achievable resolution, as every segment is
+Our method utilizes the ability of some materials to obtain varying      printed in a separate path, losing the continuous nature of extrusion
+color shade, texture, and translucency when exposed to diferent     3D printing. The smoothness of graded transitions is also limited
+levels of heat. In this paper, we present our work on three of-the­      since gradients are divided into discrete steps and truly graded
+shelf 3D printing flaments; however, in principle, our approach
+                                                                                          2https://colorfabb.com/lw-pla-black
+can be used for other temperature-responsive materials as well.        3https://colorfabb.com/woodfll
+The frst flament is a foaming flament, which contains a foaming        4https://colorfabb.com/corkfll
+
+[page 4]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                          Ozdemir et al.
+
+transitions are only possible in the z-direction of printing, the only                   nozzle  tem- min  speed  max  speed
+case where the nozzle has sufcient time to achieve the required                   perature [◦C]  [mm/s]      [mm/s]
+temperature. These limitations make the approaches that change      LW-PLA     300            1              60
+printing nozzle temperature unsuitable for our purpose.               Woodfll     325               1.5            10
+                                                                    Corkfll      325            1              20
+3.3  Programming Through Ironing                   Table 1: Ironing nozzle temperature and ironing speed ranges
+                                                                 for the three materials used in our method.Working principle: We separate the 3D printing and re-heating
+for programming into two consecutive steps using an unmodifed
+dual-nozzle 3D printer. The frst nozzle is dedicated to the primary
+task of 3D printing the flament at a relatively low nozzle tempera­
+ture that does not cause any temperature response of the material
+(see Figure 2a). The second nozzle is empty (i.e., does not have any       instructions for the nozzle changes. The fnal gcode fle can be sent
+flament loaded into it) but is used for programming the properties       to the 3D printer for fabrication.
+by re-heating the already printed layer of material. The re-heating                                                           Ironing parameters: For each of the used materials, we deter­
+is done by moving the empty heated nozzle over the print while                                                        mined the ironing parameters that yield the desired results. We
+slightly touching, "ironing", the top of the printed layer. The tem­                                                           aimed for a maximum diference in the property (color shade, tex­
+perature increase in the layer triggers a temperature response of                                                                              ture, translucency) while keeping the structural and 3D detail in­
+printed material, such as change in color shade. The separation                                                                          tegrity of the 3D printed shape. For example, a too-high ironing
+of the 3D printing and programming into two steps allows us to                                                               temperature or too-slow ironing speed may be able to trigger a
+leverage the accurate motion control of the printing head since the                                                                 response of the material but at the same time damage the printed
+speed of the ironing nozzle can be rapidly and precisely changed                                                                           structure. Possible damages include an unintended roughening of
+within a layer, unlike nozzle temperature. We keep the ironing noz­                                                                   the surface or even holes in the printed part. This means that the
+zle temperature constant and modulate the applied heat through                                                                      ironing parameters need to be well-balanced. The main parameters
+variations in ironing speed (see Figure 2b). Slow ironing causes the                                                   we investigated were ironing temperature, ironing speed range, and
+layer to heat up more than when ironing at a faster speed (see Fig­                                                                     ironing height. Table 1 presents the ironing parameters we use in
+ure 2c). We choose to use separate nozzles for printing and ironing.                                                               our method.
+Doing both steps with the same nozzle is impractical as it requires                                               We tested diferent ironing nozzle heights, which were measured
+long temperature changes at every layer. This increases print time                                                                    as the distance from the printed layer. When the ironing nozzle
+signifcantly and exposes residual material in the nozzle to high                                                                                        is too high, there is too little to no contact with the printed layer,
+temperatures for prolonged times, which will likely clog the nozzle.                                                          which leads to insufcient re-heating and, therefore, no property
+We derive the name of our method from the known concept in 3D                                                                    change. An ironing nozzle that is too low will "dive" into the printed
+printing, "ironing", where the top surface of a 3D model is smoothed                                                                                  layer, causing visible damage. The best results were obtained when
+by a nozzle at a constant speed.                                                                       there was no height diference, i.e., the tip of the ironing nozzle was
+Ironing workfow: The main input to our workfow is the gcode       at the same height as the top of the printed layer. This requires a
+of a sliced geometry for a single-nozzle 3D print prepared by the       well-calibrated z-ofset of the two nozzles in the 3D printer. Many
+user. Gcode instructions for the ironing by the second nozzle are     modern 3D printers have an auto-bed leveling feature that can be
+inserted into this input gcode while all 3D printing instructions and      used to address this issue.
+features, such as inner walls, inflls, and support structures, remain
+unchanged. This workfow also preserves the user preferences of     3.4  Theoretical Model
+slicing, machine, and material-related settings for 3D printing. A
+                                                       The relationship between the ironing speed and the temperature
+schematic overview of the workfow is shown in Figure 3.
+                                                                   obtained in the material has shown to be highly non-linear in our
+   Since we are interested in the color shade and textures of 3D
+                                                                                      initial tests. To be able to control the temperature response of the
+objects in this work, our method applies the ironing step only to
+                                                                       material accurately, a better understanding of this relationship was
+the outer contour in each layer. For each layer of the 3D print,
+                                                                 needed. We therefore developed a theoretical model for ironing-
+we extract the contour geometry of the outer wall from the input
+                                                               induced heating. We use the reached material temperature as a
+gcode. To this contour, we apply sampling points at a distance that
+                                                               proxy for color change in our model. For Woodfll, the relationship
+we tested as short as 0.2mm. For each point, we then sample the
+                                                           between temperature and color change has shown to be linear
+intended property value (color shade, texture, translucency). The
+                                                                  within a temperature range of 200◦C and 300◦C [16].
+property values can be defned via an image, such as the color
+texture image of a 3D mesh fle, or the user can project an image      We model the system as a 1D conductive heating problem of a
+onto a 3D geometry directly in our tool (see Section 4).                 semi-infnite region with one-sided heating. The ironing nozzle acts
+  Each sampled value, for example, target color shade, is then      as the heat source and is in close proximity or direct touch with the
+mapped to an ironing speed that will yield the required re-heating      printed layer. The printbed is an adiabatic surface of fxed temper­
+and, therefore, corresponding color change in the material. Using       ature. Since convection to air is minimal when ironing is actively
+these modulated speeds, we create ironing toolpaths and insert      occurring, we ignore its contribution in our model. Consequently,
+these into every layer of the input gcode, together with the printer      the heat transfer equation for our model is:
+
+[page 5]
+Speed-Modulated Ironing: High-Resolution Shade and Texture Gradients in Single-Material 3D Printing                 UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+Figure 3: Speed-Modulated Ironing workfow. Starting with a gcode for a single-nozzle print, we extract the toolpaths of the
+outer wall for every layer. This contour is then subdivided at the sampling length (0.2 mm) and used as the ironing path. The
+gcode for the ironing operations is merged with the input gcode, and the merged output can be sent for 3D printing.
+
+Figure 4: User interface of the Speed-Modulated Ironing tool with the main interface to generate a gcode and the steps to follow
+by users. First, the user selects the material and chooses the input mode. Then, the user points to the project directory that
+contains the input fles. When using Textured OBJ mode, the textured mesh in converted to ironing paths and a preview image
+of the generated gcode is shown. After selecting "generate gcode", the printing fle is exported and can be fabricated.
+
+                                                        � (�, �) − �0          �
+                                                            = erfc  √   −
+                                                    �∞ − �0         2  ��                  1 �� (�, �)   �2� (�, �)                                                 √
+                    −       = 0                    (1)                          ℎ�   ℎ2��           �    ℎ  ��                �    ��         ��2                                                                             exp    +          erfc  √  +             (2)
+                                                                                 �    �2          2  ��    �
+
+                                                             where "erfc(x)" is "1-erf(x)" (error function). The boundary condi­
+  where � is the temperature of the material, � is the (vertical)       tions are � (�, 0) = ���� , constant heat fux at surface, and � (∞, �) =
+distance from the heat source (ironing nozzle), � is the time, and �      ���� . Under these conditions, using constant values for PLA (� =
+is the thermal difusivity of the material. We solve the governing      0.1� /��, ℎ = 50� /�2�, �= 10−7 �2�  ) [22, 31], and substituting �
+heat transfer diferential equation (Equation 1) as a function of �      with ������� /����� (where ������� = 1.3��), the exact governing
+and �:                                                                 solution for the heat transfer equation is expressed as:
+
+[page 6]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                          Ozdemir et al.
+
+                                                                         Prior to using the tool, the user needs to slice the geometry
+                                                                          for their printer with standard slicer software. Our current imple­
+                                                              mentation assumes the fle is sliced using Cura6 slicer. We share
+                                                        recommended Cura settings along with the Speed-Modulated Iron­
+                                                                    ing tool. The frst step in our tool is to choose the material to be
+                                                                        used, which defnes the ironing settings (step 1 in Figure 4). This is
+                                                                    followed by selecting the texture input mode, which is either image
+                                                                          projection or textured OBJ mode (step 2 in Figure 4). Next to the
+                                                                         pre-sliced gcode, the required input fles depend on the selected
+                                                                    input mode. The textured OBJ mode, requires a textured mesh fle
+                                                                              (in the Wavefront OBJ fle format) and a 3MF fle (exported from
+Figure 5: Modeled maximum temperature of the material as a
+                                                            Cura along with the gcode). All the input fles need to be stored in
+function of diferent ironing speeds, for nozzle temperature
+340◦C. A) The obtained temperature at the top of a layer z=0.     a project directory, and this folder has to be selected on the inter­
+                                                                         face (step 3 in Figure 4). The texture or projection image should be
+B) the temperature at z=0.15, the bottom of the layer.
+                                                                   included in the same folder, which can be selected and viewed on
+                                                                    the interface (step 4 in Figure 4).
+                                                        Our design tool reads all the documents from the folder and
+                                                                      processes them as follows: First, the gcode fle is used to extract the
+                          √                        outer wall toolpaths for every layer, which are used as the contour
+                                       5  13������                                                               path for the ironing. This contour is subdivided into segments of                                             )−  � (�,����� ) = ���� −(���� − ����� )[�� � � (
+                                           13                0.2mm to get the sampling points (Figure 3). In the textured OBJ
+                                                           mode, the mesh is automatically aligned with the gcode by using                              5√13������                                              21               �                 0.5�+ 1000�����33   �� � � (                                 +  √                                                                   )]   (3)
+                                  13       100  �����             the transformation matrix from the 3MF fle. Then, using the UV
+                                                          mapping values from the OBJ mesh, for every sampling point, the
+  where � is the material temperature (◦C), � is the distance from      color values from the OBJ texture fle are extracted and converted
+the heat source (mm), and����� is the nozzle’s ironing speed (mm/s).����   to grayscale values. Since the relationship between ironing speed
+is the printbed temperature, which is held constant at 60◦C, and     and color change is not linear, for every material a lookup table was
+����� , is the ironing nozzle’s temperature.                           generated using equation 5 and table 2. The lookup table is used
+                                                                       to assign every sampling point with the ironing speed that was   Figure 5 shows the modeled maximum temperature of the mate­
+                                                               found to achieve the required color change. In the image projectionrial as a function of diferent ironing speeds, assuming an ironing
+                                                             mode, the grayscale values of a user-selected 2D image are projectednozzle temperature of 340◦C.
+                                                                through the 3D model over one axis using parallel projection. Then,  We validate our model with experimental data in Section 6 and
+                                                                           for every sampling point, the corresponding grayscale value fromuse the insights of the non-linear relationship between ironing
+                                                                   the 2D image is used to obtain the ironing speed using the samespeed and locally obtained temperature for the mapping of the
+                                                              lookup tables as in the textured OBJ mode.desired property change to ironing speed in our tool, as discussed
+                                                                                   Finally, choosing the generate gcode on the tool, the print-readyin Section 4.
+                                                                output fle is saved to the project directory. The user can see the
+                                                                preview of the generated fle (step 5 in Figure 4), where the preview
+4  SPEED-MODULATED IRONING TOOL
+                                                           shows the gradients on the object surface. Depending on the chosen
+We developed a tool with a user interface that allows users to       material, the preview shows the expected color values that will be
+apply our method in their 3D printing workfow5. It provides an      obtained in the print. After exporting the gcode (step 6 in Figure
+accessible way for makers to create locally varying shades, textures,        4), the fle can be sent for fabrication. Figure 4 also shows the fnal
+and translucency with a single material using their unmodifed 3D      printed object in comparison to the preview. The combination of
+printers. In the recommended mode, the tool currently supports      material-specifc mapping of the ironing speeds and high sampling
+the three materials we have used in this paper without the need to       rate, the tool allows the fabrication gradients that appear smooth
+modify any settings. For advanced users or for users who want to     and linear to the human eye.
+apply the method to not-yet-tested materials, we also provide the
+option to change the ironing parameters and other settings of our     Advanced mode: For users to experiment with the process or test
+tool. The tool and the interface are implemented in Rhinoceros 3D       additional materials, we provide advanced settings in the tool. These
+Grasshopper and can be considered as a gcode post-processor since      include both ironing and printing settings. In the ironing settings,
+it generates and adds the computed ironing printer instructions to      the users may control the sampling length (resolution of the speed
+existing gcode fles.                                                         variations), ironing temperature, speed interval, and nozzle Z-ofset.
+                                                             Lowering the sampling length provides fner texture details while
+File preparation and gcode generation: The user interface and       resulting in a longer processing time and a larger output fle. The
+the steps to use the tool are presented in Figure 4.                     other settings here can be fne-tuned for new materials. We also
+                                                                 provide the option to change several print settings that are also
+
+5https://github.com/zjenjad/speed-modulated-ironing                                     6https://ultimaker.com/software/ultimaker-cura/
+
+[page 7]
+Speed-Modulated Ironing: High-Resolution Shade and Texture Gradients in Single-Material 3D Printing                 UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+material-dependent. For instance, standby temperature (printing
+nozzle temperature while inactive) and retraction settings are help­
+ful to avoid material oozing out of the printing nozzle while ironing
+with the second nozzle.
+
+5  APPLICATIONS
+We demonstrate applications that are uniquely enabled by our
+method to vary the color shade, translucency, and tactile texture.
+
+5.1  Color Shade
+Our approach ofers precise control over shade variations within
+3D-printed objects. For example, textures, decals, and text on 3D
+models allow for personalized designs. By carefully controlling
+the re-heating process, printed aesthetic patterns can be created,
+adding additional artistic appeal to objects such as vases, mugs, or
+decorative sculptures. Figure 6 shows a series of vases with diferent
+decorative patterns applied to the surface.
+  Our method can also be used to fabricate 3D-scanned objects.
+A textured mesh of a color-scanned owl fgurine 7 was imported      Figure 7: Example of a scanned fgurine processed using our
+into our tool (Figure 7a). The model with the texture details was    method and fabricated with local shade variations. A) The
+reproduced using Corkfll flament, , (Figure 7b and c), Woodfll    mesh fle with texture. B) A print made with Corkfll. C)
+flament (Figure 7d), and green foaming flament (Figure 7e).         Another print with Corkfll but with reversed brightness
+  These examples illustrate the capability of our method of en­      values. D) Print with Woodfll. E) Print with green LW-PLA.
+hancing 3D prints with decorative or functional visual features.
+
+Figure 6: Examples showing local shade variations. Each ob-
+ject was printed using a single material; either Corkfll or
+Woodfll was used.
+
+5.2  Translucency
+                                                              Figure 8: Liquid containers printed using "natural color" LW­
+Translucency is a desirable property in various objects, and our     PLA. Regions ironed at a low speed become opaque, while
+method enables the creation of 3D-printed objects with regions of      regions ironed at a high speed remain translucent.
+varying translucency. As an example of local translucency difer­
+ences, Figure 8 shows transparent liquid containers with opaque
+design features printed using "natural color" LW-PLA.              5.3  Tactile Texture
+                                                                   Texture plays a crucial role in the tactile functionality and user expe­
+7Owl Ornament Statue 3D Scan by 3DRstudio https://sketchfab.com/3d-models/owl­      rience of objects. Our method enables the incorporation of diverse
+ornament-statue-3d-scan-a2ef1344af5143b9b0a214f969640a15                        textures into 3D-printed objects. It allows customization of texture
+
+[page 8]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                          Ozdemir et al.
+
+variations according to custom comfort or personal requirements,     no signifcant re-heating, and therefore no color change, occurs.
+making it suitable for a wide range of applications. This includes     The other two regions were ironed at lower speeds and varied per
+textured handles for tools and appliances or ergonomic grips for      sample; these were the sampling regions (Figure 11b). All samples
+sports equipment, e.g., the bike handle example in Figure 9.          were printed on an Ultimaker S5.
+   Figure 10 shows a speaker enclosure with touch buttons which       The samples were placed inside a difusion box (Figure 11a)
+are smoother to the touch compared to the rest of the housing.      for controlled lighting conditions and photographed with a DSLR
+These areas also visually signal the tactile, "touchable" nature of      camera. We used the CIELAB [8] color space to measure the colors
+the buttons. This part was printed using regular PLA (i.e. without       of the samples.
+special additives) and is, therefore, an example of our method being       To gauge the color diference our method can achieve, we use
+applied using a commonly used printing material.               ΔE as the metric. ΔE (Equation 4) represents the Euclidean distance
+                                                             between two colors in CIELAB color space. A ΔE less than or equal
+                                                                         to 1.0 is considered to be a non-perceivable color diference for the
+                                                    human eye [8].
+                                                         The conversion to CIELAB and the calculation of the ΔE were
+                                                          done in an interactive Matlab script that we developed. Since our
+                                                              samples have two sampling regions and two reference regions
+                                                                 within a single print, we calculate ΔE with respect to each refer­
+                                                                         ence, then report the global average (Figure 11b). Because the color
+                                                                 diference values are all measured relative to the reference zones,
+                                                                        possible variations in lighting conditions are eliminated.
+
+                                                                     Δ�12 = √ (�1 − �2)2 + (�1 − �2)2 + (�1 − �2)2         (4)
+
+Figure 9: Bike handle fabricated using black LW-PLA. Our
+method enabled varying roughness for grip and decoration.
+
+                                                              Figure 11: (A) Experimental set-up for our approach consists
+                                                                of a DSLR camera at a fxed distance and angle from the sam-
+                                                                        ple. (B) The sample consists of two main regions: reference
+                                                              regions and sampling regions which are ironed.
+
+                                                    Woodfll Filament: We prepared 13 samples with fxed printing
+                                                                   nozzle parameters (200◦C printing temperature, 0.15 mm layer
+Figure 10: Touch buttons on a speaker. The touch regions       height, 0.4mm line width, no infll, wall-count 2). The ironing tem­
+have a smoother and glossier fnish compared to the sur-      perature was 340 ◦C, and the ironing speed was varied from 1mm/s
+rounding area. This part was printed using regular PLA.          to 13 mm/s for the sampling regions. All reference regions had an
+                                                                     ironing speed of 40 mm/s.
+                                                          The results of the printed samples are illustrated in Figure 12.
+6  TECHNICAL CHARACTERIZATION               As shown in Figure 13, as the ironing speed increases, the ΔE
+                                                                   value decreases exponentially until it plateaus. The maximum ΔEOur technical evaluation determines achievable color shade dif­
+                                                       was measured in the 1mm/s sample with a value of 63.8 ± 5.06.ference as a function of ironing speed on three types of flament:
+Woodfll, Corkfll, and a foaming flament (LW-PLA, Black). We     Foaming flament: We printed 14 samples of foaming (LW-PLA)
+also characterize the performance of our method in its capability     flament with printing parameters (200◦C printing temperature,
+to reproduce fne shade details on the surface of objects.                 0.15 mm layer height, 0.4mm line width, no infll, wall-count 2) and
+                                                           an ironing temperature of 300◦C. This ironing nozzle temperature
+6.1  Color Diference                                      (40◦C lower compared to Woodfll and Corkfll) is to eliminate over­
+We 3D printed samples of 80mm x 20mm to which a 2x2 rectangular      heating of the flament through ironing. Unlike prints made with
+grid of diferent regions was applied. Two of these were the refer­     Woodfll and Corkfll materials, ironing foaming flament results in
+ence regions that were ironed at a constant high speed at which       lighter regions compared to the printed reference areas (Figure 14b).
+
+[page 9]
+Speed-Modulated Ironing: High-Resolution Shade and Texture Gradients in Single-Material 3D Printing                 UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+Figure 12: Contrast in Woodfll flament prints as ironing
+speed varies from 1 mm/s to 13 mm/s.
+
+  Because of the glossiness of the non-foamed material, the view­
+ing angle and lighting direction afect the perceived color diference
+within the prints. For instance, in Figure 14a, the test pattern is
+clearly distinguishable at no tilt. However, when the same sample
+is tilted forward, it appears darker, and when tilted backward, it
+appears lighter. Within our evaluation, we selected the orienta­
+tion that yielded a stable color diference with minimal refections,
+which is a vertical orientation with no tilt.
+   Finally, the range of speeds tested was from 1mm/s to 30 mm/s
+for the sampling regions, and 40 mm/s for the reference regions.
+The printed results are illustrated in Figure 16, where we generally
+observe an exponential decay of contrast values as a function of
+ironing speed. The maximum ΔE attained at this orientation under
+non-directional lighting is 28.66 ± 3.91 at 1mm/s ironing speed. The
+outliers between 4mm/s and 9mm/s can be attributed to the sample’s
+changed glossiness at both ironed and reference regions, resulting
+in higher contrast or ΔE values, as can be seen in Figure 14b.
+
+Corkfll flament: 14 samples of Corkfll prints were prepared with
+printing parameters (200◦C printing temperature, 0.15 mm layer
+height, 0.4mm line width, no infll, wall-count 2) and an ironing
+temperature of 340 ◦C. The range of speeds tested was from 1mm/s
+to 30 mm/s for the sampling regions and 40 mm/s for the reference
+regions. Figure 15 shows the print result.
+   Similar to the measurements of the Woodfll and foaming fla­
+ments, the ΔE values for Corkfll decrease exponentially with an
+increasing ironing speed (Figure 13). The maximum ΔE value for
+Corkfll was found to be 55.33 ± 6.81, obtained by ironing at 1mm/s.
+
+Measured Characteristic of ΔE: To get a characteristic descrip­
+tion of the measurements in an equation, we frst normalize the
+measured ΔE. We can describe the relationship between the mea­
+sured ΔE and ironing speed in mm/s with the exponential equation:     Figure 13: Exponential ft for color diference data values
+                                                                 for ironed regions of Woodfll (A), Corkfll (B), and LW-PLA
+                                                         Filament (C) relative to reference regions as functions of
+                 Δ� = ���� + ����                         (5)                                                             ironing speed.
+  where v is the velocity in mm/s. For normalized ΔE, the constant
+values we found for the three flaments are given in Table 2. All
+the values are within a 95% confdence bound, while in the case of
+foaming flament, this confdence bound excludes the outliers at      Validation of the theoretical model: The experimental results
+ironing speeds of 4,6,7,8 and 9 mm/s.                               correspond to the general trend we expect from our theoretical
+
+[page 10]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                          Ozdemir et al.
+
+                                                         (max error of 0.16 or 16%, and average error of 0.06 or 6%). This
+                                                                                       is also true for the foaming LW-PLA flament with a max error
+                                                                       of 0.1329 or 13.29%, and a mean error of 0.035 or 3.5%) excluding
+                                                                                outliers.
+
+Figure 14: (A) Change in part glossiness and clarity is based on
+tilt angle. Tilting forward universally makes the test pattern
+darker, and tilting backward makes it glossier. (B) shows the
+contrast in foaming flament prints as ironing speed varies
+from 1 mm/s to 30 mm/s
+
+Figure 15: Contrast in Corkfll flament prints as ironing
+speed varies from 1 mm/s to 30 mm/s.
+
+Table 2: The constant values in the normalized ΔE equation
+(Eq. 5) for diferent flaments.
+
+                       a      b       c      d
+          Woodfll   2.283   -1.115   0.318   -0.239
+           Corkfll    0.191   -0.076   1.347   -0.482
+        LW-PLA   0.144   -0.086   1.828   -0.734
+
+model, which is an exponentially decaying graph as a function of
+increasing ironing speed.
+  By normalizing the data from the theoretical model between
+1 and 0, we are able to compare the characteristic relationship
+between ironing velocity and measured ΔE and the modeled ironing
+velocity as a function of temperature at z= 0.15mm (layer height).
+   Figure 16b shows this result for Corkfll flament. The theoretical
+model fts the experimental data well with a maximum normalized
+error of 0.0672 (i.e., 6.72% of the max value) and an average error
+of 0.0168 (i.e., 1.68% of the max value). We also generally conclude
+from the closeness of ft between the experimental and theoretical
+models how the relationship between the normalized temperature      Figure 16: Comparison between theoretical and experimental
+values and normalized ΔE values is linear.                     model fts to contrast data values for Woodfll (A), Corkfll
+  Using the same method for the Woodfll printed samples, we fnd       (B), and LW-PLA (C).
+that the experimental model fts the theoretical model generally
+but with a larger error margin in comparison to the Corkfll model
+
+[page 11]
+Speed-Modulated Ironing: High-Resolution Shade and Texture Gradients in Single-Material 3D Printing                 UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+                                                            Figure 18: Test samples for text legibility at diferent font
+                                                                          sizes. A) test image. B) Corkfll sample. C) Woodfll sample.
+                                                         D) LW-PLA sample.
+
+                                                              with the test images. For all materials, the QR codes were of suf­
+                                                                    fcient quality and contrast to be directly readable by a regular
+                                                            smartphone camera. Also, the circular gradient came out with an
+                                                              even and smooth transition with all materials. The main edge case
+                                                                                       is the test of thin lines printed with Woodfll. For these specifc
+                                                                           features, it might be necessary to reconsider the ironing parame­
+                                                                              ters (i.e. nozzle temperature and speed). However, for Corkfll and
+                                                      LW-PLA, the lines were produced well and showed clear sharp
+                                                                          transitions irrespective of line orientation.
+
+                                                          Text legibility: To evaluate at which sizes legible text can be re­
+                                                                produced, samples of 50mm x 100mm were created, to which an
+                                                             image with text was applied. The text size varied from 40pt down to
+                                                                              5pt; see Figure 18a. The resulting samples are shown in Figure 18b,
+Figure 17: A) Patterns for testing resolution and detail capa-        c, and d. We found that our method can reproduce the larger font
+bilities. B) Test pattern printed with Woodfll. C) Corkfll. D)       sizes on all three materials. For LW-PLA, the smallest readable font
+Black LW-PLA. E) Translucent "natural" LW-PLA.                  size was 9pt, while for Woodfll and Corkfll, the smallest readable
+                                                                       font size was 14pt.
+
+                                                         Photographs: Evaluating the capability of our method to repro­
+6.2  Detail Reproduction                                duce photographic images, a 60mm x 60mm x 60mm sample was
+To evaluate the capability of our method to reproduce a variety      prepared, to which 4 portrait photographs were applied. The tests
+of visual features and texture designs, we prepared samples that     show that our method is able to reproduce the photographs with
+test rapid variations in color shade, thin features, and gradient     fne details and sufcient color contrast using Corkfll (Figure 19a)
+transitions of color. All tests were carried out for LW-PLA, Woodfll,     and Woodfll (Figure 19b). For the performance of our method with
+and Corkfll flaments.                                      LW-PLA, see the photographic texture in Figure 1 and Figure 4.
+
+Detail and gradient testing: A 60mm x 60mm x 60mm cube was
+designed, and a test image was applied to each of the four vertical    7  DISCUSSION
+faces. The test images are illustrated in Figure 17a. The frst test       Applicability: The printed results indicate that our proposed method
+image is a QR code, which tests a practical application of rapid      can fabricate 3D prints with textures that have a high spatial reso­
+spatial transitions with signifcant color diferences. The second      lution and smooth color gradients that are generally unavailable
+image aims to evaluate the ability to produce smooth gradients. The      to FDM 3D printing. This allows a wide variety of visible features
+third tests thin light lines on a dark background and dark lines on a       to be added to 3D printed parts, expanding the current capabilities
+light background at diferent angles. Finally, the last image evaluates     and applicability of FDM printing.
+rapid transitions between minimum and maximum reheating.          Our method does not require any 3D printing hardware modi­
+   All samples were printed successfully with Woodfll, Corkfll,      fcations. Also, we show that our method can be applied to parts
+black LW-PLA, and natural LW-PLA; see Figure 17b, c, d, e. The      that were sliced with machine-specifc and user-defned settings
+prints allowed a closer inspection of the performance of our method      without changing them. As a result, all printing features (e.g. inflls,
+
+[page 12]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                          Ozdemir et al.
+
+                                                                   diferent hardware, which would facilitate the method’s broader
+                                                                            applicability with appropriate adjustments for individual printers.
+                                                                   Future work will also explore the integration of our approach into
+                                                                        existing slicers (i.e., rather than using a separate processing tool),
+                                                          and a detailed examination of other printer-specifc parameters,
+                                                               such as acceleration, to further optimize print time and resolution.
+
+                                                                 Extending the design space: While our current work has focused
+                                                       on the visual and tactile enhancements possible through Speed-
+                                                               Modulated Ironing, we envision its utility in programming not just
+                                                                            surface-level properties but also in manipulating mechanical, acous­
+                                                                                              tic, and even shape-morphing characteristics inherent to the ma­
+                                                                                  terial itself. The exploration of foaming flaments illustrates thisFigure 19: Test samples evaluating the capability to reproduce
+                                                                           potential, where localized control over mechanical properties [1]photographs with diferent color shades and fne details. A)
+                                                                  could also impact the way how objects are designed and utilized.Corkfll prints. B) Woodfll prints.
+                                                          The current version of our design tool processes only the outer
+                                                                        surface of the object. We plan to implement the possibility of ironing
+                                                                     the whole layer (including the inner regions and top/bottom layers)
+support structures) can remain unaltered. This means that integra­
+                                                                          in the future version. Furthermore, by experimenting with a diverse
+tion into existing slicers would not require signifcant changes in
+                                                                 range of materials, we hope to further expand the design space. As
+the core algorithms or printing strategy.
+                                                          an indication, in Figure 10, we showed that our method can also
+Printing time and material use: Compared to other common ap­     be applied to vary the visual and tactile properties a regular PLA
+proaches for multi-color FDM prints, our method can lead to shorter      flament. This example hints at the potential of Speed-Modulated
+print times and less material use. As an indicator of printing time,      Ironing for future applications.
+the cup with the Einstein image (Figure 4) took 2h 30m, while the
+original (uncolored) cup takes 1h 30m to complete. Comparing this                                               9  CONCLUSION
+to multi-material printing on the same machine, a two-color print
+                                                                        In this work, we introduced Speed-Modulated Ironing, a novel methodof the cup with a similar image results in a printing time of 3h 50m.
+                                                                        that expands the capabilities of single-material 3D printing by en­A Bambu Lab X1-Carbon (4-material printer) yields a printing time
+                                                                       abling high-resolution control over visual shade and tactile textureof 14h 30m for the cup and uses more than 10 times the volume of
+                                                                           gradients. Using one nozzle to 3D print and the second nozzle to re­material due to frequent material switching and consequent purg­
+                                                                    heat printed areas at varying speeds, we achieve intricate activationing. An approach that uses nozzle temperature variation for color
+                                                                          of temperature-responsive flaments, such as Woodfll, Corkfll, andchange [16] documents up to a 10-fold increase in printing time
+                                                            foaming flaments, in a single fabrication process. Using our soft­and double the material use compared an uncolored model.
+                                                           ware tool, users can achieve high-resolution fabrication of objects
+Energy consumption: Printing the reference cup with our method      with graded shades, textures, and translucency, without necessitat­
+required 0.29kWh, while the dual-material print used 0.42kWh.      ing multiple materials or complex hardware modifcations.
+The same cup as a regular single material (uncolored) print uses      We demonstrated the capability of our approach to create ob­
+0.13kWh. While our method uses more energy compared to printing       jects with fne textures and graphics using a single material, the
+without applying color, for a reference print (Figure 4) it uses less      resolution of which we analyzed in our technical evaluation. For
+energy than common dual-material printing on the same machine.      future work, we will further adapt our workfow to program the
+Furthermore, the existing methods have difculty achieving the      properties of the printed object not just on the outer surface but
+resolution and gradients of our method because their texture details     on the interior as well. Applying this to the interior is especially
+rely on the extrusion of the material itself.                             relevant when locally modifying mechanical properties. We hope
+                                                                       that our work represents a step toward a more versatile, expres­
+8  LIMITATIONS AND FUTURE WORK                    sive, and sustainable form of 3D printing and will enable further
+In this section, we discuss the limitations of our approach and      explorations in temperature-responsive materials.
+avenues for future work.
+Specifc printer used: Our research primarily utilized Ultimaker print­   ACKNOWLEDGMENTS
+ers (models 3, S3, S5, and S7) to explore the responsiveness of three    We extend our gratitude to Joris van Dam for his invaluable tech­
+distinct flament types to varied reheating through ironing. During       nical assistance, and to Ultimaker for providing equipment and
+this exploration, we also focused on the processing of gcode tai­     ofering essential insights into printer functionalities.
+lored for Ultimaker’s Cura slicer. The adaptation of our technique
+for other FDM printers requires an understanding of each printer’s
+                                      REFERENCESoperation and specifc gcode formatting, particularly in determin­
+                                                                                                  [1] 2020.    Testing colorFabb varioShore TPU  - Foaming 3D printing fla­
+ing layer heights and extracting contours for ironing. However,            ment.   https://www.cnckitchen.com/blog/testing-colorfabb-varioshore-tpu­
+the fundamental principles of Speed-Modulated Ironing hold across            foaming-3d-printing-flament
+
+[page 13]
+Speed-Modulated Ironing: High-Resolution Shade and Texture Gradients in Single-Material 3D Printing                 UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+ [2] Patrick Baudisch and Stefanie Mueller. 2017. Personal Fabrication. Foundations        [19] Mehmet Ozdemir and Zjenja Doubrovski. 2023. Xpandables: Single-flament
+     and Trends® in Human–Computer Interaction 10, 3–4 (May 2017), 165–293.  https:            Multi-property 3D Printing by Programmable Foaming. In Extended Abstracts
+     //doi.org/10.1561/1100000055                                                                   of the 2023 CHI Conference on Human Factors in Computing Systems (CHI EA
+ [3] A. R. Damanpack, André Sousa, and M. Bodaghi. 2021. Porous PLAs with Control­                ’23). Association for Computing Machinery, New York, NY, USA, 1–7.  https:
+      lable Density by FDM 3D Printing and Chemical Foaming Agent. Micromachines             //doi.org/10.1145/3544549.3585731
+      12, 8 (Aug. 2021).  https://doi.org/10.3390/MI12080866 Publisher: Multidisci­        [20] Mehmet Ozdemir and Zjenja Doubrovski. 2024. Foam2Form: 4D Printing with
+     plinary Digital Publishing Institute (MDPI).                                        Programmable Foaming. In Extended Abstracts of the 2024 CHI Conference on
+ [4] Mohammadreza Lalegani Dezaki, Mahdi Bodaghi, Ahmad Serjouei, Shukri Afazov,         Human Factors in Computing Systems (CHI EA ’24). Association for Computing
+     and Ali Zolfagharian. 2022. Soft Pneumatic Actuators with Controllable Stifness            Machinery, New York, NY, USA, 1–8.  https://doi.org/10.1145/3613905.3650869
+    by Bio-inspired Lattice Chambers and FDM 3D Printing. Advanced Engineering        [21] Ajinkya Pawar, Gilles Ausias, Yves Marie Corre, Yves Grohens, and Julien Férec.
+     Materials (Dec. 2022).  https://doi.org/10.1002/ADEM.202200797 Publisher: John             2022. Mastering the density of 3D printed thermoplastic elastomer foam struc­
+    Wiley & Sons, Ltd.                                                                            tures with controlled temperature. Additive Manufacturing 58 (Oct. 2022), 103066.
+ [5] Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020.             https://doi.org/10.1016/J.ADDMA.2022.103066 Publisher: Elsevier.
+      DefeXtiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings        [22] Lucas Pereira, Todd Letcher, and Gregory J. Michna. 2019.  The Efects of
+      of the 33rd Annual ACM Symposium on User Interface Software and Technology.         3D Printing Parameters and Surface Roughness on Convective Heat Trans­
+    ACM, 1222–1233.  https://doi.org/10.1145/3379337.3415876                                     fer Performance. American Society of Mechanical Engineers Digital Collection.
+ [6] A. García-Collado, J. M. Blanco, Munish Kumar Gupta, and R. Dorado-Vicente.             https://doi.org/10.1115/HT2019-3591
+     2022. Advances in polymers based Multi-Material Additive-Manufacturing Tech­        [23] Kumaresan Rajan, Mahendran Samykano, Kumaran Kadirgama, Wan Sharuzi,
+     niques: State-of-art review on properties and applications. Additive Manufactur­         Wan Harun, and Md Mustafzur Rahman. 2022. Fused deposition modeling:
+     ing 50 (Feb. 2022), 102577. https://doi.org/10.1016/j.addma.2021.102577 Publisher:             process, materials, parameters, properties, and applications. The International
+      Elsevier.                                                                               Journal of Advanced Manufacturing Technology 2022 (Feb. 2022), 1–40.  https:
+ [7] Anthony Garland and Georges Fadel. 2015. Manufacturing Functionally Gradient             //doi.org/10.1007/S00170-022-08860-7 ISBN: 0123456789 Publisher: Springer.
+     Material Objects With an Of the Shelf 3D Printer: Challenges and Solutions.        [24] Tim Reiner, Nathan Carr, Radomír Měch, Ondřej Št’ava, Carsten Dachsbacher,
+     In Volume 4: 20th Design for Manufacturing and the Life Cycle Conference; 9th           and Gavin Miller. 2014. Dual-color mixing for fused deposition modeling printers.
+      International Conference on Micro- and Nanosystems, Vol. 4. American Society of            Computer Graphics Forum 33, 2 (2014), 479–486. https://doi.org/10.1111/cgf.12319
+     Mechanical Engineers.  https://doi.org/10.1115/DETC2015-47841 Issue: 11.                  _eprint: https://onlinelibrary.wiley.com/doi/pdf/10.1111/cgf.12319.
+ [8] B. Hill, Th. Roger, and F. W. Vorhagen. 1997.  Comparative analysis of the        [25] Haichuan Song, Jonàs Martínez, Pierre Bedell, Noémie Vennin, and Sylvain
+     quantization of color spaces on the basis of the CIELAB color-diference for­             Lefebvre. 2019.  Colored Fused Filament Fabrication. ACM Transactions on
+     mula. ACM Transactions on Graphics 16, 2 (April 1997), 109–154.   https:             Graphics 38, 5 (June 2019), 141:1–141:11.  https://doi.org/10.1145/3183793
+     //doi.org/10.1145/248210.248212                                                       [26] Lingyun Sun, Yue Yang, Yu Chen, Jiaji Li, Danli Luo, Haolin Liu, Lining Yao, Ye Tao,
+ [9] Karun Kalia, Benjamin Francoeur, Alireza Amirkhizi, and Amir Ameli. 2022. In           and Guanyun Wang. 2021. ShrinCage: 4D Printing Accessories that Self-Adapt.
+      Situ Foam 3D Printing of Microcellular Structures Using Material Extrusion Addi­             In Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems.
+      tive Manufacturing. ACS Applied Materials & Interfaces 14, 19 (May 2022), 22454–         ACM, New York, NY, USA, 1–12.  https://doi.org/10.1145/3411764.3445220
+     22465.  https://doi.org/10.1021/acsami.2c03014 Publisher: American Chemical        [27] Yuxuan Sun, Wei Tian, Tao Zhang, Peng Chen, and Mujun Li. 2020. Strength
+      Society.                                                                       and toughness enhancement in 3d printing via bioinspired tool path. Materials &
+[10] Jivtesh B Khurana, Shantanab Dinda, and Timothy W Simpson. 2017. Active             Design 185 (Jan. 2020), 108239.  https://doi.org/10.1016/j.matdes.2019.108239
+      - Z printing: A new approach to increasing 3D printed part strength. In Solid        [28] Haruki Takahashi and Homei Miyashita. 2017. Expressive Fused Deposition
+     Freeform Fabrication 2017: Proceedings of the 28th Annual International Solid            Modeling by Controlling Extruder Height and Extrusion Amount. In Proceedings
+     Freeform Fabrication Symposium - An Additive Manufacturing Conference, SFF               of the 2017 CHI Conference on Human Factors in Computing Systems (CHI ’17).
+      2017. 1627–1644.                                                                       Association for Computing Machinery, New York, NY, USA, 5065–5074.  https:
+[11] Tim Kuipers, Eugeni Doubrovski, and Jouke Verlinden. 2017. 3D hatching: linear             //doi.org/10.1145/3025453.3025933
+     halftoning for dual extrusion fused deposition modeling. In Proceedings of the        [29] Haruki Takahashi, Parinya Punpongsanon, and Jeeeun Kim. 2020. Programmable
+      1st Annual ACM Symposium on Computational Fabrication (SCF ’17). Association             Filament: Printed Filaments for Multi-material 3D Printing. In Proceedings of the
+     for Computing Machinery, New York, NY, USA, 1–7.  https://doi.org/10.1145/             33rd Annual ACM Symposium on User Interface Software and Technology (UIST
+     3083157.3083163                                                                                          ’20). Association for Computing Machinery, New York, NY, USA, 1209–1221.
+[12] Nahyun Kwon, Himani Deshpande, Md Kamrul Hasan, Aryabhat Darnal, and              https://doi.org/10.1145/3379337.3415863
+     Jeeeun Kim. 2021. Multi-ttach: Techniques to Enhance Multi-material Attach­        [30] Riccardo Tonello, Md. Tusher Mollah, Kenneth Weiss, Jon Spangenberg, Are
+    ments in Low-cost FDM 3D Printing. In Proceedings of the 6th Annual ACM               Strandlie, David Bue Pedersen, and Jeppe Revall Frisvad. 2024. Infuence of the
+    Symposium on Computational Fabrication (SCF ’21). Association for Computing              Printing Direction on the Surface Appearance in Multi-material Fused Filament
+     Machinery, New York, NY, USA, 1–16.  https://doi.org/10.1145/3485114.3485116              Fabrication. In Computer-Aided Design and Computer Graphics, Shi-Min Hu,
+[13] Gierad Laput, Xiang ’Anthony’ Chen, and Chris Harrison. 2015. 3D Printed Hair:           Yiyu Cai, and Paul Rosin (Eds.). Springer Nature, Singapore, 90–107.   https:
+     Fused Deposition Modeling of Soft Strands, Fibers, and Bristles. In Proceedings             //doi.org/10.1007/978-981-99-9666-7{_}7
+      of the 28th Annual ACM Symposium on User Interface Software & Technology        [31] Lucie Trhlíková, Oldrich Zmeskal, Petr Psencik, and Pavel Florian. 2016. Study of
+     (UIST ’15). Association for Computing Machinery, New York, NY, USA, 593–597.             the thermal properties of flaments for 3D printing. AIP Conference Proceedings
+     https://doi.org/10.1145/2807442.2807484                                                    1752, 1 (July 2016), 040027.  https://doi.org/10.1063/1.4955258
+[14] Eammon Littler, Bo Zhu, and Wojciech Jarosz. 2022. Automated Filament Inking        [32] Mark Wheadon. 2017. Velocity Painting. https://www.velocitypainting.xyz/blog/
+      for Multi-color FFF 3D Printing. In Proceedings of the 35th Annual ACM Symposium
+     on User Interface Software and Technology (UIST ’22). Association for Computing
+     Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/3526113.3545654
+[15] Qian Lu, Aryabhat Darnal, Haruki Takahashi, Anastasia Hanifah Muliana, and
+     Jeeeun Kim. 2022.  User-Centered Property Adjustment with Programmable
+     Filament. In Extended Abstracts of the 2022 CHI Conference on Human Factors in
+    Computing Systems (CHI EA ’22). Association for Computing Machinery, New
+     York, NY, USA, 1–6.  https://doi.org/10.1145/3491101.3519864
+[16] Kongpyung (Justin) Moon, Jaeseong Yi, Valkyrie Savage, and Andrea Bianchi.
+     2024. 3D printed pyrography: Using wood flament and dynamic control of nozzle
+     temperature for embedding shades of color in objects. Additive Manufacturing
+     83 (March 2024), 104064.  https://doi.org/10.1016/j.addma.2024.104064
+[17] Stefanie Mueller, Sangha Im, Serafma Gurevich, Alexander Teibrich, Lisa Pfsterer,
+     François Guimbretière, and Patrick Baudisch. 2014. WirePrint: 3D printed pre­
+     views for fast prototyping. In Proceedings of the 27th annual ACM symposium on
+     User interface software and technology (UIST ’14). Association for Computing Ma­
+     chinery, New York, NY, USA, 273–280.  https://doi.org/10.1145/2642918.2647359
+[18] Mohammadreza Nofar, Julia Utz, Nico Geis, Volker Altstädt, and Holger Ruck­
+     däschel. 2022. Foam 3D Printing of Thermoplastics: A Symbiosis of Additive
+     Manufacturing and Foaming Technology. Advanced Science 9, 11 (April 2022),
+     2105701. https://doi.org/10.1002/ADVS.202105701 Publisher: John Wiley & Sons,
+      Ltd.

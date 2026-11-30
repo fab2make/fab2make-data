@@ -1,0 +1,46 @@
+# Publish paper images, CC-licensed PDFs and records to GitHub Pages:
+#   https://fab2make.github.io/fab2make-data/papers/<id>/images/Figure_N.webp
+#   https://fab2make.github.io/fab2make-data/papers/<id>/paper.pdf
+#   https://fab2make.github.io/fab2make-data/index.json
+# The API's MEDIA_BASE_URL points here.
+#
+# Settings > Pages > Source: "GitHub Actions"
+name: Publish media
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "papers/**"
+      - ".github/scripts/build_site.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/build_site.py _site && du -sh _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

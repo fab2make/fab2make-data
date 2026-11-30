@@ -1,0 +1,869 @@
+[page 1]
+Polagons: Designing and Fabricating Polarized Light Mosaics
+        with User-Defined Color-Changing Behaviors
+
+     Ticha Sethapakdi         Laura Huang           Vivian Chan         Lung-Pan Cheng
+        MIT CSAIL             MIT CSAIL            Brown University       National Taiwan University
+          USA                 USA                 USA                    Taiwan
+
+              Fernando Dall’Agnol     Mackenzie Leake        Stefanie Mueller
+                     UFSC               MIT CSAIL             MIT CSAIL
+                              Brazil                 USA                 USA
+
+Figure 1: We introduce (a) Polagons: machine-made polarized light mosaics (PLMs) with user-defined color-changing behaviors.
+Our system comprises of (b) Polagon Studio, a tool for creating and visualizing Polagons, as well as (c) a custom fabrication
+process. We show how formalizing the process for making PLMs enables (d) new applications in a variety of contexts.
+
+ABSTRACT                              CCS CONCEPTS
+Polarized light mosaics (PLMs) are color-changing structures that        • Human-centered computing →Human computer interac-
+alter their appearance based on the orientation of incident polarized      tion (HCI).
+light. While a few artists have developed techniques for crafting
+PLMs by hand, the underlying material properties are difficult to   KEYWORDS
+reason about; there exist no tools to bridge the high-level design                                                           programmable materials, fabrication, optics, design tools
+objectives with the low-level physics knowledge needed to cre-
+ate PLMs. In this paper, we introduce the first system for creating    ACM Reference Format:
+                                                                        Ticha Sethapakdi, Laura Huang, Vivian Chan, Lung-Pan Cheng, FernandoPolagons: machine-made PLMs crafted from cellophane with user-
+                                                                              Dall’Agnol, Mackenzie Leake, and Stefanie Mueller. 2023. Polagons: De-
+defined color changing behaviors. Our system includes an interface
+                                                                             signing and Fabricating Polarized Light Mosaics with User-Defined Color-
+for designing and visualizing Polagons as well as a fabrication                                                                  Changing Behaviors. In Proceedings of the 2023 CHI Conference on Human
+process based on laser cutting and welding that requires minimal       Factors in Computing Systems (CHI ’23), April 23–28, 2023, Hamburg, Ger-
+assembly by the user. We define the design space for Polagons and      many. ACM, New York, NY, USA, 14 pages. https://doi.org/10.1145/3544548.
+demonstrate how formalizing the process for creating PLMs can en-      3580639
+able new applications in fields such as education, data visualization,
+and fashion.                                       1  INTRODUCTION
+                                                                 Conventional painting techniques rely on applying pigments, inks,
+                                                          and dyes to surfaces to create artistic imagery. But in the 1960s,
+                                                         some artists explored a new medium for painting: light. In particular,
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                                       artists discovered materials with special properties that allowed
+                                                          them to change their appearance depending on how polarized light
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                   passes through them. This property is called birefringence. When a
+© 2023 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9421-5/23/04.                                            birefringent material is placed between two polarizing filters, the
+https://doi.org/10.1145/3544548.3580639                                       material is perceived as colored despite being naturally colorless.
+
+[page 2]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                    Sethapakdi et al.
+
+Rotating the polarizer or birefringent material changes the incident        (1) An overview of the Polagon design space, including the con-
+angle of polarized light, which changes the emitted color.                   structions and supported color effects;
+  A handful of artists have taken advantage of the unique proper-       (2) A software toolkit that converts vector designs into Polagons
+ties of birefringent materials to make color-changing artwork [31],        and visualizes the color-changing behaviors;
+known as polarized light mosaics (PLMs). To create these mosaics,       (3) A fabrication process based on laser cutting and welding that
+the artists use common birefringent household materials (e.g., cello-          requires minimal manual assembly;
+phane films and packaging tape), cut out their desired shapes with        (4) A technical evaluation of the color space for Polagons;
+scissors or craft knives, and control the color effects by carefully       (5) Five application scenarios that demonstrate how Polagons can
+layering and rotating the cutouts [14]. While the majority of PLMs         be used in practice;
+depict only a single image, some artists developed techniques for       (6) A set of user designs demonstrating our tool’s expressive range.
+embedding multiple images into their mosaics. A notable example
+of this is the artist Austine Wood Comarow, who created elaborate    2  RELATED WORK
+morphing mosaics which she called “Polage” [27].                                                                       Prior work in physical fabrication across many different domains
+  PLMs and birefringent materials have long sparked interest in                                                               has highlighted several challenges involving design and working
+artistic and scientific communities [10, 39]. However, this medium                                                              with physically complex material properties. Our work draws in-
+has not been widely explored and used — having a high barrier to                                                                          spiration from prior research on design tools, applications of optics
+entry due to a number of design and fabrication challenges. It takes                                                           and polarizers, and color-changing materials.
+time to acquire a deep understanding of how the material behaves,
+i.e., being able to precisely control the color effects requires an                                                         2.1  Digital design tools for physical crafts
+understanding of the underlying physics. Thus, users often resort
+                                                                 Recently there has been much interest in the HCI community into trial and error in crafting the desired colors and effects. Even a
+                                                                  designing tools that offer a wide range of interventions to sup-seasoned artist like Comarow, who developed this art form for over
+                                                                    port creativity, as outlined in Frich et al.’s recent survey [11], and40 years, iteratively built up the colors by repeatedly checking them
+                                                                      physical fabrication with new a range of materials, as discussed inwith polarizers while layering cut sheets of cellophane [27]. While
+                                                                     Bickel et al’s recent survey [4]. Some tools, such as recent workthis approach can be helpful in some exploratory works, the lack
+                                                        on citrus fruit carving [25], focus support on digital design, whileof formal specifications and support tools for this medium hinders
+                                                                     other tools, such as Rivers et al’s tool for guiding sculpture throughthe creation of precisely specified designs.
+                                                                        projection [36], put greater emphasis on the physical challenges of  Even with a comprehensive understanding of the underlying
+                                                                           fabrication. Others, such as SandCanvas [20] for sand animationphysics, the material is physically challenging to work with. As
+                                                            and a tool for computational handweaving [2], support design anddescribed above, the mosaics are made from cellophane or pack-
+                                                                    execution in both the physical and digital worlds. Several tools haveaging tape, which are very thin and prone to warping or tearing.
+                                                              used digital design to create physical guides or jigs for creation,Cutting the material requires good motor skills and thus designs
+                                                             such as tools for wire-wrapped jewelry [45], wire sculpture [12],with complex geometries are difficult to make manually. The as-
+                                                                       slab-based ceramics [16], and quilting [22]. Tools for domains, suchsembly process is yet another challenge: since color is affected by
+                                                                       as knitting [15, 28] and weaving [48], provide computational repre-the incident angle of light, any subtle shift in the layers can pro-
+                                                                        sentations of craft processes through new programming languagesduce undesired color results. Finally, complex mosaics may require
+                                                            and tools. Similar to the approach taken in many of these prior tools,hundreds of shapes [5], which are time-consuming to individually
+                                                               Polagon Studio outlines the design goals and constraints of the do-piece together by hand.
+                                                          main of PLMs and then provides a suite of tools for addressing both  Encoding the underlying physics in a design tool that communi-
+                                                                     the design and physical fabrication challenges. While many of thesecates the expected behaviors of the PLM can enable users to harness
+                                                                       prior tools were developed through studying a popular creativetheir unique properties for a wider range of applications. Thus,
+                                                              domain, such as sewing, jewelry-making, and sculpting, Polagonto address the aforementioned design and fabrication challenges,
+                                                                   Studio opens up new opportunities for creation in a domain withwe present the first system that formalizes the process of making
+                                                                very few practitioners and little existing formal knowledge.Polagons: PLMs with user-defined color-changing behaviors. Our
+system has two main components: Polagon Studio, a software toolkit
+for crafting PLMs, plus a fabrication process based on laser cutting     2.2  Color-changing materials
+and welding that requires simple manual assembly from the user.     Helping users select colors for digital and physical creative appli-
+Polagon Studio automatically converts user-imported designs into      cations has been explored for a wide variety of applications. For
+PLMs and includes a visualizer that shows how different parameters,      example, Playful Palette [40] explored how to help users select
+such as the image and polarizer orientations, change the design’s      color palettes for digital painting. In physical applications many
+appearance. When the user completes their design, Polagon Studio      researchers have explored how to create tangible displays from
+produces fabrication-ready files and generates instructions on how      color-changing materials. For instance, photochromic materials,
+to use the laser cutter to fabricate the design. Our system enables     which change color when exposed to light, can be used to create
+makers to go beyond what was previously achievable manually, as it      objects with re-programmable multicolor textures [17, 47]. Ther-
+supports the creation of mosaics with both complex geometries and     mochromic inks, which change color with temperature, have also
+controlled color-changing behaviors. In summary, we contribute:      been used to create interfaces on a range of objects and surfaces,
+                                                               such as paper [33, 44], textiles [34, 41, 42], and even the body [18].
+
+[page 3]
+Polagons: Designing and Fabricating Polarized Light Mosaics with User-Defined Color-Changing Behaviors               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+Whereas the above examples rely on specially-designed smart ma-      of strain applied to the cellophane affects properties such as its
+terials to create tangible displays, Polagons utilizes the inherent      thickness and birefringence, which influence the colors that can
+properties of cellophane to control the appearance of an object.     be produced. Variations in the manufacturing process change the
+Unlike typical smart materials, cellophane is a common household      material properties of the cellophane and artists leverage these
+item, which gives users access to color-changing effects from mate-      variations to produce colorfully diverse PLMs. In a similar vein, we
+rials that are easier to obtain.                                            prioritized getting cellophane sheets of different thicknesses and
+2.3  Optics and polarizers                                    birefringences to facilitate producing a wider range of colors.
+People have long been fascinated with leveraging reflective materi-     3.2  Optics
+als and creating optical effects. For example, researchers have used
+                                                                        Similar to how stained glass mosaics are made from disjoint shardsoptical illusions to create volumetric displays [3, 26] and material
+                                                                          of glass held together by plaster, PLMs are constructed from disjointdisplays [29, 50]. Recently several tools have been developed to
+                                                                        stacks of cellophane held together by an acrylic base. The assembledhelp users reason about and control these physical properties for
+                                                             mosaic is then sandwiched between two polarizers (Fig. 2). Fora range of applications. Illumination Aesthetics [46] is one such
+                                                                                    clarity, we refer to the polarizer that the viewer looks through astool that helps users design and fabricate objects that shape and
+                                                                     the analyzer and the second polarizer as the polarizer. When we sayredirect light. Optics have also been used for touch input and inter-
+                                                                        “the polarizers”, we are referring to both the polarizer and analyzer.action. For example, PAPILLON [6] used printed optics to enable
+bi-directional touch sensing on curved surfaces. While the afore-
+mentioned examples combine optics with electronics, researchers                                                                                                                                                    polarizer
+have also shown how optical effects can be used to passively dis-
+play dynamic content. WonderLens [23] demonstrates how spatial
+operations on different lens types can provide dynamic visual feed-                                                                    single stack
+                                                                                                                                                  of cellophane
+back on paper, while Lenticular Objects [51] uses lenticular lenses
+to fabricate 3D objects with viewpoint-dependent textures.
+                                                                                                                                                                 acrylic base   Polarizers have seen a variety of real-world use cases. For in-         single color design
+stance, photographers have captured birefringent materials under                                                                     polarizer
+polarized light to create unique pictures, while scientists have used
+polarized light imaging to see stress regions and molecular align-
+ment in a wide range of applications [32]. Similarly, while polarizers
+have also been applied in a number of ways in HCI research, such
+as in AR/VR [19, 37, 49] and sensing [38], our focus is on display-                                                                     polarizer
+based applications of polarizers. Janus Screen [21] uses polarizers
+to enable users to view content from both sides of a screen with a                                                                  multiple stacks
+single projector. Most similar to our work is PolarTag [43], which                                                                    of cellophane
+shows how to create passive and unobtrusive tags using layers of
+birefringent material applied on top of a polarizing film. However,         multicolored design                                          acrylic base
+their examples solely use grid-like patterns that are created manu-
+                                                                                                                                                    polarizerally and do not provide a fabrication process for creating imagery
+with controlled color effects. Thus, to the best of our knowledge,
+                                                            Figure 2: PLMs are made from stacking one or more pieces
+there is no existing system that facilitates making PLMs.
+                                                                of clear cellophane together and sandwiching them between
+                                                    two polarizers. One can create multicolored designs by ar-
+3 WORKING PRINCIPLE
+                                                           ranging stacks of different thicknesses.
+This section describes the working principle behind PLMs.
+                                                         The emitted color of a cellophane stack depends on four factors: the
+3.1  Materials                                                      thickness of the stack (𝑧in nm), the birefringence of the cellophane
+Most everyday materials are optically isotropic, meaning that the       (𝛽), the angle of the analyzer with respect to the cellophane strain
+speed of light is constant for every angle that it passes through the       direction (𝜃), and the angle of the polarizer with respect to the strain
+material. Birefringent materials exhibit a unique property called       direction (𝜙). Using these factors, we can determine which color is
+optical anisotropy, wherein the speed of light varies depending on     shown when white light passes through the stack by applying the
+the angle of propagation through the material. Cellophane is a      theory and equations described by Dall’Agnol et. al. [9].
+popular birefringent material among PLM artists because it is both
+                                                  Computing transmittance. To determine the color of a cello-inexpensive and easy to obtain (e.g., it is a common gift wrapping
+                                                            phane stack with thickness 𝑧and birefringence 𝛽when the analyzermaterial). It is made from dissolving cellulose and then extruding
+                                                          and polarizer are at angles 𝜃and 𝜙, we first need to compute thethe solution through a slit into an acid bath [30]. The strain refers to
+                                                                          transmittance, 𝑇𝑟, of the material at each wavelength 𝜆of the whitethe amount of stretching or deformation that cellophane undergoes
+                                                                              light that passes through the stack:during this process, while the strain direction corresponds to the
+                                                                                                                       1                 2𝜋𝛽𝑧orientation of the forces applied to the cellophane. The amount      𝑇𝑟(𝜆) = sin2 𝜃sin2 𝜙+ cos2 𝜃cos2 𝜙+ 2 sin 2𝜃sin 2𝜙cos   𝜆
+
+[page 4]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                    Sethapakdi et al.
+
+Note that 𝑇𝑟remains unchanged if 𝜃and 𝜙are reversed, which is      the color until it becomes colorless again at 90◦. Thus, the mosaic
+the reason why the Polagon looks the same when it is flipped upside      colors are identical at 90◦angle differences, i.e., its appearance is
+down. Since 𝑇𝑟depends on both 𝛽and 𝑧, this equation additionally      the same at 45◦, 135◦, 225◦, and 315◦. Assuming that the relative
+implies that two stacks of the same thickness can still have different      angles are the same, flipping the mosaic upside down also does not
+colors if their birefringence values are different.                     change its colors.
+
+Computing tristimulus values. After computing the transmit-
+tance 𝑇𝑟for each wavelength of white light, we can use the trans-
+mittance values to compute the tristimulus color values (𝑋, 𝑌, 𝑍)
+across all visible wavelengths:                                                                                                       a                                b                                      c
+                 ∫780
+          𝑋=                              𝑥¯(𝜆)𝑇𝑟(𝜆) · 𝐸0 𝑑𝜆                     Figure 3: Changing the opacity of a mosaic by adjusting its
+                           380                                       orientation with respect to the polarizers.
+                 ∫780
+          𝑌=       𝑦¯(𝜆)𝑇𝑟(𝜆) · 𝐸0 𝑑𝜆
+                           380                               Complementary colors. The alignment of the polarizers with
+                 ∫780                                          respect to each other also affects the appearance of the design. Po-
+          𝑍=       𝑧¯(𝜆)𝑇𝑟(𝜆) · 𝐸0 𝑑𝜆                            larizers are parallel when they are 0◦with respect to each other and
+                           380                                                                  orthogonal when they are 90◦to each other. Colors under parallel
+where 𝑥¯,𝑦¯, and 𝑧¯ are constants for each wavelength obtained from                                                                                   (Fig. 4a) and orthogonal polarizers (Fig. 4b) are complementary to
+the CIE 1931 color matching functions with a 1nm stepsize [1],                                                               each other. Thus, by keeping the mosaic static and rotating either
+which describe how a standard human observer perceives colors.                                                                      the analyzer or polarizer, we can achieve two different colors with a
+𝐸0 is a constant radiance for all wavelengths, which is chosen                                                                           single layer of cellophane. Furthermore, parallel polarizers let light
+as 1 𝑊/𝑚.2 The limits of the integrals represent the visible light                                                                   pass through, while orthogonal polarizers block light. Thus, areas
+spectrum in nanometers.                                                                not covered by cellophane are clear under parallel polarizers and
+Transforming Tristimulus Values into RGB. Finally, to deter-      black under orthogonal polarizers.
+mine the emitted color in RGB space, we apply a standard color
+space transformation to the tristimulus values:
+                 [𝑅,𝐺, 𝐵] ⊺ = 𝑀−1 · [𝑋,𝑌,𝑍] ⊺
+where 𝑀is a linear transformation matrix calculated from RGB
+reference primaries [24].
+                                                                                                     a                           bAccommodating multiple cellophane types. The above equa-
+tions make the assumption that stacks are constructed from a single      Figure 4: Inverting colors by orienting the polarizers orthog-
+type of cellophane. Mixing multiple types of cellophane, each with      onally to each other.
+their own native thicknesses and birefringence, gives us access to a
+larger color palette. To capture these cases, we modify our original
+                                                       Mixing colors and multicolored mosaics. We can “mix” colors
+expression for 𝑇𝑟. Let 𝛽𝑖be the birefringence of cellophane film 𝑖
+                                                           by stacking multiple pieces of cellophane together and then create
+and 𝑧𝑖be its thickness. Then:
+                                                                    multicolored designs by arranging individual color stacks to form
+                                       1                  2𝜋 Í𝑖𝛽𝑖𝑧𝑖       an image (Fig. 5a). Assuming that the strain direction is the same for
+𝑇𝑟(𝜆) = sin2 𝜃sin2 𝜙+cos2 𝜃cos2 𝜙+ 2 sin 2𝜃sin 2𝜙cos     𝜆          each color stack, the aforementioned fading and inversion effects
+                                                       work in the same way as the single color variants (Fig. 5b).
+4  DESIGN SPACE
+We use our knowledge of the material properties and physics prin-
+ciples to inform a design space for Polagons. Here we describe
+the mosaic constructions and achievable color effects in increasing
+order of complexity.
+
+Single color mosaics and color-to-clear transitions. The most                                            a                             b
+basic mosaic uses a single layer of cellophane sandwiched between
+                                                              Figure 5: Multicolored mosaics are composed from stacks ofthe two polarizers, which results in a single-colored design. Differ-
+ent single-colored shapes can be created by cutting pieces from the     cellophane of different heights.
+cellophane and arranging them on the acrylic base with small gaps
+in-between. When both polarizers are aligned with the cellophane’s      Color-to-color transitions. We can create transitions between
+strain direction, the mosaic appears transparent (Fig. 3a). As the     two mosaics by placing them on top of each other before sandwich-
+mosaic is rotated, its appearance becomes progressively more color-      ing them between the polarizers (Fig. 6). Recall that mosaics are
+ful (Fig. 3b), reaching its maximum saturation when its orientation       colorless at 0◦rotations and reach full saturation at 45◦rotations
+relative to the polarizers is 45◦(Fig. 3c). Rotating it further fades       relative to the polarizers. By positioning the mosaics at a 45◦offset
+
+[page 5]
+Polagons: Designing and Fabricating Polarized Light Mosaics with User-Defined Color-Changing Behaviors               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+to each other, we ensure that one mosaic is fully saturated only         a                               b
+when the other is fully colorless. Rotating the mosaics in tandem
+results in a “crossfading” effect. The same effect can be achieved by
+keeping the mosaics static and instead rotating both polarizers.
+
+                                                                                         c                               d
+
+Figure 6: Performing color-to-color transitions by rotating                 Figure 8: All Polagon constructions.
+either the mosaics or the polarizers in tandem.
+
+                                               5 POLAGON STUDIO
+Masking images. We can apply a “masking” effect to the mosaics
+                                                                Polagon Studio is a toolkit that lets users design Polagons based on
+by inserting a third polarizer between the topmost mosaic and ana-
+                                                                     the mosaic constructions described in Section 4. The core workflow
+lyzer (Fig. 7). The mask’s visibility depends on its alignment relative
+                                                                           consists of choosing a mosaic construction, creating keyframes and
+to the analyzer. As polarizers block light when they are orthogo-
+                                                                    exploring the color space, interacting with the virtual PLM to pre-
+nal, the mask is fully opaque when it is orthogonal to the analyzer
+                                                             view the color transitions, and exporting the design for fabrication.
+(Fig. 7a,b) and transparent when the two are parallel (Fig. 7c,d).
+
+                                                         5.1  Choosing a Polagon construction
+                                                     Upon startup, Polagon Studio shows users design templates based
+                                                         on the four core Polagon constructions. Hovering over a construc-
+                                                                          tion shows an animated preview of how that particular construction
+                                                           works in practice. The template that the user picks determines the
+                                                                complexity of their final design. Once users select a design tem-                               a                             b
+                                                                                  plate, Polagon Studio loads the template files into the main window
+                                                                                   (Fig. 9a). Users can then modify the existing template files or load
+                                                            custom designs into the interface.
+
+                                 c                              d
+
+Figure 7: Changing the visibility of the arrow-shaped mask-
+ing layer by adjusting its orientation relative to the analyzer.                      a
+
+                                                                                                                                      b               e                          f              h
+Summary of mosaic constructions. Figure 8 summarizes the
+different mosaic constructions for Polagons. The single mosaic con-
+struction consists of only one mosaic sandwiched between two
+polarizers (Fig. 8a), which yields a single image that can transition                                                             c               e             g                                 i
+from transparent to opaque, as well as invert its color. The more
+advanced double mosaic construction contains a second mosaic      Figure 9: Selecting a design template (a) loads its correspond-
+layer between the polarizers (Fig. 8b), which adds support for two     ing template files into Polagon Studio. The main window is
+images that can cross-fade into each other. The single mosaic, single     then updated to display (b-i) all the keyframes of the design,
+mask and double mosaic, single mask constructions are variants of     depending on the orientation of the constituent layers. While
+the first two constructions, which make use of a third polarizer to      the keyframes are laid out in a grid in the interface, note that
+mask out parts of the mosaics (Fig. 8c,d).                       any keyframe can transition into any other keyframe in the
+  The most complex designs crafted by artists make use of single      fabricated design.
+mosaic constructions with or without a mask [8]. Dall’Agnol et
+al. [9] demonstrated a double mosaic construction using simple
+geometries and a small set of colors. Our system extends these     5.2  Creating keyframes
+methods by not only supporting double mosaic constructions with    A keyframe represents a view of the Polagon in which either of its
+complex geometries and a wide color range, but also including      mosaic layers is at full opacity. The main window of Polagon Studio
+double mosaic, single mask constructions which have not been     shows all the keyframes of a design. For example, for a double
+built before by hand.                                               mosaic, single mask construction, this creates 8 keyframes: the
+
+[page 6]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                    Sethapakdi et al.
+
+first mosaic under parallel and orthogonal polarizers (Fig. 9b,c), the           later causes them to see the original colors in their design when
+second mosaic under parallel and orthogonal polarizers, (Fig. 9d,e),         the polarizers are orthogonal and the inverted colors when the
+and each of these 4 keyframes with a switchable transparent-to-          polarizers are parallel.
+opaque mask (Fig. 9f,g,h,i). In the fabricated PLM, the user can
+change any keyframe into any other keyframe by rotating the
+constituent components of the mosaic.
+
+Preparing a mosaic design. Users can create their mosaic designs
+in a vector graphics editor (e.g., Adobe Illustrator). A valid mosaic
+is made from closed, colored shapes that are spaced at least 1mm
+apart. Having filled shapes ensures that Polagon Studio can parse
+the design, while the spacing between shapes prevents adjacent
+shapes from being stuck together during fabrication. Finally, the
+design cannot have shapes that are fully contained within each
+other. Once the user has finished their mosaic design, they can save
+it as an SVG file and import it into Polagon Studio.
+
+Loading a mosaic into Polagon Studio. When the user imports
+their design, the interface remaps the colors in the design to their
+closest matching colors under aligned polarizers and loads the “Edit
+Design” window (Fig. 10).
+
+Exploring the color space. The “Edit Design” window allows
+users to explore the available color palette and make changes to     Figure 11: Users can recolor their design based on the (a)
+the colors in their mosaic. Polagon Studio comes equipped with a     “white background palette”, which shows the original col-
+pre-populated database of the feasible color palettes and their stack      ors under aligned polarizers, or the (b) “black background
+compositions, based on our supply of cellophane (0.023mm, 0.03mm,      palette”, which shows the original colors under crossed po-
+0.035mm, 0.045mm, 0.053mm). We provide two color palettes: one       larizers. Users can also see which colors are available under
+that stores all possible colors under parallel polarizers (which we     each polarization condition.
+refer to as the ‘white background’ palette since parallel polarizers
+                                                                                   (2) View material requirements. Hovering over a swatch in the avail-
+allow light to pass through) and another that stores all possible
+                                                                            able color palette displays a tooltip that shows the quantity and
+colors under orthogonal polarizers (which we call the ‘black back-
+                                                                       types of cellophane that the color is made from (Fig. 12).
+ground’ palette since orthogonal polarizers block light and give
+users access to black).
+
+                                             e
+
+                                                      e
+                                                             Figure 12: Users can view the cellophane composition for a
+                 a            b                                   swatch by hovering over it.
+
+                c                                                                    (3) Filter cellophane types. Users can refine the color palette by fil-
+             d                                                                tering cellophane types, which can be useful if the user only has
+                                                                              certain thicknesses of cellophane available. Filtering the palette
+                                                                       automatically recolors the design to use the closest matching
+                                                                            colors in the remaining color palette.
+Figure 10: The ‘Edit Design’ window, which loads when the        (4) Adjust design colors. To change a color assignment, users first
+user imports a mosaic. The window shows (a) the original           select the corresponding swatch from the color palette of their
+design, (b) the recolored design, (c) their original color palette,          design. This rearranges the overall color palette to display the
+(d) the recolored palette, and (e) the available color palette.         most visually similar swatches first. The user can then select
+                                                                   a swatch from the overall color palette to replace the color in
+Within the “Edit Design” window, the user can take several actions:          their design.
+                                                                                   (5) Save assignments. The user selects ‘done’ to confirm the color(1) Use different backgrounds. While designs are recolored with the
+                                                                      assignments. This updates the main window to show the first   white background palette by default, users may opt to recolor
+                                                                  mosaic under both parallel and orthogonal polarizers.    their design using the black background palette (Fig. 11). This
+
+[page 7]
+Polagons: Designing and Fabricating Polarized Light Mosaics with User-Defined Color-Changing Behaviors               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+Adding a second mosaic. After the first mosaic is imported, users
+can choose to add a second mosaic by selecting “Edit Design 2”. The
+workflow for importing and editing the second mosaic is identical
+to that of the first.
+
+Preparing and importing the mask. Users similarly create the
+mask using a vector graphics editor and save it as an SVG that     Figure 14: Users can save the mosaic’s current appearance
+can be imported into Polagon Studio. A typical mask is made from      as a texture and (a) preview it on a 3D model. As the user
+a single connected shape that is the size of the mosaic. Polagon      interacts with the mosaic, they can refresh the window to
+Studio renders the mask with a semi-transparent black fill color,     see (b) the changes reflected on their model.
+regardless of how it was colored in the original file.
+                                                                     the thickness, the user interface shows a preliminary color palette
+5.3  Interacting with the virtual Polagon               under parallel polarizers. However, those colors are computed based
+Users can interact with the virtual Polagon and visualize the differ-     on a default birefringence and need to be further adjusted based
+ent color changing behaviors via the “Interact” window (Fig. 13).     on the birefringence of the user’s cellophane. As manufacturers
+The left side of the “Interact” window shows the Polagon decom-     do not typically disclose birefringence information, determining
+posed into its constituent components (i.e., analyzer, mask, mosaics,      the birefringence of cellophane is nontrivial; although scientists
+and polarizer), as well as the orientations of each. The right side      use polariscopes to accurately measure the birefringence of cello-
+shows the effect that those rotations have on the Polagon’s appear-      phane, most users do not have access to such specialized equipment.
+ance. The user can adjust the orientation of each component by     Thus we provide a software-based approach for estimating the bire-
+either rotating its corresponding knob or entering a rotation value.      fringence. First, the user has to cut out individual pieces of their
+Users can also rotate multiple components at once by clicking and      cellophane and stack them (while keeping the orientation consis-
+dragging the knobs while pressing a hot key.                             tent) to form a basic color palette (Fig. 15a). They can then check
+                                                                           their physical palette against the preliminary palette in the inter-
+                                                                       face (Fig. 15b). If the estimated colors do not match well, the user
+                                                               can adjust the birefringence value until the estimated colors are as
+                                                                          visually close to the physical colors as possible (Fig. 15c).
+
+Figure 13: The “Interact” window shows the effects of rotating
+the constituent parts of the Polagon.
+
+                                                               Figure 15: To add a new cellophane type to the database, users
+Previewing the Polagon on a 3D model. To allow users to see       (a) construct a physical color palette, (b) enter the material
+how their Polagon looks in context with their physical object, we      thickness and check the palette against a preliminary palette
+created a plugin for a 3D CAD tool (Rhinoceros), that interfaces with      in the interface (based on a default birefringence value), and
+Polagon Studio. When the user selects “create snapshot” from the       (c) update the birefringence estimation until the predicted
+“Interact” window, the system generates a 2D texture file from the      colors match the physical colors.
+Polagon’s current appearance. The 3D plugin then automatically
+loads this texture file and previews it with the model (Fig. 14a).                                                           Generating the new palette. Once the user confirms the new bire-
+Selecting “create snapshot” again refreshes the texture file and                                                                     fringence value, the system re-computes the feasible color palette
+updates the model accordingly (Fig. 14b). The displayed texture                                                            under parallel and orthogonal polarizers by combining the new
+additionally includes arrows corresponding to the orientations for                                                                  type of cellophane with the existing types in the database.
+the polarizer and analyzer, which can help users to better plan the
+rotation mechanisms for their physical object.                     5.5  Preparing the design for fabrication
+5.4  Adding new cellophane types                   Once the user is ready to fabricate their design, they can export
+                                                                         fabrication-ready files (Fig. 16). Each fabrication file corresponds to
+By default, our user interface is populated with the color palette                                                                 a single cutting pass, or “fabrication step”. The files corresponding
+derived from the cellophane types we had access to. If users had to                                                                       to the mosaic layers are automatically exported at a 45◦offset to
+buy cellophane with different native thicknesses or from different                                                                each other, which ensures that only one mosaic is visible at a time.
+manufacturers, Polagon Studio provides a way for users to update
+the database to reflect their supply of cellophane (Fig. 15).         6  FABRICATION
+Measuring thickness and birefringence. Users can typically ob-      Since the color effects rely on the cellophane layers being properly
+tain thickness information from their manufacturer. After they enter       aligned, users have to ensure that the strain direction is consistent
+
+[page 8]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                    Sethapakdi et al.
+
+                                                                            1-0.023mm-height1.023mm.svg   2-0.03mm-height1.03mm.svg
+
+                                                                            3-0.045mm-height1.045mm.svg  4-0.023mm-height1.046mm.svg
+
+                                                                              5-0.03mm-height1.06mm.svg   6-0.023mm-height1.069mm.svg                                      Figure 18: At the start of each fabrication step, Polagon Studio
+                                                               displays (a) which cellophane type they must load into the
+                                                                   laser cutter and (b) what laser cutting settings to use. Each
+                                                                 fabrication step involves (c) placing a cellophane sheet into
+Figure 16: Exporting a Polagon for fabrication generates (a)
+                                                              the laser cutter, (d) running the cutting process, (e) removing
+fabrication-ready files. Polagon Studio generates multiple
+                                                           the excess cellophane, and repeating until (f) all steps are
+cutting files for (b) each mosaic layer and a single file for the
+                                                             complete.
+mask layer.
+
+                                                         7.1  Passive display
+across all sheets prior to fabrication. When users select ‘check
+                                            We incorporated a Polagon into a sliding glass door to create acellophane’ in Polagon Studio’s export window, they are shown a
+                                                                       passive display that reminds users to close the door when it is openvisual reference for what the colors should look like when all sheets
+                                                                                 (Fig. 19). To do this, we affixed a single mosaic and polarizer to aare overlapping (Fig. 17). Users can then overlay their cellophane
+                                                                           glass panel and attached the analyzer to a sliding glass door, whichsheets in a similar fashion and verify that they are all aligned
+                                                                  causes the display to be visible when the door slides open andwith respect to each other by comparing the colors under aligned
+                                                                     overlaps with the panel.polarizers with the digital reference. To correct the alignment, users
+rotate the cellophane sheet(s) until the colors match.
+
+                                                              Figure 19: A glass door display made with a single mosaic.
+
+Figure 17: Calibrating the strain direction by overlaying one
+layer of each cellophane thickness on top of each other and     7.2  Reconfigurable fashion components
+comparing the colors to (a) the reference in the interface. (b)     To show how Polagons can facilitate rapid personalization, we cre-
+Incorrectly aligned sheets will have regions that are visibly      ated a pair of reconfigurable glasses inspired by the “kaleidoscopic
+dissimilar to the reference while (c) correctly aligned sheets       glasses” worn at festivals (Fig. 20). Each lens consists of a double
+will match the reference.                                      mosaic layer with a single mask and integrated polarizers. Since
+                                                                each lens produces 8 keyframes, there are 64 unique configurations
+To make a Polagon, users follow the fabrication instructions from                                                                       in total. To allow users to quickly access the different keyframes
+the interface (Fig. 18a,b). The process of fabricating a mosaic in-                                                                          of the design, we used the orientation guides to add notches to the
+volves placing a cellophane sheet into the laser cutter (Fig. 18c),                                                                  border of the frame as reference points for the rotations.
+running the cutting process (Fig. 18d), removing the outer area of
+the cellophane sheet (Fig. 18e), and repeating until all fabrication
+steps are complete (Fig. 18f). For double-mosaic constructions, users
+assemble the final Polagon by stacking the two mosaics on top of
+each other. Since the first mosaic was cut at a 45◦angle, the correct
+assembly requires the user to rotate it to its original orientation
+before stacking the second mosaic on top. Users can then place the
+mask layer on top of the mosaics in the same orientation as their
+original design. They complete the Polagon by sandwiching the
+layers between two polarizers.                                   Figure 20: A pair of reconfigurable glasses. Each side was
+                                                made with two mosaics and one mask.
+7  APPLICATION EXAMPLES
+We present five application examples to illustrate how each Polagon
+construction can be used in practice. To demonstrate how our     7.3  Mechanical animations
+system can be used in different settings, Author 3 designed and    We combined Polagons with the rotational mechanisms in a clock
+fabricated applications 7.1 to 7.3 in Taiwan using a 150W Trotec       to create a color-changing clock face (Fig. 21). This design combines
+Speedy 300 laser cutter, while Author 1 designed and fabricated     two double-mosaic constructions, which was possible by exporting
+applications 7.4 and 7.5 in the United States using a 100W ULS PLS     from Polagon Studio twice. The layers containing the birds and
+6.150D laser cutter.                                                   night sky are attached to the minute hand and offset by 45◦, which
+
+[page 9]
+Polagons: Designing and Fabricating Polarized Light Mosaics with User-Defined Color-Changing Behaviors               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+allows them to fade in and out of each other. The clouds rotate with    8  IMPLEMENTATION
+the hour hand while the mountain background is a static element     The Polagon Studio interface was created with Processing. We
+attached to the back of the clock. Finally, the cityscape is a static      additionally run a Python Flask server in the background, which
+masking layer that is always visible.                                   passes data to and from Processing, performs the color calculations,
+                                                           and generates the required output.
+
+                                                            Storing colors in the database. After computing the feasible
+                                                                       color palette (Section 9.1), we store each color along with its stack
+                                                                 composition in the database. In some cases, there may be multiple
+                                                                compositions that map to the same color. Since we store a single
+                                                                       representation in the database, we prioritize the stack composition
+                                                                         that requires the fewest number of layers of cellophane. In case of
+                                                                                          ties, we pick the composition that uses fewer types of cellophane.
+
+                                                          Recoloring mosaics. When a mosaic is loaded into the user in-
+                                                                                terface, we iterate through each shape in its SVG file and compute
+                                                                     the color distance [35] between its fill color and each swatch in the
+Figure 21: An animated clock made with two double mosaics
+                                                                            feasible palette. The mapped swatch in the palette is the one that
+and one mask.
+                                                               minimizes the distance.
+
+                                                       Updating the appearance. To determine the appearance of the
+7.4  Disclosing user-dependent information                                                             Polagon when its constituent layers are rotated in the “Interact”
+To explore how we can use Polagons to show user-dependent infor-     window, we applied the equations described in Section 3.
+mation, we created an anatomy diagram that uses a single mosaic,
+                                                              Mosaic appearance. As before, we let 𝜃be the rotation of the ana-single mask construction with one polarizer and two analyzers
+                                                                        lyzer relative to the mosaic and 𝜙be the rotation of the polarizer(Fig. 22). The two analyzers are orthogonal to each other and are
+                                                                            relative to the mosaic. Let Í𝑐𝛽𝑐𝑧𝑐represent the composition ofheld by two users. If both users were to look at the diagram from
+                                                        some color 𝑐. Then for each original color in the design, it is recol-
+the same point of view, one will see the diagram without the labels
+                                                               ored according to the calculations in Section 3 using values 𝜃, 𝜙,while the other will see it with the labels.
+                                                          and Í𝑐𝛽𝑐𝑧𝑐. We then compute 𝛼, the opacity of the mosaic. Let
+                                                                      𝜃′ = |𝜃(mod 90◦)|. Then:
+                                                                ( map (𝜃′ , 0, 45, 0%, 100%)     if 𝜃′ ≤45◦
+                                              𝛼=                                                                         ,
+                                                                         map (𝜃′, 45, 90, 100%, 0% )    if 𝜃′ > 45◦
+
+                                                                                                                                                              ( 𝑥𝑠−1) (𝑡2−𝑠2)
+                                                          where map (𝑥,𝑠1,𝑡1,𝑠2,𝑡2) = 𝑠2 +     𝑡1−𝑠 1        .
+Figure 22: An anatomy diagram with user-dependent views,
+made with one mosaic, one mask, and two analyzers.          Mask appearance. Since the mask is always rendered in black, the
+                                                                  only value that changes is its opacity. If Θ is the angle of the mask rel-
+                                                                            ative to the analyzer, the opacity of the mask is map(Θ, 0, 90, 0%, 100%).
+7.5  Data physicalization
+                                                          Preparing designs for fabrication. Our system splits the fabri-We used a double mosaic construction to create a data physical-
+                                                                     cation process into several fabrication steps. Initially, each shapeization (Fig. 23) that shows how the COVID-19 hot spots in the
+                                                                                        is made of zero layers of cellophane. Each fabrication step addsUnited States changed between July and August 2021 [7]. The
+                                                          one layer of cellophane to the shapes in the design that requireviewer switches between the July 2021 and August 2021 charts
+                                                                       additional layers to create their color. At each step, each shapeby rotating the polarizers in tandem. We modeled the map frame in
+                                                               has a current height, which is the total thickness of the layers ofa 3D CAD tool and used the orientation guides from Polagon Studio
+                                                                  cellophane that currently make up that shape. To ensure that the(Fig. 14) to determine where to engrave the date labels. Finally, we
+                                                                  next layer of cuts adheres well, our system guarantees that:printed the title and chart legend on transparency film and placed
+it behind the Polagon, giving us control over which elements of the        (1) The set of shapes to be cut all have current heights that differ
+design remain visually unchanged by polarizer rotations.               by at most 𝜀from each other;
+                                                                                   (2) All shapes that are about to be cut have height at most 𝜀shorter
+                                                                   than the current tallest shape
+                                                                    Together, these properties ensure that the cellophane can lie flat
+                                                       on the next set of shapes to be cut. To achieve this, the system
+                                                                              iterates through each type of cellophane and considers the sets of
+                                                               shapes that require at least one layer of that cellophane, at least
+   Figure 23: An interactive map made with two mosaics.       two layers, at least three, and so on. For each such set of shapes,
+                                                                   the shapes are ordered by their current height, assuming that all
+
+[page 10]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                    Sethapakdi et al.
+
+previously considered cellophane types and layers have been cut.
+The shapes in the set are then greedily partitioned into groups
+of height differing by at most 𝜀(for our examples, we typically
+set 𝜀= 0.1). Each group is saved as a fabrication step. Finally, the
+fabrication steps are sorted by the height of the shortest shape in
+each step. This ensures that all shapes have the stack composition
+corresponding to their color and that the heights of the shapes in
+each fabrication step satisfy Properties (1) and (2) above.                                              a                            b
+   Since we keep power and speed constant for all types of cello-
+phane, we use the number of cutting passes to cater to different
+thicknesses. Thus for each fabrication file, we set the number of      Figure 24: Color gamut given our supply of cellophane under
+copies of each shape to the number of cutting passes required for       (a) parallel and (b) orthogonal polarizers.
+that file’s cellophane type. Finally, we format all shapes to use vector
+cut settings (e.g., a red stroke with a width of 0.0001px).
+                                                                   Quantifying differences between colors remains an open challenge
+9  TECHNICAL EVALUATION                        and there is no universal metric that fully captures the nuances
+                                                                        of human vision [13]. For our experiments, we picked a weighted
+We compute the theoretical color gamut given our cellophane types
+                                                                  Euclidean distance function [35] to compute the RGB distance be-
+and compare the physical colors to their predicted values.
+                                                            tween the predicted and physical swatch pairs. We chose this metric
+                                                                  because it is a stable algorithm that performs comparably to percep-
+9.1  Determining color gamut                                 tually uniform color models. Figure 25 visualizes the results for the
+To determine the color gamut for our supply of cellophane, we      5 most similar and least similar swatches from our experiment. On a
+calculated all possible colors from stacking different cellophane       scale of 0 to 765 (i.e., 0 to 255 per RGB channel), the mean color dis-
+types. We only considered a total stack thickness of at most 𝑧=      tance across all pairs is 119.01 (𝜎: 42.93), which yields an accuracy
+0.25mm, as we found that thicknesses larger than that produced      of 84.44%. These results confirm that our modified transmittance
+mostly gray and indistinguishable colors. For all possible values of      equation, which accounts for different cellophane thicknesses and
+Í𝑖𝛽𝑖𝑧𝑖, such that Í𝑖𝑧𝑖≤0.25mm, we used the procedure described       birefringence values, yields predictions that approximate the physi-
+in Section 3 to determine the most saturated colors under parallel       cal colors well. In practice, we also found that users do not see these
+and orthogonal polarizers, i.e., the values at 𝜃= 𝜙= 45◦for parallel      visual differences as being more significant than that of standard
+polarizers and 𝜃= 45◦, 𝜙= −45◦for orthogonal polarizers. Based       fabrication processes which involve translating a digital color into
+on this procedure, we found that our stock of cellophane produces        its physical representation (e.g., colored 2D or 3D printing). We
+492 unique RGB values for each orientation. We then plotted these      discuss this in more detail in Section 11.
+values on the CIE-xy color gamut chart (Fig. 24). For colors predicted
+outside the gamut, we follow the procedure from Dall’Agnol et                                  most similar             least similar
+al. [9] and project them onto the edge of the gamut region, as those       distance (from 0 to 765)          25.57  27.49   36.63   42.31   47.94          199.11  209.05  214.70  235.97 236.64
+colors cannot be represented in a monitor display. From this chart,               predicted color
+we see that points are distributed along the perimeter of the RGB                physical swatch
+triangle, which demonstrates that our palette captures the spectral                                                              Figure 25: A comparison of the predicted and physical results
+colors. Our gamut also reveals several clusters of points in the                                                               for the 5 most similar and least similar swatches from our
+green and purple regions, which indicates that our cellophane is                                                           experiment.
+biased towards producing green and purple hues. In addition, our
+gamut has a large cluster of points in the center, which suggests
+that our palette includes many desaturated colors that may be hard
+to distinguish. Note that these insights are based on the cellophane    10  USER DESIGNS
+we selected; a different set of materials would yield a palette with a     To get a better understanding of our tool’s expressive range, we
+different quantities and distributions of colors.                                                                          invited designers to use Polagon Studio to develop new applications
+                                                                           for PLMs.
+9.2  Checking color fidelity
+To verify that our model makes reasonable predictions, we com-     10.1  Participants
+pared colors predicted by our system to their physical counterparts.    We recruited 6 participants (4 female; mean age 23.8) via conve-
+For each cellophane type, we created small (34mm×34mm) color      nience sampling. Participants were selected based on self-reported
+chips from a single layer of material. We then digitally generated       expertise in vector and/or CAD drawing programs. All participants
+100 random cellophane compositions from our available cellophane     had limited to no prior knowledge of PLMs and none have created
+types and physically reconstructed them by aligning and stack-     them in the past. Participants came from a range of vocational
+ing the color chips. We photographed the reconstructions under a      backgrounds: three from architecture, two from computer science,
+single white light source.                                      and one from mechanical engineering.
+
+[page 11]
+Polagons: Designing and Fabricating Polarized Light Mosaics with User-Defined Color-Changing Behaviors               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+Figure 26: User-created designs: (a) an interactive whiteboard, (b) animated arithmetic, (c) an Ishihara test, and (d) a wind-
+powered bird deterrent.
+
+10.2  Data collection                                               Interactive whiteboard (3 single mosaics). P1 used 3 single mosaics
+Prior to the activity, participants filled out a questionnaire asking      to make hideable reference guides for a transparent whiteboard
+them to provide their academic background, level of proficiency       (Fig. 26a). P1 created components comprising of radial, square, and
+in using vector and/or CAD drawing programs, level of familiarity      hexagonal grids, which users can rotate to fade in and out of view.
+with color-changing materials, and demographic information. We                                                             Animated arithmetic for children (double mosaic). To make math
+then met with each participant in-person and took notes during the     more engaging for children, P2 used a double mosaic construction
+sessions. At the end of the design process, we had participants com-      to create arithmetic equations wherein the left hand expressions
+plete an exit survey that asked for additional qualitative feedback                                                                     fade to reveal the answer (Fig. 26b). Users rotate the polarizer and
+on the effectiveness of the UI and scope of applications.                                                                    analyzer in tandem to change the visibility of the expression.
+
+10.3  Procedure                                                 Ishihara test (single mosaic, single mask). P3 designed an Ishihara
+                                                                                 test that explores how to measure color-blindness on a continuousBefore meeting the participants, we provided them with a video
+                                                                           scale using a single mosaic, single mask construction (Fig. 26c). Asintroducing our system and example applications. We then asked
+                                                                     the user rotates the analyzer, the test gradually reveals the number.them to brainstorm 5-10 possible applications for PLMs. In a fol-
+lowup meeting, we explained how PLMs are made and demon-     Wind-powered bird deterrent (single mosaic). P4 designed a pinwheel
+strated how to use our tool. We then let participants use the inter-      that is meant to scare wild birds away from potentially dangerous
+face to interact with the design templates and familiarize themselves      structures (Fig. 26d). The pinwheel is attached to the polarizer,
+with the color-changing effects. During this exploration phase, we     which causes the mosaic to flash when the wind blows.
+asked participants to describe how each component affects the ap-
+                                                             Morphing data visualization (double mosaic). To allow users to viewpearance of the mosaic. We validated their understanding by asking
+                                                                     data in two different ways, P5 used a double mosaic construction tothem to complete a sample task (e.g., “make the background black
+                                                                   design a pie chart that transitions into a bar graph. The transitionand keep the striped texture visible”).
+                                                                   occurs when the user rotates the polarizers in tandem.  Once participants familiarized themselves with the color-changing
+behaviors, we discussed their application examples in more detail      Color-changing tree (double mosaic, single mask). P6 created an
+and asked them to select one idea to refine and prototype in Adobe       artistic design that depicts a tree that changes with the seasons.
+Illustrator. Participants then imported their vector designs into Po-      Rotating the mosaic layers causes the tree to alternate between its
+lagon Studio, adjusted the colors as needed, and interacted with the      spring (tree with leaves) and fall (tree with apples) views. Rotating
+virtual mosaic. Once participants were satisfied with the interac-      the analyzer reveals the winter view, which uses a mask to obscure
+tions, they exported the fabrication files from Polagon Studio. The      everything except for the tree trunk and branches.
+authors then fabricated a subset of the participants’ designs sepa-
+                                                         Polagon Studio supported different design approaches. Sincerately and had a followup meeting with each of those participants
+                                                              Polagon Studio uses the standard SVG format for mosaics, partici-to discuss whether the outputs aligned with their expectations.
+                                                                  pants had the flexibility to use different workflows when creating
+10.4  Results and participant feedback                    their designs. While some participants drew their designs from
+                                                                       scratch (P1, P2, P4), others were able to repurpose existing designs
+Below, we describe the participants’ designs, discuss the affordances
+                                                             from other sources (P3, P5, P6). For example, both P3 and P6 found
+of our tool, and summarize the lessons learned.
+                                                              images of their desired designs online and used Illustrator to auto-
+Polagons can be used for a variety of application examples.      matically vectorize them. They then made only minor adjustments
+Altogether, participants created a diverse set of application exam-      to the design to ensure that it is a valid mosaic. P5 downloaded two
+ples that spanned the full design space for Polagons. Figure 26      charts from the vega-lite example gallery, and similarly made only
+shows an example gallery of P1 through P4’s applications. We did     minor modifications. In all cases, participants were able to import
+not fabricate P5 and P6’s applications as they were conceptually       their desired designs into Polagon Studio and quickly prototype
+similar to examples presented in Section 7.                            the color-changing behaviors.
+
+[page 12]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                    Sethapakdi et al.
+
+Participants built intuition for how PLMs work. All partici-     11.2  Supporting novice practitioners
+pants appreciated the ability to visualize designs before construct-     The high level abstractions provided by Polagon Studio enabled
+ing the mosaic, noting that the “Interact” window helped them      novices to PLMs to build intuition on how they work. While our
+“build intuition about what effect each layer has on the image” (P5)     system serves as a “black box” for making PLMs, we found that
+and “understand some of the science behind the effects” (P2). When      providing more transparency by including lower-level concepts
+asked to change the mosaic to take on a specific appearance, all     may help users improve their understanding of the material. Partic-
+participants were able to quickly rotate the appropriate components      ipants suggested including more information in the interface (P2,
+of the mosaic to achieve the desired result. P4 noted that being able      P5, P6) to better aid novices in understanding PLMs. P1 felt like
+to interact with the template designs was “a perfect starting point         it could be useful to lock turns at common angles of interest. P5
+for completely novice users”. P6 similarly commented that “having     and P6 suggested abstracting the knobs in the “Interact” window
+examples and playing with the interface helped [them] understand      into higher level concepts, such as transitions and color states, so
+the system well enough to design something”. Furthermore, all par-      that users do not need to remember which combination of knobs
+ticipants were able to appropriately scope their applications, with      achieves certain effects. At the same time, participants appreciated
+minimal guidance, to fit the constraints of the mosaic constructions.     having continuous control over the knobs for the immediate visual
+   Participants who had their designs fabricated felt like the outputs      feedback. This suggests that a more effective interface could com-
+met their expectations. When asked to rate on a scale of 1-5 (1 being      bine low level control with high level abstractions. In addition, our
+not at all to 5 exactly) how much the output looked like what they       tool does not have error-handling methods for “invalid” SVG files
+expected from their original design, all participants answered 4 or       that do not meet spacing conditions or closed-shape requirements,
+5. P2, who gave a score of 4, explained that their score was due     which can pose a challenge to novices. Thus, a possible direction for
+to slight differences in color and the material was less transparent       future work would be to devise methods for checking the feasibility
+than they expected. P1 and P4, who gave scores of 5, noted that       of designs and handling them in the interface.
+they prioritized global color contrast over local color accuracy—so
+any discrepancies did not affect the overall look and feel of the     11.3  Materials and fabrication
+mosaics. P1 and P2 felt that the differences between the digital and
+                                                             While our fabrication process is an improvement over manual meth-
+physical representations of Polagons are no greater than that of
+                                                                ods for constructing polarized light mosaics, it is not free of human
+standard fabrication processes, such as 2D and 3D printing. P1 added
+                                                                         error since users must remember to calibrate the strain direction of
+that while users would have to be cognizant of these differences
+                                                                            their cellophane sheets and place them into the laser cutter at the
+when designing with Polagon Studio, it does not make the tool less
+                                                                        correct angle. One possible solution would be to add mechanismsvaluable to the “prototyping” process.
+                                                                         for automatically correcting misalignments, such as a motorized
+                                                                      turntable inside the laser cutter. As we did not evaluate our par-
+                                                                               ticipants’ fabrication-ability, a separate study that collects data on
+11  DISCUSSION AND LIMITATIONS                                                 how users would fabricate a PLM would reveal more insights on
+Here we discuss limitations and future opportunities for Polagons.      the usability of our fabrication process.
+
+                                               12  CONCLUSION
+11.1  Prototyping vs. simulation                            In this paper, we presented the first software toolkit and digital fab-
+We found that Polagon Studio works best as a medium fidelity proto-      rication process for PLMs with controlled color-changing behaviors.
+typing tool. User feedback indicates that the suite of features offered    We introduced the design space that defines the color-changing
+by Polagon Studio can help users understand the design constraints       effects and construction principles for Polagons. The application
+for mosaic construction, translate a design into a valid mosaic, and      examples made by both the authors and external users showed how
+get a sense of what the outputs will look like. At the same time, the      Polagons can be used for a range of domains, such as fashion, edu-
+visualizer cannot completely replace the experience of interacting       cation, and visualization. Our technical evaluation demonstrated
+with physical mosaics as it does not fully simulate PLM behaviors.    how Polagons can support hundreds of colors using only a few
+While the underlying model is based on estimated birefringence      types of cellophane.
+values and assumes that the mosaic is viewed under white light,        Creating digital fabrication processes for traditional making prac-
+the physical colors may differ slightly from the predictions. The       tices has the benefit of preserving art forms that are typically only
+visualizer also does not account for the texture of the cellophane,      accessible to skilled individuals. Austine Comarow, who was be-
+how colors look under different lighting conditions, or how colors       lieved to have pioneered PLMs, unfortunately passed away in 2020
+might change when the mosaic is viewed from different angles.     and was one of the few people in the world who could create intri-
+With the current mathematical model, the system only scratches       cate PLMs that animate in a controlled manner. We hope Polagons
+the surface of what is possible with PLMs. Some participants were     can expand the community of modern polarized light mosaicists
+interested in seeing the effects of rotating the mosaics separately      and, by making the process accessible to makers, add a new pro-
+(P1, P5, P6) or were curious to see more complex mosaic occlusions     grammable material to the diverse palette of options in HCI.
+(P5), which are not currently supported by the tool. With a more
+sophisticated model, designers can potentially discover new use   REFERENCES
+cases and explore the full spectrum of PLM interactions.                       [1]  [n.d.]. Color matching functions.
+
+[page 13]
+Polagons: Designing and Fabricating Polarized Light Mosaics with User-Defined Color-Changing Behaviors               CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+ [2] Lea Albaugh, James McCann, Lining Yao, and Scott E. Hudson. 2021. Enabling            Graph. 40, 4 (2021), 65–1.
+     Personal Computational Handweaving with a Low-Cost Jacquard Loom. In Pro-        [23] Rong-Hao Liang, Chao Shen, Yu-Chien Chan, Guan-Ting Chou, Liwei Chan,
+     ceedings of the 2021 CHI Conference on Human Factors in Computing Systems           De-Nian Yang, Mike Y. Chen, and Bing-Yu Chen. 2015. WonderLens: Optical
+     (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New York,             Lenses and Mirrors for Tangible Interactions on Printed Paper. Association for
+     NY, USA, Article 497, 10 pages.  https://doi.org/10.1145/3411764.3445750                Computing Machinery, New York, NY, USA, 1281–1284.  https://doi.org/10.1145/
+ [3] Ray Asahina, Takashi Nomoto, Takatoshi Yoshida, and Yoshihiro Watanabe. 2021.            2702123.2702434
+      Realistic 3D Swept-Volume Display with Hidden-Surface Removal Using Physical        [24] Bruce Lindbloom. 2021.  XYZ to RGB: Bruce Lindbloom.    http://www.
+     Materials. In 2021 IEEE Virtual Reality and 3D User Interfaces (VR). 113–121.            brucelindbloom.com/index.html?Eqn_XYZ_to_RGB.html
+     https://doi.org/10.1109/VR50410.2021.00032                                            [25] Hao Liu, Xiao-Teng Zhang, Xiao-Ming Fu, Zhi-Chao Dong, and Ligang Liu. 2019.
+ [4] Bernd Bickel, Paolo Cignoni, Luigi Malomo, and Nico Pietroni. 2018. State of            Computational Peeling Art Design. ACM Trans. Graph. 38, 4, Article 64 (July
+     the Art on Stylized Fabrication. Computer Graphics Forum 37 (2018).   http:              2019), 12 pages.  https://doi.org/10.1145/3306346.3323000
+     //vcg.isti.cnr.it/Publications/2018/BCMP18                                             [26] Xuan Luo, Jason Lawrence, and Steven M. Seitz. 2017. Pepper’s Cone: An In-
+ [5] Susan Cousins Breen. 2021. The Art of Polage. https://www.swarthmore.edu/            expensive Do-It-Yourself 3D Display. In Proceedings of the 30th Annual ACM
+     bulletin/archive/wp/july-2008_the-art-of-polage.html                                Symposium on User Interface Software and Technology (Québec City, QC, Canada)
+ [6] Eric Brockmeyer, Ivan Poupyrev, and Scott Hudson. 2013. PAPILLON: Designing             (UIST ’17). Association for Computing Machinery, New York, NY, USA, 623–633.
+    Curved Display Surfaces with Printed Optics. In Proceedings of the 26th Annual              https://doi.org/10.1145/3126594.3126602
+   ACM Symposium on User Interface Software and Technology (St. Andrews, Scotland,        [27] James Mann. 2005. Austine Wood Comarow: Paintings in Polarized Light. Wasabi
+     United Kingdom) (UIST ’13). Association for Computing Machinery, New York,             Publishing.
+     NY, USA, 457–462.  https://doi.org/10.1145/2501988.2502027                           [28] James McCann, Lea Albaugh, Vidya Narayanan, April Grow, Wojciech Matusik,
+ [7] Mayo Clinic. 2021.  U.S. coronavirus map: What do the trends mean for you?              Jennifer Mankoff, and Jessica Hodgins. 2016. A compiler for 3D machine knitting.
+     https://www.mayoclinic.org/coronavirus-covid-19/map                      ACM Transactions on Graphics (TOG) 35, 4 (2016), 1–11.
+ [8] Austine Wood Comarow. 2021. Austine Studios. https://www.austine.com/             [29] Leo Miyashita, Kota Ishihara, Yoshihiro Watanabe, and Masatoshi Ishikawa. 2016.
+ [9] Fernando Fuzinatto Dall’Agnol and Daniel Den Engelsen. 2012.   Colors            ZoeMatrope: A System for Physical Material Design. ACM Trans. Graph. 35, 4,
+    from polarizers and birefringent films.    Revista Brasileira de Ensino de              Article 66 (July 2016), 11 pages.  https://doi.org/10.1145/2897824.2925925
+      Fisica (2012).  http://www.scielo.br/scielo.php?script=sci_arttext&pid=S1806-        [30] BA Morris. 2017. 4-Commonly Used Resins and Substrates in Flexible Packag-
+     11172012000200005&nrm=iso                                                                  ing. The Science and Technology of Flexible Packaging. Oxford: William Andrew
+[10] SJ Edwards and AJ Langley. 1981. On producing colours using birefringence             Publishing (2017), 69–119.
+     property of transparent, colourless stretched cellophane. Leonardo (1981), 187–        [31] Keith Muscutt. 1978. Projected Kinetic Displays and Photomicrographs Based on
+     190.                                                                                     the Use of Polarized Light. Leonardo (1978).  http://www.jstor.org/stable/1574003
+[11] Jonas Frich, Lindsay MacDonald Vermeulen, Christian Remy, Michael Mose        [32] N.M. Neves, A.S. Pouzada, J.H.D. Voerman, and P.C. Powell. 1998.  Polymer
+      Biskjaer, and Peter Dalsgaard. 2019. Mapping the landscape of creativity support             engineering and science 38, 10 (1998), 1770–1777.  https://doi.org/10.1002/pen.
+     tools in HCI. In Proceedings of the 2019 CHI Conference on Human Factors in            10347
+    Computing Systems. 1–18.                                                             [33] Roshan Lalintha Peiris and Suranga Nanayakkara. 2014. PaperPixels: A Toolkit
+[12] Akash Garg, Andrew O Sageman-Furnas, Bailin Deng, Yonghao Yue, Eitan Grin-             to Create Paper-Based Displays. In Proceedings of the 26th Australian Computer-
+     spun, Mark Pauly, and Max Wardetzky. 2014. Wire mesh design. ACM Transac-         Human Interaction Conference on Designing Futures: The Future of Design (Sydney,
+      tions on Graphics 33, 4 (2014).                                          New South Wales, Australia) (OzCHI ’14). Association for Computing Machinery,
+[13] Arjan Gijsenij, Theo Gevers, and Joost Van De Weijer. 2011. Computational color         New York, NY, USA, 498–504.  https://doi.org/10.1145/2686612.2686691
+     constancy: Survey and experiments. IEEE transactions on image processing 20, 9        [34] Roshan Lalintha Peiris, Mili John Tharakan, Adrian David Cheok, and Owen Noel
+      (2011), 2475–2489.                                                            Newton. 2011. AmbiKraf: A Ubiquitous Non-Emissive Color Changing Fab-
+[14] MRSEC Education Group. 2021.  Creating Art with Polarized Light.   https://               ric Display. In Proceedings of the 15th International Academic MindTrek Con-
+     education.mrsec.wisc.edu/creating-art-polarized-light/                                        ference: Envisioning Future Media Environments (Tampere, Finland) (MindTrek
+[15] Megan Hofmann, Lea Albaugh, Ticha Sethapakadi, Jessica Hodgins, Scott E                ’11). Association for Computing Machinery, New York, NY, USA, 320–322.
+    Hudson, James McCann, and Jennifer Mankoff. 2019.  KnitPicking textures:             https://doi.org/10.1145/2181037.2181096
+    Programming and modifying complex knitted textures for machine and hand        [35] Thiadmer Riemersma. 2019.  Colour metric.  https://www.compuphase.com/
+      knitting. In Proceedings of the 32nd annual ACM symposium on user interface             cmetric.htm
+     software and technology. 5–16.                                                         [36] Alec Rivers, Andrew Adams, and Frédo Durand. 2012. Sculpting by numbers.
+[16] Melody Horn, Amy Traylor, and Leah Buechley. 2022. Slabforge: Design Software        ACM Transactions on Graphics (TOG) 31, 6 (2012), 1–7.
+     for Slab-Based Ceramics. In CHI Conference on Human Factors in Computing        [37] Masato Sasaki, Takashi Nagamatsu, and Kentaro Takemura. 2019. Cross-Ratio
+     Systems. 1–12.                                                                    Based Gaze Estimation for Multiple Displays Using a Polarization Camera. In The
+[17] Yuhua Jin, Isabel Qamar, Michael Wessely, Aradhana Adhikari, Katarina Bulovic,             Adjunct Publication of the 32nd Annual ACM Symposium on User Interface Software
+     Parinya Punpongsanon, and Stefanie Mueller. 2019. Photo-Chromeleon: Re-           and Technology (New Orleans, LA, USA) (UIST ’19). Association for Computing
+    Programmable Multi-Color Textures Using Photochromic Dyes. In Proceedings            Machinery, New York, NY, USA, 1–3.  https://doi.org/10.1145/3332167.3357095
+      of the 32nd Annual ACM Symposium on User Interface Software and Technology        [38] Toshiki Sato, Haruko Mamiya, Hideki Koike, and Kentaro Fukuchi. 2009. Photoe-
+    (New Orleans, LA, USA) (UIST ’19). Association for Computing Machinery, New              lasticTouch: Transparent Rubbery Tangible Interface Using an LCD and Photoe-
+     York, NY, USA, 701–712.  https://doi.org/10.1145/3332165.3347905                                 lasticity. In Proceedings of the 22nd Annual ACM Symposium on User Interface Soft-
+[18] Hsin-Liu (Cindy) Kao, Manisha Mohan, Chris Schmandt, Joseph A. Paradiso,            ware and Technology (Victoria, BC, Canada) (UIST ’09). Association for Computing
+    and Katia Vega. 2016. ChromoSkin: Towards Interactive Cosmetics Using Ther-            Machinery, New York, NY, USA, 43–50.  https://doi.org/10.1145/1622176.1622185
+    mochromic Pigments. In Proceedings of the 2016 CHI Conference Extended Abstracts        [39] Nik Semenoff. 1984. Photographic Images and Optical Effects Using Birefringent
+    on Human Factors in Computing Systems (San Jose, California, USA) (CHI EA              Materials. Leonardo 17, 3 (1984), 180–184.
+      ’16). Association for Computing Machinery, New York, NY, USA, 3703–3706.        [40] Maria Shugrina, Jingwan Lu, and Stephen Diverdi. 2017. Playful Palette: An
+     https://doi.org/10.1145/2851581.2890270                                                       Interactive Parametric Color Mixer for Artists. ACM Trans. Graph. 36, 4, Article
+[19] Yuki Katsumata, Wataru Yamada, and Hiroyuki Manabe. 2019.  Optical See-            61 (jul 2017), 10 pages.  https://doi.org/10.1145/3072959.3073690
+    Through Head-Mounted Display with Deep Depth of Field Using Pinhole Po-        [41] Manlin Song, Chenyu Jia, and Katia Vega. 2018.  Eunoia: Dynamically Con-
+      larizing Plates. In The Adjunct Publication of the 32nd Annual ACM Symposium               trol Thermochromic Displays for Animating Patterns on Fabrics (UbiComp
+    on User Interface Software and Technology (New Orleans, LA, USA) (UIST ’19).                ’18). Association for Computing Machinery, New York, NY, USA, 255–258.
+     Association for Computing Machinery, 102–104.                                            https://doi.org/10.1145/3267305.3267557
+[20] Rubaiat Habib Kazi, Kien Chuan Chua, Shengdong Zhao, Richard Davis, and Kok-        [42] Manlin Song and Katia Vega. 2018. HeartMe: Thermochromic Display as An
+    Lim Low. 2011. SandCanvas: A Multi-Touch Art Medium Inspired by Sand Ani-            Expression of Heart Health. In Proceedings of the 2018 ACM Conference Com-
+     mation. In Proceedings of the SIGCHI Conference on Human Factors in Computing            panion Publication on Designing Interactive Systems (Hong Kong, China) (DIS
+     Systems (Vancouver, BC, Canada) (CHI ’11). Association for Computing Machin-              ’18 Companion). Association for Computing Machinery, New York, NY, USA,
+      ery, New York, NY, USA, 1283–1292.  https://doi.org/10.1145/1978942.1979133              311–314.  https://doi.org/10.1145/3197391.3205393
+[21] Sawa Korogi, Takuya Kitade, and Wataru Yamada. 2020. Janus Screen: A Screen        [43] Zhao Tian, Charles J. Carver, Qijia Shao, Monika Roznere, Alberto Quattrini
+     with Switchable Projection Surfaces Using Polarizers. In Adjunct Publication                Li, and Xia Zhou. 2020.  PolarTag: Invisible Data with Light Polarization. In
+      of the 33rd Annual ACM Symposium on User Interface Software and Technology             Proceedings of the 21st International Workshop on Mobile Computing Systems
+      (Virtual Event, USA) (UIST ’20 Adjunct). Association for Computing Machinery,           and Applications (Austin, TX, USA) (HotMobile ’20). Association for Computing
+    New York, NY, USA, 123–125.  https://doi.org/10.1145/3379350.3416144                    Machinery, New York, NY, USA, 74–79.  https://doi.org/10.1145/3376897.3377854
+[22] Mackenzie Leake, Gilbert Bernstein, Abe Davis, and Maneesh Agrawala. 2021.        [44] Cesar Torres, Jessica Chang, Advaita Patel, and Eric Paulos. 2019. Phosphenes:
+   A mathematical foundation for foundation paper pieceable quilts. ACM Trans.             Crafting Resistive Heaters within Thermoreactive Composites. In Proceedings
+
+[page 14]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                    Sethapakdi et al.
+
+      of the 2019 on Designing Interactive Systems Conference (San Diego, CA, USA)       Thickness (mm)  Birefringence (𝛽)  Deviation (R,G,B)
+     (DIS ’19). Association for Computing Machinery, New York, NY, USA, 907–919.              0.023              0.01467            (3.90, 5.96, 7.60)
+     https://doi.org/10.1145/3322276.3322375                                               0.03               0.01668            (4.89, 4.36, 5.97)[45] Cesar Torres, Wilmot Li, and Eric Paulos. 2016. ProxyPrint: Supporting Crafting
+      Practice through Physical Computational Proxies. In Proceedings of the 2016 ACM               0.035              0.01618            (3.77, 2.80, 8.96)
+     Conference on Designing Interactive Systems (DIS ’16). Association for Comput-              0.045              0.01518            (3.95, 7.46, 9.22)
+     ing Machinery, New York, NY, USA, 158–169.  https://doi.org/10.1145/2901790.
+     2901828                                                                     0.053              0.01447         (11.05, 14.47, 22.01)
+[46] Cesar Torres, Jasper O’Leary, Molly Nicholas, and Eric Paulos. 2017. Illumination     Table 1: Statistics for our supply of cellophane. Color devia-
+      Aesthetics: Light as a Creative Material within Computational Design. Association
+      for Computing Machinery, New York, NY, USA, 6111–6122.  https://doi.org/10.      tion is on a scale of 0 to 255 (per channel).
+     1145/3025453.3025466
+[47] Michael Wessely, Yuhua Jin, Cattalyya Nuengsigkapian, Aleksei Kashapov, Isabel
+      P. S. Qamar, Dzmitry Tsetserukou, and Stefanie Mueller. 2021. ChromoUp-
+      date: Fast Design Iteration of Photochromic Color Textures Using Grayscale
+     Previews and Local Color Updates. In Proceedings of the 2021 CHI Conference
+     on Human Factors in Computing Systems (Yokohama, Japan) (CHI ’21). Asso-
+      ciation for Computing Machinery, New York, NY, USA, Article 666, 13 pages.
+     https://doi.org/10.1145/3411764.3445391
+[48] Rundong Wu, Joy Xiaoji Zhang, Jonathan Leaf, Xinru Hua, Ante Qu, Claire
+     Harvey, Emily Holtzman, Joy Ko, Brooks Hagan, Doug L James, et al. 2020.
+     Weavecraft: an interactive design and simulation tool for 3D weaving. ACM
+      Trans. Graph. 39, 6 (2020), 210–1.
+[49] Wataru Yamada, Hiroyuki Manabe, Daizo Ikeda, and Jun Rekimoto. 2019. VARi-
+      able HMD: Optical See-Through HMD for AR and VR. In The Adjunct Publication
+      of the 32nd Annual ACM Symposium on User Interface Software and Technology
+    (New Orleans, LA, USA) (UIST ’19). Association for Computing Machinery, New
+     York, NY, USA, 131–133.  https://doi.org/10.1145/3332167.3356896
+[50] Takatoshi Yoshida, Yoshihiro Watanabe, and Masatoshi Ishikawa. 2016. Phyxel:
+      Realistic Display Using Physical Objects with High-Speed Spatially Pixelated
+      Lighting. In ACM SIGGRAPH 2016 Emerging Technologies (Anaheim, California)
+    (SIGGRAPH ’16). Association for Computing Machinery, New York, NY, USA,
+      Article 18, 1 pages.  https://doi.org/10.1145/2929464.2929476
+[51]  Jiani Zeng, Honghao Deng, Yunyi Zhu, Michael Wessely, Axel Kilian, and Stefanie.
+     Mueller. 2021.  Lenticular Objects: 3D Printed Objects with Lenticular Lens
+     Surfaces that Can Change their Appearance Depending on the Viewpoint.. In
+     Proceedings of the 33th Annual ACM Symposium on User Interface Software and
+     Technology (UIST ’21). Association for Computing Machinery, New York, NY,
+    USA, (to appear).
+
+A  MATERIAL EVALUATION
+An important assumption of our color prediction algorithm is that
+the birefringence is constant for a given sheet of cellophane. To ver-
+ify this, we created chips made from a single layer of 34mm×34mm
+cellophane. We cut 28 copies of each chip from different parts of the
+corresponding cellophane sheet, and after placing them between
+polarizers we photographed them under white light. For each cel-
+lophane type, we computed the average colors of each chip and
+calculated the standard deviation across the Red, Green, and Blue
+channels (Table 1). These statistics indicate that the colors in our
+0.053mm cellophane samples have the highest variance relative to
+the other types, which suggests that our 0.053mm cellophane has
+the least consistent birefringence. While 0.053mm happens to the
+thickest and least birefringent cellophane type, there appears to
+be no correlation between thickness and variance or birefringence
+and variance. This can be attributed to random errors in the manu-
+facturing process. Our tool helps to account for this by allowing
+users to estimate the birefringence of their sheets and record the
+estimations to the database (Section 5.4). This means if the user has
+a cellophane sheet with nonuniform birefringence, they can divide
+it into multiple parts and save each part as a separate cellophane
+type. Thus, users can improve the database by cataloguing their
+sheets in a more granular way.

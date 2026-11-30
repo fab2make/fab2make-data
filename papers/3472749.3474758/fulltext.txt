@@ -1,0 +1,949 @@
+[page 1]
+EIT-kit: An Electrical Impedance Tomography Toolkit for
+                 Health and Motion Sensing
+
+            Junyi Zhu∗, Jackson C. Snowden∗, Joshua Verdejo∗, Emily Chen∗, Paul Zhang∗,
+                 Hamid Ghaednia†, Joseph H. Schwab†, Stefanie Mueller∗
+                      ∗MIT CSAIL, Cambridge, USA   †Massachusetts General Hospital, Boston, USA
+                     {junyizhu,stefanie.mueller}@mit.edu,{hghaednia,jhschwab}@mgh.harvard.edu
+
+                                                                                                                               Ee:]
+
+                                                                                            ,~---,
+
+0
+
+Figure 1: (a) EIT-kit supports users in creating a variety of EIT sensing devices and (b) visualizing the resulting data. EIT-kit
+provides (c) a 3D editor plugin, (d) a sensing motherboard and microcontroller library, as well as an image reconstruction API.
+
+ABSTRACT                                                          EIT-kit enables by showing various applications in health as well
+In this paper, we propose EIT-kit, an electrical impedance tomogra­      as motion sensing and control.
+phy toolkit for designing and fabricating health and motion sensing
+devices. EIT-kit contains (1) an extension to a 3D editor for person­   CCS CONCEPTS
+alizing the form factor of electrode arrays and electrode distribu­       • Human-centered computing → Interactive systems and
+tion, (2) a customized EIT sensing motherboard for performing the       tools.
+measurements, (3) a microcontroller library that automates signal
+calibration and facilitates data collection, and (4) an image recon­   KEYWORDS
+struction library for mobile devices for interpolating and visualizing       electrical impedance tomography, health sensing, electronic proto­
+the measured data. Together, these EIT-kit components allow for      typing, personal fabrication.
+applications that require 2- or 4-terminal setups, up to 64 electrodes,
+                                           ACM Reference Format:
+and single or multiple (up to four) electrode arrays simultaneously.
+                                                                            Junyi Zhu, Jackson C. Snowden, Joshua Verdejo, Emily Chen, Paul Zhang,,
+We motivate the design of each component of EIT-kit with a forma­     Hamid Ghaednia, Joseph H. Schwab, Stefanie Mueller. 2021. EIT-kit: An
+tive study, and conduct a technical evaluation of the data fdelity        Electrical Impedance Tomography Toolkit for Health and Motion Sensing. In
+                                                                     The 34th Annual ACM Symposium on User Interface Software and Technologyof our EIT measurements. We demonstrate the design space that
+                                                                         (UIST ’21), October 10–14, 2021, Virtual Event, USA. ACM, New York, NY,
+                                                                USA, 14 pages. https://doi.org/10.1145/3472749.3474758
+
+This work is licensed under a Creative Commons Attribution International         1  INTRODUCTION
+4.0 License.
+                                                                            Electrical Impedance Tomography (EIT) is an imaging technique
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                   that measures conductivity, permittivity, and impedance of a sub­
+© 2021 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-8635-7/21/10.                                                ject [18]. It works by attaching electrodes to the surface of the
+https://doi.org/10.1145/3472749.3474758                                           subject, and then using the electrodes to either inject current or
+
+                                                      400
+
+[page 2]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                    Zhu et al.
+
+measure the resulting voltages. Interpolating the raw signals then         • a library for microcontrollers to automate EIT data collection
+results in an image of the subject’s internal conductivity.                  and a library for mobile devices for image reconstruction;
+                                                               • a demonstration of EIT-kit’s applicability across diferentIn the past, EIT sensing required large, expensive hardware setups,
+                                                                          sensing use cases at the example of four interactive devices;as well as complicated image reconstruction algorithms. As a result,
+                                                               • a technical evaluation of the data fdelity, image reconstruc­it was mainly used for professional medical applications in hospitals
+                                                                               tion algorithm and system performance of EIT-kit.for monitoring the inner structure of a part of the human body [18],
+such as for observing lung function [16] and detecting cancer [50].
+In the last decades, with the development of low-cost electronics and    2  RELATED WORK
+the availability of open-source EIT image reconstruction libraries,
+                                                                     In the next section, we review the types of sensing applicationssuch as EIDORS [3], EIT sensing also became accessible to HCI
+                                                            EIT has been used for and describe how users currently prototyperesearchers who have used it for touch sensing (Electrick [46]),
+                                                           EIT sensing applications. We then discuss work related to toolkittactile sensing [22], and hand gesture recognition (Tomo [45]). Such
+                                                              development in HCI.advances that made EIT sensing more portable have also fed back
+to the health sensing domain [4] where it has been used in sports
+medicine on the feld [13] and home care [30], which demonstrates     2.1  EIT Sensing Applications
+the great potential of low-cost EIT technology.
+                                                                     Since EIT sensing is non-invasive and low-cost while ofering high
+However, the expertise required for designing custom EIT devices       frame-rates, it has been used for various sensing use cases in difer­
+is still high. To create an EIT device, users frst have to design the      ent disciplines. For instance, in medical applications, EIT has been
+form factor of the device to ensure constant contact between the      used for monitoring lung function [16], detecting breast cancer [50]
+electrodes and the subject, which depending on the measurement     and imaging the brain [35]. EIT has also been used for industrial
+location and electrode distribution are diferent each time. Next       applications, such as monitoring the quality of products after man­
+users have to connect the EIT device to a sensing board, which for      ufacturing by detecting interior defects via non-destructive test­
+custom applications often needs to be designed from scratch [37, 47]      ing [25]. Finally, EIT has been used in geophysics to analyze rocks
+since commercial boards do not provide enough options to support     and ground without taking them apart (cross-section analysis [10]).
+diferent EIT confgurations. On top of that users have to fnd
+                                                      More recently, EIT sensing has also been used for various appli­the optimal AC injecting current and voltage measurement gain
+                                                                      cations in HCI [26], such as contact and touch sensing on rigidto optimize the signal acquisition, which can be time consuming
+                                                                               (Electrick [46]) as well as soft and stretchable surfaces (iSoft [44]).because they are diferent for each sensing task. Finally, while there
+are visualization libraries for desktop applications (e.g. EIDORS [3]      In addition, HCI researchers have explored the use of EIT for tac­
+based on MATLAB [27]), they do not work on mobile devices and        tile sensing, i.e. to detect the amount of force applied [22] and the
+                                                                         resulting deformation of the surface [31]. To sense hand gestures,thus users have to create their own visualizations when designing
+                                                    HCI researchers also developed EIT measurement setups of dif­mobile applications.
+                                                                        ferent resolutions (Tomo [45], Tomo2 [47]) and machine learning
+In this paper, we present EIT-kit, an electrical impedance tomog­                                                                       architectures [26, 42], and have also mapped the resulting output
+raphy toolkit that supports users across the diferent stages of                                                              onto robotic prosthesis [43]. Furthermore, HCI researchers used
+EIT device development. EIT-kit provides (1) a 3D editor for cus­                                                          EIT to identify users by directly using the raw data to train the
+tomizing the form factor of the measurement setup and the elec­                                                                           classifer rather than frst reconstructing an impedance image. For
+trode distribution, (2) a customized EIT sensing motherboard that                                                                           instance, Cornelius et al. [9] identify users through a wrist-mounted
+supports diferent measurement setups (2- and 4-terminal, up to                                                            EIT device. Zensei [37] can also identify users interacting with ob­
+64 electrodes, and single or multiple (up to four) electrode arrays),                                                                                       jects, such as chairs and phones. Finally, Touché [36] can recognize
+and that provides adjustable AC injecting current to improve the                                                            complex confgurations of human hands and users’ bodies.
+quality of the signals, (3) a microcontroller library that automates
+the calibration of the signals and facilitates data collection, and
+                                                         2.2  Prototyping EIT Sensing Systems(4) an image reconstruction API for mobile devices that can be
+used to interpolate and then visualize the data. We motivate the                                                          To build EIT devices, researchers have developed a variety of device
+development of EIT-kit with a formative user study, demonstrate                                                             form factors and sensing boards, and explored various methods for
+the capability of EIT-kit to support various interactive devices that                                                                    processing the signals and for visualizing the data.
+focus on health and motion sensing (i.e., a muscle monitor for phys­
+ical rehabilitation, a wearable hand gesture recognizer, armbands     Form Factors: Researchers developed EIT measurement setups for
+for non-intrusive distracted driving detection), and also conduct a      diferent parts of the human body, such as the wrist [45], the
+technical evaluation of the data fdelity of our EIT measurements.      chest [16, 50], and the head [35]. EIT measurement setups have
+                                                                          either been mounted on the surface of objects to sense interaction
+In summary, we contribute:
+                                                                with them (iSoft [44]) or around objects to sense their interior [25].
+    • a formative study with 6 participants to understand the chal­     For most applications the electrodes are distributed evenly, how­
+      lenges of EIT sensing and how to address them in a toolkit;       ever, some applications also use uneven electrode distributions to
+    • a 3D editor for personalizing measurement setups and a       collect more data in certain areas (Zensei [37]). Similarly, while
+      custom sensing motherboard;                             most applications use a single electrode array, some applications
+
+                                                      401
+
+[page 3]
+EIT-kit: An Electrical Impedance Tomography Toolkit for Health and Motion Sensing                                  UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+use two or more electrode arrays to create a 3D volumetric im­     and voltage measurements). The custom sensing board of EIT-kit
+age [16, 35]. Finally, while most medical applications use standard      samples 125x faster than the closest alternative (OpenEIT )) (e.g.
+medical electrodes, applications for interactive devices often use      under 32-electrode 4-terminal measurement, EIT-kit runs at 10 fps
+custom electrodes to better conform to the human body.                including Bluetooth latency while OpenEIT runs 1 frame every 12.8
+                                                                      seconds), which can be used for motion sensing and monitoring.
+Boards: Applications in the medical domain and in industry tend to
+                                                                   Furthermore, EIT-kit provides a custom sensing library to automate
+use commercial EIT sensing boards [16, 25]. There are also open
+                                                                    the signal calibration and signal acquisition, and includes a visual­
+source EIT sensing boards (OpenEIT [7]) that provide measurement
+                                                                            ization library that is optimized for mobile applications and capable
+solutions for standard EIT use cases. To extend the sensing capabili­
+                                                                        of both 2D and 3D image reconstructions.
+ties of such boards, researchers have also added custom PCB boards
+to them to create their own sensing functionality [37]. Most of the
+interactive applications, however, use their own custom boards.     2.3  Toolkit Research in HCI
+The reason for this is that existing commercial boards do not ofer
+enough options for diferent EIT confgurations. For instance, they      Toolkit research plays an important role in the feld of HCI since
+only support a fxed number of electrodes whereas many applica­       toolkits can "heavily infuence both the design and implementation"
+                                                                        of interactive systems [23]. According to Greenberg [14], toolkitstions require a custom number of electrodes [37, 47]. In addition, the
+                                                                    are generative platforms designed to create new interactive arti­most relevant open-source board we found (OpenEIT [7]) applies
+                                                                                   facts, to provide easy access to complex algorithms, to enable fastvoltage to the electrodes, which imposes noise to EIT theories [6].
+In contrast, EIT-kit injects AC current, which is more commonly      prototyping of software and hardware interfaces, and to enable
+                                                                          creative exploration of design spaces. Therefore, a lot of toolkit re­used in the medical domain because it is safer to operate and more
+accurate when measuring signals.                                     search focuses on reducing the complexity of existing technologies,
+                                                               minimizing authoring time, and creating paths of least resistance.
+Sensing Confguration: Commercial boards typically come with their      In hardware prototyping, toolkits have played an important role in
+own software, i.e., a graphical user interface that allows users to      lowering the barrier of entry by encapsulating low-level domain
+specify the measurement confguration and then start collecting     knowlegde [5]. Multi-Touch Kit [34], for instance, makes capacitive
+data [7]. However, such software can often not be used for custom      touch sensing technology more accessible by providing fabrication
+boards since the code of the commercial software relies on specifc      fles and a software library that works with commodity microcon­
+hardware components on the board. Thus, users with custom boards        trollers. Similarly, Midas [38] supports the design and fabrication of
+cannot adapt the software for their own purposes and instead have       capacitive touch sensors with custom shapes and layouts that can
+to write their own sensing code [45] and manually calibrate it across      be attached to existing objects. WatchConnect [19] is a toolkit for
+diferent sensing subjects [47].                                         rapidly prototyping cross-device applications with smartwatches
+Visualization: Commercial boards typically come with their own       that includes a custom sensing board which generalizes across dif­
+                                                                        ferent interactive use cases. Other toolkits for fast prototyping,visualization software [7, 35], which similar to the sensing software
+                                                                such as Phidgets [15], .NET Gadgeteer [17], and VooDooIO [39], pro­is specifc to the board. While there are open source libraries, such
+                                                                    vide both hardware and software programming support for users.as EIDORS [3], that allow users to interpolate and visualize custom
+                                                             Because of the wide variety of EIT measurement setups, sensingdata, these libraries are nearly 20 years old and based on MAT­
+LAB [27], which does not work on today’s mobile and ubiquitous      confgurations, and visualization options, building a toolkit for both
+sensing devices. Even open source solutions, such as OpenEIT [7],      the hardware and software parts of EIT technology has the potential
+                                                                         to increase access to the technology and enable novel applications.which uses a part of the pyEIT [24] visualization library, do not
+ofer image reconstruction on mobile devices. EIT-kit’s mobile vi­
+sualization API ofers additional portability, which unlocks more    3  FORMATIVE STUDY
+sensing environments (e.g., outdoors). In addition, because existing
+open source boards do not support multiple electrode arrays, they     To further increase our understanding of the challenges involved
+do not provide 3D volumetric visualization. This is a problem when      in EIT sensing, we conducted a formative study with six partici­
+user motions are involved since the EIT device can move slightly       pants. The participants included 2 males and 4 females, aged 21-35
+out of place, which 3D volumetric data analysis can compensate      (M=27.2, SD = 4.60). Three participants were medical professionals
+for. EIT-kit can provide such 3D volumetric visualizations because      with an MD degree from a hospital who use EIT or similar sens­
+its sensing board supports multiple electrode array setups.             ing technologies (EMG, EEG) in their daily diagnosis. The other
+                                                                    three participants were designers who had previously designed
+To address the limitations of prior work, EIT-kit provides a 3D ed­
+                                                                          interactive devices using EIT or similar sensing technologies.
+itor to customize the EIT measurement setups for diferent body
+locations (e.g., hand, thigh, chest cufs) and allows users to cus­    We conducted semi-structured interviews (40 minutes per partici­
+tomize the confguration of the electrodes (up to 64 electrodes, on      pant) and focused our questions on participants’ experiences when
+up to 4 electrode arrays, with customizable electrode distributions).      building EIT sensing devices and acquiring data via EIT sensing. We
+In addition, it provides a custom sensing board that supports vari­     asked about any challenges participants encountered and invited
+ous measurement confgurations (2- and 4-terminal measurements     them to talk about what would have made their task easier. We
+using the same hardware components, diferent injecting currents      describe our fndings below and discuss how they informed our
+                                                                             toolkit design.
+
+                                                      402
+
+[page 4]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                    Zhu et al.
+
+Electrodes Placement: Multiple participants stated that it can be      with an image reconstruction API for mobile devices (i.e. iOS de­
+challenging to ensure that electrodes are placed correctly over       vices) that is capable of 2D and 3D visualizations, on screen and in
+the sensing area and that they are positioned to create sufcient     AR. By providing these building blocks that are essential for EIT
+electrical contact. P2 explained: “it’s difcult to have consistent      device development, EIT-kit facilitates the creation of custom EIT
+electrode placement and to keep it in [good] contact with the skin.”      sensing applications.
+P3 also stated: “... the electrode placement is really important to
+make sure that you’re getting a good measurement.” P1 added that     4.1  3D Editor for EIT Device Geometry and
+“sometimes even residencies can struggle with electrode placement         Electrode Distribution
+across diferent patients, which results in bad data quality.”
+                                               When users create a new EIT device, EIT-kit’s 3D editor supports
+Measurement Automation: All six participants mentioned that they                                                                       users in creating a device form factor that ensures sufcient contact
+struggled with calibrating the signals to obtain the best data quality                                                                with the subject and allows them to specify the sensing resolution
+and wished this step could be automated. This was especially promi­                                                                       via custom electrode distributions. Once users are satisfed with
+nent among the medical professionals who have to re-calibrate the                                                                      the design, the 3D editor generates the fabrication fles for building
+setup for each new patient. P1 mentioned that the more automated                                                                    the physical EIT device.
+the process, the more benefcial it is, saying “we physicians want
+it as simple as possible to measure [across] diferent patients and      Ensuring Sufcient Contact with Subject: To ensure that the electrode
+body parts so that we can diagnose more patients.”                     arrays make sufcient contact with the subject, EIT-kit’s 3D editor
+                                                                      automatically generates a device form factor that fts tightly around
+Cross-section vs. Volumetric Visualization: Several participants men­                                                                    the designated sensing area. Users start by importing a 3D model
+tioned that they prefer a 3D volumetric visualization over the                                                                          of the subject they want to measure. The 3D model can be acquired
+2D cross-section visualization ofered by existing software. P3 ex­                                                                            either through 3D scanning or by downloading a pre-built 3D model
+plained that such a visualization would be a reason for doing more                                                           from an open-source platform (e.g., Thingiverse [21]). Next, users
+EIT measurements, saying “we [physicians] only use equipment if                                                                      specify the sensing area on the 3D model by marking the corre­
+it provides a diagnosis that changes or adds to our current diagnosis                                                               sponding faces, EIT-kit then automatically generates a form factor
+[...] we don’t want to scan the patient more than necessary.” P6, one                                                                         that tightly fts around the marked area, as shown in Figure 2.
+of the interactive device designers, also expressed that “[volumetric
+visualization] would have higher data density to interpolate and
+can enable new applications in the VR/AR domain.”
+
+Data Sense Making: Five out of six participants expressed that they
+would like to have data sense making capabilities on top of the raw
+measurements and reconstructed images. P1 said that “I spend the
+most time convincing patients that what I’m saying is valid [...] it                                                  Ee=lwould be nice if this kit also visually validated my interpretation.”.                                  ,-,~-,P5 also stated that “[it] may be helpful to give more detail on what                                                                      '----''=-=·=-='";;..'_ ___.L__-==l~
+the data means so that the user can know what they’re looking
+at” and P6 added “(data sense making) can be super helpful to      Figure 2: Device Form Factor: EIT-kit’s 3D editor generates
+understand what data are represented in the physical world.”         the device geometry and electrode distribution automati­
+                                                                           cally, here shown at the example of a wrist worn device on
+Based on these insights from our formative study, we designed our     an imported arm 3D model.
+toolkit to include a 3D editor that generates the electrodes place­
+ment based on a 3D scan of the human body, a sensing board and                                                                         Specifying the Sensing Resolution: To specify the sensing resolution,
+sensing library that automates the EIT signal measurements, the
+                                                                                                     i.e. the number of electrodes, users can either select the desired
+option to use multiple electrode arrays with the board for 3D volu­                                                       number from the user interface and EIT-kit will distribute them
+metric visualization, and a visualization library that facilitates data
+                                                                       evenly, or directly select locations on the device geometry. This
+sense making by allowing users to visualize the data in AR overlaid
+                                                                        also allows users to specify a custom measurement focus rather
+onto the subject they are measuring.                                                               than using even measurements. EIT-kit supports users in fnding
+                                                                   the best electrode distribution for their use case by showing the
+4 THE EIT-KIT                                                   resulting sensing paths between the electrodes in a 2D visualization
+                                                                        (Figure 3). In addition, EIT-kit helps users in fnding the best trade-
+EIT-kit supports users across the diferent stages of EIT device
+                                                     of between measurement resolution and measurement speed by
+development. EIT-kit ofers a 3D editor for creating custom mea­
+                                                                     displaying the estimated frame rate of the chosen electrode setup.
+surement setup for diferent measuring locations (e.g, wrist, thigh)
+                                                                              Finally, to support users in creating multi-band designs, EIT-kit
+and sensing resolutions (number of electrodes, electrode distribu­
+                                                                     provides functionality that replicates an existing band in a diferent
+tion). In the EIT data measuring stage, EIT-kit provides an EIT
+                                                                         location while adjusting the device form factor to ft that geometry.
+sensing motherboard as well as a sensing library (Arduino-based)
+for acquiring data from the board. In the fnal stage, where users      Exporting the Fabrication Files: Once satisfed with the device form
+have to interpolate the data and visualize it, EIT-kit assists users       factor and electrode distribution, users export the design as a
+
+                                                      403
+
+[page 5]
+EIT-kit: An Electrical Impedance Tomography Toolkit for Health and Motion Sensing                                  UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+                                                                       of modular multiplexer boards. The mux boards can support up
+                                                                       to 64 channels when connected to the main sensing board and
+                                                                  thus allow users to customize the number of electrodes (up to 64)
+                                                               depending on the use case. The channels can also later be confgured
+                                                                       via the EIT-kit sensing library to take measurements for either
+                                                                         single or multiple electrode array (up to 4) confgurations.
+
+                                                AC Signal Injection and Voltage Measurement Mode: EIT-kit’s board
+                                                                 supports both 2- and 4-terminal measurements. 2-terminal mea­
+                                                              surements use opposing pairs of electrodes, i.e. inject AC current
+                                                                       into one pair of opposing electrodes and then measure voltage ofFigure 3: Sensing Quality: (a) Areal weighting of the EIT mea­
+                                                                                        all other pairs of opposing electrodes. 4-terminal measurements,surements of even and (b) uneven electrode distributions.
+                                                                        in contrast, use adjacent pairs of electrodes, i.e. inject AC current
+                                                                          into one pair of adjacent electrodes and then measure voltage of all
+3D printable .stl fle. The 3D printable fle already includes spaces for      other pairs of adjacent electrodes. 2-terminal measurements use a
+the electrodes in the corresponding locations. By default, the editor      simpler hardware setup and support higher frame-rates since fewer
+uses standardized commercially available electrode pads (e.g., 3M      measurements have to be taken whereas 4-terminal measurements
+2248 monitoring electrodes [1] or 440C stainless steel balls [28]).     have a higher spatial resolution due to the additional measurements
+However, users can also defne custom electrode shapes, which      but at the expense of lower frame-rates. To support both types of
+the 3D editor then exports as 3D printable fles. Such electrodes      measurements, EIT-kit’s board can address each channel individ­
+can be printed with plastic flament and then coated with silver      ually and set it to either inject current or measure the resulting
+particles to make them conductive. After 3D printing, users attach       voltage. In addition, EIT-kit’s board provides adjustable AC inject­
+the electrodes to the EIT device geometry as shown in Figure 4 and      ing current and measurement voltages since impedance can vary
+then solder or plug the electrode arrays into the sensing board.         across diferent subjects, diferent sizes of electrodes, diferent dis­
+                                                                     tances between adjacent electrodes, and diferent frame rates [16].
+                                                                             EIT-kit’s board can adjust the injected current by providing difer­
+                                                                               ential AC current up to 500kHz (which covers the main frequencies
+                                                                used for bio-signal measurements [41]) and output voltages ranging
+                                                           from -5V to 5V. To accommodate the range of diferent injected
+                                                                          currents, the boards’ ADC converter is sampling at 20MHz for the
+                                                                     voltage measurements to ensure the signal is accurately captured.
+
+Figure 4: Fabrication: (a) 3D printed prototype and elec­      Autocalibration: To help users fnd the AC current and measure­
+trodes ready for assembly, (b) adding the wires to the elec­     ment voltage that delivers the highest data quality for their sensing
+trodes, (c) attaching the electrodes to the prototype, (d) as­      application, the board provides an auto-calibration mode that uses
+sembled EIT device.                                              a digital rheostat instead of a fxed resistor for both AC current and
+                                                                     voltage measurement gains.
+
+4.2  EIT Sensing Motherboard                        4.3  EIT Sensing Library
+
+After fabricating the EIT device, users next connect the EIT device      After connecting the EIT device to the sensing board, users next
+to the EIT-kit sensing motherboard (Figure 5). The motherboard      need to write a program to measure the signals. EIT-kit assists users
+automates the EIT signal calibration and measurement for diferent     by providing an EIT sensing library for the Arduino programming
+electrode confgurations.                                          environment. Users frst input the parameters of their measure­
+                                                         ment setup into the library’s constructor and then call the library’s
+       Top View             Bottom View           Stack-up View          take_measurement() function to start collecting data.
+
+                                                                               Initializing the Constructor: Users start by importing the library
+                                                          and then construct an object of the library that takes as input
+                                                                 parameters the specifcations from the measurement setup, i.e. the
+                                                        number of electrode arrays, the number of electrodes, the sensing
+                                                              method, which is either 2- or 4-terminals, and if they want to use
+Figure 5: EIT sensing motherboard: (a) top view, (b) bottom      auto-calibration (EIT_setup(int array_num, int electrode_num, int
+view, (c) with two stacked up mux boards.                        sensing_method, boolean auto_calibration = TRUE)).
+
+                                                                          Calibrate Signals: By default, auto-calibration is turned on. To auto-
+Diferent Electrode Confgurations: Our motherboard can support       calibrate the signals, the library evaluates diferent injecting cur­
+diferent electrode confgurations since its architecture consists of       rents and voltage measurement gains (i.e., 2048 simulations, 10 bit
+a main sensing board that can be fexibly extended with a stack       for each current and voltage) and chooses the combination that
+
+                                                      404
+
+[page 6]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                    Zhu et al.
+
+maximizes the voltage response within the ADC channel’s range.      Visualizing the Data: Once the library determined the conductiv­
+Users can also turn the auto-calibration of and manually try dif­       ity at each point, it still has to visualize it in an image. For this,
+ferent injecting current and voltage measurement gains using the      the image reconstruction library constructs an empty mesh, which
+set_current() and set_voltage_gain() functions. In addition, the li­      consists of uniform triangular faces. It then maps the previously cal­
+brary’s constructor contains a boot-up function, which calibrates      culated conductivity distribution onto the faces (Figure 6). Users can
+the subject-specifc fps based on the subject’s conductivity.              set the ’visualization mode’ to be either continuous, in which case
+                                                                 a color gradient based on the value of the conductivity is assigned,
+Collecting Data: Once the calibration process is completed, users
+                                                                   or discrete, in which case either black or white is assigned. When
+can start collecting data by calling the take_measurement() func­
+                                                                       multiple electrode arrays are used, the image reconstruction library
+tion. By default, measurement data is retrieved from the electrode
+                                                                        creates a separate 2D visualization for each electrode array. Alter­
+pairs in sequence, i.e. starting with one electrode pair and then the
+                                                                            natively, users can also visualize the data from multiple electrode
+remaining electrode pairs around the array. Depending on the mea­
+                                                                      arrays as a 3D volumetric image, which the image reconstruction li­
+surement method (2- or 4-terminal), the data is either collected by
+                                                                    brary creates by performing a linear interpolation of the previously
+measuring adjacent or opposing electrodes. Users can also directly
+                                                                 generated 2D meshes of each of the electrode arrays. EIT-kit also
+access the measurement data for each electrode pair, i.e. retrieve
+                                                                  provides an AR visualization mode in which the volumetric data
+the raw root mean square (RMS) voltage measurements and phase
+                                                                                        is overlaid onto the user’s environment using the mobile device’s
+measurements via getter methods provided by the library.
+                                              AR functions. Users can then build their own application-specifc
+Communication Protocol: By default, Bluetooth communication is       visualizations on top of the reconstructed image data.
+turned on. When the microcontroller collects new data, it auto­
+matically sends it to the image reconstruction API via Bluetooth.    5  APPLICATIONS
+The image reconstruction API then uses the received data, i.e. the
+                                            We demonstrate the applicability of EIT-kit with a range of EITvoltage readings, to reconstruct the image as soon as it receives
+                                                                       devices that support diferent sensing applications. The applicationsthe measurements. Users have the option to turn of Bluetooth and
+                                                                    include a muscle monitor for physical rehabilitation, a wearableinstead write the values to the Serial Port. This also enables users
+                                                         hand gesture recognizer, and a wrist-worn device that can detectto use the voltage readings for other applications by having their
+                                                     when users are distracted while driving. To demonstrate that EIT-kitapplication read the values from the Serial Port.
+                                                               can accurately sense biological tissue, we also include an application
+4.4  Image Reconstruction API                              in which we apply EIT sensing to a cross-cut piece of meat which
+                                                                                         is similar to human tissue. All devices are developed via EIT-kit.
+Once users started to collect data, they can use the functions from
+EIT-kit’s image reconstruction library to interpolate and then visu­     5.1  Muscle Monitor for Physical Rehabilitation
+alize the data. The image reconstruction library is built for mobile
+devices (e.g., iPhone, iPad) and can be used with the Xcode inte­    We built a personal muscle monitor that can sense muscle strain
+grated development environment.                               and tension in the thigh to monitor muscle recovery after injury
+                                                          and to prevent re-injury of the muscles. The muscle monitor uses
+                                                         two electrode arrays to create a 3D volumetric image of the thigh.
+                                                                   This does not only provide more comprehensive data on the muscle
+                                                          engagement but also reduces measurement errors due to the EIT
+                                                                      device shifting slightly during movement. The muscle monitor uses
+                                                               a custom electrode distribution to focus the measurements on a
+                                                                          particular muscle group, i.e. the quadriceps femoris.
+
+                                                        To create the muscle monitor, we frst used EIT-kit’s 3D editor
+                                                                       to select two regions around the 3D scanned thigh model of the
+Figure 6: A reconstructed EIT image: (a) measurement setup,      patient to generate the device geometry for the two electrode ar­
+i.e. a water tank with fve 3D printed PLA cylinders, (b) trian­      rays. Next, we chose the 16 electrode option and set the electrode
+gulated mesh, (c) reconstructed conductivity map generated      type to be 1/2" stainless steel spheres. EIT-kit then distributed the
+on a mobile phone (model: iPhone XR).                            electrodes evenly along the device geometry. To emphasize the
+                                                             measurements over the quadriceps femoris, which are four muscles
+                                                                     located at the front of the thigh used for walking, running, jump­
+Interpolating the Data: Once the measurement data arrives at the      ing and squatting, we adjusted the electrode positions to focus on
+communication port, the image reconstruction library stores the       this area by repositioning them on the electrode band. We then
+data for later data interpolation. Before the data can be interpolated,    3D printed the exported design with elastic flament (TPU), assem­
+users frst have to specify the boundary that best approximates the      bled the electrode stainless steel spheres onto the printed device,
+measuring setup (i.e., circular, rectangular, or elliptical). The image     and then connected it to the EIT-kit motherboard. We then used
+reconstruction library then processes the voltage measurements      the EIT microcontroller library to initialize our setup for 4-terminal
+from the electrode pairs and calculates the conductivity distribution,     measurements to obtain the higher spatial resolution required to
+i.e. the conductivity at each point within the boundary.                 identify each muscle. Next, we built a mobile application using
+
+                                                      405
+
+[page 7]
+EIT-kit: An Electrical Impedance Tomography Toolkit for Health and Motion Sensing                                  UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+the EIT image reconstruction library and defned the visualization
+to be 3D for an AR environment. To test our device, we placed
+it onto our thigh, started our mobile application, and then used
+our mobile phone’s augmented reality function to overlay the 3D
+visualization onto our leg by using the virtual model of the leg to
+align the visualization with our body (Figure 7).
+
+                                                             Figure 8: A wearable hand gesture recognizer that can distin­
+                                                           guish between 6 diferent hand gestures, here showing the
+                                                              reconstructed EIT image for a thumbs-up gesture.
+
+                                                                every year (12% of deadly vehicle crashes [12]). While several car
+                                                                  manufacturers integrate sensors directly into the car (e.g., by adding
+Figure 7: A muscle monitor for physical rehabilitation that
+                                                         them to the steering wheel), they can easily be fooled by attaching
+can display an AR view of the muscle activity in real-time.
+                                                            an object to the wheel [32]. Sensors on the hands bypass this issue.
+Here, the AR visualization shows the muscle activity when
+                                                                  Furthermore, sensors on the hands can be used to remind the user
+the user is (a) standing, and (b) lifting the leg.
+                                                                         to switch hands to avoid pain on long drives if one hand is overused.
+                                                                 This cannot be done with sensors integrated into the wheel since
+                                                                 they cannot detect which hand is used when the hand is placed at
+5.2  Wearable Hand Gesture Recognizer               6 & 12 o’clock on the wheel.
+
+To demonstrate how EIT-kit can help with the development of de­
+vices for sensing user interaction, we built a wearable hand gesture
+recognizer (Figure 8). Since we are not sure what the best measure­
+ment location is (e.g., wrist or arm) and what electrode distribution
+would be appropriate for sensing gestures (e.g., 8, 16, or 32), we
+created a range of prototypes that represent diferent combinations
+of these parameters. We quickly created the diferent measurement
+setups in the EIT-kit 3D editor and then exported them all. To eval­
+uate the signal quality of the diferent measurement setups, we
+quickly confgured them in the EIT-kit microcontroller library by     Figure 9: A wrist-mounted EIT device to detect if both of the
+specifying diferent parameters in the constructor, and then used      driver’s hands are on the wheel: (a) both hands are on the
+the EIT-kit image reconstruction library to create the conductivity      steering wheel, i.e. safe driving behavior, (b) the right hand
+maps. Based on the images, we found that measuring on the arm       is of the steering wheel, which displays a warning.
+with a 16-electrode array and a 4-terminal confguration results
+in the best trade-of between data quality, recognition speed, and
+cost for our device. We then trained a machine learning model     To develop our EIT device, we created two separate 16-electrode
+on the conductivity images (default model from CreateML [20]),      arrays, one for each arm, and connected them to a single EIT-kit
+and achieved a recognition rate of 97.5% over six diferent hand      motherboard. In the microcontroller library, we set up the measure­
+gestures (i.e. rock, paper, scissor, left, right, thumb-up). This applica­     ment as a two electrode array design and used the 2D visualization
+tion demonstrates that EIT-kit can help users quickly prototype EIT       for the image reconstruction. We then built a custom application
+devices for traditional EIT applications, such as gesture recognition,     on top of the visualization that trains a machine learning model for
+which is one of the benefts of a toolkit.                             each of the user’s arms, and then applies that model during driving.
+                                                         The app visualizes one of four possible detected outcomes, i.e. both
+5.3  Non-intrusive Distracted Driving Detection      hands on the wheel, only the left or right hand on the wheel, or
+                                                                      neither hand on the wheel (Figure 9).
+To demonstrate that EIT-kit can be used to build mobile EIT sensing
+devices, we built an EIT device that can identify which hand the     5.4  Visualizing Biological Tissue
+user has on the steering wheel while driving. Car manufactures
+usually require drivers to have both hands on the steering wheel       Finally, we built an EIT device to demonstrate that EIT-kit is capable
+since not having the hands on the wheel is an indication of being       of sensing biological tissue. Since we cannot cut open a human body,
+distracted while driving, which causes a large number of accidents    we used a cross-cut piece of meat which closely emulates human
+
+                                                      406
+
+[page 8]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                    Zhu et al.
+
+tissue similar to prior work [47]. Since fat and lean tissue have       electrodes. For our experiment, we placed both the ECG electrodes
+diferent electrical conductivity levels, EIT can be used to visualize     and the sphere electrodes mounted on a single armband (with and
+the tissue composition of a sample.                                 without conductive gel) at the same locations on the human skin,
+                                                           and injected a pk-pk 5V diferential sinusoidal signal into one pair
+We built our EIT device using a single electrode array with 16­
+                                                                       of adjacent electrodes. We then measured the signal amplitude
+electrodes that are distributed evenly, and then used the EIT-kit
+                                                                over a signal frequency from 1kHz to 100kHz from another pair
+microcontroller library to specify the measurement parameters to
+                                                                       of adjacent electrodes. The contact impedance is represented by
+use a 2-terminal confguration. In contrast to the prior applications
+                                                                     the value of amplitude measured / amplitude injected, with a larger
+that used a gradient conductivity image, we used a discrete visu­
+                                                                  percentage value indicating better results. .
+alization (fat vs. lean tissue) for this use case. In EIT-kits image
+reconstruction library, we set the visualization mode to be ’discrete’         ECG Electrode vs. Sphere Electrode with and without Conductive Gel
+and defned the threshold level to be the conductivity of lean bi­        e ECG electrode e sphere electrode without conductive gel e sphere electrode 'Mth conductive gel
+ological tissue. If the conductivity falls below the threshold, it is        "~  55%
+characterized as fat biological tissue, otherwise, as lean. A percent­     ~
+age counter in the corner keeps track of the amount of fat vs lean             <(~ 50%
+biological tissue in the sample (Figure 10).                                  "                                                                                             ~ 45%
+                                                                                                                                                                                                 ::,~
+                                                                      ~ 40%
+                                                                                                                                         <(  ~~~$~$~4~~4$~~~~#~#$#
+                                                                                                                                                Injecting />Jternating Current Frequency (Hz)
+
+                                                             Figure 11: Quality of contact impedance of medical ECG elec­
+                                                               trodes and sphere electrodes (with and without conductive
+                                                                        gel) with injecting alternating current frequency ranging
+                                                    from 1kHz to 100kHz.
+
+                                                                   Figure 11 shows the measurement results. We found that when
+                                                          low injecting frequencies are used the sphere electrodes do not
+Figure 10: An EIT device for sensing biological tissue, i.e. the      perform as well when compared to the ECG electrodes (i.e., at 5kHz
+percentage of fat and lean tissue in the sample.                  sphere electrodes with conductive gel perform about 3% worse
+                                                          and without conductive gel about 7% worse). However, they start
+                                                                 outperforming the ECG electrodes at higher frequencies (i.e., above
+6  TECHNICAL EVALUATION                        35kHz when conductive gel is used and 70kHz when no conductive
+                                                                         gel is used. Since the optimized signal frequencies for human skin
+To evaluate EIT-kit, we conducted several experiments. First, we      are around 50kHz [41], we conclude that for this range the stainless
+tested how well EIT-kit’s default electrodes make contact with the       steel sphere electrodes have comparable contact impedance (within
+human skin by measuring the contact impedance. Second, we eval­     2%) with medical ECG electrodes and are therefore also suitable for
+uated the quality of data collected with EIT-kit’s sensing board, i.e.      health-related EIT sensing applications.
+how well EIT-kit can diferentiate between diferent numbers of
+distinct objects and objects of diferent sizes and shapes. We then     6.2  Evaluation of Measuring Data Quality
+evaluated the quality of EIT-kit’s image reconstruction when com­
+                                                          To evaluate the data quality from the EIT-kit sensing hardware, wepared to EIDORS. Finally, we collected data on the overall system
+                                                                developed a 32-electrode EIT phantom and designed experimentsperformance and the latency of individual components.
+                                                                        similar to those carried out in previous research [11, 13, 47]. Our
+6.1  Evaluation of Electrode Contact                  phantom was 15cm in diameter and flled with 500ml saline water,
+                                                         which we used to approximate the conductivity of human tissue.
+EIT signals are sensitive to variations in electrode properties, such      In our frst experiment, we measured how well our hardware can
+as changes in contact impedance, electrode area and the boundary      sense diferent numbers of distinct objects (red box in Figure 12).
+shape under the electrode. To avoid such variations, electrodes      For this, we placed 3D printed PLA cylinders (diameter: 2cm) in
+should have consistent and steady contact with the measurement      diferent numbers (1-6 cylinders) into the phantom. In addition, we
+subject via a "point-like" contact area [8]. To fulfll this requirement       also tested how well our hardware can distinguish between objects
+while avoiding pointy shapes that could cause discomfort to the       of diferent sizes (green box in Figure 12). For this, we placed pairs
+wearer of the EIT device, EIT-kit uses sphere-shaped electrodes      of 3D printed PLA cylinders of diferent diameters (2cm and 4cm,
+as one of its default electrode types (apart from standard medical     and 2cm and 6cm) into the phantom. Finally, we also evaluated how
+electrodes). To evaluate if sphere-shaped electrodes make sufcient      well our hardware can diferentiate diferent shapes. For this, we
+contact with the human skin, we compared sphere-shaped elec­      placed a 3D printed PLA cylinder and 3D printed prism into the
+trodes (1/2" 440C stainless steel balls) to the gold standard ECG     phantom as shown in the blue box in Figure 12. To ensure that this
+
+                                                      407
+
+[page 9]
+EIT-kit: An Electrical Impedance Tomography Toolkit for Health and Motion Sensing                                  UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+  Photo
+
+                I
+  EIDORSI
+                I
+
+   EIT-kit
+
+            L                                                                                                                                                                                   .J
+
+Figure 12: Reconstructed images of phantom setups with diferent numbers of objects (red box), diferent object sizes (green
+box) and diferent shapes (blue box) measured by EIT-kit’s sensing hardware and visualized by both EIDORS and EIT-kit.
+
+evaluation only measures the accuracy of our sensing hardware      the 9 phantom conditions, the average diference in conductivity is
+and is not infuenced by our image reconstruction algorithms, we      0.0407 (std. 0.0123), with the control’s average at 0.235 (std. 0.00891).
+used EIDORS to reconstruct the images. The measurement setups      For the 6 hand gestures, the average diference in conductivity is
+and reconstructed EIDORS images are shown in the top two rows      0.114 (std. 0.0373), with the control’s average at 0.205 (std. 0.0170).
+of Figure 12. The reconstructed images indicate that our sensing     The images in Figure 12 emphasize these results, i.e. show that
+hardware is indeed capable of detecting how many objects are       EIT-kit’s image reconstruction can reconstruct how many objects
+present, how large the objects are, and which shapes they have.        are present and what size the objects have. However, EIT-kit is not
+                                                                    as robust in detecting object contours. This is because EIT-kit’s
+6.3  Evaluation of Mobile Visualization API          image reconstruction is optimized for real-time performance on a
+                                                                mobile device, and due to the constraints in computational power,
+We evaluated the quality of EIT-kit’s image reconstruction by com­        it has to limit the mesh image resolution, i.e. EIT-kit uses 1024
+paring it to a standard EIT image reconstruction library (i.e., EI­      triangular faces while EIDORS uses 4096 faces per image. We set
+DORS). We compared the image reconstruction quality for both data     EIDORS to a higher resolution because we did not want to diminish
+captured from our measurement board and data created through        its performance because of mobile device computational limits.
+simulation.
+                                                                   Simulated Data: While the previous evaluation compared EIT-kit’s
+Measured Data: The data captured from our measurement board      image reconstruction with EIDORS, it does not provide insights into
+consisted of the phantom measurement data (9 phantom conditions)    how accurately EIT-kit and EIDORS represent the ground truth. To
+from the previous evaluation section, as well as in-use data from      create ground-truth data, we simulated six conditions by creating
+the gesture recognition application in Section 5.2 (the six hand      input data for frames that contained 1-6 circular objects (diameter =
+gestures). We reconstructed the EIT images with both EIDORS and        0.2) inserted into a unit circular boundary. We assigned each object
+EIT-kit’s image reconstruction library. Since it is not possible to      a high conductivity of 2.0 and assigned the medium surrounding
+acquire ground truth data for measured data, we use EIDORS’s      the objects a low conductivity of 1.0. As the loss metric, we used
+images as ground truth and defne the loss metric to be the con­      the conductivity deviation between the ground truth data and the
+ductivity deviation between the results from EIDORS and EIT-kit’s      reconstructed conductivity image, and compared the results from
+image reconstruction. Before generating the images, we set the     EIDORS and EIT-kit. We used the same mesh resolution (1024 tri­
+mesh resolution and boundary shape in both image reconstruction      angles with circular boundary), and normalized the conductivity
+libraries to be the same, i.e. 1024 triangles with a circular boundary.      values from EIDORS and EIT-kit to 0.0-1.0 greyscale, as shown in
+After the images were reconstructed from both EIDORS and EIT-kit,      Figure 13. The results show that for EIDORS the average difer­
+we normalized the conductivity values to 0.0-1.0 greyscale, and      ence in conductivity is 1.108 (std. 0.0518), and for EIT-kit 1.165 (std.
+then compared them pixel by pixel to calculate the conductivity      0.0841) when compared to the ground truth. The detailed results
+deviation between the two. We did not compare the meshes triangle      are presented in Table 1.
+by triangle since both image reconstruction libraries triangulate
+the meshes diferently. The reconstructed EIT images of phantom
+                                                            Table 1: Diference in Conductivity of EIT results from EI-
+data from EIDORS and EIT-kit are shown side by side in the last
+                                              DORS and EIT-kit when compared to ground truth data.
+two rows of Figure 12. To calculate the average diference between
+EIDORS and EIT-kit we averaged the conductivity deviation of the
+                                                                    simulated data  1 obj.  2 obj.  3 obj.  4 obj.  5 obj.  6 obj.last 5 continuous frames to account for slight perturbation for each
+                                                            EIDORS      1.043   1.061   1.093   1.123   1.154   1.174of the 9 phantom conditions and 6 hand gestures (in total 75 frames).
+                                                                                 EIT-kit       1.052   1.095   1.144   1.188   1.237   1.271We used the origin frame σ0 as control. The results show that for
+
+                                                      408
+
+[page 10]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                    Zhu et al.
+
+                                                         7.1  EIT-kit 3D Editor
+
+                                                                             EIT-kit’s 3D editor is implemented as a Grasshopper Plugin for the
+                                                   3D editor Rhino3D.
+
+                                                                      Device Geometry: Based on the polyline users drew on the imported
+                                                                              object, our editor plugin frst calculates the geodesic curve around
+                                                                     the object and then ofsets it along the normal vector of the object
+                                                                      surface to create the device thickness. To generate the mounts for
+                                                                     the electrodes, it frst computes the electrodes’ widths and heights
+                                                                       via their bounding boxes, and then generates a rectangle at each
+                                                                           electrode’s location that matches these dimensions. Our editor plu­
+                                                                   gin then ofsets all rectangles along the normal vector until a 75%
+                                                                     overlap is created with each electrode’s bounding box. It then lofts
+Figure 13: Side-by-side comparison of reconstructed EIT im-       all rectangles, caps the generated open geometry to be a closed
+ages by EIDORS and EIT-kit’s image reconstruction library.    BREP (boundary representation), and calculates the boolean dif­
+For each library the top row shows the ground truth data      ference between the electrode 3D models and the closed BREP. As
+and the bottom row the reconstructed image.                    a result, the electrodes can be snapped into the electrode array
+                                                            geometry while also maintaining a constant contact area with the
+                                                                           subject’s surface.
+
+6.4  Evaluation of System Performance                   Electrode Distribution: To distribute the electrodes evenly, our editor
+                                                                   plugin frst computes the overall length of the geodesic curve and
+Finally, we evaluated EIT-kit’s overall system performance, includ­     then divides it by the number of electrodes. For custom electrode
+ing the sensing motherboard’s frame rate, the system latency, and       distributions, the user’s selected electrode is always moving along
+the performance of the auto-calibration.                              the geodesic curve. For custom electrode shapes, our system re­
+                                                                      quires that the electrode 3D model has its contact area on the 3D
+Sensing Motherboard Frame Rate: The board’s sensing frame rate
+                                                                model’s base plane and centered at its local (0, 0, 0) coordinate to
+depends on numbers of electrodes, measuring confgurations, in­
+                                                                 ensure the electrode distribution function works properly.
+jecting current frequency, and period averaging factors. The ADC
+chip onboard samples at 20MHz. Under 100kHz injecting AC cur­      Connection Mechanism: The connection mechanism for closing the
+rent, 4-terminal 32-electrode confgurations (928 measurements      electrode arrays is implemented as a classic three-piece interlock
+per frame) and default averaging factor (4), the board runs at 26.94       clasp design (Figure 14). To ensure the connector does not interfere
+frame-per-second (single measurement in 0.04ms).                   with the electrodes, the interlock geometry is generated at the
+                                                                     center between two electrodes, and its length is constrained to be
+System Latency: Apart from the sensing latency reported above,
+                                                                              less than half the distance between the electrodes. A removable
+the mobile visualization API also takes on average 0.0349 second
+                                                                            link screw can be exported and 3D printed separately. Alternatively,
+(28.65 frame-per-second) to solve each frame for 4-terminal 32­
+                                                          an ofce clip or toothpick can be used to lock the mechanism.
+electrode confgurations, measured over 200 continuous frames on
+                                                       The connector type for the electrodes and wires depends on the
+an iPhone XR. However, the overall system latency is dominated
+                                                                      electrode type. For standard medical snap electrodes, our system
+by the Bluetooth communication. Depending on the number of
+                                                                  generates space for snap electrode cables [33] on the electrode
+electrodes and the measurement confguration, diferent amounts of
+                                                                        array’s top surface. For sphere electrode designs, a rectangle slot
+data have to be sent. For the above confguration, the system overall
+                                                                                         is extruded with corresponding ring terminal size [29] on the side
+runs at 9.93 frame-per-second over 60 seconds of continuous data.
+                                                                       of each electrode. For customized electrode types, users have to
+Auto-calibration Performance: The purpose of the auto-calibration      design their own electrode-wire connectors.
+is to remove the need for an oscilloscope, which is required for
+manual calibration. The auto-calibration yields within +/-1% (i.e. +/­
+10 out of 1024) of manual calibration with an external oscilloscope.
+All phantom tests in the evaluation section as well as application
+examples used auto-calibrated signals.
+
+7  IMPLEMENTATION
+
+We next provide additional details on how each component of EIT-                                                             Figure 14: To connect (a) the three-piece interlock clasp on
+kit is implemented. EIT-kit’s components, including the 3D editor                                                            the EIT electrode array, users (b) insert a link screw, and op-
+plugin, customized PCB sensing board design fles, microcontroller                                                                  tionally (c) cut of the unused length of the screw. (d) The
+library, and mobile visualization API, are open source1.                                                         assembled electrode array.
+
+    1https://github.com/HCIELab/EIT-kit_open-source.git
+
+                                                      409
+
+[page 11]
+EIT-kit: An Electrical Impedance Tomography Toolkit for Health and Motion Sensing                                  UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+7.2  EIT Sensing Motherboard                                chip-select pins of the multiplexers as well as various other digital
+                                                                            inputs. The ADC converter output is routed directly to ESP32 GPIO
+The motherboard consists of the main sensing board which is re­      pins and sampled at 20MHz.
+sponsible for injecting the AC signal and measuring the resulting
+                                                  Mux Board & Electrodes: Each multiplexer (MUX) board consists ofvoltage output, and up to two multiplexer boards, which can be
+stacked on top, and that direct the signal to the individual elec­      four 32-to-1 analog multiplexers (ADG731). We refer to the 32-pin
+trodes. The main sensing board has three components: a current       side as “source” and the 1-pin side as “drain”, though all analog pins
+drive circuit for injecting the AC signal, a voltage measurement      are bi-directional. The multiplexers are connected in parallel such
+circuit for measuring the voltage output from the current drive, and      that they share the same 32 source pins and same SPI clock and
+a control circuit with an ESP32 microcontroller (Figure 15).            data pins. The four drain pins are connected to the current drive
+                                                                               positive, current drive negative, voltage measurement positive, and
+                                  Bottom View          voltage measurement negative pins of the sensing board. Each pin
+  Current Drive                                                           of the 32 source pins is connected directly to an electrode. Thus,
+                                                              each of the 32 electrodes may be confgured to connect to any of
+  Vo tage Measurement                                                                     the four current drive and voltage measurement pins of the sensing
+  Control Circuit                                                       board. A second MUX board can be stacked on top of the frst to
+                                                                 allow for another 32 electrodes to be connected. Thus, in total 64
+  a
+                                                                       electrodes can each be connected to any of the four current drive
+                                                           and voltage measurement pins of the sensing board.
+Figure 15: (a) Top and (b) bottom view of the EIT sensing
+board highlighting the parts that make up the current drive,
+voltage measurements, and control circuit.
+                                                         7.3  Microcontroller Library & Data Acquisition
+
+Current Drive Circuit: The current drive circuit consists of a signal    We next explain how our microcontroller library provides fast ac­
+generator, an adjustable instrumentation amplifer, and a voltage-      cess to signals and enables auto-calibration.
+controlled current source (VCCS). The signal generator (AD5930)
+                                                                         Faster Read/Write via Memory-mapped Registers: Instead of using
+acts as a voltage source and produces a small, constant-amplitude,
+                                                                   the native digital read/write functions, we implemented our own
+diferential sine waveform at the desired injection frequency. This
+                                                                    functions directly from/to memory-mapped registers to achieve
+waveform is routed to the instrumentation amplifer (AD8220) pro­
+                                                                               faster signal processing and steadier performance. Since our library
+ducing a single-ended output ranging from 0V to 5V and centered
+                                                                                        is implemented to support the specifc EIT-kit sensing hardware
+around 2.5V. The output amplitude (AD8220) is modulated by a
+                                                           from our toolkit, we were able to predefne the internal registers
+digital rheostat (AD5270) allowing for gain control of 1 to 1024. The
+                                                              used for all connections, i.e. between the microcontroller, multi­
+output directly drives the VCCS, which consists of two op-amps
+                                                                           plexers, ADC Converter, IO expander, and rheostats, as well as all
+(ADA4841) in a mirrored, modifed Howland confguration. The
+                                                                     frequencies for SPI communication and constants for calibration.
+current output is diferential and centered around 0.
+                                                                        Auto-Calibration: For the auto-calibration, three phases of calibra­
+Voltage Measurement Circuit: The voltage measurement circuit con­
+                                                                       tion are performed. First, the library calibrates for the number of
+sists of two input bufers, an adjustable instrumentation amplifer,
+                                                              samples that can be collected over the course of a certain num­
+and a 10-bit analog-to-digital converter (ADC). The input bufers
+                                                                  ber of input signal periods. Second, the library fnds the greatest
+consist of two op-amps (ADA4841), each in a unit-gain confgura­
+                                                                   current gain that can be injected and still yields an approximate
+tion. The output of each amp passes through an RC high-pass flter
+                                                                         sinusoidal root mean square voltage reading within a user-specifed
+with a cutof of 350Hz. The input bufers drive the instrumentation
+                                                                       error threshold throughout all injecting and measuring electrode
+amplifer (AD8220), producing a single-ended output ranging from
+                                                                                 pairs. In this phase, both diferential current source and diferential
+0V to 5V and centered around 2.5V. The output amplitude is modu­
+                                                                       voltage measurement are controlled via adjustable instrumentation
+lated by a digital rheostat (AD5270), allowing for gain control of
+                                                                amplifers modulated by digital rheostats with gain control of 1
+1 to 1024. The output is stepped down from 5V to 3.3V, then fed
+                                                                                     - 1024 respectively (1024*1024=1048576 possible confgurations).
+into the ADC through an RC band-pass flter with cutofs at 1kHz
+                                                          Under a 32-electrode 4-terminal setup, the library determines the
+and 1MHz. The ADC (ADS901E) samples at 20MHz and returns a
+                                                                          greatest current gain (i.e. highest amplitude that keeps a sinusoidal
+result in the range 0-1023 corresponding roughly linearly to the
+                                                        waveform under the specifc measuring load) throughout all in­
+input range of 0-2.2V.
+                                                                          jecting pairs (32 electrode pairs*1024=44032 measurements), then
+Microcontroller Control Circuit: Both the current drive and voltage      determines the strongest viable signal based on the calibrated inject­
+measurement circuits are controlled by the ESP32 microcontroller      ing current (another 44032 measurements). This calibration stage
+via the SPI channels and the GPIO pins. In order to have more direct      allows our library to fnd the strongest viable signal because higher
+control at faster frequencies, we implemented the control circuit      amplitude sine waves can be distinguished more easily than lower
+via two separate SPI buses (HSPI & VSPI). The frst SPI bus is used      amplitude ones. Lastly, our library calculates the phase ofset of
+to control the signal generator and digital rheostat. The second      the current signal wave to be used as a reference for the voltage
+SPI bus is used for the IO expander (MCP23S17) that drives the     measurement readings.
+
+                                                      410
+
+[page 12]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                    Zhu et al.
+
+7.4  Image Reconstruction Algorithm & iOS API     Newton iterations. For future work, we plan to explore integrating
+                                                                         regularizers to address this challenge.
+The image reconstruction library is developed in Xcode via Swift
+and builds onto the algorithms from EIDORS [3] and pyEIT [24].     3D Visualizations: A secondary feature of our method is the ability
+Its backend can perform Finite Element Method (FEM) simulation       to create 3D visualizations from data of multiple electrode arrays by
+and EIT inverse solving, while its frontend interpolates and vi­      interpolating between conductivity measurements from multiple
+sualizes the data. We next provide technical details of the image       cross-sections of the measuring object. Since the underlying triangle
+reconstruction algorithm we implemented.                      mesh topology is fxed regardless of where the cross-section is
+                                                                  imaged, we can use linear blending to visualize conductivity across
+Image Reconstruction Algorithm: EIT-kit solves the inverse problem      a volume that represents an extruded cross-section of the boundary
+of inferring the internal conductivity σ over a domain Ω from      of the measuring subject (e.g., a cylinder for circular boundaries).
+voltage responses ϕ to current sources I, with σ0 initialized to be of     As a result, the resulting mesh is implicitly a triangular prism mesh
+constant conductance 0.5. This is mathematically formalized by the      but does not need to be constructed explicitly.
+continuum Ohm’s law J = σ ∇ϕ, where J is the current density, and
+the continuum Ampere’s law ∇· J = I. Combining these equations                                               8  DISCUSSION
+under the assumption of no interior current sources gives us the
+continuum Kirchof’s law:                                            In the next section, we refect on limitations of our approach and
+                   ∇· σ ∇ϕ = 0.                            (1)      discuss real-world impact and future opportunities for EIT-kit.
+Boundary current sources are encoded by j = −J · nˆ, where nˆ is the      Measurable Impedance Range: Our EIT-kit motherboard is a low-
+surface normal of Ω. For a fxed σ, and boundary conditions j, one     power board and runs on 5V for portability, which limits the in­
+can solve the linear PDE (1) for voltages ϕ over Ω. These felds are       jecting current’s amplitude and voltage measurement range of the
+discretized as piece-wise linear voltages and piece-wise constant      system. We pushed the limit by implementing the current source
+conductances on a triangle mesh. Diferential operators ∇ and ∇·     and measuring circuit to work with diferential signals rather than
+are computed with the standard FEM. This solves the ‘forward’      single-ended signals, which can generate diferential output voltage
+problem of determining ϕ from known σ, j. For convenience of      ranging from -5V to 5V in theory. However, that range decreases
+notation let f (Ω, σ) be the restriction of voltages ϕ to the boundary      because current passes through small resistors. The larger the cur­
+∂Ω.                                                                           rent, the more voltage will be lost. The range of injectable current is
+                                                             ±Vi/R, where Vi is the amplitude of the instrumentation amplifer
+In the ‘inverse’ problem, one experimentally chooses current      output after gain and R is the resistance value in the current circuit.
+sources j, and measures the boundary voltages ϕ˜. The σ can then      Overall the system has a measurable impedance ranging from R to
+be inferred by solving the nonlinear optimization:                 Vimax /(Vimin /R). In practice, the minimum and maximum of Vi is
+             σ ∗ = argmin   ∥ f (Ω, σ ) − ϕ˜∥22                   (2)      around 0.15V to 5V, which corresponds to a measurable impedance
+                      σ                                         ranging from R to around 33R. In our current system setup, the
+This problem sufers from being instable to noisy perturbations      resistance value R can be changed between 220Ω, 470Ω and 1kΩ.
+in ϕ˜. To achieve a faster and more stable solution, this problem      This is an issue faced by all low-power EIT sensing systems. We
+is frequently regularized with terms such as smoothness of σ:     can address this in our future work by implementing an additional
+λ ∫Ω ∥∇σ ∥p2  [18], or with assumptions that σ does not change      voltage booster circuit.
+quickly in time. Let σk−1 be the solution to (2) for the previous       Integrating EIT-kit Sensing Hardware with Measuring Setup: While
+timestep. One can add a simple regularization term λ∥σ − σk−1 ∥22      the EIT-kit 3D editor allows users to customize the form factor of
+to the computation σ for the current timestep.                        the electrode arrays, the editor does not yet include functionality
+                                                                       to integrate the motherboard with the overall device design. For
+A fast way to solve for σk is to compute                                                                        future work, we plan to include the EIT-kit board geometry with the
+        σk = σk−1 + (JT J + λI)−1 JT (f (Ω, σk−1) − ϕ˜),        (3)     3D editor and also investigate how designers can change the shape
+                                                                       of the board to better integrate electronic function with device             ∂f
+where J =  -∂σ . This corresponds to taking one Gauss-Newton     form [40, 48, 49].
+iteration, or to solve (2) linearized about σ = σk−1 . Since this
+                                                                        Microcontroller & Image Reconstruction Libraries: Our microcon­
+approach is designed from linearizing about the previous iteration’s
+                                                                                 troller library is currently implemented for ESP32 and Teensy mi­
+solution, the quality of (3) depends on σ changing slowly between
+                                                                       crocontrollers with hard-coded register addresses for optimized
+timesteps.
+                                                                  performance. For future work, we will expand the type of develop­
+Interactive Speeds: A key focus of our method is to achieve interac­     ment boards EIT-kit supports. Similarly, the image reconstruction
+tive speeds. Our image reconstruction σ is therefore computed via       library is implemented for use with Xcode, which limits it to iOS
+the EIT problem (2) with the assumption that σ changes slowly over      products only. In addition, EIT-kit currently only supports dynamic
+time. This assumption can be broken when a new object is intro­     EIT imaging methods (e.g., back projection, GREIT [2]) to enhance
+duced to the measuring domain between iterations. However, the      the portability of the toolkit and we plan to explore the integra­
+quality of the reconstruction will quickly improve with additional       tion of absolute imaging methods, which require signifcantly more
+iterations. In this setting our reconstruction is a visualization of      computation power, in the future as well.
+
+                                                      411
+
+[page 13]
+EIT-kit: An Electrical Impedance Tomography Toolkit for Health and Motion Sensing                                  UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+Deployment for Remote Rehabilitation: As mentioned in the intro­            a unifed approach to 2D linear EIT reconstruction of lung images. Physiological
+duction, EIT devices have many applications in the medical domain.           Measurement 30, 6 (jun 2009), S35–S55. https://doi.org/10.1088/0967-3334/30/6/
+                                                                                           s03
+We are currently collaborating with Massachusetts General Hospi­         [3] Andy Adler and William R B Lionheart. 2006. Uses and abuses of EIDORS: an
+tal to use EIT-kit for the creation of remote rehabilitation devices             extensible software base for EIT. Physiological Measurement 27, 5 (apr 2006),
+that can monitor diferent parts of a patient’s body during the heal­            S25–S42. https://doi.org/10.1088/0967-3334/27/5/s03
+                                                                                                  [4] John H. Arnold. 2004.  Electrical impedance tomography: on the path to the
+ing process. Each device created with EIT-kit will be customized to           Holy Grail. Crit Care Med (Mar 2004), 894–5.  https://doi.org/10.1097/01.ccm.
+the patient’s body and their particular injury, and will be mobile             0000115261.88801.24
+                                                                                                  [5] Patrick Baudisch and Stefanie Mueller. 2017. Personal Fabrication. Foundations
+and thus allow for at-home use to provide doctors with additional           and Trends® in Human–Computer Interaction 10, 3–4 (2017), 165–293.  https:
+information about the patient’s healing process.                                   //doi.org/10.1561/1100000055
+                                                                                                  [6] T. K. Bera. 2014.  Bioelectrical Impedance Methods for Noninvasive Health
+Pre-Built Applications to Extend Target User Group: In its current             Monitoring: A Review. J Med Eng 2014 (2014), 381251.
+form, the target user group for EIT-kit are interactive device de­         [7] Mindseye Biomedical. [n.d.]. OpenEIT.  https://github.com/OpenEIT
+                                                                                                  [8] Alistair Boyle and Andy Adler. 2011. The impact of electrode area, contact
+signers who focus on health and motion sensing. Since interactive            impedance and boundary shape on EIT images. Physiological Measurement 32, 7
+device designers often use 3D modeling and 3D printing to build              (jun 2011), 745–754. https://doi.org/10.1088/0967-3334/32/7/s02
+new devices and write code to program them, EIT-kit’s 3D editor          [9] Cory2014. Cornelius,A WearableRonaldSystemPeterson,That KnowsJosephWhoSkinner,WearsRyanIt. InHalter,Proceedingsand Davidof the Kotz.12th
+plugin as well as the microcontroller and visualization APIs match           Annual International Conference on Mobile Systems, Applications, and Services
+the capabilities of this user group. To extend EIT-kit’s audience to              (Bretton Woods, New Hampshire, USA) (MobiSys ’14). Association for Computing
+                                                                                         Machinery, New York, NY, USA, 55–67.  https://doi.org/10.1145/2594368.2594369
+users who are less experienced in programming, we will extend        [10] K. A. Dines and R. J. Lytle. 1981.  Analysis of electrical conductivity imag-
+EIT-kit with pre-built applications as part of our future work.                    ing. GEOPHYSICS 46, 7 (1981), 1025–1036.  https://doi.org/10.1190/1.1441240
+                                                                                                  arXiv:https://doi.org/10.1190/1.1441240
+9  CONCLUSION                                                              [11] ThealthyDowrick,andCischaemicBlochet, andrat brain:D Holder.implications2015. In vivobioimpedancefor stroke imagingmeasurementusing electricalof
+                                                                                   impedance tomography. Physiological Measurement 36, 6 (may 2015), 1273–1282.
+We presented EIT-kit, an electrical impedance tomography toolkit              https://doi.org/10.1088/0967-3334/36/6/1273
+for designing and fabricating health and motion sensing devices        [12] Lex Fridman, Heishiro Toyoda, Sean Seaman, Bobbie Seppelt, Linda Angell,                                                                           Joonbum Lee, Bruce Mehler, and Bryan Reimer. 2017. What Can Be Predicted
+that supports users across the stages of EIT device development.           from Six Seconds of Driver Glances?. In Proceedings of the 2017 CHI Conference
+We showed how our 3D editor for personalizing the form factor of            on Human Factors in Computing Systems. ACM, 2805–2813.
+                                                                                            [13] H. Ghaednia, T.N. Tallman, C.E. Owens, A.J. Hart, and K.M. Varadarajan.
+the electrode arrays automatically generates the EIT device geome­             2020.  NON-INVASIVE DIAGNOSIS OF ASEPTIC IMPLANT LOOSENING
+try, distributes the electrodes, and computes the electrode connec­          VIA ELECTRICAL IMPEDANCE TOMOGRAPHY.  Orthopaedic Proceedings
+tions. We demonstrated how our customized EIT sensing mother­             102-B, SUPP_1 (2020), 130–130.  https://doi.org/10.1302/1358-992X.2020.1.130
+                                                                                                arXiv:https://online.boneandjoint.org.uk/doi/pdf/10.1302/1358-992X.2020.1.130
+board supports various measurement confgurations by providing        [14] Saul Greenberg. 2007. Toolkits and interface creativity. Multimedia Tools and
+adjustable current injection and voltage measurements. We also              Applications 32 (2007), 139–159. https://doi.org/10.1007/s11042-006-0062-y
+                                                                                      Greenberg                                                                                            and                                                                                                          Chester                                                                                                                                           Fitchett.                                                                                                                                     2001.                                                                                                                                           Phidgets:                                                                                                                                 Easy                                                                                                                                  Development                                                                                                                                                                            ofshowed how our microcontroller library allows users to quickly        [15] Saul                                                                                                                                                Proceedings                                                                                                                                                                           of                                                                                                                                                                  the 14th Annual                                                                                              Physical                                                                                                              Interfaces                                                                                                       through                                                                                                                         Physical                                                                                                                           Widgets.                                                                                                                                             In
+auto-calibrate their signals and collect the data. Finally, we illus­        ACM Symposium on User Interface Software and Technology (Orlando, Florida)
+trated how our image reconstruction library interpolates the data             (UIST ’01). Association for Computing Machinery, New York, NY, USA, 209–218.
+                                                                                                 https://doi.org/10.1145/502348.502388
+and automatically generates 2D and 3D visualizations while opti­        [16] R. Harikumar, R. Prabu, and S. Raghavan. 2013. Electrical Impedance Tomogra-
+mizing for interactive speeds. We evaluated the data fdelity of our           phy (EIT) and Its Medical Applications: A Review. International Journal of Soft
+EIT measurements and demonstrated the toolkit’s applicability at           Computing and Engineering.
+                                                                                            [17] Steve Hodges, James Scott, Sue Sentance, Colin Miller, Nicolas Villar, Scarlet
+the example of four interactive devices.                                           Schwiderski-Grosche, Kerry Hammil, and Steven Johnston. 2013. ..NET Gad-
+                                                                                                   geteer: A New Platform for K-12 Computer Science Education. In Proceeding
+For future work, we plan to explore how to more tightly integrate               of the 44th ACM Technical Symposium on Computer Science Education (Denver,
+the sensing board with the EIT device design and how to further             Colorado, USA) (SIGCSE ’13). Association for Computing Machinery, New York,
+                                                                                  NY, USA, 391–396.  https://doi.org/10.1145/2445196.2445315
+improve the signal processing modules on the EIT sensing mother­        [18] David Holder. 2005.  Electrical Impedance Tomography : Methods, History and
+board for additional clinical use cases.                                                   Applications. Vol. 32. Institute of Physics. https://doi.org/10.1118/1.1995712
+                                                                                            [19] Steven Houben and Nicolai Marquardt. 2015.  WatchConnect: A Toolkit for
+ACKNOWLEDGMENTS                                                   Prototypingthe 33rd AnnualSmartwatch-CentricACM Conference onCross-DeviceHuman FactorsApplications.in ComputingIn SystemsProceedings(Seoul,of
+We thank our colleagues from the MIT International Design Center             Republic of Korea) (CHI ’15). Association for Computing Machinery, New York,
+                                                                                  NY, USA, 1247–1256.  https://doi.org/10.1145/2702123.2702215
+and MIT EECS Cypress Engineering Design Studio for the hardware        [20] Apple Inc. [n.d.]. Create ML.   https://developer.apple.com/documentation/
+support, especially Dr. Joe Steinmeyer, Chris Haynes and William             createml
+Lutz. This material is based upon work supported by the National        [21] MakerBot Industries. [n.d.]. Thingiverse.  https://www.thingiverse.com/                                                                                            [22] Yo Kato, Toshiharu Mukai, Tomonori Hayakawa, and Tetsuyoshi Shibata. 2007.
+Science Foundation under Grant No. 1716413.                                         Tactile Sensor without Wire and Sensing Element in the Tactile Region Based
+                                                                             on EIT Method. Proceedings of IEEE Sensors, 792 – 795.  https://doi.org/10.1109/
+REFERENCES                                                                    [23] ICSENS.2007.4388519David Ledo, Steven Houben, Jo Vermeulen, Nicolai Marquardt, Lora Oehlberg,
+ [1] 3M.  [n.d.].  3M™ Red Dot™ ECG Monitoring Electrodes.         https:           and Saul Greenberg. 2018. Evaluation Strategies for HCI Toolkit Research. In
+     //www.3m.com/3M/en_US/company-us/all-3m-products/~/3M-Red-Dot-                  Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems
+     ECG-Monitoring-Electrodes-Pediatric-with-3M-Micropore-Tape-Backing-              (Montreal QC, Canada) (CHI ’18). Association for Computing Machinery, New
+     2248-50/?N=5002385+3289400428&rt=rud                                                 York, NY, USA, 1–17.  https://doi.org/10.1145/3173574.3173610
+ [2] Andy Adler, John H Arnold, Richard Bayford, Andrea Borsic, Brian Brown, Paul        [24] Benyuan Liu, Bin Yang, Canhua Xu, Junying Xia, Meng Dai, Zhenyu Ji, Fusheng
+     Dixon, Theo J C Faes, Inéz Frerichs, Hervé Gagnon, Yvo Gärber, Bartłomiej             You, Xiuzhen Dong, Xuetao Shi, and Feng Fu. 2018. pyEIT: A python based
+     Grychtol, Günter Hahn, William R B Lionheart, Anjum Malik, Robert P Patterson,           framework for Electrical Impedance Tomography. SoftwareX 7 (2018), 304 – 308.
+      Janet Stocks, Andrew Tizzard, Norbert Weiler, and Gerhard K Wolf. 2009. GREIT:              https://doi.org/10.1016/j.softx.2018.09.005
+
+                                                      412
+
+[page 14]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                    Zhu et al.
+
+[25] Xinfu Liu, Jinhe Liu, Zhanping Du, Quanming Zhao, Junying Zhao, and Yuhui        [39] NICOLAS VILLAR, KIEL MARK GILLEADE, DEVINA RAMDUNYELLIS, and
+    Huang. 2008. The Research on Non-destructive Testing Method of Sheet Re-        HANS GELLERSEN. 2007. The VoodooIO Gaming Kit: A Real-Time Adaptable
+     sistance in Micro Area of Silicon Wafer Based on EIT Technology. 1494 – 1497.          Gaming Controller.  Comput. Entertain. 5, 3, Article 7 (July 2007), 16 pages.
+     https://doi.org/10.1109/IIH-MSP.2008.286                                                   https://doi.org/10.1145/1316511.1316518
+[26] Gang Ma, Zhiliang Hao, Xuan Wu, and Xiaojie Wang. 2020. An Optimal Elec-        [40] Guanyun Wang, Fang Qin, Haolin Liu, Ye Tao, Yang Zhang, Yongjie Jessica Zhang,
+      trical Impedance Tomography Drive Pattern for Human-Computer Interaction           and Lining Yao. 2020. MorphingCircuit: An Integrated Design, Simulation, and
+     Applications. IEEE Transactions on Biomedical Circuits and Systems PP (01 2020),             Fabrication Workfow for Self-Morphing Electronics. Proc. ACM Interact. Mob.
+     1–1. https://doi.org/10.1109/TBCAS.2020.2967785                                     Wearable Ubiquitous Technol. 4, 4, Article 157 (Dec. 2020), 26 pages.   https:
+[27] MathWorks. [n.d.]. MATLAB.  https://www.mathworks.com                               //doi.org/10.1145/3432232
+[28] McMaster-Carr. [n.d.]. Hardened Bearing-Quality 440C Stainless Steel Balls.        [41] Eung Je Woo, P Hua, John Webster, W Tompkins, and Ramon Pallas-Areny. 1992.
+     https://www.mcmaster.com/catalog/127/4076                                           Skin impedance measurements using simple and compound electrodes. Medical
+[29] McMaster-Carr. [n.d.]. Ring Terminals.  https://www.mcmaster.com/catalog/        & biological engineering & computing 30 (02 1992), 97–102.  https://doi.org/10.
+     127/833                                                                           1007/BF02446200
+[30] M. Michalikova and M. Prauzek. 2014. A hybrid device for electrical impedance        [42]  Y. Wu, D. Jiang, J. Duan, X. Liu, R. Bayford, and A. Demosthenous. 2018. Towards
+    tomography and bioelectrical impedance spectroscopy measurement. In 2014            a High Accuracy Wearable Hand Gesture Recognition System Using EIT. In
+     IEEE 27th Canadian Conference on Electrical and Computer Engineering (CCECE).            2018 IEEE International Symposium on Circuits and Systems (ISCAS). 1–4.  https:
+     1–4. https://doi.org/10.1109/CCECE.2014.6900984                                         //doi.org/10.1109/ISCAS.2018.8351296
+[31] A. Nagakubo, H. Alirezaei, and Y. Kuniyoshi. 2007. A deformable and deformation        [43] Y. Wu, D. Jiang, X. Liu, R. Bayford, and A. Demosthenous. 2018.  A Hu-
+     sensitive tactile distribution sensor. In 2007 IEEE International Conference on           man–Machine Interface Using Electrical Impedance Tomography for Hand Pros-
+     Robotics and Biomimetics (ROBIO). 1301–1308. https://doi.org/10.1109/ROBIO.              thesis Control. IEEE Transactions on Biomedical Circuits and Systems 12, 6 (2018),
+     2007.4522352                                                                        1322–1333. https://doi.org/10.1109/TBCAS.2018.2878395
+[32] Weiyi Ning, Xuning Wang, and Yingzhu Qian. 2019. Transition to Automated:        [44] Sang Ho Yoon, Ke Huo, Yunbo Zhang, Guiming Chen, Luis Paredes, Subramanian
+    The Interaction of Activating the In-vehicle Automated Driving System. In Design,           Chidambaram, and Karthik Ramani. 2017. ISoft: A Customizable Soft Sensor with
+     User Experience, and Usability. Application Domains, Aaron Marcus and Wentao            Real-Time Continuous Contact and Stretching Sensing. In Proceedings of the 30th
+    Wang (Eds.). Springer International Publishing, Cham, 101–113.                         Annual ACM Symposium on User Interface Software and Technology (Québec City,
+[33] OpenBCI. [n.d.]. EMG/ECG Snap Electrode Cables.  https://shop.openbci.com/           QC, Canada) (UIST ’17). Association for Computing Machinery, New York, NY,
+     collections/frontpage/products/emg-ecg-snap-electrode-cables                        USA, 665–678.  https://doi.org/10.1145/3126594.3126654
+[34] Narjes Pourjafarian, Anusha Withana, Joseph A. Paradiso, and Jürgen Steimle.        [45] Yang Zhang and Chris Harrison. 2015. Tomo: Wearable, Low-Cost Electrical
+     2019. Multi-Touch Kit: A Do-It-Yourself Technique for Capacitive Multi-Touch            Impedance Tomography for Hand Gesture Recognition. In Proceedings of the 28th
+     Sensing Using a Commodity Microcontroller. In Proceedings of the 32nd Annual            Annual ACM Symposium on User Interface Software & Technology (Charlotte, NC,
+   ACM Symposium on User Interface Software and Technology (New Orleans, LA,          USA) (UIST ’15). Association for Computing Machinery, New York, NY, USA,
+    USA) (UIST ’19). Association for Computing Machinery, New York, NY, USA,            167–173.  https://doi.org/10.1145/2807442.2807480
+     1071–1083.  https://doi.org/10.1145/3332165.3347895                                   [46] Yang Zhang, Gierad Laput, and Chris Harrison. 2017.  Electrick: Low-Cost
+[35] A Romsauerova, A McEwan, L Horesh, R Yerworth, R H Bayford, and D S Holder.           Touch Sensing Using Electric Field Tomography. In Proceedings of the 2017 CHI
+     2006. Multi-frequency electrical impedance tomography (EIT) of the adult human             Conference on Human Factors in Computing Systems (Denver, Colorado, USA)
+     head: initial fndings in brain tumours, arteriovenous malformations and chronic            (CHI ’17). Association for Computing Machinery, New York, NY, USA, 1–14.
+      stroke, development of an analysis method and calibration. Physiological Mea-             https://doi.org/10.1145/3025453.3025842
+     surement 27, 5 (apr 2006), S147–S161. https://doi.org/10.1088/0967-3334/27/5/s13        [47] Yang Zhang, Robert Xiao, and Chris Harrison. 2016. Advancing Hand Gesture
+[36] Munehiko Sato, Ivan Poupyrev, and Chris Harrison. 2012. Touché: Enhancing             Recognition with High Resolution Electrical Impedance Tomography. In Proceed-
+    Touch Interaction on Humans, Screens, Liquids, and Everyday Objects. In Proceed-             ings of the 29th Annual Symposium on User Interface Software and Technology
+     ings of the SIGCHI Conference on Human Factors in Computing Systems (Austin,             (Tokyo, Japan) (UIST ’16). Association for Computing Machinery, New York, NY,
+     Texas, USA) (CHI ’12). Association for Computing Machinery, New York, NY,           USA, 843–850.  https://doi.org/10.1145/2984511.2984574
+    USA, 483–492.  https://doi.org/10.1145/2207676.2207743                               [48] Junyi Zhu, Lotta-Gili Blumberg, Yunyi Zhu, Martin Nisser, Ethan Levi Carlson,
+[37] Munehiko Sato, Rohan S. Puri, Alex Olwal, Yosuke Ushigome, Lukas Fran-           Xin Wen, Kevin Shum, Jessica Ayeley Quaye, and Stefanie Mueller. 2020. Curve-
+     ciszkiewicz, Deepak Chandra, Ivan Poupyrev, and Ramesh Raskar. 2017. Zen-             Boards: Integrating Breadboards into Physical Objects to Prototype Function in
+       sei: Embedded, Multi-Electrode Bioimpedance Sensing for Implicit, Ubiquitous             the Context of Form. In Proceedings of the 2020 CHI Conference on Human Factors
+     User Recognition. Association for Computing Machinery, New York, NY, USA,              in Computing Systems. 1–13.
+     3972–3985.  https://doi.org/10.1145/3025453.3025536                                   [49] Junyi Zhu, Yunyi Zhu, Jiaming Cui, Leon Cheng, Jackson Snowden, Mark Choun-
+[38] Valkyrie Savage, Xiaohan Zhang, and Björn Hartmann. 2012. Midas: Fabricating             lakone, Michael Wessely, and Stefanie Mueller. 2020. MorphSensor: A 3D Elec-
+    Custom Capacitive Touch Sensors to Prototype Interactive Objects. In Proceedings              tronic Design Tool for Reforming Sensor Modules. In Proceedings of the 33rd
+      of the 25th Annual ACM Symposium on User Interface Software and Technology            Annual ACM Symposium on User Interface Software and Technology.
+     (Cambridge, Massachusetts, USA) (UIST ’12). Association for Computing Machin-        [50] Y Zou and Z Guo. 2003. A review of electrical impedance techniques for breast
+      ery, New York, NY, USA, 579–588.  https://doi.org/10.1145/2380116.2380189                cancer detection. Medical Engineering & Physics 25, 2 (2003), 79 – 90.  https:
+                                                                                               //doi.org/10.1016/S1350-4533(02)00194-7
+
+                                                      413

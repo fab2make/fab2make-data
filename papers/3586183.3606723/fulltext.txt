@@ -1,0 +1,768 @@
+[page 1]
+Style2Fab: Functionality-Aware Segmentation for Fabricating
+          Personalized 3D Models with Generative AI
+
+           Faraz Faruqi              Ahmed Katary                   Tarik Hasic
+            faruqi@mit.edu                    akatary@mit.edu                     thasic@mit.edu
+           MIT CSAIL                    MIT CSAIL                    MIT CSAIL
+          Cambridge, MA, USA                Cambridge, MA, USA                Cambridge, MA, USA
+
+      Amira Abdel-Rahman          Nayeemur Rahman              Leandra Tejedor
+    amira.abdel-rahman@cba.mit.edu           nayeem31@mit.edu                   leandra0@mit.edu
+     Center for Bits and Atoms, MIT             MIT CSAIL                    MIT CSAIL
+          Cambridge, MA, USA                Cambridge, MA, USA                Cambridge, MA, USA
+
+        Mackenzie Leake            Megan Hofmann∗                Stefanie Mueller∗
+            leake@mit.edu              Khoury College of Computer            stefanie.mueller@mit.edu
+           MIT CSAIL                  Sciences, Northeastern University            MIT CSAIL
+          Cambridge, MA, USA                   Boston, MA, USA                  Cambridge, MA, USA
+
+Figure 1: To stylize a 3D model with Generative AI without afecting its functionality a user: (a) selects a model to stylize,
+(b) segments the model, (c) automatically classifes the aesthetic and functional segments, (d) selectively styles only the aesthetic
+segments, and (e) fabricates their stylized model.
+
+ABSTRACT                                                        aesthetic elements. We propose a system called Style2Fab that al­
+With recent advances in Generative AI, it is becoming easier to      lows users to selectively stylize 3D models without compromising
+automatically manipulate 3D models. However, current methods       their functionality. We evaluate the efectiveness of our classifca­
+tend to apply edits to models globally, which risks compromising       tion method compared to human-annotated data, and demonstrate
+the intended functionality of the 3D model when fabricated in the      the utility of Style2Fab with a user study to show that functionality-
+physical world. For example, modifying functional segments in     aware segmentation helps preserve model functionality.
+3D models, such as the base of a vase, could break the original
+functionality of the model, thus causing the vase to fall over. We   CCS CONCEPTS
+introduce a method for automatically segmenting 3D models into        • Human-centered computing → Human computer interac­
+functional and aesthetic elements. This method allows users to se­     tion (HCI).
+lectively modify aesthetic segments of 3D models, without afecting
+the functional segments. To develop this method we frst create a   KEYWORDS
+taxonomy of functionality in 3D models by qualitatively analyz­      personal fabrication; digital fabrication; 3d printing; generative AI.
+ing 1000 models sourced from a popular 3D printing repository,
+                                           ACM Reference Format:Thingiverse. With this taxonomy, we develop a semi-automatic
+                                                                             Faraz Faruqi, Ahmed Katary, Tarik Hasic, Amira Abdel-Rahman, Nayeemur
+classifcation method to decompose 3D models into functional and
+                                                                  Rahman, Leandra Tejedor, Mackenzie Leake, Megan Hofmann, and Stefanie
+                                                                             Mueller. 2023. Style2Fab: Functionality-Aware Segmentation for Fabricat­
+∗Equal contribution                                                           ing Personalized 3D Models with Generative AI. In The 36th Annual ACM
+
+[page 2]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                           Faruqi et al.
+
+Symposium on User Interface Software and Technology (UIST ’23), October         In the remaining sections, we survey the literature on tools that
+29–November 01, 2023, San Francisco, CA, USA. ACM, New York, NY, USA,      support makers in modifying 3D printable models and present a
+13 pages. https://doi.org/10.1145/3586183.3606723                          formative study on 3D model functionality in the context of 3D
+                                                                       printed designs shared online. We then present our method for auto­
+                                                                        matically segmenting and classifying the functional components of
+1  INTRODUCTION                               3D models. Next, we present the Style2Fab system which uses this
+A key challenge for many makers is modifying or “stylizing” [1, 36]      segmentation method to help makers stylize 3D printable designs.
+open source designs shared in online repositories [4, 23] (e.g., Thin­    We use Style2Fab to evaluate if our classifcation and segmentation
+giverse [8]). While these platforms provide numerous ready-to­     method can help makers modify existing designs without breaking
+print 3D models, customization is limited to changing predefned       their functionality.
+parameters [1]. While recent advances in deep-learning methods
+enable aesthetic modifcations in 3D models with styles [12, 32, 48],
+customizing existing models with these styles presents new chal­                                               2  RELATED WORK
+lenges. Beyond aesthetics, 3D printed models often have designed
+                                                          To situate our fndings and proposed system, we draw upon researchfunctionality that is directly related to geometry. Manipulating
+                                                       on open-source 3D designs, support tools for 3D modeling andan entire 3D model, which can change the whole geometry, may
+                                                                           printing, systems for functionality-aware design, and data-centricbreak this functionality. Styles can be selectively applied, but this
+                                                           methods for 3D manipulation.requires the maker to identify which pieces of a 3D model afect the
+functionality and which are purely aesthetic — a daunting task for
+users remixing unfamiliar designs. In some cases, users can label     2.1  Personalizing Open-Source 3D Designs
+functionality in CAD tools [16, 51], however, most of the models                                                       As 3D printing emerged as expert-amateur makers’ digital fabrica­
+shared in online repositories are 3D models that have lost this key                                                                       tion tool of choice [23], they began to share their 3D models and
+meta-data.                                                                     designs online in open repositories. Alcock et al. [1] argue that this
+  To help makers make use of emerging AI-based 3D manipula­                                                        makes online repositories like Thingiverse ideal training grounds
+tion tools, we present a method that automatically decomposes                                                                          for novice makers. Numerous studies have explored the practices
+3D meshes designed for 3D printing into components based on                                                                         of these novice makers [3, 18, 35, 43] and tend to fnd that makers
+their functional and aesthetic parts. This method allows makers to                                                                       struggle to make any modifcations to existing designs because of
+selectively stylize 3D models while maintaining the desired original                                                                     the limitations of current computer-aided design (CAD) workfows.
+functionality. Derived from a formative study of 1000 designs on the                                                                    Unfortunately, the types of designs shared (e.g., 3D meshes) are
+Thingiverse repository, we contribute a taxonomy for classifying                                                                        largely incompatible with the capabilities of these novices. Tools
+geometric components of a 3D mesh as (1) aesthetic, contributing                                                                         for editing 3D printable meshes require advanced expertise [44].
+only to model aesthetics; (2) internally-functional, related to assem­                                                                Oehlberg et al. [36] observed that, even when designs are customiz­
+bly of component-based models; or (3) externally-functional, related                                                                               able, they lack the full range of modifable features makers seek.
+to an interaction with the environment. Based on this taxonomy,
+we contribute a topology-based method that can automatically
+segment 3D meshes, and classify the functionality of those seg­     2.2  Supporting users in Fabrication Workfows
+ments into these three categories. To demonstrate this method,     One approach to address this issue is to build on the model formats
+we present an interactive tool, “Style2Fab”, that enables makers     makers are more likely to share: 3D meshes. Researchers have de­
+to manipulate 3D meshes without modifying their functionality.     veloped a variety of unique tools with that approach. Grafter [41]
+Style2Fab uses diferentiable rendering [20] for stylization as pro­     automates the process of recombining mechanical elements of 3D
+posed in Text2Mesh [32]. Our work demonstrates how we extend      printed mechanisms. Similarly, AutoConnect [22] presents an auto­
+these methods to enable complex manipulation of open-source 3D      matic method for creating 3D printable connectors to attach two
+meshes for 3D printing without modifying their original function­      physical objects together. RetroFab [40], Makers’ Marks [42], and
+ality.                                                              Robiot [27] ofer diferent approaches to modifying physical inter­
+   Consider a leading scenario where an inexperienced maker, Alex,       faces. Reprise [7] takes a domain-focused approach and analyzes
+wants to stylize the outside of a 3D printable self-watering planter      the features of assistive 3D printed devices to create remixable pat­
+Figure 1. Conceptually, Alex understands that the base needs to       terns. Alternatively, systems like Encore [6] and Medley [5] ofer
+stay fat and the interlocking segments of the two components of     ways to integrate real-world objects into existing 3D models.
+the model should remain unchanged. But she does not know how to         Several optimization algorithms target post-fabrication physical
+isolate these regions in the two 3D meshes. She processes the models       properties of 3D models, such as balance [38], moment-of-inertia for
+in Style2Fab, where our functionality-aware segmentation method      spinnable models [2], or constrained optimization between center­
+segments the two models, and labels the base and interlocking      of-mass and balance [37, 56]. Other proposed systems provide users
+segments as functional. Our method has done the work of tediously      with design capabilities and existing functionality, such as adding
+editing the model for her, allowing her to verify that the model’s       helical springs and joints to allow deformation and extension [14],
+functionality was preserved on the segment level. She applies her      designing hand-launched free-fight glider airplanes [50], and em­
+style only to the outer edge of the planters and sends it of to the      bedding rotary, linear and chained mechanisms within 3D objects
+3D printer. She uses the fnal design to grow herbs on her desk.         for laser cutting [26].
+
+[page 3]
+Style2Fab: Functionality-Aware Segmentation for Fabricating Personalized 3D Models with Generative AI    UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+2.3  Functionality-Aware Design in 3D Models         as classifcation and segmentation. Yu et al. [54] used a large, well-
+Another approach to addressing the barrier to personalizing open-     annotated PartNet [33] dataset to identify semantic relationships
+source designs is to prompt makers to produce better models with     between diferent 3D models.
+meta-data specifc to fabrication. Making modifcations on 3D        These deep learning based methods can also be used to ma­
+models with the intent of fabricating them can be a complex pro­      nipulate the geometry in 3D models. Text2Mesh [32] and TextDe­
+cess since the modifcations have to satisfy fabrication constraints.     former [12] leverage CLIP [39] representation to manipulate 3D
+Schmidt et al. [43] proposed an approach called ‘Design to Fabricate’     models based on text prompts, while 3DHighlighter [9] uses CLIP to
+with an aim towards such modifcations. The related tool Mesh-       localize semantic regions on 3D models. Siddiqui et al. [48], Suzuki
+mixer [44] allows users to manipulate 3D models with the intent to       et al. [49], and Yin et al. [53] support applying textures to target sur­
+3D print them afterwards. Shugrina et al. [47] defne a ‘Fab Form’ as       faces of 3D objects based on multimodal inputs. Finally, approaches
+any design representation that lends itself to interactive customiza­     such as Shape-E [19] and Magic3D [28] allow generation of 3D
+tion by a novice user, while remaining valid and manufacturable. In      models with text-prompts.
+their proposed system, they achieve these requirements for general       The development of these novel approaches has the potential
+parametric designs (previously tagged) with a general set of auto­      to enhance the current workfow for makers and new creators.
+mated validity tests and exposing a small number of parameters to      However, its important to explore which component of this process
+the user. Schulz et al. [45] enable makers to combine parameterized      should be augmented with these novel techniques. In this paper,
+template parts from a database to create new models. CODA [51]    we focus on stylizing 3D models and explore how data-centric
+extends this work by proposing an interactive support tool that     methods can help users separate functional from aesthetic elements,
+communicates the implications of parametric manipulations on      allowing them to stylize the aesthetic parts of the 3D models without
+CAD models to users, based on static and dynamic constraints from     compromising functionality.
+the model. Other systems present interactive tools and algorithms
+to design functionality-aware objects. Zhang et al. [55] propose an    3  FORMATIVE STUDY
+approach to retarget existing mechanical templates to user-specifc     One of the key challenges in modifying 3D printable models is
+input shapes using parameterized mechanisms. Hofmann et al. [16]      ensuring that they remain functional. This requires a maker to care­
+present a system that allows modelers to graphically specify their       fully identify which parts of a design contribute to the functionality
+design intents by associating 3D model geometry with small snip­     and which parts contribute only to the model’s aesthetics. The aim
+pets of code that can modify or evaluate that geometry as it is edited      of this formative study is to identify functionality descriptors in
+in the 3D modeling environment.                                  a wide variety of 3D models. To do this we qualitatively coded
+   However, the majority of the models shared online [1] are in the      1000 designs sourced from Thingiverse using a similar approach
+form of 3D meshes, which do not always have the necessary meta-      to Hofmann [16] et al. and Chen et al. [7]. From these codes, we
+data required to allow such parametric manipulations. Given this      developed a taxonomy of 3D model functionality.
+constraint, an approach to allow personalization of shared models
+is to segment models into elements related to ‘aesthetics’ and those     3.1  Data Collection
+related to ‘function’. Post-segmentation, users can manipulate the      Thingiverse is a popular online resource for novice and expert mak­
+‘aesthetic’ components while preserving the functional segments.      ers to share 3D printing designs or things1. While some models are
+Laga et al. [24] present a heuristics-based method to fnd semantic      shared in editable formats, most are shared as difcult-to-modify
+correspondences between segments in 3D models for four classes    3D meshes in OBJ and STL fle formats (OBJ/STL). We collected
+of models (Candles, Vases, Chairs, and Lamps), while Lun et al. [30]     and analyzed the 1000 most popular2 things on Thingiverse as of
+present a style transfer method using local substitution, removal,      January 23rd, 2023. Although large-scale datasets exist for segmen­
+and other operations. Zheng et al. [57] present an approach for       tation tasks (COSEG [52] and PartNet [33]), we found that sampling
+reusing model parts to create new designs by leveraging the sym­     models from Thingiverse provides a wider variety of 3D models
+metric functional substructure between models. Style2Fab extends      suited for fabrication since existing data sets are not intended for
+this line of work by presenting a functionality-aware segmenta­    3D printing.
+tion approach that leverages segment-level similarity in 3D models      We organized and standardized all 3D models included in these
+to classify functionality. Using this approach, we present a semi­     1000 things. We frst excluded any 3D models that were not in an
+automatic method to separate aesthetic and functional elements      STL, OBJ, or SCAD format, limiting our data to 3D meshes. We
+in 3D models, allowing users to stylize 3D models without losing      excluded all corrupted 3D models, and the ones shared without
+functionality.                                                      the three given formats. We converted all remaining models to
+                                                                   the OBJ format. Next, we manually excluded duplicate meshes of
+2.4  Data-Centric Methods for 3D Manipulation       varied sizes since this would not contribute to our classifcation
+                                                                       of functional components. For highly-similar models shared as a
+Novel methods such as deep learning leverage larger datasets of 3D
+                                                                         collection (e.g., ‘Fantasy Mini Collection’, Thing ID: 3054701), we
+models to gain generalizable insights. Hanocka et al. [13] proposed
+MeshCNN, a convolutional network to reduce complexity in 3D      1A thing refers to a design that may include many 3D meshes. We use the term model
+models based on the observation that 3D models contain redundant         to refer to one 3D mesh fle rather than all of the independent components shared in a
+                                                                                                  thing.
+information and can be compressed without losing their most im­      2The popularity metric is determined by Thingiverse which aggregates downloads,
+portant traits; this representation can then be used for tasks such         shares, likes, and remix counts.
+
+[page 4]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                           Faruqi et al.
+
+Figure 2: Categories of 3D models based on functionality: (a) We identify four categories of models defned by two dimensions:
+Artifact vs Task-Related and Single vs Multi-Component models. These dimensions align with diferences between external
+and internal contexts, (b) shows an example of external and internal functionality on segments of a vase and a self-watering
+planter.
+
+kept only a single mesh. After this preprocessing, we had a total      the associated Thingiverse meta-data to understand the intended
+of 993 diferent Thingiverse things, comprising 10,945 unique 3D       functionality of the model using shared images of the model being
+models (i.e., objects or parts of objects).                             used in specifc scenarios. Independently, each annotator labeled the
+                                                            model as Artifact or Task-Related based on its external functionality.
+3.2  Inductive Taxonomy Development                 This resulted in a Cohen’s Kappa inter-rater reliability score of 0.94.
+We used an iterative qualitative coding method to develop our tax­     They negotiated diferences to fnalize the labels for each model,
+onomy of functionality. We frst inductively coded 100 randomly      reaching full agreement. Two examples of models that required
+selected models to develop an understanding of the functionality of      negotiation are ThingID:3096598 (Chainmail) and ThingID:1015238
+these 3D-printed models. After negotiation across coders, we iden­      (Robotic Arm). The annotators resolved the former to be an Artifact
+tifed two distinct categories of 3D models based on their function­     because the Thingiverse page did not showcase any task-specifc
+ality: Artifacts and Task-Related Models. Artifacts are objects that      use case, and the latter to be Task-Related since its metadata con­
+serve primarily aesthetic purposes, such as statues. Task-Related      tained videos describing a specifc functionality. Following data
+models have been designed to help perform a specifc task, such       classifcation, we removed all models that had no aesthetic seg­
+as a phone stand or battery dispenser. Both Artifacts and Task-     ments because these cannot be readily modifed. This exclusion
+Related models can be composed of single or multiple components      primarily removed models used for calibrating printers where any
+assembled together Figure 2.                                    change would have changed the functionality. Our fnal, labeled
+  From this classifcation of types of models, we determined two      data set contained 938 models and is summarized in Table 1.
+axes that we can use to classify if a segment of a 3D mesh can be                                                                         Single-Component  Multi-Component  Total
+modifed without changing the intended functionality of the design.                                                                          Artifact                     46                 320     366
+The frst axis is external context, which describes how the surface      Task-Related                   91                 481     572
+of the segment interfaces with the real world to afect the function­
+                                                                        Total                   137               801     938
+ality of the model (e.g., the fat base of a planter interfaces with
+                                                             Table 1: Counts of Thingiverse designs based on dimensionsa table surface). Most Artifacts have few segments with external
+                                                               of internal and external functionality. Rows refect externalcontexts, while Task-Related models have many. The second axis is
+                                                             context and columns refect internal context.internal context; a segment has high internal context if it interfaces
+with other segments within the same thing to afect the design’s
+functionality (e.g., linkages in an articulated lizard). Segments that
+do not have internal or external context are considered aesthetic    4  FUNCTIONALITY-AWARE SEGMENTATION
+since they do not afect functionality. Segments without internal     Our formative study helps us better understand the types of func­
+and external context can readily be modifed since they only serve       tional segments that afect the functionality of the model. Based on
+an aesthetic purpose.                                                  these results and our data set, we present a method for functionality-
+                                                           aware segmentation and classifcation of 3D meshes designed for
+3.3  Deductive Functionality Classifcation          3D printing. In this section, we frst defne our segmentation prob­
+Using this taxonomy, we then labeled our entire data set of 993     lem and present our segmentation approach. Next, we present a
+models based on the two types of designs and the axes of internal     method for classifying internal and external functionality on each
+and external context. For each 3D model, two annotators examined      segment of a model. We present our approach to tuning important
+
+[page 5]
+Style2Fab: Functionality-Aware Segmentation for Fabricating Personalized 3D Models with Generative AI    UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+hyper-parameters that afect the efcacy of our method and an      We use the weight matrix, � , and the degree matrix, � in order
+evaluation of our classifcation approach compared to labels gener­      to compute the eigenvectors and values of the face graph. Formally
+                                                                      √ �  √
+ated in our formative study. Finally, we present our Style2Fab user     defned as the norm Laplacian of a graph, � = ��  �. From
+interface developed using this functionality-aware segmentation      the eigenvalues of �, we are able to capture the connectedness
+approach.                                                             of the mesh, where large gaps between eigenvalues imply weak
+  We use an unsupervised segmentation method based on spectral      connectedness.
+segmentation that leverages the mesh geometry to predict a mesh-        In the approach proposed by Liu and Zhang [29], the eigen­
+specifc number of segments. This method allows us to generalize      vectors corresponding to the smallest � eigenvalues � are used
+across 3D printable models with diverse functionality. Using our      to construct a k-dimensional feature space, where � is the desired
+Thingiverse data set, we evaluated this method for its accuracy     number of segments. Instead of using the smallest � eigenvalues, we
+in predicting the number of functional segments and its ability to      analyze the entire distribution of eigenvalues �. A high standard de­
+handle a wide range of mesh resolutions.                                viation in the eigenvalue distribution indicates that the eigenvalues
+                                                                      are spread out over a wide range, which suggests a more complex
+4.1  Segmentation Approach                             graph structure with varying connectivity and potentially multiple
+                                                                            distinct clusters or segments. In this case, the graph may beneft
+The process of segmenting a 3D mesh can be defned as fnding a                                                             from a more refned segmentation process. On the other hand, a low
+partition of the mesh such that the points in diferent clusters are                                                                 standard deviation implies that the eigenvalues are more tightly
+dissimilar from each other, while points within the same cluster                                                                             clustered, which suggests a relatively uniform graph structure with
+are similar to each other. We use a spectral segmentation process                                                               fewer distinct clusters. In this case, it would be sufcient to parti­
+that leverages the spectral properties of a graph representation of                                                                       tion the graph into a lower number of clusters. We leverage this
+the 3D mesh to identify meaningful segments. By examining the                                                                           distribution to automatically calculate a value of �. Specifcally, we
+eigenvectors and eigenvalues of the graph norm Laplacian matrix,                                                                          calculate the number of eigenvalues that have a higher dispersion
+this method captures the underlying structure of the mesh and                                                                than the distribution’s standard deviation, using Equation 1.
+groups similar vertices together, resulting in a meaningful partition
+of the model.
+                                                                          � = |{��  : �� > � + �, � = 1, . . . ,�}|                (1)  Consider a 3D mesh as a graph where nodes represent a set
+of faces and edges represent connections between adjacent faces.
+The segmentation problem is to decompose the mesh into � non-       Once we have extracted the lowest � eigenvectors and their
+overlapping sub-graphs that represent a piece of the model with      corresponding eigenvalues we follow Liu and Zhang’s [29] segmen­
+consistent features (e.g., the base, outer rim, and inside of a vase).      tation method that uses k-means clustering to identify segments
+The hyper-parameter � can be any integer value between 1, one      spanning from the � faces captured by these high-variation eigen­
+segment containing all faces in the mesh, and �, one segment for       vectors. Based on the resulting clusters, we assign each face in the
+every individual face in the mesh. If � is too low, the segments will     mesh graph to its corresponding segment, resulting in a segmented
+not be able to isolate components with unique functionality (e.g.,    3D model.
+the base of a vase is not separate from the outside).  If � is too high,
+functional components of the model may be split into multiple       4.1.2  Uniform Mesh Resolution for Segmentation. This segmen­
+segments and may be modifed in incompatible ways (e.g., half of       tation approach is dependent on a uniform resolution of a mesh;
+the base is stylized with a surface texture and the other half has      non-uniform meshes will produce incoherent segmentation as some
+the original fat surface). A key challenge in functionality-aware      portions of the model are represented by too few faces and other por­
+segmentation is automatically selecting a value of � for each design;      tions have too many faces. Unlike other segmentation approaches,
+we do not assume that makers will be able to easily identify a good      our data set of real-world models did not have consistent resolution
+value of � when examining a design.                            and this would have afected the utility of our method. Thus, we
+                                                             re-mesh all models to give them a uniform 25k resolution using
+4.1.1   Predicting the Number of Segments. We use a heuristic-based     Pymeshlab [34]. Note that this process’ runtime increases with the
+approach for estimating a value of � that partitions a mesh into       resolution. Therefore, we want a low-resolution value that does not
+segments that isolate functionality. Using a 3D mesh’s degree- and      negatively afect our segmentation and classifcation method.
+adjacency-matrix, we use spectral decomposition [21] to extract an      We determined that resolution to be 25k (vertices) by segmenting
+eigenbasis for the mesh. This allows us to use the resulting eigen­     and comparing 100 randomly selected 3D models from our data
+value distribution, representing the connectedness of a mesh, to        set. For each mesh, we segmented the remeshed models with 15K,
+identify a partition yielding the highest connectedness for individ­     20K, 25K, 30K, and 35K vertices. We then looked for the lowest
+ual segments.                                                           resolution that stabilized the predicted number of segments �. That
+  We frst describe the spectral segmentation approach. Given a         is, for all higher resolutions, the number � did not change. For 88%
+3D mesh where � represents the set of faces, we frst construct       of models, a 25k resolution stabilized this value. The segmentation
+a weighted adjacency matrix � . The element �� � represents the       at 25K resolution took an average of 72 seconds, while segmentation
+similarity between faces �� and �� , calculated using the shortest       at 30K resolution took an average of 102 seconds. Figure 3 shows
+geodesic distance between the centers of faces �� and �� and the      the efect of mesh resolution on the number of models it stabilized
+angular distance between them as defned by [21].                  and the time it took to complete segmentation.
+
+[page 6]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                           Faruqi et al.
+
+                                                                        ����������_���(�� , �� ) = ���(��,�� ) · ���(�� , �� )       (2)
+                                                              Given a segment � in mesh � and a set of other meshes M, we
+                                                             can fnd the similarity between � and all of the segments S in the
+                                                                    other meshes. From these similarity values, we decide the label of
+                                                                                 �’s functionality by comparing it to the labels on the subset of S
+                                                                        that are most similar S��� . We take a uniformly weighted vote of
+                                                                   the labels on each segment in S��� and classify � as the majority
+                                                                                 label. Regardless of the similarity of these most similar segments,
+                                                 we weigh their label votes equally. We empirically found that the
+                                                                 accuracy of functionality classifcation converges after comparing
+                                                                                   � to fve other similar segments (i.e., |S| = 5).
+                                              Now that we have a method of labeling a segment based on a
+                                                                        related set of pre-labeled meshes M, we must fnd mesh sets that
+                                                                  help us to identify, separately, internal and external functionality.
+                                                       The size of M will have a signifcant efect on the time it takes to
+                                                         compute segment similarity. For each mesh �� in the set, there
+                                                                           will be �� segments to compare to �. Thus, as the size of the mesh
+Figure 3: Comparison plots of the number of stabilized mod­      set increases the number of similarity comparisons increases by a
+els (green) and segmentation time (blue) against mesh reso­      factor of �� and quickly becomes too time-consuming to compute.
+lution.                                                    To classify functionality, we need to fnd a small set M that provides
+                                                                   the most information about the segment with the least amount
+                                                                       of noise. Our insights into the diferences between internal and
+                                                                       external functionality help us to select good sets of meshes.
+4.2  Analyzing Functionality in 3D Models
+After segmentation, the system must classify each segment as func­       4.2.2   Classifying External Functionality. To identify external func­
+tional or aesthetic. To do this we use a heuristic that infers that if a       tionality, we compare segments to models that function similarly
+segment � is topologically similar to (i.e., shaped like) another seg­      using similar geometric features. We built a labeled data set of seg­
+ment �, the functionality of � will be the same as �. Thus, to classify     mented models from Thingiverse for identifying external function­
+each segment, we must fnd some similar topology that has already       ality from the 46 Artifacts and 91 Task-Related single-component
+been labeled as functional. Using the taxonomy of internal and ex­     models in our data set. First, we segmented all of these models
+ternal functionality from our formative study, we can break up the      using our segmentation method and produced 1151 diferent seg­
+problem of fnding a similar, labeled segment � into two approaches:      ments. Then two annotators analyzed each segment with contex­
+(1) we analyze external functionality by identifying topologically       tual information from the parent model’s Thingiverse page and
+similar segments in models in our Thingiverse data set, and (2) we      independently labeled the segment as Aesthetic or Functional. We
+determine internal-functionality in multi-component models by      also asked the annotators to independently label a segment if it
+identifying linkages between components based on topologically      contained an Aesthetic and Functional component fused together
+similar segments. However, it is critical to compare segments and      (inefcient segmentation). After reviewing all segments, they had
+their parent meshes because comparing only segments introduces     an inter-rater reliability of 0.97. They negotiated all disagreements
+noise. Segments without the context of their parent mesh are just       to produce our ground truth classifcation of segment type. At the
+geometrical features that, while topologically similar, are likely to     end of the study, 51% of the segments were annotated as Aesthetic,
+be used in diferent ways.                                          while 49% segments were annotated as Functional. From the func­
+                                                                            tional segments, the annotators agreed that 24 segments (2%) from
+4.2.1  Using Similarity as a Heuristic: We hypothesize that similar      17 diferent (12.4%) models were composed of Aesthetic and Func­
+models will use similar geometries to enact a similar functional­       tional elements fused together, leading them to annotate the entire
+ity. We use the approach of measuring topological similarity from     segment as Functional.
+Hilaga et al. [15], which uses a Multiresolution Reeb Graph repre­         Naively, we could classify the external functionality of a segment
+sentation (MRGs) of meshes to analyze the similarity. This method       � in a mesh � by comparing it to all meshes in this data set. However,
+is ideal for our domain due to its invariance to translation, robust­       this would be computationally expensive and introduce noise since
+ness to connectivity variations, and computational efciency. Note      segment-level similarity may occur between segments that are used
+that we can use this method on both whole meshes and individual       in diferent ways in models with diferent uses. Thus, we prune the
+segments since a segment is, itself, a mesh of connected faces. Thus,       set of labeled models by frst comparing mesh-to-mesh similarity.
+given segment �� in a mesh �� and segment �� in mesh �� , the      Thus, we collect the set of most-similar meshes M��� from our
+contextual similarity ����������_���(�� , �� ) is the product of the      data set. As shown in Section 4.2.1, we found that fve meshes were
+similarity between the segments and their parent meshes (Equa­      sufcient. Considering External Functionality to be a binary label,
+tion 2). This gives us a value between 0 (i.e., a complete topological    we got a Precision score of 74% and a recall of 88%. Hence, this is
+mismatch) and 1 (i.e., identical topology).                           a conservative approach towards functionality prediction, where
+
+[page 7]
+Style2Fab: Functionality-Aware Segmentation for Fabricating Personalized 3D Models with Generative AI    UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+the classifer has a higher false positive rate. It is more important
+that the system does not modify functional components than that
+it misses aesthetic components.
+
+4.2.3   Classifying Internal-Functionality. Similar to the case of exter­
+nal context, we can identify internal functionality by comparing a
+segment to a set of segmented models with similar internal function­
+ality. However, internal context is dependent on similarity within a
+group of meshes that make up a mechanism. Two segments have
+internal functionality if they interface with each other to form a
+linkage in a mechanism. Thus, our problem was to identify pairs of
+segments between components (multiple models that compose a
+single mechanism) and classify them as internally functional. We
+approach the problem in the following manner: We frst create the
+set (������������ (M� )) containing all possible pairs of segments
+not from the same mesh. For any model �, we can now search over
+all possible pairs of segments between diferent meshes from the
+set ������������ (M� ), and identify similar segments.
+   In this case, instead of assigning the label by taking a vote across
+the fve most similar segments (i.e., S��� ), we decide that there is a
+linkage between a segment � and another segment �� , in another
+component mesh, if they have a similarity value greater than the
+hyper-parameter �. In the case that multiple segments have high     Figure 4: A demonstration of the diferences between
+enough similarity, �� will be the segment with the highest similarity     functionality-aware and global styling. A “fexi cat” model
+to �. Once identifed, we label both � and �� as having internal     (Thing: 3576952)  is shown  (a) without styles, (b) with
+functionality.                                                  functionality-aware styles, and (c) functionally broken by
+  To increase efciency, we prune the number of segment compar­     global styles.
+isons in this process. First, we can exclude all segments in meshes
+that have been labeled as having external functionality. Ultimately,
+we are looking for a single binary label between aesthetic and func­
+tional, so it does not matter if a segment is both internally and
+externally functional. Second, as we identify linkages we can re­
+move both � and �� from future comparisons within the mechanism
+because linkages are formed of only two segments.
+  To decide that two segments are sufciently similar to be consid­     4.3  Stylization of Segments
+ered a linkage, we need a threshold similarity value of �. To identify    We use Text2Mesh [32] to stylize models based on text prompts.
+this threshold we gathered ground truth data from our data set. Two     Text2Mesh uses a neural network architecture that leverages the
+researchers annotated segments of the multi-component models     CLIP [39] representation. The system considers a 3D model as
+in our data set to identify linked segments. We randomly selected      a collection of vertices, where each vertex has a color channel
+50 things with multiple components which contained a total of     (RGB) and a 3D position that can move along its vertex normal.
+157 component meshes. For each model, two annotators indepen­     Text2Mesh reduces the loss between the 3D model rendering (CLIP
+dently labeled all pairs of segments that formed a linkage in the       representation) from diferent angles and the CLIP representation of
+mechanism resulting in an inter-rater reliability score of .99. They      the textual prompt using gradient descent. Text2Mesh makes small
+negotiated disagreements and produced a ground truth dataset.      manipulations in both the color channel and vertex displacement
+From this data set, we identifed an efective threshold similarity      along the vertex normal for each of the vertices in order to make
+score � = 0.86 by evaluating the precision and recall across multi­        it look more similar to the text prompt. This allows the system to
+ple � values. We found that � = 0.86 maximized the identifcation      generate a stylized 3D model that refects the user’s desired style.
+of functional segments and then minimized the misidentifcation         This method will stylize the whole mesh and change the topology
+of aesthetic segments. By this analysis, we got a precision value      of the functional segments. In Figure 4a-c, we show that global
+of 64% and a recall value of 86%. Like classifying external context,       stylization can render a functional object, in this case, an articulated
+we prioritize high recall over precision since the cost of missing a       cat, inoperable. We augment this system by adding an additional
+functional segment will break a model while missing an aesthetic       step of masking the gradients and setting functional vertices to zero.
+segment will only afect aesthetics. Therefore, we opted to have      This allows manipulation of the color and displacement channels
+a more conservative classifer for both the internal and external      while preserving the functional segments of the model. As specifed
+functionality.                                                           in Text2Mesh [32], we run this optimization for 1500 iterations.
+
+[page 8]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                           Faruqi et al.
+
+                                                                  they can modify the value of � in the interface and re-segment the
+                                                               model. For multi-component models, the user can load multiple
+                                                            meshes representing each component and segment them in parallel.
+
+                                                                                  4.4.2   Functionality-Verification of Segments. After segmentation,
+                                                                   the plugin opens panels displaying the type classifcation of each
+                                                               segment. Users can then review each segment and determine if
+                                                                  they agree with the classifcation. The user’s goal is to identify the
+                                                                             set of segments that should not be stylized to preserve the desired
+                                                                        functionality of the design. To simplify this process, the user can
+                                                                           select “Highlight all functional segments” (Figure 5c) to have all
+                                                               segments classifed as functional highlighted in the user interface. If
+                                                                   they agree with this segmentation, they can move on to stylization.
+                                                                 Otherwise, they can individually review all segments. Next, we
+                                                                      describe the process for the user to review individual segments.
+                                                                                            First, in order to verify externally functional segments, the user
+                                                               can walk through the model’s segments and toggle the functionality
+                                                                              class based on their interpretation of the model. When walking over
+                                                                 a segmented model via the interface, the segments are highlighted
+                                                        on the model (Figure 5b).
+                                                 When working with multiple components, the user can review
+                                                                    the segments that were classifed as having internal context based
+                                                       on linkages between components of the model. The user can use
+                                                                     the "Assembly" panel (Figure 5c) to see pairs of connected segments
+                                                        on distinct models, and click ‘Separate’ for incorrect assignments.
+                                                                                               If the user disagrees with this classifcation, they can adjust this
+                                                                           similarity parameter � between 0 and 1.
+
+                                                                                   4.4.3   Selective Stylization of Aesthetic Elements. Post verifcation
+                                                                          of functionality, users can stylize aesthetic segments of a 3D model
+                                                         by entering a natural language description of their desired style
+                                                            and clicking "Stylize Mesh". The completed model is then rendered
+                                                                     alongside the original for review. Users can iterate on this process
+                                                          and apply new styles using new text prompts, or re-segment the
+                                                           model as needed.
+Figure 5: In the Style2Fab UI, the user (a) loads their model
+and (b) browses the functionality labels after segmentation.    5  USER STUDY
+(c) In the case of multi-component models, the user can ex­
+amine and adjust linked segments between components.
+                                                                 Participant  Age  Gender  3D Modeling  3D Printing
+
+                                                           P1            27    Male     6              4
+4.4  Style2Fab User Interface and Workfow          P2            31    Male     3              1
+                                                           P3            27    Male     0              1Style2Fab is a plugin for the open-source 3D design software tool
+                                                           P4            24    Male     7              5Blender. To stylize a model with Style2Fab, the user must: (1) pre­
+                                                           P5            32    Male     4              4process their model for segmentation and stylization, (2) segment
+                                                           P6            26    Female   7              7and classify the functionality of each segment, (3) selectively apply
+                                                           P7            27    Male     1              0a style to segments based on functionality, and (4) review their
+                                                           P8            23    Male     13             15stylized model. We break these tasks up into four menus in the user
+interface (Figure 5).                                           Table 2: Participant demographics and years of experience
+                                                         with 3D modeling and printing.
+4.4.1  Pre-Processing and Segmentation. Once the user has loaded
+an OBJ fle of their 3D mesh into the plugin, they “Process” the
+model to standardize its resolution and automatically detect the       To evaluate if our functionality-aware segmentation method
+number of segments (i.e., �) needed to classify functionality across      supports users in separating functional elements in 3D models that
+the model (Figure 5b). By default, the resolution is set to 25k faces      they did not design, we had eight university students (Table 2)
+based on our evaluation. Next, the system will segment the model      with varied 3D modeling and printing experience segment and
+and give each segment a unique color to help the user visually       stylize 3D models from our Thingiverse data set with and without
+identify the segments. If the user wants more or fewer segments      automatic support from Style2Fab.
+
+[page 9]
+Style2Fab: Functionality-Aware Segmentation for Fabricating Personalized 3D Models with Generative AI    UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+  We randomly selected eight 3D models representing each of
+our four categories of models based on internal and external con­
+text: two single-component Artifacts, two single-component Task-
+Related models, two multi-component Artifacts, and two multi­
+component Task-Related models. We segmented each model using
+our segmentation method and automatically classifed the func­
+tionality of those segments. Each participant was presented with
+two models with segmentation and functionality classifcation (i.e.,
+experimental group) and two models that were only segmented and
+that they needed to manually classify (i.e., control group). In each
+condition, the participant received an Artifact and Task-Related
+model. One of these was always a single component and the other
+was a multi-component model. We controlled for model-specifc
+and learning efects by giving each participant a diferent combina­
+tion of models and conditions.
+  We asked participants to classify each segment in each model as
+functional or aesthetic. In the experimental condition, participants      Figure 6: Box plots show the distribution of task completion
+could accept or modify our functionality-aware classifcation. In     times by condition. The more complex the model, the more
+the control condition, they had to make a manual classifcation.     time users save using the automatic classifcation of func-
+After classifying the segments, the users were asked open-ended      tional segments.
+questions about their experience. They were compensated with $20
+for the hour-long study.
+
+5.1  Findings
+In order to understand the diferences between the automatic and
+manual conditions, we compared the time taken to process a model,
+which included the classifcation runtime for the automatic condi­
+tion, and the accuracy and precision of the classifcation (Figure 6).
+The time taken by the users was dependent on the complexity of
+the model, with the single-component model taking the least time,
+and the multi-component models taking signifcant time. We con­
+ducted a paired one-tailed t-test with 7 degrees of freedom to see
+if functionality-aware segmentation signifcantly improved task
+completion time. Across all types of models, we found a signifcant
+improvement in task completion time at the � < 0.05 level (Table 3,
+Figure 6). The greatest efects were on models with greater com­
+plexity such as multi-component models and Task-Related models
+with multiple segments that had external context.                   Figure 7: Box plots show the distribution of classifcation
+                                                          accuracy by condition. As the complexity of the model in­
+   Single-Component  Multi-Component  Artifact  Task-Related       creased, the automatic classifcation helped users identify
+p   <0.01                 <0.01                 <0.05      <0.01              functional segments more accurately.
+t   -3.20                    -8.19                   -2.84       -3.17
+Table 3: T-test comparison of task completion rates within         Single-Component  Multi-Component  Artifact  Task-Related
+subjects. All values are signifcant.                                                            p   <0.01                 <0.01                 <0.05      <0.01
+                                                                                                  t   -3.05                    -3.04                   -2.50       -3.12
+  To analyze the functionality classifcation accuracy, we com­     Table 4: T-test comparison of classifcation accuracy within
+pared the user annotations from the study with the ground truth.      subjects. All values are signifcant.
+To generate the ground truth, two authors annotated the models
+collaboratively and then fabricated the original and stylized ver­
+sions to verify functionality preservation. On comparing the user       The participants generally had a positive experience stylizing
+annotations with the ground truth, we found that users were more      models with Style2Fab. P7 said in their open-ended interview that
+accurate in single-component models. But as the complexity in­      “being able to know if it is best as decorative or functional for ar­
+creased, users had a hard time fnding functional segments. The      eas I am uncertain of is helpful. It felt like I was approving choices
+automatic classifer signifcantly improved performance in fnding      rather than making them”. P3 said “highlighting and automation
+functional segments with the diference in performance increasing     made the process more precise”, which according to P4 “makes it
+as the complexity increased (Table 4, Figure 7).                           easier to prepare components for [...] mesh editing”. Discussing the
+
+[page 10]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                           Faruqi et al.
+
+segmentation results, P5 also commented that “the segmentation of      appear as “A beautiful thumb splint styled like a blue knitted sweater.”
+parts is much more uniform with Style2Fab”, while P6 said “models      Like the participant from Hofmann et al. [17], we wanted the model
+were usually segmented well, but the results could be better in some       to blend into the sleeve of a sweater (Figure 8b). Our functionality-
+more complicated models”. P8 also said, “it usually got things right,     aware segmentation method preserved the smooth internal surface
+but segmentation was too broad sometimes”. Commenting on the ex­      that contacts the skin and holes that increase breathability. The
+perience with the Automatic version, P6 said “this way I don’t have       exterior is stylized and attractive.
+to think through each one, I can take the suggestion and say yes or no”.       Our second example stylizes a tactile graphic of a human heart
+Overall, participants enjoyed stylizing 3D models with Style2Fab      to apply unique textures to each region of the heart. This would
+because the functionality-aware segmentation method made them     make identifying each region easier for a blind person who accesses
+confdent their personalized models would work post-fabrication.      the model through touch. Our automatic segmentation and classif­
+   In summary, the results of the user study demonstrate signif­      cation method identifes diferent segments of the heart that can be
+icant diferences between the automatic and manual conditions       stylized with diferent textures (Figure 8e).
+in terms of the time taken to process models. The analysis shows
+that Style2Fab’s support is more benefcial as the complexity of     6.3  Personalizing Accessories
+the model increases, supporting the efectiveness of the proposed      In this application scenario, we demonstrate how functionality-
+functionality-aware segmentation method.                        aware segmentation can be used to personalize accessories, such
+                                                                    as an Airpods cover and a whistle. We demonstrate Style2Fab’s
+6  DEMONSTRATIONS                                        personalization capabilities using a Thingiverse Airpods case6. The
+In this section, we showcase Style2Fab’s functionality-aware styliza­      interface segmented and preserved the functional aspects, includ­
+tion through six application scenarios across four categories: Home      ing internal geometry and charging cable hole even though our
+Decor, Personalized Health Applications, and Personal Accessories.      classifcation method has no specifc information about the external
+These are all examples of Task-Related models, and they highlight      objects the cover interacts with. We stylized this model with the
+the versatility of tools that use functionality-aware segmentation      prompt: “A beautiful antique AirPods cover in the style of Moroccan
+to personalize models.                                               Art (Figure 8e). The resulting model fts the AirPods Pro case and
+                                                                 allowed charging while featuring Moroccan Art-inspired patterns.
+6.1 Home Interior Design                                 Next, we applied styles to the popular V29 Whistle7 from Thingi­
+Interior design is a popular domain for personalized fabrication.      verse without compromising its acoustic functionality. The system
+Here, we demonstrate customizing a Self-Watering Planter3, a Task-      preserved the whistle’s resonant chamber and mouthpiece while
+Related model containing two components (containing internal and       styling the exterior with a prompt: “A beautiful whistle made of
+external functionality). The internal functionality for this model     mahogany wood”. The functionality-aware styled whistle sounds
+relates to the assembly of the pot and reservoir, while externally       like the original whistle (Figure 8f) while the globally-styled whistle
+functional segments include the base and watering cavity. Using       lost its functionality due to internal geometry manipulation.
+Style2Fab, we segmented the model, verifed the functional aspects,
+and applied the “rough multi-color Chinoiserie Planter” style. The    7  DISCUSSION
+fabricated model showcases the desired aesthetics without compro­     Our functionality-aware segmentation method difers from prior
+mising its self-watering capabilities or stability (Figure 8a). Another     work because it assumes that the user will struggle to translate their
+home decor example is the Indispensable Dispenser4, a drink dis­      understanding of the functionality of a model into key parameters
+penser that distributes liquid into six containers via interior cavities       of a segmentation method and specifc labels for each segment. We
+and spouts. We used Style2Fab to preserve the functional segments      return to the scenario of Alex stylizing her self-watering planter.
+(base and interior cavities) and applied a “colorful water dispenser     Alex can recognize the pieces of the model that contribute to the
+made of vintage mosaic glass tiles” style to the aesthetic segments.      self-watering functionality and the pieces that she wants to stylize.
+The resulting dispenser, shown in Figure 8d, retains its functionality      But translating this into parameters of a segmentation method is
+while exhibiting the desired visual appearance.                          non-trivial – Alex would either have to go through trial and error
+                                                                       in adjusting the hyperparameters for segmentation, or tediously
+6.2  Medical/Assistive Applications                        highlight the segments on the vertex-level. Our functionality-aware
+“Medical Making” [25] and “DIY Assistive Technology” [4] are      segmentation method provides a semi-automatic method for sepa­
+emerging and critical domains for personalized fabrication by non­      rating aesthetic and functional segments allowing Alex to stylize
+technical experts. Social accessibility research [46] shows that con­      her model while retaining the functionality.
+sidering both the aesthetic and functional features of medical/as­      We designed our functionality-aware segmentation method to be
+sistive devices increases their adoption. However, individuals with      modular and adaptable to modifcations to the underlying methods.
+disabilities and their clinicians may not have the time or exper­     For instance, Style2Fab can be augmented with a more nuanced
+tise to personalize devices [17]. We frst demonstrate stylizing a       classifer to allow functionality beyond external and internal con­
+geometrically-complex thumb splint sourced from Thingiverse5 to        texts. In the next sections, we identify limitations and opportunities
+                                                                       to improve on the concept of functionality-aware segmentation
+3https://www.thingiverse.com/thing:903411/
+4https://www.thingiverse.com/thing:832751/                                              6https://www.thingiverse.com/thing:4105467/fles
+5https://www.thingiverse.com/thing:5259956                                             7https://www.thingiverse.com/thing:1179160
+
+[page 11]
+Style2Fab: Functionality-Aware Segmentation for Fabricating Personalized 3D Models with Generative AI    UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+Figure 8: Application scenarios for Style2Fab (all models sourced from Thingiverse): (a) A multi-component self-watering
+planter styled as “A rough multi-color Chinoiserie Planter”. (b) A personalized Thumb Splint styled like “a blue knited sweater”.
+(c) A personalized AirPods cover “in the style of Moroccan Art”. (d) A Drinks Dispenser model styled as “made of vintage mosaic
+glass tiles”. (e) A color-coded, textured educational model of the human heart. (f) A functional whistle styled as “A beautiful
+whistle made of mahogany wood”
+                                                                                                                               .
+
+to adapt it to more complex and diverse domains. We expect this      the open-sharing and creative platform allows users to share novel
+method could be improved by broadening our defnition of func­     and unique ideas, which is opposite to the standardization principle
+tionality, creating a larger dataset of labeled classes of functionality,      of these datasets. Thus, there is a need for novel data collection and
+and using more nuanced evaluations of segment similarity.             analysis methodologies that will allow us to apply deep learning
+                                                           methods to analyze fabrication-oriented data.
+
+7.1 A Broader Defnition of Functionality
+Form and function are deeply related but do not have a one-to-one     7.2  Limits of Topological Similarity
+relationship; many forms can perform the same task and many tasks      In addition to limiting our classifcation to two types of functional­
+can be achieved with multiple forms. In our approach, we defned       ity afordances, our classifcation approach relies on a measure of
+functionality as a topology-dependent property and ignore usage      segment and model similarity that only accounts for topological fea­
+context (e.g., hanging a vase vs setting it on a table). In our formative       tures. We selected this method because it is robust, computationally
+study of Thingiverse models, the annotators infer a specifc context      efcient, and does not rely on expensive human-generated labels.
+when labeling each model’s relationship between form and function.     However, other measures of similarity or a measure that accounts
+This is reliable because each model has specifc afordances (e.g.,      for multiple factors may have produced a more efective classifer.
+a fat base afords resting on a fat surface). However, makers are     More refned datasets, such as semantic labels of functionality for
+creative and often play with the afordances of models to use them      segments, along with a larger number of models would provide
+in new ways.                                                    a more robust and informative approach to functionality-aware
+  A more nuanced approach would be to classify specifc afor­      segmentation.
+dances. Our taxonomy presents a high-level set of afordances for
+interacting with external and internal contexts. However, creat­
+ing a wider set of afordance-specifc labels presents a trade-of.     7.3  Opportunities for Richer Data Sets
+Some afordances are rare, and most classifcation methods strug­    We can improve our functionality-aware classifcation by expanding
+gle to label rare events. This calls for a wider set of functionality      our functionality data set and applying nuanced similarity metrics.
+labels, beyond our taxonomy of external and internal functional­     However, like any other classifcation domain, this requires either
+ity. Visual afordance is a crucial problem in robotics, with new      larger sets of unlabeled real-world data or better labels and meta-
+approaches and datasets bringing insights into the domain. One      data for existing samples. Unfortunately, 3D modeling and printing
+such example is 3DAfordanceNet [10]which contains annotated     domains do not currently lend themselves to creating these types
+data for 23 object categories. The essential diference between the       of data sets. Ideally, we could apply more advanced deep-learning
+curated deep learning datasets and online sharing platforms, is     methods to classify functionality, however, to account for the di­
+the long-tail distribution of possible designs. Although the classes       versity of real-world models, this requires data sets of 3D models
+represented in these datasets are represented in online repositories,      that are orders of magnitudes larger than our current data set.
+
+[page 12]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                           Faruqi et al.
+
+  There are multiple opportunities to curate or generate function­            (UIST ’15). Association for Computing Machinery, New York, NY, USA, 73–82.
+ality information for 3D models. Makers could supply better labels              https://doi.org/10.1145/2807442.2807498
+                                                                                                  [7] Xiang ’Anthony’ Chen, Jeeeun Kim, Jennifer Mankof, Tovi Grossman, Stelian
+by supplying well-documented source fles for their meshes, but             Coros, and Scott E. Hudson. 2016. Reprise: A Design Tool for Specifying, Gen­
+this requires a dramatic shift in the practices of these communities.              erating, and Customizing 3D Printable Adaptations on Everyday Objects. In
+More models are shared every day and new sub-domains of making              Proceedings of the 29th Annual Symposium on User Interface Software and Technol­
+                                                                                     ogy (Tokyo, Japan) (UIST ’16). Association for Computing Machinery, New York,
+are emerging with additional labels (e.g., clinical reviews on the           NY, USA, 29–39.  https://doi.org/10.1145/2984511.2984512
+NIH 3D print exchange [31]). Alternatively, the creation of datasets          [8] Thingiverse. com. 2023.  Thingiverse - Digital Designs for Physical Objects.
+                                                                                           https://www.thingiverse.com [Online; accessed 4. Apr. 2023].
+for 3D printing [11] and the release of novel approaches to 3D          [9] Dale Decatur, Itai Lang, and Rana Hanocka. 2023. 3d highlighter: Localizing re­
+model generation [19] presents an opportunity to use latent repre­             gions on 3d shapes via text descriptions. In Proceedings of the IEEE/CVF Conference
+sentations of 3D models to generate meta-data for functionality.              on Computer Vision and Pattern Recognition. 20930–20939.
+                                                                                            [10] Shengheng Deng, Xun Xu, Chaozheng Wu, Ke Chen, and Kui Jia. 2021. 3d afor­
+                                                                                              dancenet: A benchmark for visual object afordance understanding. In proceedings
+8  CONCLUSION                                                                          of the IEEE/CVF conference on computer vision and pattern recognition. 1778–1787.
+                                                                                            [11] Faraz Faruqi, Kenneth Friedman, Leon Cheng, Michael Wessely, Sriram Subra­
+In this paper, we propose a new approach to functionality-aware            manian, and Stefanie Mueller. 2021. SliceHub: Augmenting Shared 3D Model
+segmentation and classifcation of 3D models for 3D printing that              Repositories with Slicing Results for 3D Printing. arXiv preprint arXiv:2109.14722
+allows users to modify and stylize 3D models while preserving               (2021).
+                                                                                            [12] William Gao, Noam Aigerman, Thibault Groueix, Vladimir G Kim, and Rana
+their functionality. This method relies on an insight gained from           Hanocka. 2023. TextDeformer: Geometry Manipulation using Text Guidance.
+a formative study of 3D models sourced from Thingiverse: that             arXiv preprint arXiv:2304.13348 (2023).
+                                                                                            [13] Rana Hanocka, Amir Hertz, Noa Fish, Raja Giryes, Shachar Fleishman, and Daniel
+functionality can be defned by external and internal contexts. We            Cohen-Or. 2019. MeshCNN: A Network with an Edge. ACM Trans. Graph. 38, 4,
+present our segmentation and classifcation method and evaluate              Article 90 (jul 2019), 12 pages.  https://doi.org/10.1145/3306346.3322959
+it using functionality-labeled models from our noisy data set of        [14] Liang He, Huaishu Peng, Michelle Lin, Ravikanth Konjeti, François Guimbretière,
+                                                                              and Jon E. Froehlich. 2019. Ondulé: Designing and Controlling 3D Printable
+real-world Thingiverse models. We evaluate the utility of function­             Springs. In Proceedings of the 32nd Annual ACM Symposium on User Interface
+ality in the context of selective styling of 3D models by building             Software and Technology (New Orleans, LA, USA) (UIST ’19). Association for
+the Style2Fab interface and evaluating it with 8 users. This work           Computing Machinery, New York, NY, USA, 739–750.  https://doi.org/10.1145/
+                                                                                         3332165.3347951
+speaks more broadly to the goal of working with generative models        [15] Masaki Hilaga, Yoshihisa Shinagawa, Taku Kohmura, and Tosiyasu L. Kunii. 2001.
+to produce functional physical objects and empowering users to            Topology Matching for Fully Automatic Similarity Estimation of 3D Shapes. In
+                                                                                                Proceedings of the 28th Annual Conference on Computer Graphics and Interactive
+explore digital design and fabrication.                                              Techniques (SIGGRAPH ’01). Association for Computing Machinery, New York,
+                                                                                  NY, USA, 203–212.  https://doi.org/10.1145/383259.383282
+ACKNOWLEDGMENTS                                                   [16] Megan Hofmann, Gabriella Hann, Scott E. Hudson, and Jennifer Mankof. 2018.
+                                                                                            Greater than the Sum of Its PARTs: Expressing and Reusing Design Intent in 3D
+We would like to extend our sincere gratitude to the MIT-Google             Models. In Proceedings of the 2018 CHI Conference on Human Factors in Computing
+Program for Computing Innovation for their generous support,            Systems (Montreal QC, Canada) (CHI ’18). Association for Computing Machinery,
+                                                                New York, NY, USA, 1–12.  https://doi.org/10.1145/3173574.3173875
+which made this research possible. Furthermore, we thank Varun        [17] Megan Hofmann, Kristin Williams, Toni Kaplan, Stephanie Valencia, Gabriella
+Jampani, Yingtao Tian, Vrushank Phadnis, Yuanzhen Li, and Dou­           Hann, Scott E. Hudson, Jennifer Mankof, and Patrick Carrington. 2019. "Occupa­
+glas Eck from Google for their valuable insights and feedback on               tional Therapy is Making": Clinical Rapid Prototyping and Digital Fabrication. In
+                                                                                               Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems
+this research.                                                                         (Glasgow, Scotland Uk) (CHI ’19). Association for Computing Machinery, New
+                                                                                               York, NY, USA, 1–13.  https://doi.org/10.1145/3290605.3300544
+REFERENCES                                                                    [18] Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understanding                                                                             Newcomers to 3D Printing: Motivations, Workfows, and Barriers of Casual Mak­
+ [1] Celena Alcock, Nathaniel Hudson, and Parmit K. Chilana. 2016. Barriers to Using,               ers. In Proceedings of the 2016 CHI Conference on Human Factors in Computing
+     Customizing, and Printing 3D Designs on Thingiverse. In Proceedings of the 2016            Systems (San Jose, California, USA) (CHI ’16). Association for Computing Ma­
+   ACM International Conference on Supporting Group Work (Sanibel Island, Florida,              chinery, New York, NY, USA, 384–396.  https://doi.org/10.1145/2858036.2858266
+    USA) (GROUP ’16). Association for Computing Machinery, New York, NY, USA,        [19] Heewoo Jun and Alex Nichol. 2023. Shap-e: Generating conditional 3d implicit
+     195–199.  https://doi.org/10.1145/2957276.2957301                                           functions. arXiv preprint arXiv:2305.02463 (2023).
+ [2] Moritz Bächer, Emily Whiting, Bernd Bickel, and Olga Sorkine-Hornung. 2014.        [20] Hiroharu Kato, Deniz Beker, Mihai Morariu, Takahiro Ando, Toru Matsuoka,
+      Spin-It: Optimizing Moment of Inertia for Spinnable Objects. ACM Trans. Graph.          Wadim Kehl, and Adrien Gaidon. 2020. Diferentiable Rendering: A Survey. CoRR
+      33, 4, Article 96 (jul 2014), 10 pages.  https://doi.org/10.1145/2601097.2601157               abs/2006.12057 (2020). arXiv:2006.12057 https://arxiv.org/abs/2006.12057
+ [3] Alexander Berman, Ketan Thakare, Joshua Howell, Francis Quek, and Jeeeun        [21] Sagi Katz and Ayellet Tal. 2003. Hierarchical Mesh Decomposition Using Fuzzy
+     Kim. 2021. HowDIY: Towards Meta-Design Tools to Support Anyone to 3D Print             Clustering and Cuts. ACM Trans. Graph. 22, 3 (jul 2003), 954–961.  https://doi.
+     Anywhere. In 26th International Conference on Intelligent User Interfaces (College             org/10.1145/882262.882369
+      Station, TX, USA) (IUI ’21). Association for Computing Machinery, New York,        [22] Yuki Koyama, Shinjiro Sueda, Emma Steinhardt, Takeo Igarashi, Ariel Shamir, and
+     NY, USA, 491–503.  https://doi.org/10.1145/3397481.3450638                            Wojciech Matusik. 2015. AutoConnect: Computational Design of 3D-Printable
+ [4] Erin Buehler, Stacy Branham, Abdullah Ali, Jeremy J. Chang, Megan Kelly Hof­            Connectors. ACM Trans. Graph. 34, 6, Article 231 (nov 2015), 11 pages.  https:
+    mann, Amy Hurst, and Shaun K. Kane. 2015.  Sharing is Caring: Assistive             //doi.org/10.1145/2816795.2818060
+     Technology Designs on Thingiverse. In Proceedings of the 33rd Annual ACM        [23] Stacey Kuznetsov and Eric Paulos. 2010. Rise of the Expert Amateur: DIY Projects,
+     Conference on Human Factors in Computing Systems (Seoul, Republic of Korea)            Communities, and Cultures. In Proceedings of the 6th Nordic Conference on Human-
+     (CHI ’15). Association for Computing Machinery, New York, NY, USA, 525–534.           Computer Interaction: Extending Boundaries (NordiCHI ’10). ACM, 295–304.  https:
+     https://doi.org/10.1145/2702123.2702525                                                   //doi.org/10.1145/1868914.1868950
+ [5] Xiang ’Anthony’ Chen, Stelian Coros, and Scott E. Hudson. 2018. Medley: A        [24] Hamid Laga, Michela Mortara, and Michela Spagnuolo. 2013. Geometry and
+     Library of Embeddables to Explore Rich Material Properties for 3D Printed            Context for Semantic Correspondences and Functionality Recognition in Man-
+      Objects. In Proceedings of the 2018 CHI Conference on Human Factors in Computing          Made 3D Shapes. ACM Trans. Graph. 32, 5, Article 150 (oct 2013), 16 pages.
+     Systems (Montreal QC, Canada) (CHI ’18). Association for Computing Machinery,             https://doi.org/10.1145/2516971.2516975
+    New York, NY, USA, 1–12.  https://doi.org/10.1145/3173574.3173736                   [25] Udaya Lakshmi, Megan Hofmann, Stephanie Valencia, Lauren Wilcox, Jennifer
+ [6] Xiang ’Anthony’ Chen, Stelian Coros, Jennifer Mankof, and Scott E. Hudson.          Mankof, and Rosa I. Arriaga. 2019.  "Point-of-Care Manufacturing": Maker
+     2015.  Encore: 3D Printed Augmentation of Everyday Objects with Printed-             Perspectives on Digital Fabrication in Medical Practice. Proc. ACM Hum.-Comput.
+     Over, Afxed and Interlocked Attachments. In Proceedings of the 28th Annual                Interact. 3, CSCW, Article 91 (nov 2019), 23 pages. https://doi.org/10.1145/3359193
+   ACM Symposium on User Interface Software & Technology (Charlotte, NC, USA)
+
+[page 13]
+Style2Fab: Functionality-Aware Segmentation for Fabricating Personalized 3D Models with Generative AI    UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+[26] Danny Leen, Nadya Peek, and Raf Ramakers. 2020. LamiFold: Fabricating Objects              Factors in Computing Systems (San Jose, California, USA) (CHI ’16). Association
+     with Integrated Mechanisms Using a Laser Cutter Lamination Workfow. In              for Computing Machinery, New York, NY, USA, 409–419.  https://doi.org/10.
+     Proceedings of the 33rd Annual ACM Symposium on User Interface Software and             1145/2858036.2858485
+     Technology (Virtual Event, USA) (UIST ’20). Association for Computing Machinery,        [41] Thijs Jan Roumen, Willi Müller, and Patrick Baudisch. 2018. Grafter: Remixing 3D­
+    New York, NY, USA, 304–316.  https://doi.org/10.1145/3379337.3415885                     Printed Machines. In Proceedings of the 2018 CHI Conference on Human Factors in
+[27] Jiahao Li, Jeeeun Kim, and Xiang ’Anthony’ Chen. 2019. Robiot: A Design Tool            Computing Systems (Montreal QC, Canada) (CHI ’18). Association for Computing
+     for Actuating Everyday Objects with Automatically Generated 3D Printable            Machinery, New York, NY, USA, 1–12.  https://doi.org/10.1145/3173574.3173637
+     Mechanisms. In Proceedings of the 32nd Annual ACM Symposium on User Interface        [42] Valkyrie Savage, Sean Follmer, Jingyi Li, and Björn Hartmann. 2015. Makers’
+     Software and Technology (New Orleans, LA, USA) (UIST ’19). Association for            Marks: Physical Markup for Designing and Fabricating Functional Objects. In
+    Computing Machinery, New York, NY, USA, 673–685.  https://doi.org/10.1145/              Proceedings of the 28th Annual ACM Symposium on User Interface Software & Tech­
+     3332165.3347894                                                                      nology (Charlotte, NC, USA) (UIST ’15). Association for Computing Machinery,
+[28] Chen-Hsuan Lin, Jun Gao, Luming Tang, Towaki Takikawa, Xiaohui Zeng, Xun         New York, NY, USA, 103–108.  https://doi.org/10.1145/2807442.2807508
+     Huang, Karsten Kreis, Sanja Fidler, Ming-Yu Liu, and Tsung-Yi Lin. 2023. Magic3d:        [43] Ryan Schmidt and Matt Ratto. 2013.  Design-to-Fabricate: Maker Hardware
+     High-resolution text-to-3d content creation. In Proceedings of the IEEE/CVF Con­             Requires Maker Software. IEEE Computer Graphics and Applications 33, 6 (2013),
+      ference on Computer Vision and Pattern Recognition. 300–309.                              26–34. https://doi.org/10.1109/MCG.2013.90
+[29] Rong Liu and Hao Zhang. 2004. Segmentation of 3D meshes through spectral        [44] Ryan Schmidt and Karan Singh. 2010. Meshmixer: An Interface for Rapid Mesh
+      clustering. In 12th Pacifc Conference on Computer Graphics and Applications, 2004.            Composition. In ACM SIGGRAPH 2010 Talks. Association for Computing Ma­
+    PG 2004. Proceedings. 298–305. https://doi.org/10.1109/PCCGA.2004.1348360                chinery, New York, NY, USA.  https://doi.org/10.1145/1837026.1837034
+[30] Zhaoliang Lun, Evangelos Kalogerakis, Rui Wang, and Alla Shefer. 2016. Func­        [45] Adriana Schulz, Ariel Shamir, David I. W. Levin, Pitchaya Sitthi-amorn, and
+      tionality Preserving Shape Style Transfer. ACM Trans. Graph. 35, 6, Article 209            Wojciech Matusik. 2014. Design and Fabrication by Example. ACM Trans. Graph.
+     (dec 2016), 14 pages.  https://doi.org/10.1145/2980179.2980237                                 33, 4, Article 62 (jul 2014), 11 pages.  https://doi.org/10.1145/2601097.2601127
+[31] Kelly Mack, Megan Hofmann, Udaya Lakshmi, Jerry Cao, Nayha Auradkar, Rosa        [46] Kristen Shinohara, Cynthia L. Bennett, Wanda Pratt, and Jacob O. Wobbrock.
+     Arriaga, Scott Hudson, and Jen Mankof. 2023. Rapid Convergence: The Outcomes             2018.  Tenets for Social Accessibility: Towards Humanizing Disabled People
+     of Making PPE During a Healthcare Crisis. ACM Trans. Comput.-Hum. Interact.             in Design. ACM Trans. Access. Comput. 11, 1, Article 6 (mar 2018), 31 pages.
+      30, 1, Article 4 (mar 2023), 25 pages.  https://doi.org/10.1145/3542923                        https://doi.org/10.1145/3178855
+[32] Oscar Michel, Roi Bar-On, Richard Liu, Sagie Benaim, and Rana Hanocka. 2022.        [47] Maria Shugrina, Ariel Shamir, and Wojciech Matusik. 2015. Fab Forms: Customiz­
+     Text2mesh: Text-driven neural stylization for meshes. In Proceedings of the             able Objects for Fabrication with Validity and Geometry Caching. ACM Trans.
+     IEEE/CVF Conference on Computer Vision and Pattern Recognition. 13492–13502.             Graph. 34, 4, Article 100 (jul 2015), 12 pages.  https://doi.org/10.1145/2766994
+[33] Kaichun Mo, Shilin Zhu, Angel X Chang, Li Yi, Subarna Tripathi, Leonidas J        [48] Yawar Siddiqui, Justus Thies, Fangchang Ma, Qi Shan, Matthias Nießner, and An­
+     Guibas, and Hao Su. 2019. Partnet: A large-scale benchmark for fne-grained and              gela Dai. 2022. Texturify: Generating Textures on 3D Shape Surfaces. SpringerLink
+     hierarchical part-level 3d object understanding. In Proceedings of the IEEE/CVF             (Nov. 2022), 72–88. https://doi.org/10.1007/978-3-031-20062-5_5
+     conference on computer vision and pattern recognition. 909–918.                         [49] Ryo Suzuki, Tom Yeh, Koji Yatani, and Mark D. Gross. 2017. Autocomplete
+[34] Alessandro Muntoni and Paolo Cignoni. 2021. PyMeshLab.  https://doi.org/10.            Textures for 3D Printing. CoRR abs/1703.05700 (2017). arXiv:1703.05700 http:
+     5281/zenodo.4438750                                                                       //arxiv.org/abs/1703.05700
+[35] Behnaz Norouzi, Marianne Kinnula, and Netta Iivari. 2021. Making Sense of 3D        [50] Nobuyuki Umetani, Yuki Koyama, Ryan Schmidt, and Takeo Igarashi. 2014.
+     Modelling and 3D Printing Activities of Young People: A Nexus Analytic Inquiry.            Pteromys: Interactive Design and Optimization of Free-Formed Free-Flight
+     In Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems           Model Airplanes. ACM Trans. Graph. 33, 4, Article 65 (jul 2014), 10 pages.
+     (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New York,             https://doi.org/10.1145/2601097.2601129
+     NY, USA, Article 481, 16 pages.  https://doi.org/10.1145/3411764.3445139               [51] Tom Veuskens, Florian Heller, and Raf Ramakers. 2021. CODA: A Design Assistant
+[36] Lora Oehlberg, Wesley Willett, and Wendy E. Mackay. 2015. Patterns of Physical              to Facilitate Specifying Constraints and Parametric Behavior in CAD Models. In
+     Design Remixing in Online Maker Communities. In Proceedings of the 33rd Annual             Graphics Interface 2021. https://openreview.net/forum?id=1dLDPJeafRZ
+   ACM Conference on Human Factors in Computing Systems (Seoul, Republic of        [52] Yunhai Wang, Shmulik Asaf, Oliver van Kaick, Hao Zhang, Daniel Cohen-Or, and
+     Korea) (CHI ’15). Association for Computing Machinery, New York, NY, USA,           Baoquan Chen. 2012. Active Co-Analysis of a Set of Shapes. ACM Trans. Graph.
+     639–648.  https://doi.org/10.1145/2702123.2702175                                             31, 6, Article 165 (nov 2012), 10 pages.  https://doi.org/10.1145/2366145.2366184
+[37] Romain Prévost, Moritz Bächer, Wojciech Jarosz, and Olga Sorkine-Hornung. 2016.        [53] Kangxue Yin, Jun Gao, Maria Shugrina, Sameh Khamis, and Sanja Fidler. 2021.
+     Balancing 3D Models with Movable Masses. In Proceedings of the Conference on             3DStyleNet: Creating 3D Shapes with Geometric and Texture Style Variations. In
+      Vision, Modeling and Visualization (Bayreuth, Germany) (VMV ’16). Eurographics             2021 IEEE/CVF International Conference on Computer Vision (ICCV). 12436–12445.
+     Association, Goslar, DEU, 9–16.                                                           https://doi.org/10.1109/ICCV48922.2021.01223
+[38] Romain Prévost, Emily Whiting, Sylvain Lefebvre, and Olga Sorkine-Hornung.        [54] Fenggen Yu, Kun Liu, Yan Zhang, Chenyang Zhu, and Kai Xu. 2019. Partnet: A
+     2013. Make It Stand: Balancing Shapes for 3D Fabrication. ACM Trans. Graph.             recursive part decomposition network for fne-grained and hierarchical shape
+      32, 4, Article 81 (jul 2013), 10 pages.  https://doi.org/10.1145/2461912.2461957              segmentation. In Proceedings of the IEEE/CVF conference on computer vision and
+[39] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh,              pattern recognition. 9491–9500.
+     Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark,        [55] Ran Zhang, Thomas Auzinger, Duygu Ceylan, Wilmot Li, and Bernd Bickel. 2017.
+     Gretchen Krueger, and Ilya Sutskever. 2021.  Learning Transferable Visual             Functionality-Aware Retargeting of Mechanisms to 3D Shapes. ACM Trans. Graph.
+    Models From Natural Language Supervision. In Proceedings of the 38th Inter­              36, 4, Article 81 (jul 2017), 13 pages.  https://doi.org/10.1145/3072959.3073710
+     national Conference on Machine Learning (Proceedings of Machine Learning        [56] Haiming Zhao, Chengkuan Hong, Juncong Lin, Xiaogang Jin, and Weiwei Xu.
+     Research, Vol. 139), Marina Meila and Tong Zhang (Eds.). PMLR, 8748–8763.             2016. Make it swing: Fabricating personalized roly-poly toys. Computer Aided
+     https://proceedings.mlr.press/v139/radford21a.html                                      Geometric Design 43 (2016), 226–236.  https://doi.org/10.1016/j.cagd.2016.02.001
+[40] Raf Ramakers, Fraser Anderson, Tovi Grossman, and George Fitzmaurice. 2016.            Geometric Modeling and Processing 2016.
+     RetroFab: A Design Tool for Retroftting Physical Interfaces Using Actuators,        [57] Youyi Zheng, Daniel Cohen-Or, and Niloy J. Mitra. 2013.  Smart Variations:
+     Sensors and 3D Printing. In Proceedings of the 2016 CHI Conference on Human             Functional Substructures for Part Compatibility.  Computer Graphics Forum
+                                                                                                (Eurographics) 32, 2pt2 (2013), 195–204.

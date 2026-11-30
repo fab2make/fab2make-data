@@ -1,0 +1,962 @@
+[page 1]
+Vespidae: A Programming Framework for Developing Digital
+                    Fabrication Workflows
+          Frikk H Fossdal                Vinh Nguyen                 Rogardt Heldal
+             fo@hvl.no                     vinhqn@uw.edu                      rohe@hvl.no
+     Western Norway University of           University of Washington,          Western Norway University of
+            Applied Sciences                  Integrated Fabrication Lab                 Applied Sciences
+             Bergen, Norway                     Seattle, Washington, USA                  Bergen, Norway
+
+                          Corie L. Cobb                Nadya Peek
+                            clcobb@uw.edu                   nadya@uw.edu
+                            University of Washington,             University of Washington,
+                            Integrated Fabrication Lab               Machine Agency
+                                Seattle, Washington, USA                Seattle, Washington, USA
+
+Figure 1: Vespidae is a programming framework to support the development of custom tool paths and visualizations for digital
+fabrication. Software modules provide the computational functions necessary to generate toolpaths (red), and transform these
+into executable machine code. This enables higher levels of control over toolpathing operations while still harnessing the
+benefts of abstraction; shown here is an undulating toolpath used to texture a piece of wood using a CNC milling machine.
+
+ABSTRACT                                                    Vespidae over the course of six months to explore multi-material 3D
+Digital fabrication machines are controlled through code. Software      printing for energy storage devices on a custom machine. Finally,
+that generates this code, such as slicers, often rely on abstractions     we discuss how Vespidae contributes to a movement in HCI arguing
+that restrict practitioners from exploring the full design space. We       for human-machine collaboration.
+contribute Vespidae, a programming framework for developing cus­
+tom toolpaths and visualizations. Vespidae module types include
+                                      CCS CONCEPTS
+Toolpaths, Actions, Solvers, and Export. These generate geometry,
+specify machine tasks, sort and visualize action sequences, and       • Human-centered computing → Interactive systems and
+generate and stream machine code. We show example workfows       tools.
+that demonstrate Vespidae’s strengths in supporting iteration and
+unconventional practice. These include non-planar 3D printing,
+                                  KEYWORDS
+varying a print’s tactile qualities with under-extrusion, and ex­
+ploring the design space of milling marks. Furthermore, we used       Digital Fabrication; Machine Control; CAD/CAM; Digital Crafts­
+                                                               manship; 3D Printing; Energy Storage Devices
+
+This work is licensed under a Creative Commons Attribution International        ACM Reference Format:
+4.0 License.                                                                   Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya
+                                                                           Peek. 2023. Vespidae: A Programming Framework for Developing Digital
+DIS ’23, July 10–14, 2023, Pittsburgh, PA, USA
+                                                                                 Fabrication Workfows. In Designing Interactive Systems Conference (DIS ’23),© 2023 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9893-0/23/07.                                               July 10–14, 2023, Pittsburgh, PA, USA. ACM, New York, NY, USA, 16 pages.
+https://doi.org/10.1145/3563657.3596106                                              https://doi.org/10.1145/3563657.3596106
+
+                                                     2034
+
+[page 2]
+DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA                                                  Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya Peek
+
+1  INTRODUCTION                                               texture, they “played” with the machine, exploring how simple mod­
+A laser cutter has X, Y, and Z axes—the height of the head can be       ifcations led to diferent material outcomes. They describe needing
+raised or lowered to accommodate diferent stock materials and       to rely on “anticipated tactility”, noting, “This close relationship with
+the XY can cut out any 2D shape. There is no mechanical reason      the machine was possible because Tihanyi already had an excellent
+that a laser cutter could not vary its Z-height while cutting in XY.      understanding and anticipation of what the printer could do, including
+Yet laser cutter software is not designed to accommodate this type       the innovative use of the dwell command for the production of texture.”
+of toolpath. Other digital fabrication toolpath generation software    We ask how this type of exploration can be better supported for
+similarly uses a 2D+1D approach. 3D printing slicers default to     more machines, materials, and processes, allowing us to venture
+planar layer-by-layer printing. Computer-controlled milling cuts      towards less-simple instructions or less-familiar human-machine
+one ‘pass-depth’ at a time. These types of abstractions—abstractions       relationships.
+that are built into toolpath generation software—make assumptions        Towards this goal, we identify a bottleneck at creating and visu­
+about how we engage with material, machine, and process. These       alizing machine instructions that are unconventional. Therefore,
+abstractions can reduce risk—machine crashes, material failures—     our aim is to support the creation of novel machine instruction
+but they also restrict us from exploring the possibilities at the      authoring and visualization tools. This way, practitioners in digital
+intersection of material and machine.                                   fabrication who wish to explore the boundaries of their machines
+   Andersen et al. [3] push against machines as rote executors of     and materials can easily iterate and experiment with instructions.
+automation: “A new machine is full of open questions, if we approach    We present Vespidae, a programming framework for digital fab­
+                                                                         rication toolpaths. Here we consider a programming framework it well. With no rigid social hierarchy and norms already set around
+a new technology, we are able to push against its constraints.” To       tool that provides ready-made components that can be customized,
+collaborate with machines, they argue for fuidity with their control:      including libraries, APIs, and compilers. We designed Vespidae
+                                                                       to expose key computational steps of going from geometric pa­“digital crafts-machine-ship is about encoding the rules of making, not
+                                                                 rameters to machine code in individual modules. Specifcally, weto preserve them but so that they may be more easily modifed and
+changed.” Inspired by this and rich prior work in HCI [12, 23, 37, 65],      contribute software modules for creating, manipulating, and visual­
+we seek to support further exploration of the digital crafts-machine­      izing toolpaths; software modules for machine-specifc translation
+ship design space.                                                                     (e.g., G-code favours); and software modules for uploading pro­
+   Pushing against the constraints of fabrication machines and     grams and communicating with machine controllers. Vespidae is
+systems, HCI researchers have developed many novel digital fab­     named after the insect family that contains eusocial wasps, which
+rication processes, for example, for fabricating microstructure      are highly cooperative creatures. Vespidae is implemented as an
+[18, 38, 47], electronic devices [34], biodegradable electronic de­     open-source plugin for Rhino/Grasshopper, and its insect-related
+vices [58, 68], textile devices [1, 27, 49], and shape-shifting devices     naming is part of an informal convention.
+[71, 73]. Many of these novel workfows rely on modifying a key
+step in the fabrication process, specifcally by authoring custom
+                                               2  RELATED WORK
+machine instructions. In established fabrication processes, these ma­
+chine instructions are typically generated in CAM (computer-aided      In this section, we describe related research eforts and what distin­
+manufacturing), software that encapsulates the domain expertise      guishes our approach.
+and best practices of a fabrication process into a more user-friendly       HCI researchers have developed numerous fabrication methods
+and understandable interface. For example, FDM (fused deposition      that rely on custom digital fabrication machine instructions. For
+modeling) 3D printing CAM software takes a 3D model (often in .stl      example, DefeXtiles uses periodic under-extrusion in 3D printing
+format) and a set of user parameters (e.g., support settings, quality)      to create fexible devices using a rigid material [18]. Others use
+to produce a sequence of toolpaths (often as a .gcode fle). This soft­      bridging [62, 63], springs [25], and foam-inspired structure [67]
+ware is also called a ‘slicer’, emphasizing the planar toolpaths they      to introduce fexibility in rigid devices. Novel shape-shifting and
+typically generate. The slicer abstracts away the complex geometri­     morphing structures can also be created by controlling 3D printing
+cal computation it conducts to generate machine instructions, and      parameters [70, 71]. Researchers have tuned material properties
+provides simple visualizations of the resulting toolpaths. However,     by printing patterned microstructure to introduce metamaterial
+ it does not support the unconventional toolpath authoring needed      behavior [31] and have also modifed machine instructions as a
+for many of the processes above, nor does it support simulating or       carrier for other forms of data, such as audio [10] and information
+visualizing physical outcomes of unusual toolpaths. Practitioners      about the objects themselves [13]. Developing these fabrication
+who wish to explore this need to develop custom workarounds.     methods requires low-level control and iteration [65]. We seek to
+We refer to these kinds of workfows as unconventional digital      support this type of inquiry by assisting practitioners in authoring
+fabrication.                                                      unconventional machine instructions.
+   For example, for ListeningCups, Desjardins and Tihanyi [10] de­        In addition to unconventional fabrication methods, HCI re­
+veloped a simple workfow to embed audio data into G-code by      searchers are also exploring unconventional materials. Sustain­
+manually inserting lines of code that paused the printer. In these       ability is a priority in HCI, and has led to the development of
+pauses, the porcelain continued oozing out of the nozzle, generat­      biodegradable materials for use in digital fabrication [39, 58, 68].
+ing characteristic bumps on the cup surface. To get their preferred     HCI researchers have also developed other novel materials, for
+                                                            example with shape-changing or sensing properties [51]. Digital
+                                                                        fabrication methods need to be tuned and optimized for each of
+
+                                                     2035
+
+[page 3]
+Vespidae: A Programming Framework for Developing Digital Fabrication Workflows                                      DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA
+
+Figure 2: Arne’s Vespidae program. A: At a high level, Arne’s program represents a traditional slicer. However, each module
+exposes parameters that invite modifcation and change. Changes are immediately visualized. B: These visualizations allow
+Arne to quickly understand how his design (below) may translate when sliced (above). C: Vespidae enables the creation of
+custom 3D geometry, such as printing on top of existing objects/geometry.
+
+these novel materials. Vespidae supports these eforts by enabling      language p5.js [60]. However, p5.fab provides limited scafolding for
+rapid iteration to efciently optimize manufacturing parameters.       the machine programming. In contrast, Vespidae provides modules
+   Finally, HCI researchers often build custom digital fabrica­      that support toolpath design directly. FullControl GCode Designer
+tion machines that contribute novel functionality and interaction        lets users specify toolpaths directly for additive manufacturing [21],
+paradigms. These new machines frequently add novel end-efectors      but they use the program Excel as their front end, which does not
+to existing machines, examples of which include end-efectors that      support complex geometry or geometric operations. Most similar
+print with woolen yarn [27], gooey soybeans [72], and human-safe      to Vespidae, Fossdal et al. [19] contribute software for interfacing
+hydrogels [54]. However, even simple machine modifcations with      with digital fabrication machines directly from a CAD environment.
+novel end-efectors require custom machine control code. This is      However, they demonstrate 2D toolpaths. Here, we showcase fully
+achieved by repurposing existing infrastructure, which often in­    3D toolpath control for multi-material printing.
+volves hacking slicers meant for of-the-shelf 3D printers. However,         Fabrication research in HCI has contributed many systems that
+this approach can be both limiting and challenging. In describing      lower the barrier to entry [46]. Many of these systems support
+“the pliable machine”, Landwehr Sydow et al. [37] emphasize the      novices taking on fabrication tasks [2, 26]. Using Vespidae relies
+need for an “accessible” machine which is open to modifcation and     on expertise in digital design, and is not targeted specifcally at a
+change. Lowering the barrier to making open and customizable       fabrication novice. Rather, Vespidae is for users who are limited by
+machines represents another approach [20, 48, 69], but this line of      currently available tools and the inability to easily author machine
+inquiry focuses mainly on hardware and less on the software for       instructions for them. We argue that developing fabrication systems
+design and control. We seek to support people who are building       for domain experts also leads to insights that can be used when
+new hardware, whether through hacking or from scratch, by pro­     developing systems for other groups of users, including novices.
+viding a framework for developing control software. In the spirit of    We draw from prior HCI research in toolkits and creativity support
+pliable machines, which concerns hardware, software, and social       tools to guide us in our system implementation and evaluation
+context, “where makers are constantly re-confguring the machine in       [40, 52], and describe implications for design of future systems in
+terms of its boundaries and limitations” [37], we seek to support a      Section 7.
+practice that Somanath et al. [57] describe where “tools and creative
+practices can be reconfgured in ways to explore the full range of ways
+                                               3 WALK THROUGH: USING VESPIDAE TO
+these technologies afect the creative process.”
+   These novel and exploratory fabrication methods, experimental      CREATE A SLICER
+materials, and custom (pliable) machines demonstrate a clear need      In this section, we describe how Vespidae can be used to create
+for tools that support authoring machine instructions. Researchers      a custom slicing program for a FDM 3D printer. This is a simple
+have highlighted the expertise that comes from understanding the     example of how someone might use Vespidae modules.
+interplay between machine and instruction [3, 36, 74], however,       To begin our walkthrough, Arne is a designer developing a prod­
+systems research exploring this has been limited. P5.fab is a system      uct that will be 3D printed. He wants to explore trade-ofs between
+that lets users program 3D printers directly using creative coding      possible input geometries and specifc print outcomes. Using an
+
+                                                     2036
+
+[page 4]
+DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA                                                  Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya Peek
+
+Figure 3: An overview of all the Vespidae modules and the datafow between them. Toolpathing programs are made by combining
+modules together in graphs. Users are free to mix and match modules from the diferent categories as long as they adhere to
+the correct input and output data format, e.g., curves, Actions, G-code.
+
+of-the-shelf slicer doesn’t let him control the grain of the print      quickly get a sense of how the scale of his soap bar compares to
+in the ways he wants to. Therefore, he decides to create his own      the flament thickness in the print. He can also see how diferent
+Vespidae program to explore the design space.                       geometries may translate when sliced (see Figure 2B). Instead of
+   First, he downloads and imports the Vespidae library into the      using the Vespidae Slicer module, he can also use his input geome­
+CAD software Rhino/Grasshopper. He creates a program by drag­      try to create non-planar toolpaths, enabling him to fne-tune his
+ging modules (also known in Grasshopper as ‘components’) onto     outcomes (see the red non-planar toolpaths in Figure 2C).
+his Grasshopper canvas and connecting them. He also designs an       At last, Arne saves his Vespidae program as a .gh Grasshopper
+initial soap bar 3D geometry in Rhino. He uses the Vespidae Slice-       fle. He loads G-code he generated with his program onto a memory
+module to create 2D slices, or polygons, from its 3D geometry. He      card and brings it to his ofce to print. Arne also has the fexibility
+then uses the Vespidae Infll-module to generate a fll pattern in­      of uploading the code to his printer directly over USB. In this way,
+side each of the sliced polygons. Together, this geometry creates      he could have iterated not just with visualizations, but also with tan­
+his initial toolpath. He then takes the data and processes it, tag­      gible printer outcomes. We describe the Vespidae Toolpath, Action,
+ging specifc geometries with Actions that describe the fabrication       Solver, and Export modules in more detail in the next section.
+process. This allows him to describe process-specifc parameters
+like extrusion rate, temperature, and speed. He then groups the
+actions using a Vespidae Solve-module. Vespidae Solvers convert    4  VESPIDAE SYSTEM OVERVIEW
+sequences of Actions into complete programs by sorting the execu­
+                                                        The core philosophy for Vespidae is to enable a more playful way
+tion order of toolpaths and generating travel moves between them.
+                                                                        of both interacting with and extending the functionality of digital
+Arne is particularly excited about the possibilities here, as he knows
+                                                                           fabrication machines. The implementation of Vespidae is the result
+that minimizing travel moves and sorting into as-continuous-as­
+                                                                       of the authors practicing digital fabrication themselves, both as
+possible toolpaths will lead to better fnish on his fnal print. Finally,
+                                                                 design practitioners using the machines to make objects and as
+he uses a Vespidae Export-module to generate G-code specifc to
+                                                             machine designers establishing new fabrication tools and processes.
+his machine. Arne’s program is shown in Figure 2.
+                                             We have the following design goals:
+  Although from a high-level this workfow seems like a traditional
+slicer, it difers in that its entire computational stack is exposed and
+editable. This means that Arne is free to tweak and customize each         • Design freedom. We want to support developing tool­
+step. For example, if he wanted to replace the infll with a manually            pathing programs for both established and novel fabrication
+drawn pattern, he can easily do so with the Vespidae Infll-module.             processes. We want to be able to draw any toolpath and turn
+Alternatively, if Arne wanted to have the machine frst print a                  it into a executable machine action for a specifc machine.
+manually drawn toolpath, he could assign this to an Action that is             Therefore, we need to support many inputs (e.g., geometry)
+placed frst by the Solver. In this workfow, the execution order of           and exports (e.g., G-code favors).
+Actions can easily be reorganized, and custom Actions can easily         • Shared and reusable resources We want to support ease
+be defned.                                                                   of implementation and code reuse. Therefore, we need to
+  Because the Vespidae program runs in his 3D modelling program,            expose the computational functions that normally are hidden
+Arne can easily visualize many of the fabrication steps and design              in CAM tools and expose them as reusable blocks that can be
+them with more complex geometric input. For example, he can             adapted, combined, and reused. These modules must support
+                                                                       being combined and mixed together.
+
+                                                     2037
+
+[page 5]
+Vespidae: A Programming Framework for Developing Digital Fabrication Workflows                                      DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA
+
+Figure 4: An in-depth look at generating a 3D printing toolpath with a Vespidae program. (A) Vespidae Toolpath: The inputted
+polygons are separated into two input groups that are used for the boolean operation. The Boolean module performs a clipping
+operation where B is clipped away from A. The resulting polygon is then ofset twice using the Ofset module. Infll is generated
+from the inner of the ofset curves using the Infll module. Finally, the ofset curves and infll curves are separated into two
+diferent data pipelines. (B) The polygons are tagged with meta-data by Action modules. In this particular case, the two data
+pipelines are tagged with Extrude Actions with their own distinct meta-data to distinguish infll parameters from perimeter
+parameters. (C) The lists of Actions are sorted in the Solver, which also generates moves between actions. (D) Finally, the sorted
+Actions are converted to G-code and streamed to the machine.
+
+    • Fast iteration cycle. The traditional CAD-to-CAM-to­     import into Grasshopper. Each Vespidae-module is written in C#
+      machine workfow requires users to traverse several difer­      using the McNeels Template Tool for Visual Studio [45]. We chose
+      ent software and data formats, which lengthens the iteration      Rhino and Grasshopper due to its rich API library of geometry func­
+       cycle and can be cumbersome. Therefore, we choose to imple­      tions and popularity. Figure 3 shows an overview of all the current
+     ment our program within a CAD environment, eliminating     modules of Vespidae, with additional detail in 1. Vespidae modules
+      the need to switch software and streamlining the workfow.      are organized into four distinct categories, which each represent a
+      Furthermore, to shorten the path of exporting and upload­      step in the complete computational stack of a toolpathing program:
+      ing generated machine code, we choose to support direct         • Vespidae Toolpaths manipulate geometry inputs and gen­
+      communication with a machine controller from our program.             erate toolpaths based on the input.
+  These design goals informed our implementation of the Vespi­         • Vespidae Actions tag geometry data with metadata describ­
+dae framework. Specifcally, Vespidae provides individual modules            ing fabrication processes (e.g., parameters such as spindle
+that can be mixed together to form the data pipeline required to            speed when milling or extrusion rate when printing)
+transform drawn geometry to machine control. By combining these         • Vespidae Solvers convert sequences of Vespidae Actions
+modules, we can form the full stack necessary to go from drawn             into specifc machine instructions sorted according to user
+shapes to machine code and tailor toolpathing programs for a broad            input (e.g., the Additive Solver sorts Actions based on the
+palette of diferent fabrication processes.                                  Z-height of each Action). This category also contains the
+   Vespidae is implemented as an open-source library in Grasshop­           Visualize component, used to visualize Vespidae Actions in
+per, which is a graphical programming language built into the            Rhino.
+popular CAD tool Rhino3D. Grasshopper comes with a built-in         • Vespidae Export converts Vespidae Actions into machine
+suite of tools for processing geometry data in Rhino. These tools            specifc languages (e.g., G-code). It can also communicate
+are organized into diferent categories, which are called ‘shelves’ in           with machines or external applications directly over https
+Grasshopper. Vespidae is implented as its own shelf that users can           and websockets.
+
+                                                     2038
+
+[page 6]
+DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA                                                  Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya Peek
+
+  We emphasize that Vespidae does not enforce a strict way that         Existing Grasshopper modules perform clipping operations on
+these modules should be combined. Users are free to mix and match      polygons, but they do not perform well for many common fabrica­
+any module from any of the categories to shape their toolpathing      tion tasks. Therefore, we implemented our own polygon clipping
+program as they see ft, as long as their data input and output match.      using the Angus Clipper library [33], leveraging the library’s ef­
+For example, a user can tag polygons drawn in Rhino with an Action      ciency on large data sets. Furthermore, both Vespidae’s Ofset and
+and translate the Action directly to G-code without using any Solver.      Infll module are optimized for fabrication operations as they are
+Alternatively, a user can inject additional G-code commands into       sensitive to inputs that contain nested polygons1.
+a list of pre-existing Vespidae-generated G-code. Furthermore, we         Figure 4A shows how the modules from the Vespidae Toolpath
+have taken extensive steps to document the underlying codebase      category can be used to defne toolpaths from a set of input curves
+of Vespidae and include guides for how users can implement their      imported from Rhino. By combining three modules from Vespidae
+own modules that build on top of Vespidae’s functionality.          we are able to set up a procedure that defnes the toolpaths for the
+                                                                         frst layer on a FDM 3D printer. An important note is that the defned
+       Module Name     Desription                                  program in the example above is not restricted to that particular
+
+         Boolean                            Boolean                                       operations                                         on                                                         polylines.
+           Infll                            Generate                                             infll within                                            any                                                        closed polygon                     data pipeline will be computed similarly with respect to its own          Toolpath    Ofset              Ofsets inputed polylines by x number of times with y distance         input geometry. Any additional polygons that are fed into the same
+           Slice                  Slices a brep model into layers with x distance                   shape. Thus users can start with simple shapes to prototype and
+                            Tags                                   inputted                                           curves                                               with                                                      Extrude-Action
+                                                                                 test                                                                                 their toolpath                                                                                program,                                                                                   and                                                                                               apply                                                                                                         the same logic to additional         Cut-Action                            Tags                                   inputted                                           curves                                               with                                                      Cut-Actions        Action    Extrude-Action          Generic-Action                            Tags                                   inputted                                           curves                                               with                                                      Generic-Actions                                                               polygons                                                                                  that are input                                                                                                to the                                                                                                 data                                                                                                                 pipeline.
+         Probe-Action       Tags inputted points with Probe-Actions
+         Generic Solver      Takes inputted sequence of Actions and outputs complete fabri­
+                                cation                                program                                       by sorting                                                        the Actions                                                          and                                                                   adding                                                                               Travel-Actions
+                           between                                    each Action.                                                  Provides                                                               several                                                                          strategies                                                                                    for                                                                                         sorting.        4.2  Vespidae Actions
+          Additive Solver     Same                                     as above,                                            but                                                     specialized                                                                  for layer-by-layer                                                                         based processes.        In this second category, Vespidae Actions tag polygons with ad­         Solvers                              Provides                                        optional                                                  sorting                                                             strategies                                                     on each layer.
+          Visualize            Visualizes Vespidae Actions. Includes options for what type of        ditional meta-data that describes the process we want to assign
+                            Action                                       to visualize and options to visualize toolpath directions        to them. Prior to being tagged with a Vespidae Action, the poly­                             using arrows
+         ExportToGcode     Converts any Action or sequences of Actions into G-code. Pro­       gons only hold the raw geometry data that describes the polygon
+                               vides G-code injection both prior and after generated G-code.       Export    sendGcode         Sends G-code to specifed end-point over HTTPS asynchronous.           itself. By tagging the polygons with meta-data, we can encapsulate
+         VespidaeStream     Streams Vespidae Actions over specifc websocket asynchronous.        required information about the operation we want a machine to
+Table 1: Vespidae Module Overview. We implemented several      perform on the polygons. This meta-data can hold information
+modules in each of the four Vespidae categories to support     on parameters such as extrusion rate, spindle RPM, and cutting
+multiple types of digital fabrication, including 3D printing       force. Furthermore, Vespidae Actions provide a convenient way to
+and CNC milling.                                                  contain multiple operations with diferent parameters into a single
+                                                                 program. When 3D printing, this could mean that there are multiple
+                                                                 Extrude-Actions with diferent speeds or extrusion rates. When
+                                                                   using machines that support automated tool changing, completely
+4.1  Vespidae Toolpaths                                      diferent processes such as milling and 3D printing can be combined
+                                                                        into the same workfow using Actions.
+The frst step in a toolpathing program is to describe the toolpath
+                                                                     Vespidae currently includes application-specifc Action-modules
+itself. In our system, toolpaths are initially represented as poly­
+                                                                            for Cut, Extrude, and Probe. The meta-data includes both common
+gons. The polygons can be generated in three diferent ways: (1) by
+                                                                        properties like tool-speed or tool-number, and more process-specifc
+drawing shapes in Rhino and streaming these to Grasshopper, (2)
+                                                                       properties such as printing temperature and extrusion settings for
+by creating parameterized scripts within Grasshopper to generate
+                                                            an Extrude-Action, or spindle speed for a Cut-Action. Additionally,
+polygons, or (3) through a combination of (1) and (2). Simple shapes
+                                                              each Action-module includes code-injection that enables users to
+can be drawn in Rhino and further modifed in Grasshopper, which
+                                                                               inject raw textual code that will be added to the Actions translation
+contains a rich ecosystem of modules for manipulating geometry
+                                                                          in the subsequent steps. This is explained in more detail in Section
+data through built-in and external libraries.
+                                                                                      4.4. Additionally, Vespidae includes a Generic-Action module that
+   Vespidae includes modules for the most common and important
+                                                             can be used to generate other types of machine actions without
+functions found in toolpathing software. The Toolpath category
+                                                          any specialized meta-data.
+includes modules for polygonal boolean and ofsetting operations,
+                                                          With Vespidae, it is simple to develop mixed fabrication pro­
+generating infll or pocket patterns from within closed polygons,
+                                                                           cesses, as we can use diferent Actions to control diferent tools
+and slicing surface geometry into layers of polygons. These are
+                                                                         starting from the same toolpath. For example, an Extrude-Action
+distinct from other geometry processing modules as they control
+                                                                          that controls an FDM nozzle can be switched with a Generic-Action
+aspects that are unimportant to regular geometry processing (e.g.
+                                                                         to control a pneumatically-driven syringe extruder. Through these
+rendering), but are important for fabrication. For example, any
+                                                                  Action modules, users can freely chain and tag polygons with appro­
+polyline has a start and an end point. In a render, this distinction is
+                                                                          priate meta-data before they are passed along to Vespidae Solvers.
+invisible. In digital fabrication, this will determine the direction and
+order that a machine will execute moves. Therefore, many existing
+Grasshopper modules are less suitable for manipulating toolpath       1Determining inside/outside of polygons within polygons is a crucial step when
+geometry.                                                                               creating toolpaths from polygonal data. For details see Clipper Documentation [33].
+
+                                                     2039
+
+[page 7]
+Vespidae: A Programming Framework for Developing Digital Fabrication Workflows                                      DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA
+
+Figure 5: A program for non-planar 3D printing of lampshades using Vespidae. The overall shape of our lamp is defned by two
+functions we describe in Grasshopper’s Graph Mapper components connected to a custom C# script. These functions morph
+a base spiral shape to change 1: the lamp’s outer profle, and 2: the number of pleats. This lamp geometry, described as one
+continuous path, is then sent to a Vespidae Action which assigns data that describes how it will be printed. Other Vespidae
+modules (not shown) handle sorting the Actions and converting the program to machine code. To the right we can see the
+non-planar toolpath as it’s printing on a Ultimaker 3. Note the top of the print follows an undulating pattern rather than a
+single z-height.
+
+4.3  Vespidae Solvers                                    The General Solver can also be used as a template to create cus­
+Prior to being processed by a Vespidae Solver, a sequence of Vesp­     tom Solver modules that can enable further fne-tuned control. For
+idae Actions will only contain the Actions themselves with their      example, they could implement additional sorting and optimization
+associated meta-data. Additional information about how the ma­     methods, insert additional Actions, or perform safety checks given
+chine should move between each Action, and in what order, needs      past and future Actions. Furthermore, Vespidae allows multiple
+to be added to create an executable machine program. The Vespidae      Solvers to be chained together for additional functionality.
+Solvers transform chained sequences of Actions into executable
+machine programs by adding Travel-Actions between each Action.     4.4  Vespidae Export
+A Travel-Action is a move that the machine has to take between
+                                                                                Finally, Vespidae Export-modules both translate Vespidae Actions
+each Action. Its path is computed by taking the last point of the
+                                                                       into textual machine code, which in most cases is G-code, and
+previous Action’s path and the frst point of the next Action’s path
+                                                           communicate with machines outside of Grasshopper.
+and using these two points to defne a path between the Actions.
+                                                         The ExportToGcode module translates sequences of Actions
+The output of a Solver will be a sequence of Actions with defned
+                                                                          into G-code. Each Vespidae Action holds its own translation routine
+Travel-Actions in between them. Thus, the sequence will contain
+                                                                       that describes how the Action should be translated into machine
+all the information necessary in order for the machine to execute
+                                                                     code. The Export component loops through each Action in the
+them. If the Action sequence has multiple tools, the machine will
+                                                                    inputted list of Actions, checks what type of Action each instance
+execute appropriate tool changes between Actions.
+                                                                                                  is, executes its given translation routine, and adds the translated
+  The Vespidae Solvers also incorporate diferent strategies for
+                                                             machine code to a single output fle. If an Action is given additional
+sorting the inputted sequence of Actions. As sequences of Actions
+                                                                           textual input through the G-code injection input, this will be added
+are chained together in the prior steps, their order is arranged by
+                                                                         to the translation for each Action. The ExportToGcode component
+what order their initial geometry data was generated in or in what
+                                                                           also has options for injecting header or footer G-code into the fnal
+order the Actions were inputted to the Solver.
+                                                            G-code fle, since some machines require a unique header G-code
+  We have implemented two specifc solvers that use two dif­
+                                                                        to prime the machine before it can execute its program.
+ferent sorting strategies: the General Solver and the Additive
+                                                                   Vespidae contains two modules to enable communication with
+Solver. The General Solver takes any inputted Action (Cut, Ex­
+                                                                       external end-points. SendGcode streams G-code to a defned end­
+trude, Generic, etc.) and sorts them based on a chosen sort criteria.
+                                                                   point over HTTPS. This component was originally developed for
+Actions can be sorted by direction (X, Y, or Z) or by Action type
+                                                                   the Duet-3 machine controller [15] but is extendable to machine
+(for example, Extrude before Cut). This enables the user to optimize
+                                                                          controllers with similar architecture for uploading G-code. A user
+their execution. If no sorting is chosen, the inputted Actions will
+                                                                    inputs an IP-address and flename and toggles send to upload a
+be executed in the order that they are inputted in. Here, the Solver
+                                                                   generated G-code fle to the controller. The VespidaeStream com­
+will only generate travel moves between the Actions. The Additive
+                                                               ponent streams sequences of Vespidae Actions as .json objects over
+Solver is a solver targeted for additive fabrication processes and it
+                                                                  a user-defned websocket connection. We implemented this compo­
+flters out any other Action except Extrude-Actions. It then sepa­
+                                                               nent as a means to work with Vespidae generated data outside of
+rates the Extrude-Actions into dictionaries with the Z-heights as
+                                                                  Grasshopper, for example to visualize Action-objects in a browser
+the indices and sorts all the Actions based on Z-height in ascending
+                                                                         application. Both the SendGcode and the VespidaeStream compo­
+order. The Additive Solver also provides sorting options for the or­
+                                                               nent are implemented as asynchronous code using the Grasshop­
+der Actions on each layer should be executed (X, Y, Z, or by tool-ID,
+                                                            perAsyncComponent wrapper originally implemented by Speck­
+just like the Generic Solver).
+                                                                   lesystems [59].
+
+                                                     2040
+
+[page 8]
+DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA                                                  Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya Peek
+
+Figure 6: Lampshades printed with Vespidae. The two lampshades to the left were printed with non-planar printing program
+shown in Figure 5. In that program, we can parametrically vary the pleating, the non-planar layers, and the lamp’s radius at
+diferent heights. The rightmost lampshade was printed by extending this program with the Pulse Extrude-Action described
+in Section 5.2, Flexible 3D Prints Through Under-extrusion. This introduced additional transparency and fexibility in the
+shade. We experimented extensively in order to fnd good input values for extrusion amount and frequency of pulsing. The
+challenge was to extrude enough for sticking, yet not so much as to result in a solid print. Being able to quickly export and
+execute G-code on our printer allowed us to focus on the material exploration aspects rather than on moving fles around.
+
+5  DEMONSTRATING VESPIDAE CAPABILITIES       To make the toolpath, we created a C# script in Grasshopper
+To demonstrate our system we developed material swatches using      that generates a spiralized polygon controlled by a set of input
+Vespidae, which we tested as functional objects such as lampshades.      parameters: radius, pitch, and points per circumference, as well as
+Our approach in developing our demonstrations was to iterate on      parameters for controlling undulating movement in z axis, cross-
+objects in a workfow similar to our usual design practice. This       sectional shape of lamp and pleat height. The output of the script
+allows us to explore the design space and inform the development        is a single continuous toolpath. An overview of the script-module
+of our framework. We selected three demonstrations to highlight     and its input parameters is shown in Figure 5.
+specifc features of our programming framework. These are non-        Using Vespidae, this input toolpath is tagged using an Extrude-
+planar 3D printing, fexible 3D prints through underextrusion, and      Action. We also added an additional Action to the graph for priming
+milled textures. Each highlights unconventional results that can be      the nozzle before executing the print to improve print quality. All
+obtained through low-level control of machine code. These demon­      of these Actions were assigned to a Solver that generated the travel
+strations form part of the evaluation of our system [40].             moves between them. The Solver output goes to a G-Gode Con­
+                                                                         vert module. The Ultimaker required a special header fle that was
+5.1  Non-planar 3D printing                                  injected into Vespidae’s G-Code module.
+                                                               Using our program, which includes our custom script as well
+FDM 3D printing leaves visible lines on the print where each layer                                                                    as of-the-shelf Vespidae modules, we could parametrically gen­
+is deposited. Using non-planar printing we can control this sur­                                                                       erate both the geometry and machine instructions for a series of
+face feature and introduce a material ‘grain’ in diferent directions.                                                                lampshades. Rather than separating this into separate CAD and
+Rather than print one fat planar ‘slice’ at a time, with non-planar                                         CAM phases, we’re able to explore the interdependencies between
+3D printing we can build up shapes through full XYZ control. This                                                                    the two. To produce our lampshades, we iterated with parameters
+is particularly clear in transparent applications such as lampshades.                                                                     including extrusion rate, spiral pitch, and Z-variation that allowed
+To explore this, we created a toolpathing program that supports                                                               us to explore tactile qualities such as opacity and surface texture.
+generating machine code that supports non-planar 3D printing on                                                                Using visualization tools we were also able to determine what type
+an Ultimaker 3. We were particularly interested in gaining fne-                                                                         of geometries were possible without nozzle crashes. This example
+grained control of gradient difusion properties of the lampshade.
+
+                                                     2041
+
+[page 9]
+Vespidae: A Programming Framework for Developing Digital Fabrication Workflows                                      DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA
+
+Figure 7: Vespidae modules can be used for several diferent types of digital fabrication processes, including CNC milling.
+Shown here is a program for creating undulating surface textures using a CNC mill.
+
+Figure 8: Results from our experiments milling Valchromat using a Vespidae program with Cut-Actions. The ridges, tool marks,
+and machine speeds and feeds are all parameters we experimented with.
+
+demonstrates the various ways we can tailor and optimize fabri­     module, we were able to explore a large design space of fexible 3D
+cation aspects of our program to a specifc geometry, and how we       prints.
+can learn how diferent geometries impact fabrication outcomes.
+The lampshades we produced are shown in Figure 6.
+                                                         5.3  Milled Textures on Valchromat Wood
+5.2  Flexible 3D Prints Through Under-extrusion        Composite
+Under-extrusion in FDM 3D printing can result in porous prints, a      Vespidae is not designed exclusively for 3D printing. Its toolpath
+feature that can be taken advantage of to print objects with com­      generation can also be used for other types of digital fabrication
+pliance and fexibility [18]. To explore the material possibilities of      such as CNC (computer numerically controlled) milling. The marks
+under-extrusion, and to demonstrate extending Vespidae with a      that diferent milling bits leave on a surface can be an interesting
+new module, we developed an Action module, the Pulse Extrude-      artefact to explore and use as a design feature. Where most CNC
+Action. Similar to Forman et al. [18], this module pulses extrusion      milling toolpathing software focuses on efciency for removing
+for a ‘blobby’ efect, introducing a repeating microstructure, which      material with high precision tolerances, we were interested in ex­
+we used to print transparent and fexible lampshades.                  ploring how we could use the direction and spacing of milling
+  There are two steps to implementing new modules in Vespi­      passes to texture the material, using the toolpaths as an aesthetic
+dae. The frst step is to generate a new Grasshopper component       feature.
+that will represent the new Action module. In this component,     We set out to create a program that would allow us to explore
+we defne the input and output data types and defne the func­       this design space. Like with the non-planar toolpathing, we wrote a
+tion it computes with. Vespidae’s documentation builds on existing      custom C# script to generate our toolpath geometry. This approach
+component-defnition documentation2, specifying how to incorpo­      refects our own preferences as computational designers—other
+rate the Vespidae data formats into the module. The second step is to      approaches to generating geometry, such as designing in Rhino
+extend the Vespidae source code with a new Action. Here Vespidae      or sketching in Illustrator are also valid. Our script constituted
+uses C# interfaces that require specifc functions to be implemented      a parameterized set of sine waves which let us vary the distance
+for the code to compile. This forces developers to defne how the     between each pass and their angle. The output of this script was a
+Action should translate into G-Code. For our Pulse-Extrude-Action,       set of polygons representing our toolpath geometry. We input these
+we add G-Code that extrudes � amount of material at � frequency,      into the Vespidae Cut-Action component, which we connected to a
+where � and � are input parameters. With a single new Vespidae      Vespidae Solver, which was fnally connected to a Vespidae G-code-
+2How to defne new components in Grasshopper using C# is documented in detail by      Export module. Our CNC mill uses standard Marlin-style G-code,
+McNeel [45].                                                  which Vespidae supports. This program is shown in Figure 7.
+
+                                                     2042
+
+[page 10]
+DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA                                                  Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya Peek
+
+Figure 9: A) A high-level plot showing power and energy densities for various ESDs. Subcategories of these ESDs are shown
+based on the state-of-the-art in fexible electronics, reported in [5]. These ESDs are typically made using planar electrodes
+(inset, bottom left). By printing ESDs with IDE structures (inset, top right), ESDs can reach new areas of energy and power
+density, highlighted here in green. B) Future vision for 3D printing powered portable, fexible electronics at the intersection of
+CAD/CAM, additive manufacturing, and multi-material architected structures. Reprinted from [8]. © The Electrochemical
+Society. Reproduced by permission of IOP Publishing. All rights reserved. This highlights the need for further exploration of
+human-machine collaboration.
+
+  We cut all the pieces in Valchromat [30], a medium-density f­    6  USING VESPIDAE FOR 3D PRINTING
+breboard (MDF) that comes in deeply dyed colors. We calculated      ENERGY STORAGE DEVICES
+an initial feedrate and cut depth using data on our milling bit and
+                                            We conducted an in-depth study where one of the authors, a ma­
+material. We experimented with speeds and depths through several
+                                                                                terials engineer (ME), used Vespidae for materials research. We
+test cuts in order to understand the efects of diferent settings.
+                                                                      structured our study as a collaboration between the authors draw­
+To do these tests, we input diferent speed and depth parameters
+                                                                   ing from a Research through Design (RtD) approach. The ME has
+into Vespidae Cut-Actions. After building our intuition on milling
+                                                               a background in mechanical design and materials, so they were
+speeds and depths with these tests, we focused on the possibili­
+                                                                   comfortable using CAD and traditional 3D printing slicers but had
+ties of pattern. By varying the sine waves of our input geometry,
+                                                                       limited experience in software development. The ME’s prior soft­
+we tested many variations, exploring how the pass spacing and
+                                                          ware experience involved using Python for data visualization and
+ridge height played against each other. We conducted our tests with
+                                                                   writing simple Arduino programs. The ME’s goal was to develop
+one end-mill geometry. Exploring how diferent end-mills can be
+                                                           custom toolpaths for 3D printing energy storage devices (ESDs),
+used to texture material would be our next step. Outcomes of our
+                                                          which broadly refer to rechargeable and non-rechargeable batter­
+material testing are shown in Figures 8 and 1.
+                                                                                       ies, capacitors, and fuel cells (Figure 9). Energy researchers such
+   This workfow also highlights a potential danger. Whereas a 3D
+                                                                    as the ME are currently exploring how the combination of new
+printer is more forgiving when it comes to problematic G-Code, a
+                                                                     materials and fabrication processes can produce ESDs with com­
+milling machine works with strong forces and highs speeds. Tool-
+                                                                    plex geometric structures to increase their performance [5, 8]. In
+paths require checking and validation to ensure that the machine is
+                                                                            this research, the development of new materials and appropriate
+not going to be conduct a dangerous move. Vespidae is not unique
+                                                                        fabrication processes are highly interdependent. Exploring these
+in that it allows users to write dangerous toolpaths—most CAM
+                                                                     interdependencies demands full design control over the fabrication
+software permits this. However, Vespidae purposefully reduces the
+                                                                         process. The ME needed software that provided control over every
+friction to running diferent toolpaths on machines. This makes
+                                                                    toolpath for their custom-built machine while facilitating quick
+it easier to quickly run a program without a thorough check. We
+                                                                          iteration cycles to enable efcient exploration of diferent mate­
+join calls for future research into managing safe human-machine
+                                                                                     rial and structural confgurations for ESDs. These requirements
+collaboration [41], such as using additional “Toolpath Style Sheets”
+                                                           and constraints informed our development and documentation of
+[64] to visualize dangerous actions.
+                                                                     Vespidae.
+  These three examples demonstrate some of the possibilities that
+Vespidae introduces with readily available digital fabrication equip­
+ment. Beyond of-the-shelf 3D printers and milling machines, we     6.1  Methods
+believe that Vespidae can also support the development of more     The study took place over a time span of six months, with the ME
+experimental processes using custom machines and novel materials.      using Vespidae a few hours per week on average. We discussed
+In the next section, we describe a more in-depth exploration using      progress in bi-weekly virtual meetings, and tracked the ME’s stored
+Vespidae for experimental workfow development.                    updates on Github which included their programs and notes about
+
+                                                     2043
+
+[page 11]
+Vespidae: A Programming Framework for Developing Digital Fabrication Workflows                                      DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA
+
+Figure 10: Experimental Vespidae toolpaths. A) Single-layer, single-tool toolpaths to optimize extrusion multipliers. Toolpaths
+are tagged with Extrude-Actions and sent through a Solver, before being uploaded directly to the printer. Test prints varied
+extrusion multipliers from 0.9-3 and printing speeds from 500-2000 mm/min. B) Single-layer, multi-tool toolpaths to test
+toolchanging. Toolpaths were tagged with an Extrude-Action for each tool and merged into a single Solver. C) Single-layer,
+single-tool toolpaths to test pneumatic syringe control. Sample printed at 700 mm/min at 20 psi.
+
+their interactions with Vespidae. Over the course of the study, we     ESDs with more complex 3D electrode structures. These complex
+added updates and new features in the Github repository. We used     3D structures cannot easily be created using existing CAD, CAM
+insights from the collaboration to develop additional documentation     and additive manufacturing tools, and researchers in the feld have
+and refne aspects of the Vespidae framework.                           called for research to span these gaps (Figure 9B) [8].
+  The ME conducted their experiments in an academic research        Researchers in the battery feld note that the typical fat elec­
+lab, focusing on clean energy using a custom-built multimaterial      trodes experience a tradeof between high power (W/kg) and high
+3D printer. The printer was based on an open-source hardware      energy (Wh/kg) because electrode thickness is the main param­
+design with a toolchanger that can switch between diferent end-      eter that can be changed in this structure [9, 28, 43]. With this
+efectors [69]. The printer used both mechanically-driven heated      tradeof, thicker electrodes have slower ion transport that leads
+extruders and pneumatically-driven syringe extruders. A Duet3      to lower power density, while thinner electrodes lead to lower en­
+machine controller ran the printer and was connected to a computer      ergy density. One solution to increase power and energy density
+over TCP. With permission, we have reproduced quotes from our       at the same time is to create ESDs with an interdigitated electrode
+meetings and details of their experiments.                            (IDE) structure [9, 17, 28, 29, 43]. IDEs have two electrodes with
+                                                                               intricate 3D column structures arranged in an interlocking pattern
+6.2  Context and Goals for 3D Printing Energy        (Figure 9A, inset top right). However, most ESDs with IDE struc­
+     Storage Devices                                           ture have to date been fabricated with semiconductor processes
+                                                                               [29]. Semiconductor processing is expensive and time-consuming.
+At a basic level, ESDs all operate on electrochemical reactions that
+                                                       The fabrication process cannot be easily altered for diferent IDE
+involve shufing and storing ions between two diferent electrodes
+                                                                dimensions or alternate ESD structures, limiting its feasibility in a
+and managing the fow of electrons through an external circuit [61].
+                                                                 feld where materials and electrode designs are constantly being
+As shown in the bottom-left inset of Figure 9A, a typical structure
+                                                                          altered for new applications.
+for most ESDs consists of two fat electrodes, current collectors
+                                                 An alternative approach to fabricating ESDs with complex 3D
+attached to each electrode, and a separating sheet inserted between
+                                                                       structures is the combination of multi-material 3D printing and
+the two electrodes to prevent physical contact that can lead to
+                                                                     adaptable toolpathing software. 3D printing provides the ability to
+device failure. ESDs must rapidly transport ions and electrons to
+                                                                        print a wide range of materials in freeform geometries to enable
+yield high-energy (Wh/kg) and high-power (W/kg) density perfor­
+                                                           complex multi-material structures such as IDEs [44]. Meanwhile,
+mance. The growing demand for long-duration (increased Wh/kg)
+                                                                    adaptable toolpathing provides the fexibility to tweak or redesign
+and high-performing (increased W/kg) portable, fexible electronic
+                                                               a structure by altering toolpaths in CAD. Adaptable toolpathing
+applications [5] has motivated a shift towards developing compact
+
+                                                     2044
+
+[page 12]
+DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA                                                  Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya Peek
+
+Figure 11: Printing process of an interdigitated ESD. A) Conceptual CAD Model of interdigitated ESD, B) Closeup representation
+of toolpath visualization for ESD, C) Optical images of printed ESD after each layer of printing, which is made using three
+mechanically-driven heated extruders loaded with diferent colors of PLA printed with extrusion multipliers varying from
+1.0-1.7, D) optical image of a cross-section of the resulting interdigitated ESD, cut along the path shown in B.
+
+software is needed to support the efcient exploration of new ma­     having to toggle between multiple programs like they previously
+terials, hardware, and ESD structure design for printing new ESDs      did with traditional slicers.
+with complex 3D structures. Previous work on multi-material 3D
+                                                                           Vespidae really helps with my process and gives me a
+printing has required either time-intensive manual code generation
+                                                                                                 lot more granular control of my designs, which wouldn’t
+[66] or software specialized for a specifc application that cannot
+                                                                       be possible with standard slicers. I’m now able to iter­
+be easily adapted to other processes [6, 55]. Vespidae addresses lim­
+                                                                               ate quickly and efciently, without the need to juggle
+itations of prior work, making it a promising software framework
+                                                                              multiple programs just to try small tweaks.
+for supporting exploration into the challenges of multi-material
+printing of ESDs.                                             Once they developed a satisfactory program using one extruder,
+                                                                   they extended the program to multiple extruders. As seen in Figure
+                                                                   10B, the ME conducted several tests to experiment with diferent
+                                                                     extrusion parameters for extrusion and execution order of the dif­
+6.3  Experiments in 3D Printing IDE Structures                                                                          ferent extruders in their setup. This was an important part of their
+     using Vespidae                                               testing because the order of material deposition impacts IDE struc­
+Printing IDE structures requires printing three diferent materials,      ture and ESD functionality. The ME mentioned that controlling this
+where each material acts as either an electrode or a separating      execution order would be infeasible with traditional slicers.
+material. The materials were printed with diferent extruders on       Theey also printed with pneumatically-driven syringe extruder,
+the machine. During the study, the ME printed with test materials     which is controlled with diferent logic than a mechanically-driven
+that mimic the mechanical and printing properties of electrode       extruder. The ME was interested in eventually being able to print
+and separator materials. This allowed the ME to focus on toolpath      with both extruders in one workfow, which they could not do with
+generation rather than materials handling. They used polylactic       their of-the-shelf slicer. They performed initial tests, seen in Figure
+acid (PLA) flaments for the mechanically-driven heated extruder      10C, by using a Generic-Action with injected G-code to control the
+and a gel for the pneumatically-driven syringe extruder.               extruder instead of the Extrude-Action, printing at 700 mm/min.
+  To familiarize themselves with Vespidae, the ME frst printed       The ME then moved on to work with more complex multi-layered
+PLA using a single extruder. Their process is shown in Figure 10A.      prints that were closer to a printed IDE structure using three colors
+At this point, it was interesting to observe how the machine became       of PLA (Figure 11A). The ME frst drew multiple layers of toolpath
+an active element in the development of their toolpath programs.     geometry in Rhino (Figure 11B), and piped this data through the
+For example, they did several test prints to improve their print     same pipelines used in their previous multi-tool prints. Layer-by­
+quality by modifying their extrusion multipliers and print speed      layer images and a cross-section of the fnal print (Figure 11C­
+parameters. These tests varied the extrusion multipliers from 0.9-3     D) shows that the ME successfully printed a multi-material IDE
+and the print speed from 500-3000 mm/min. They remarked that the      structure using Vespidae. The ME noted that to make this IDE
+workfow provided them with a “tight feedback loop” where they       structure, they used Vespidae to adjust the extrusion multipliers
+could make small edits and run the code on their machine without       for each toolpath and specify the execution order for each layer.
+
+                                                     2045
+
+[page 13]
+Vespidae: A Programming Framework for Developing Digital Fabrication Workflows                                      DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA
+
+Figure 12: A) Toolpaths for a multi-material print. Multi-layer hexagonal structures were frst printed with PLA from a
+mechanically-driven heated extruder. The hexagons were then flled in using a pneumatically-driven syringe extruder. B) The
+resulting multi-material print. Edge of penny shown for reference.
+
+This demonstrated how Vespidae’s design freedom helped the ME       easier compared to conventional slicers, because they were able to
+improve the quality of their IDE structures.                         fne-tune individual toolpaths and more quickly iterate between
+  They remarked about how designing in raw toolpaths made them      small tweaks to the parameters. The ME also emphasized that they
+refect diferently about the overall design of the IDE structure:       would not have been confdent in either hacking a slicer or writ­
+                                                                   ing their own program from scratch for developing the toolpaths
+      Having the ability to tune the fner details in my tool-
+                                                                   necessary for the multi-material and gel-flling prints in their later
+      path also makes me more closely consider my designs
+                                                                   experiments. By the end of exploration, the ME became confdent
+     and examine how I can improve my devices through
+                                                              with using Vespidae for developing unconventional toolpaths for
+       toolpath optimization.
+                                                                             their research, and was comfortable with developing new features,
+  The ME then began testing diferent multi-material printing tech­     and begun developing more Vespidae modules for a diferent printer
+niques. Their goal was to explore the range of toolpath generation       that used diferent tools and ran on diferent machine code.
+possibilities with Vespidae and build up expertise with their materi­
+als to help them design better future toolpaths. For one experiment,
+the ME replaced the PLA separating material with gel printed from
+a pneumatically-driven syringe extruder. These prints were unsuc­    7  DISCUSSION
+cessful because of poor adhesion between the PLA and gel, but      Jacobs et al. [32] called upon HCI researchers to consider not just ef­
+the ME was able to easily switch between extruder types by swap­      fciency and ease-of-use in technology, but also how digital technol­
+ping one Extrude-action for a Generic-Action with injected code.     ogy can function as an expressive medium. For digital fabrication,
+For another experiment, they printed a honeycomb structure flled      they highlight “building expressive computational tools”, “blending
+with gel (Figure 12). These tests demonstrate how Vespidae encour­      the digital and the physical”, and “research through artifact creation
+ages experimentation and enables new workfows that combine       or in-the-wild studies”. This call for expressivity in digital fabrica­
+traditional layer-by-layer printing with other techniques.               tion is echoed broadly [3, 23, 35, 37, 65]. With Vespidae, we aimed
+  A limitation was the need for clearly visualizing toolpaths. Vesp­      to heed these calls by contributing both a system that invites it­
+idae has tools for fltering Actions based on properties in its meta-      eration and our own experiments with it. With this, we seek to
+data. However, as the number of Actions increased it was harder to       participate in an ongoing research efort to better understand the
+see how the Actions were structured for execution. The ME used      opportunities of computer-controlled machines, especially given
+the list tools in Grasshopper, where they iterated through each list      broadening access to these tools through makerspaces, afordable
+of Actions to verify that their execution order was as they expected.      hobbyist equipment, [4, 42] and “maker” attitudes [56]. Here, we ex­
+They remarked that better visualization would be an improvement.       plicitly reject slick user experiences in favor of systems that embody
+  By the end of the study we also observed that the ME started to      “the pliable machine” [37]: alterable machines, inviting unintended
+extend the functionality of Vespidae by implementing their own       use, and a culture of experimentation and sharing.
+Vespidae modules in Grasshopper. Some of the Toolpath modules        Systems research evaluation has historically considered usabil­
+were developed in dialogue with the ME. For example, Vespidae       ity and novelty key assessment criteria to mixed ends [14, 24, 40].
+Toolpaths initially only included modules to use the Clipper library     We’d likely not fare well along either metric. In our case, we instead
+to perform ofset and boolean operations. However, as they were      evaluate our contributions by considering their “pliability”. In this
+using Vespidae to make more complex toolpaths, it became clear      paper, we demonstrated how Vespidae modules might be mixed,
+that they needed more infll functionality. During the study, multi­     matched, and extended. Through our lampshades and milled sam­
+ple functions were added to Vespidae, including infll, new methods       ples, we sought to clearly show how our system is designed for
+of sorting toolpaths, and pneumatic extruder control.                       pliability. Each of our demonstrations draws from our own compu­
+   After the six-month study, the ME was successfuly able to de­       tational craft practice; here we are conducting open-ended material
+velop custom toolpaths for printing IDE structures using represen­      explorations that are primarily aesthetically-driven. Rather than
+tative test materials. The ME remarked that Vespidae made this task      considering outcomes of this exploration as mere variations using
+
+                                                     2046
+
+[page 14]
+DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA                                                  Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya Peek
+
+parameters the Vespidae system provides, we’d like to consider       for energy storage devices. We show that Vespidae enables rapid
+them as their own “loose ends” or “swatches” [22, 50].                   iteration and experimentation across geometry and manufacturing
+   Furthermore, we hypothesized that a concrete, real-world fab­      process.
+rication challenge would push our system to truly support the      We argue that Vespidae encourages the exploration of the bound­
+messiness of process development. By collaborating on interdigi­      aries of a design space established by material and machine. By
+tated energy storage device toolpaths on an experimental machine,      supporting the authoring of workfows that enable inspection and
+we were able to push the boundaries of current practice guided by      modifcation at each step, we scafold the development of new fab­
+real-world constraints. Our emphasis on maximizing power and       rication processes and practices for applications ranging from the
+energy density may seem like a departure from other explorations      performant to the aesthetic. Here, rather than user-friendly and
+that emphasize craftsmanship. However, here we echo a rich prior      streamlined fabrication workfows that can build very little, we
+work in HCI that draws parallels between craft and engineering      support a broad range of creators with small, fexible modules from
+[7, 11, 16]. We argue that our collaboration demonstrates how other     which we hope to build much more.
+felds, such as materials engineering, can draw from HCI methods.
+   Finally, one might argue that our system and experiments are   ACKNOWLEDGMENTS
+limited to expert practice. After all, beyond Vespidae, our examples                                            We would like to acknowledge Jens Dyvik for his insights into
+include custom code and machines, neither of which could easily be                                                                         fabrication workfows and the inner workings of toolpathing soft­
+replicated by novices. However, we think this criticism relies on an                                                                   ware. We would like to thank Jennifer Jacobs and Shenna Shim for
+overly simple construction of expertise. Digital fabrication encom­                                                                   feedback on drafts of this manuscript. This work has been partially
+passes code, materials, craft, and hardware and is used for a wide                                                               funded by NSF Award #2007045 and a Defense Advanced Research
+range of applications—what Somanath et al. [57] call a technologi­                                                                       Projects Agency (DARPA) Young Faculty Award and Director’s
+cal assemblage. Making this more novice-friendly greatly depends                                                                    Fellowship under grant number D19AP00038. The views, opinions,
+on what the humans in that assemblage are novices in. Therefore,                                                          and fndings expressed in this work are those of the authors and
+we argue that systems such as Vespidae that are designed for recon­                                                                  should not be interpreted as representing the ofcial views or poli­
+fguration and change can support a broader range of practitioners                                                                              cies of the Department of Defense or the U.S. Government, and no
+than those which streamline workfows with strong abstractions.                                                                  ofcial endorsement should be inferred. This is approved for public
+As Resnick et al. [53] argued, “the higher-level the primitives, the       release and distribution is unlimited.
+easier they are to use, but the less they can do”.
+   In Section 6 we showed how rapid iteration with simple tests   REFERENCES
+allowed the materials engineer to quickly build an understanding
+                                                                                                  [1] Lea Albaugh, Scott Hudson, and Lining Yao. 2019.   Digital Fabrication of
+of their custom system. Their established understanding let them              Soft Actuated Objects by Machine Knitting. In Proceedings of the 2019 CHI
+design their own abstractions (in the form of Vespidae modules)             Conference on Human Factors in Computing Systems (Glasgow, Scotland Uk)
+                                                                                    (CHI ’19). Association for Computing Machinery, New York, NY, USA, 1–13.
+which didn’t directly correspond to existing modules but were              https://doi.org/10.1145/3290605.3300414
+appropriate for their system. We argue that this is an example of          [2] Celena Alcock, Nathaniel Hudson, and Parmit K. Chilana. 2016.  Barriers to
+supporting the learning of anticipation with fabrication systems.            Using, Customizing, and Printing 3D Designs on Thingiverse. In Proceedings
+                                                                                                       of the 19th International Conference on Supporting Group Work (Sanibel Island,
+Here, exploration and iteration gives insight into the details of              Florida, USA) (GROUP ’16). Association for Computing Machinery, New York,
+fabrication, building trust in how it works, and then understanding           NY, USA, 195–199.  https://doi.org/10.1145/2957276.2957301
+the power of the abstractions the system provides. Ultimately, we          [3] Kristina Andersen, Ron Wakkary, Laura Devendorf, and Alex McLean. 2019.
+                                                                                                       Digital Crafts-Machine-Ship: Creative Collaborations with Machines. Interactions
+believe this type of exploration with material, machine, and code               27, 1 (dec 2019), 30–35.  https://doi.org/10.1145/3373644
+will push the boundaries of what is possible in digital fabrication,          [4] Gabrielle Benabdallah, Sam Bourgault, Nadya Peek, and Jennifer Jacobs. 2021.
+                                                                            Remote Learners, Home Makers: How Digital Fabrication Was Taught Online
+generating impact that reaches beyond HCI.                                   During a Pandemic. In Proceedings of the 2021 CHI Conference on Human Factors
+                                                                                                     in Computing Systems (Yokohama, Japan) (CHI ’21). Association for Computing
+                                                                                       Machinery, New York, NY, USA, Article 350, 14 pages.  https://doi.org/10.1145/
+8  CONCLUSION                                                             3411764.3445450
+                                                                                                  [5] Yvan Bonnassieux, Christoph J Brabec, Yong Cao, Tricia Breen Carmichael,
+We presented Vespidae, a framework which supports creating pro­            Michael L Chabinyc, Kwang-Ting Cheng, Gyoujin Cho, Anjung Chung, Corie L
+grams for toolpath generation for digital fabrication machines.           Cobb, Andreas Distler, et al. 2021. The 2021 fexible and printed electronics
+                                                                                    roadmap. Flexible and printed electronics 6, 2 (2021), 023001.  https://doi.org/10.
+Vespidae provides a library of modules for authoring toolpathing             1088/2058-8585/abf986
+software for a broad range of fabrication processes including 3D          [6] Gilbert T Carranza, Ubaldo Robles, Cesar L Valle, Jesus J Gutierrez, and Ray­
+                                                                   mond C Rumpf. 2019.  Design and Hybrid Additive Manufacturing of 3­
+printing and CNC milling, interfaces for direct machine control,            D/Volumetric Electrical Circuits. IEEE Transactions on Components, Packaging
+and templates for custom modules. Built-in modules include Tool-           and Manufacturing Technology 9, 6 (2019), 1176–1183.  https://doi.org/10.1109/
+path, Action, Solver, and Export types for manipulating geometry,           TCPMT.2019.2892389
+                                                                                                  [7] Amy Cheatle and Steven J. Jackson. 2015. Digital Entanglements: Craft, Computa­
+adding process-specifc metadata, queuing and sorting actions, and              tion and Collaboration in Fine Art Furniture Production. In Proceedings of the 18th
+running these on specifc fabrication machines. We demonstrate        ACM Conference on Computer Supported Cooperative Work & Social Computing
+how Vespidae supports exploratory and unconventional fabrication             (Vancouver, BC, Canada) (CSCW ’15). Association for Computing Machinery,
+                                                                New York, NY, USA, 958–968.  https://doi.org/10.1145/2675133.2675291
+through example programs for non-planar 3D printing, underextru­         [8] Corie L Cobb and Christine C Ho. 2016. Additive manufacturing: rethinking
+sion for fexible prints, and CNC milling textures. We furthermore             battery design. The Electrochemical Society Interface 25, 1 (2016), 75.   https:
+                                                                                                    //doi.org/10.1149/2.F08161if
+describe an in-depth study with a materials engineer who is devel­         [9] Corie L Cobb and Scott E Solberg. 2017. Communication—Analysis of Thick
+oping multimaterial 3D printing processes for architected structures            Co-Extruded Cathodes for Higher-Energy-and-Power Lithium-Ion Batteries. J.
+
+                                                     2047
+
+[page 15]
+Vespidae: A Programming Framework for Developing Digital Fabrication Workflows                                      DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA
+
+     Electrochem. Soc. 164, 7 (2017), A1339.  https://doi.org/10.1149/2.0101707jes                Systems (San Jose, California, USA) (CHI ’16). Association for Computing Ma­
+[10] Audrey Desjardins and Timea Tihanyi. 2019. ListeningCups: A Case of Data Tac­             chinery, New York, NY, USA, 384–396.  https://doi.org/10.1145/2858036.2858266
+       tility and Data Stories. In Proceedings of the 2019 on Designing Interactive Systems        [27] Scott E. Hudson. 2014.  Printing Teddy Bears: A Technique for 3D Printing
+     Conference (San Diego, CA, USA) (DIS ’19). Association for Computing Machinery,             of Soft Interactive Objects. In Proceedings of the SIGCHI Conference on Human
+    New York, NY, USA, 147–160.  https://doi.org/10.1145/3322276.3323694                      Factors in Computing Systems (Toronto, Ontario, Canada) (CHI ’14). Association
+[11] Laura Devendorf, Katya Arquilla, Sandra Wirtanen, Allison Anderson, and Steven              for Computing Machinery, New York, NY, USA, 459–468.  https://doi.org/10.
+      Frost. 2020. Craftspeople as Technical Collaborators: Lessons Learned through             1145/2556288.2557338
+     an Experimental Weaving Residency. In Proceedings of the 2020 CHI Conference on        [28] Chih-Hsuan Hung, Srikanth Allu, and Corie L Cobb. 2021.  Modeling Cur­
+    Human Factors in Computing Systems (Honolulu, HI, USA) (CHI ’20). Association             rent Density Non-Uniformities to Understand High-Rate Limitations in 3D In­
+      for Computing Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/              terdigitated Lithium-ion Batteries.  J. Electrochem. Soc 168, 10 (2021), 100512.
+     3313831.3376820                                                                           https://doi.org/10.1149/1945-7111/ac2ac5
+[12] Laura Devendorf and Kimiko Ryokai. 2015. Being the Machine: Reconfguring        [29] Janet I Hur, Leland C Smith, and Bruce Dunn. 2018. High Areal Energy Density
+    Agency and Control in Hybrid Fabrication. In Proceedings of the 33rd Annual          3D Lithium-Ion Microbatteries. Joule 2, 6 (2018), 1187–1201.  https://doi.org/10.
+   ACM Conference on Human Factors in Computing Systems (Seoul, Republic of              1016/j.joule.2018.04.002
+     Korea) (CHI ’15). Association for Computing Machinery, New York, NY, USA,        [30] Investwood. 2022. Valchromat, A Forest of Colour.  Retrieved Dec 12, 2022 from
+     2477–2486.  https://doi.org/10.1145/2702123.2702547                                     https://www.investwood.pt/en/valchromat/
+[13] Mustafa Doga Dogan, Faraz Faruqi, Andrew Day Churchill, Kenneth Friedman,        [31] Alexandra Ion, Johannes Frohnhofen, Ludwig Wall, Robert Kovacs, Mirela
+    Leon Cheng, Sriram Subramanian, and Stefanie Mueller. 2020. G-ID: Identifying               Alistar, Jack Lindsay, Pedro Lopes, Hsiang-Ting Chen, and Patrick Baudisch.
+    3D Prints Using Slicing Parameters. In Proceedings of the 2020 CHI Conference on             2016.  Metamaterial Mechanisms. In Proceedings of the 29th Annual Sympo­
+    Human Factors in Computing Systems (Honolulu, HI, USA) (CHI ’20). Association           sium on User Interface Software and Technology (Tokyo, Japan) (UIST ’16). As­
+      for Computing Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/             sociation for Computing Machinery, New York, NY, USA, 529–539.   https:
+     3313831.3376202                                                                          //doi.org/10.1145/2984511.2984540
+[14] Paul Dourish. 2019. User Experience as Legitimacy Trap. Interactions 26, 6 (oct        [32] Jennifer Jacobs, David Mellis, Amit Zoran, Cesar Torres, Joel Brandt, and
+      2019), 46–49.  https://doi.org/10.1145/3358908                                        Theresa Jean Tanenbaum. 2016.  Digital Craftsmanship: HCI Takes on Tech­
+[15] Duet3D. 2022. Duet3D designs hardware, frmware and software for 3d printers,            nology as an Expressive Medium. In Proceedings of the 2016 ACM Conference
+   CNC machines and a lot more.  Retrieved Jan 12, 2023 from https://www.duet3d.           Companion Publication on Designing Interactive Systems (Brisbane, QLD, Aus­
+    com                                                                                                      tralia) (DIS ’16 Companion). Association for Computing Machinery, New York,
+[16] Mike Eisenberg and Ann Eisenberg. 1998. Shop Class for the Next Millenium:           NY, USA, 57–60.  https://doi.org/10.1145/2908805.2913018
+     Education through Computer-Enriched Handicrafts. Journal of Interactive Media        [33] Angus Johnson. 2022. Angus Clipper Library.  Retrieved Aug 10, 2022 from
+      in Education 1998, 8 (1998), 1–30.                                                      http://www.angusj.com/clipper2/Docs/Overview.htm
+[17] Etienne Eustache, Camille Douard, Arnaud Demortiere, Vincent De Andrade,        [34] Hsin-Liu Cindy Kao, Abdelkareem Bedri, and Kent Lyons. 2018.  SkinWire:
+    Mylene Vrachet, Jean Le Bideau, Thieery Brousse, and Christophe Lethien. 2017.             Fabricating a Self-Contained On-Skin PCB for the Hand. Proc. ACM Interact.
+    High Areal Energy 3D-Interdigitated Micro-Supercapacitors in Aqueous and            Mob. Wearable Ubiquitous Technol. 2, 3, Article 116 (sep 2018), 23 pages.  https:
+      Ionic Liquid Electrolytes. Advanced Materials Technologies 2, 10 (2017), 1700126.             //doi.org/10.1145/3264926
+     https://doi.org/10.1002/admt.201700126                                                [35] Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ashbrook,
+[18] Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020.           and Tom Yeh. 2018. Compositional 3D Printing: Expanding & Supporting Work­
+      DefeXtiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings          fows towards Continuous Fabrication. In Proceedings of the 2nd Annual ACM
+      of the 33rd Annual ACM Symposium on User Interface Software and Technology           Symposium on Computational Fabrication (Cambridge, Massachusetts) (SCF ’18).
+      (Virtual Event, USA) (UIST ’20). Association for Computing Machinery, New York,             Association for Computing Machinery, New York, NY, USA, Article 5, 10 pages.
+     NY, USA, 1222–1233.  https://doi.org/10.1145/3379337.3415876                              https://doi.org/10.1145/3213512.3213518
+[19] Frikk Fossdal, Rogardt Heldal, and Nadya Peek. 2021. Interactive Digital Fabrica­        [36] Sophie Landwehr Sydow, Martin Jonsson, and Jakob Tholander. 2020. Machine
+      tion Machine Control Directly Within a CAD Environment. In Proceedings of the               Sensibility: Unpacking the Embodied and Situated Dimensions of 3D Printing.
+     6th Annual ACM Symposium on Computational Fabrication (Virtual Event, USA)             In Proceedings of the 11th Nordic Conference on Human-Computer Interaction:
+     (SCF ’21). Association for Computing Machinery, New York, NY, USA, Article 8,            Shaping Experiences, Shaping Society (Tallinn, Estonia) (NordiCHI ’20). Association
+     15 pages.  https://doi.org/10.1145/3485114.3485120                                           for Computing Machinery, New York, NY, USA, Article 53, 13 pages.  https:
+[20] Frikk H. Fossdal, Jens Dyvik, Jakob Anders Nilsson, Jon Nordby, Torbjørn Nordvik             //doi.org/10.1145/3419249.3420166
+     Helgesen, Rogardt Heldal, and Nadya Peek. 2020.  Fabricatable Machines: A        [37] Sophie Landwehr Sydow, Martin Jonsson, and Jakob Tholander. 2022. Modding
+     Toolkit for Building Digital Fabrication Machines. In Proceedings of the Fourteenth             the Pliable Machine: Unpacking the Creative and Social Practice of Upkeep at the
+      International Conference on Tangible, Embedded, and Embodied Interaction (Sydney            Makerspace. In Creativity and Cognition (Venice, Italy) (C&C ’22). Association for
+    NSW, Australia) (TEI ’20). Association for Computing Machinery, New York, NY,           Computing Machinery, New York, NY, USA, 220–233.  https://doi.org/10.1145/
+    USA, 411–422.  https://doi.org/10.1145/3374920.3374929                                  3527927.3532804
+[21] Andrew Gleadall. 2021. FullControl GCode Designer: Open-source software for        [38] Gierad Laput, Xiang ’Anthony’ Chen, and Chris Harrison. 2015. 3D Printed Hair:
+     unconstrained design in additive manufacturing. Additive Manufacturing 46            Fused Deposition Modeling of Soft Strands, Fibers, and Bristles. In Proceedings
+      (2021), 102109.  https://doi.org/10.1016/j.addma.2021.102109                                   of the 28th Annual ACM Symposium on User Interface Software & Technology
+[22] Bruna Goveia da Rocha, Kristina Andersen, and Oscar Tomico. 2022. Portfolio of              (Charlotte, NC, USA) (UIST ’15). Association for Computing Machinery, New
+     Loose Ends. In Designing Interactive Systems Conference (Virtual Event, Australia)             York, NY, USA, 593–597.  https://doi.org/10.1145/2807442.2807484
+     (DIS ’22). Association for Computing Machinery, New York, NY, USA, 527–540.        [39] Eldy S. Lazaro Vasquez, Netta Ofer, Shanel Wu, Mary Etta West, Mirela Alistar, and
+     https://doi.org/10.1145/3532106.3533516                                               Laura Devendorf. 2022. Exploring Biofoam as a Material for Tangible Interaction.
+[23] Bruna Goveia da Rocha, Johannes M. L. van der Kolk, and Kristina Andersen. 2021.             In Designing Interactive Systems Conference (Virtual Event, Australia) (DIS ’22).
+     Exquisite Fabrication: Exploring Turn-Taking between Designers and Digital             Association for Computing Machinery, New York, NY, USA, 1525–1539.  https:
+     Fabrication Machines. In Proceedings of the 2021 CHI Conference on Human Factors             //doi.org/10.1145/3532106.3533494
+      in Computing Systems (Yokohama, Japan) (CHI ’21). Association for Computing        [40] David Ledo, Steven Houben, Jo Vermeulen, Nicolai Marquardt, Lora Oehlberg,
+     Machinery, New York, NY, USA, Article 434, 9 pages.  https://doi.org/10.1145/           and Saul Greenberg. 2018. Evaluation Strategies for HCI Toolkit Research. In
+     3411764.3445236                                                                          Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems
+[24] Saul Greenberg and Bill Buxton. 2008. Usability Evaluation Considered Harmful            (Montreal QC, Canada) (CHI ’18). Association for Computing Machinery, New
+    (Some of the Time). In Proceedings of the SIGCHI Conference on Human Factors in             York, NY, USA, 1–17.  https://doi.org/10.1145/3173574.3173610
+    Computing Systems (Florence, Italy) (CHI ’08). Association for Computing Ma­        [41] Jingyi Li, Jennifer Jacobs, Michelle Chang, and Björn Hartmann. 2017. Direct and
+      chinery, New York, NY, USA, 111–120.  https://doi.org/10.1145/1357054.1357074            Immediate Drawing with CNC Machines. In Proceedings of the 1st Annual ACM
+[25] Liang He, Huaishu Peng, Michelle Lin, Ravikanth Konjeti, François Guimbretière,           Symposium on Computational Fabrication (Cambridge, Massachusetts) (SCF ’17).
+    and Jon E. Froehlich. 2019. Ondulé: Designing and Controlling 3D Printable             Association for Computing Machinery, New York, NY, USA, Article 11, 2 pages.
+     Springs. In Proceedings of the 32nd Annual ACM Symposium on User Interface              https://doi.org/10.1145/3083157.3096344
+     Software and Technology (New Orleans, LA, USA) (UIST ’19). Association for        [42]  Silvia Lindtner, Garnet D. Hertz, and Paul Dourish. 2014. Emerging Sites of HCI
+    Computing Machinery, New York, NY, USA, 739–750.  https://doi.org/10.1145/             Innovation: Hackerspaces, Hardware Startups & Incubators. In Proceedings of the
+     3332165.3347951                                                              SIGCHI Conference on Human Factors in Computing Systems (Toronto, Ontario,
+[26] Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understanding            Canada) (CHI ’14). Association for Computing Machinery, New York, NY, USA,
+    Newcomers to 3D Printing: Motivations, Workfows, and Barriers of Casual Mak­            439–448.  https://doi.org/10.1145/2556288.2557132
+      ers. In Proceedings of the 2016 CHI Conference on Human Factors in Computing        [43] Jefrey W Long, Bruce Dunn, Debra R Rolison, and Henry S White. 2020. 3D
+                                                                                            Architectures for Batteries and Electrodes. Advanced Energy Materials 10, 46
+
+                                                     2048
+
+[page 16]
+DIS ’23, July 10–14, 2023, Pitsburgh, PA, USA                                                  Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya Peek
+
+      (2020), 2002457. https://doi.org/10.1002/aenm.202002457                               energy storage. Nature Reviews Materials 4, 1 (2019), 45–60.  https://doi.org/10.
+[44] Zhiyang Lyu, Gwendolyn JH Lim, J Justin Koh, Yi Li, Yanwen Ma, Jun Ding, Jinlan             1038/s41578-018-0069-9
+    Wang, Zheng Hu, John Wang, Wei Chen, et al. 2021. Design and manufacture of        [62] Lingyun Sun, Jiaji Li, Mingming Li, Yitao Fan, Yu Chen, Deying Pan, Yue Yang,
+     3D-printed batteries. Joule 5, 1 (2021), 89–114.  https://doi.org/10.1016/j.joule.            Junzhe Ji, Ye Tao, and Guanyun Wang. 2021. 3DP-Ori: Bridging-Printing Based
+     2020.11.010                                                                     Origami Fabrication Method with Modifable Haptic Properties. In The Adjunct
+[45] McNeel. 2022. Grasshopper Guides: Installing tools. Retrieved Sept 30, 2022 from              Publication of the 34th Annual ACM Symposium on User Interface Software and
+     https://developer.rhino3d.com/guides/grasshopper/installing-tools-windows/               Technology (Virtual Event, USA) (UIST ’21). Association for Computing Machinery,
+[46] David Mellis, Sean Follmer, Björn Hartmann, Leah Buechley, and Mark D. Gross.         New York, NY, USA, 74–77.  https://doi.org/10.1145/3474349.3480233
+     2013. FAB at CHI: Digital Fabrication Tools, Design, and Community. In CHI ’13        [63] Haruki Takahashi and Jeeeun Kim. 2019. 3D Printed Fabric: Techniques for Design
+     Extended Abstracts on Human Factors in Computing Systems (Paris, France) (CHI           and 3D Weaving Programmable Textiles. In Proceedings of the 32nd Annual ACM
+    EA ’13). Association for Computing Machinery, New York, NY, USA, 3307–3310.           Symposium on User Interface Software and Technology (New Orleans, LA, USA)
+     https://doi.org/10.1145/2468356.2479673                                                (UIST ’19). Association for Computing Machinery, New York, NY, USA, 43–51.
+[47]  Jifei Ou, Gershon Dublon, Chin-Yi Cheng, Felix Heibeck, Karl Willis, and Hi­             https://doi.org/10.1145/3332165.3347896
+     roshi Ishii. 2016.  Cilllia: 3D Printed Micro-Pillar Structures for Surface Tex­        [64] Jasper Tran O’Leary, Eunice Jun, and Nadya Peek. 2022. Improving Program­
+      ture, Actuation and Sensing. In Proceedings of the 2016 CHI Conference on Hu­          ming for Exploratory Digital Fabrication with Inline Machine Control and
+    man Factors in Computing Systems (San Jose, California, USA) (CHI ’16). As­             Styled Toolpath Visualizations. In Proceedings of the 7th Annual ACM Sympo­
+     sociation for Computing Machinery, New York, NY, USA, 5753–5764.  https:           sium on Computational Fabrication (Seattle, WA, USA) (SCF ’22). Association
+     //doi.org/10.1145/2858036.2858257                                                            for Computing Machinery, New York, NY, USA, Article 8, 12 pages.   https:
+[48] Nadya Peek, James Coleman, Ilan Moyer, and Neil Gershenfeld. 2017. Cardboard             //doi.org/10.1145/3559400.3561998
+    Machine Kit: Modules for the Rapid Prototyping of Rapid Prototyping Machines.        [65] Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek. 2021. Tools, Tricks,
+     In Proceedings of the 2017 CHI Conference on Human Factors in Computing Systems           and Hacks: Exploring Novel Digital Fabrication Workfows on PlotterTwitter. In
+     (Denver, Colorado, USA) (CHI ’17). Association for Computing Machinery, New             Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+     York, NY, USA, 3657–3668.  https://doi.org/10.1145/3025453.3025491                     (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New York,
+[49] Hannah Perner-Wilson, Leah Buechley, and Mika Satomi. 2010. Handcrafting           NY, USA, Article 594, 15 pages.  https://doi.org/10.1145/3411764.3445653
+      Textile Interfaces from a Kit-of-No-Parts. In Proceedings of the Fifth International        [66] Alexander D Valentine, Travis A Busbee, Boley John WIlliam, Jordan R Raney,
+     Conference on Tangible, Embedded, and Embodied Interaction (Funchal, Portugal)            Alex Chortos, Arda Kotikian, John Daniel Berrigan, Michael F Durstock, and
+     (TEI ’11). Association for Computing Machinery, New York, NY, USA, 61–68.              Jennifer A Lewis. 2017. Hybrid 3D Printing of Soft Electronics. Advanced Materials
+     https://doi.org/10.1145/1935701.1935715                                                        29, 40 (2017), 1703817. https://doi.org/10.1002/adma.201703817
+[50] Hannah Perner-Wilson and Irene Posch. 2022. How Tangible is TEI? Exploring        [67] Félix Vanneste, Olivier Goury, Jonàs Martínez, Sylvain Lefebvre, Herve Delingette,
+     Swatches as a New Academic Publication Format. In Sixteenth International           and Christian Duriez. 2020. Anisotropic Soft Robots Based on 3D Printed Meso-
+     Conference on Tangible, Embedded, and Embodied Interaction (Daejeon, Republic             Structured Materials: Design, Modeling by Homogenization and Simulation. IEEE
+     of Korea) (TEI ’22). Association for Computing Machinery, New York, NY, USA,              Robotics and Automation Letters 5, 2 (2020), 2380–2386.  https://doi.org/10.1109/
+     Article 55, 4 pages.  https://doi.org/10.1145/3490149.3503668                             LRA.2020.2969926
+[51] Isabel P. S. Qamar, Rainer Groh, David Holman, and Anne Roudaut. 2018. HCI        [68] Eldy S. Lazaro Vasquez and Katia Vega. 2019. From Plastic to Biomaterials: Pro­
+     Meets Material Science: A Literature Review of Morphing Materials for the Design             totyping DIY Electronics with Mycelium. In Adjunct Proceedings of the 2019 ACM
+      of Shape-Changing Interfaces. In Proceedings of the 2018 CHI Conference on Human              International Joint Conference on Pervasive and Ubiquitous Computing and Proceed­
+      Factors in Computing Systems (Montreal QC, Canada) (CHI ’18). Association for              ings of the 2019 ACM International Symposium on Wearable Computers (London,
+    Computing Machinery, New York, NY, USA, 1–23.   https://doi.org/10.1145/            United Kingdom) (UbiComp/ISWC ’19 Adjunct). Association for Computing Ma­
+     3173574.3173948                                                                             chinery, New York, NY, USA, 308–311.  https://doi.org/10.1145/3341162.3343808
+[52] Christian Remy, Lindsay MacDonald Vermeulen, Jonas Frich, Michael Mose        [69] Joshua Vasquez, Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek.
+      Biskjaer, and Peter Dalsgaard. 2020. Evaluating Creativity Support Tools in HCI              2020. Jubilee: An Extensible Machine for Multi-Tool Fabrication. In Proceedings
+     Research. In Proceedings of the 2020 ACM Designing Interactive Systems Conference               of the 2020 CHI Conference on Human Factors in Computing Systems (Honolulu,
+     (Eindhoven, Netherlands) (DIS ’20). Association for Computing Machinery, New             HI, USA) (CHI ’20). Association for Computing Machinery, New York, NY, USA,
+     York, NY, USA, 457–476.  https://doi.org/10.1145/3357236.3395474                         1–13.  https://doi.org/10.1145/3313831.3376425
+[53] Mitchel Resnick, Brad Myers, Kumiyo Nakakoji, Ben Shneiderman, Randy Pausch,        [70] Guanyun Wang, Ye Tao, Ozguc Bertug Capunaman, Humphrey Yang, and Lin­
+    Ted Selker, and Mike Eisenberg. 2005. Design principles for tools to support             ing Yao. 2019. A-Line: 4D Printing Morphing Linear Composite Structures. In
+      creative thinking. Institute for Software Research 1, 816 (2005), 1–15.                         Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems
+[54] Michael L. Rivera, Jack Forman, Scott E. Hudson, and Lining Yao. 2020. Hydrogel-            (Glasgow, Scotland Uk) (CHI ’19). Association for Computing Machinery, New
+     Textile Composites: Actuators for Shape-Changing Interfaces. In Extended Ab­             York, NY, USA, 1–12.  https://doi.org/10.1145/3290605.3300656
+      stracts of the 2020 CHI Conference on Human Factors in Computing Systems (Hon­        [71] Guanyun Wang, Humphrey Yang, Zeyu Yan, Nurcan Gecer Ulu, Ye Tao, Jianzhe
+      olulu, HI, USA) (CHI EA ’20). Association for Computing Machinery, New York,           Gu, Levent Burak Kara, and Lining Yao. 2018. 4DMesh: 4D Printing Morph­
+     NY, USA, 1–9.  https://doi.org/10.1145/3334480.3382788                                  ing Non-Developable Mesh Surfaces. In Proceedings of the 31st Annual ACM
+[55] Devin J Roach, Craig M Hamel, Conner K Dunn, Marshall V Johnson, Xiao Kuang,           Symposium on User Interface Software and Technology (Berlin, Germany) (UIST
+     and H Jerry Qi. 2019. The m4 3D printer: A multi-material multi-method additive                ’18). Association for Computing Machinery, New York, NY, USA, 623–635.
+     manufacturing platform for future 3D printed structures. Additive Manufacturing              https://doi.org/10.1145/3242587.3242625
+     29 (2019), 100819. https://doi.org/10.1016/j.addma.2019.100819                         [72] Guanyun Wang, Lining Yao, Wen Wang, Jifei Ou, Chin-Yi Cheng, and Hiroshi
+[56] David Roedl, Shaowen Bardzell, and Jefrey Bardzell. 2015. Sustainable Making?                 Ishii. 2016. XPrint: A Modularized Liquid Printer for Smart Materials Deposition.
+     Balancing Optimism and Criticism in HCI Discourse. ACM Trans. Comput.-Hum.             In Proceedings of the 2016 CHI Conference on Human Factors in Computing Systems
+      Interact. 22, 3, Article 15 (jun 2015), 27 pages.  https://doi.org/10.1145/2699742              (San Jose, California, USA) (CHI ’16). Association for Computing Machinery, New
+[57] Sowmya Somanath, Ron Wakkary, Omid Ettehadi, Henry Lin, Armi Behzad,             York, NY, USA, 5743–5752.  https://doi.org/10.1145/2858036.2858281
+     Jordan Eshpeter, and Doenja Oogjes. 2022. Exploring the composite intentionality        [73] Wen Wang, Lining Yao, Teng Zhang, Chin-Yi Cheng, Daniel Levine, and Hiroshi
+     of 3D printers and makers in digital fabrication. International Journal of Design                 Ishii. 2017. Transformative Appetite: Shape-Changing Food Transforms from
+      16, 3 (2022), 77–95.                                                    2D to 3D by Water Interaction through Cooking. In Proceedings of the 2017 CHI
+[58] Katherine W Song, Aditi Maheshwari, Eric M Gallo, Andreea Danielescu, and             Conference on Human Factors in Computing Systems (Denver, Colorado, USA)
+     Eric Paulos. 2022. Towards Decomposable Interactive Systems: Design of a            (CHI ’17). Association for Computing Machinery, New York, NY, USA, 6123–6132.
+     Backyard-Degradable Wireless Heating Interface. In Proceedings of the 2022 CHI              https://doi.org/10.1145/3025453.3026019
+     Conference on Human Factors in Computing Systems (New Orleans, LA, USA)        [74] Malgorzata A Zboinska and Delia Dumitrescu. 2021. On the aesthetic signifcance
+     (CHI ’22). Association for Computing Machinery, New York, NY, USA, Article              of imprecision in computational design: Exploring expressive features of impreci­
+     100, 12 pages.  https://doi.org/10.1145/3491102.3502007                                    sion in four digital fabrication approaches. International Journal of Architectural
+[59] Specklesystems. 2022. Less Janky Grasshopper Components.  Retrieved Sept 3,           Computing 19, 3 (2021), 250–272. https://doi.org/10.1177/1478077120976493
+     2022 from https://speckle.systems/blog/async-gh/
+[60] Blair Subbaraman and Nadya Peek. 2022. P5.Fab: Direct Control of Digital Fabri­
+     cation Machines from a Creative Coding Environment. In Designing Interactive
+     Systems Conference (Virtual Event, Australia) (DIS ’22). Association for Comput­
+     ing Machinery, New York, NY, USA, 1148–1161.  https://doi.org/10.1145/3532106.
+     3533496
+[61] Hongtao Sun, Jian Zhu, Daniel Baumann, Lele Peng, Yuxi Xu, Imran Shakir, Yu
+     Huang, and Xiangfeng Duan. 2019. Hierarchical 3D electrodes for electrochemical
+
+                                                    2049

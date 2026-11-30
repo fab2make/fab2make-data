@@ -1,0 +1,611 @@
+[page 1]
+Curvature Design of Programmable Textile
+
+                Haruto Kamijo                             Tomohiro Tachi
+               The University of Tokyo                            The University of Tokyo
+                Meguro-ku, Tokyo, Japan                              Meguro-ku, Tokyo, Japan
+                hkamijo@g.ecc.u-tokyo.ac.jp                                tachi@idea.c.u-tokyo.ac.jp
+
+         Target shape              Designed pattern                  Planar fabrication                 Deformed shape
+
+Figure 1: Programmable textiles are fabricated flatly, combining pre-stretched fabric and 3D-printed rods. Our design method
+provides a planar pattern of rods that approximates the target shape when deformed.
+
+ABSTRACT                              CCS CONCEPTS
+We propose an inverse curvature design method for programmable       • Computing methodologies →Modeling and simulation; •
+textiles, i.e., self-morphing structures that combine a pre-stretched     Applied computing →Computer-aided design.
+fabric and elastic rods in a planar state. Specifically, we target a
+class of structures consisting of a quadrangular grid with all rods   KEYWORDS
+interconnected to create a periodically corrugated shape, which                                                  4D printing, print on fabric, self-morphing, deployable structure,
+offers surface programmability and resilience of the structure. The
+                                                                 computational design and fabrication
+shape of such a structure is the result of a complex nonlinear equi-
+librium. We bypass the costly inverse computation of such equilib-    ACM Reference Format:
+rium by decomposing the computation of macroscopic shrinkage      Haruto Kamijo and Tomohiro Tachi. 2024. Curvature Design of Programmable
+behavior solved geometrically and microscopic material behavior        Textile. In ACM Symposium on Computational Fabrication (SCF ’24), July
+modeled through experiments. We first investigate the behavior       07–10, 2024, Aarhus, Denmark. ACM, New York, NY, USA, 10 pages. https:
+of programmable textiles through experiments, subsequently con-       //doi.org/10.1145/3639473.3665789
+struct a geometric model to represent the deformation, and then
+propose a three-step inverse design method. The design method
+                                               1  INTRODUCTION
+first calculates a conformal mapping of the target shape onto a
+planar region. Then, we determine an optimized grid layout for      Design and fabrication of shape-morphing structures that deploy
+arranging rods satisfying geometric constraints on this planar re-     from a flat state to a curved surface is a rising topic in computational
+gion. Finally, the cross-sectional shapes of the rods at each part are       fabrication. They enable broad applications like soft robotics, medi-
+computed based on experimental results. Thanks to our geometric       cal devices, and architecture [Šljivić et al. 2021; Zhang et al. 2019].
+model, there are smaller geometric constraints than the number of     Numerous papers have proposed a wide variety of strategies for de-
+variables for determining the grid layouts. This design flexibility      signing and fabricating shape-morphing structures like origami [De-
+allows the grid layout to incorporate smooth boundary conditions     maine and Tachi 2017; Narumi et al. 2023], kirigami [Chen et al.
+and user preferences on the grid shapes. We demonstrate the va-      2021; Choi et al. 2019; Konaković et al. 2016], deployable link-
+lidity and potential of our approach through design examples and      ages [Panetta et al. 2019; Ren et al. 2022], and 4D printing [Ge
+comparisons with the target shape.                                        et al. 2016; Gu et al. 2019; Sydney Gladman et al. 2016].
+                                                                         In this paper, we propose an inverse computation for designing
+                                                                    curvature of programmable textiles to approximate a target surface.
+                                                            Programmable textiles are structures fabricated by combining pre-
+                                                                      stretched fabric and inextensible rods to form curved shapes. It is
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                                   beneficial for fabricating a complex curved geometry from a flat as-
+                                                                     sembly. The early example of this method is conducted by Guberan
+SCF ’24, July 07–10, 2024, Aarhus, Denmark                                           et al. [2013]. Programmable textiles attract attention from designers
+© 2024 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-0496-3/24/07                                            in architecture and products because they are implemented using
+https://doi.org/10.1145/3639473.3665789                                         materials already in circulation and create aesthetic curved shapes.
+
+[page 2]
+SCF ’24, July 07–10, 2024, Aarhus, Denmark                                                                                                Kamijo and Tachi.
+
+  Programmable textiles can be classified into two groups by      the tension material is individually adjusted in length and fixed one
+whether rods are arranged discretely or interconnected. For the dis-     by one, and the pieces are divided into rows when constructing a
+crete cases, Jourdan et al. [2022] and Shimoda et al. [2023] indepen-     curved surface, whereas our method is based on a uniform tension
+dently presented inverse design methods. In such a structure, stress      material and the entire piece is composed of a connected grid.
+concentrates at the endpoints of the rods. Structures with connected       One major approach combines shrinkable or stretchable sheets
+rods have several advantages over the existing shape-morphing      with hard parts to actuate the deformation. There are several pa-
+structures: (1) high flexibility and resilience and (2) homogeneity      pers presenting the inverse design of these methods. For example,
+of stress distribution due to the absence of sharp vertices.            Curve Ups [Guseinov et al. 2017] embeds rigid parts in a stretched
+   In contrast to the discrete cases, no automatic design method       latex sheet, and inkjet 4D print [Narumi et al. 2023] UV-prints
+to approximate the given surface is proposed for the connected       rigid panels on a heat-shrinkable film for self-folding. The pro-
+case. Designing these structures is difficult due to the complex     grammable textiles studied in this paper also actuate deformation
+non-linearity of solving the equilibrium. Pérez et al. [2017] pro-      using stretchable sheet material, while they are unique in that they
+posed a simulation method to solve the equilibrium and proposed a      use easy-to-bend rods rather than rigid bodies.
+user-guided design; however, the automatic design to realize an in-       The design methods depend on the property of the subject struc-
+tended global shape without user guidance was not achieved. This       tures. Shape-morphing structures can be classified into three groups
+paper presents a novel inverse design method for programmable     by how we can specify the curvature. Some structures can specify
+textiles with connected rods, specifically with the rods arranged in      only the extrinsic curvature [An et al. 2018], others can specify both
+a quadrangulate grid.                                               the extrinsic and intrinsic curvature [Boley et al. 2019; Guseinov
+                                                                            et al. 2017; Jourdan et al. 2022], and another set of structures can
+   Contributions. In this work, we present a computational method
+                                                                  only specify the intrinsic curvature [Aharoni et al. 2018; Chen et al.
+for inversely solving the curvature design problem of a programmable
+                                                                        2021; Nojoomi et al. 2021; Panetta et al. 2021]. Programmable textile,
+textile with connected rods on a quad grid. The proposed workflow
+                                                              our subject structures can be included in the last set. The defor-
+takes a Non-Uniform Rational B-Spline (NURBS) surface as a tar-
+                                                             mation of our programmable textile is interpreted as macroscopic
+get shape and designs a programmable textile approximating the
+                                                                     in-plane shrinkage, and the design method specifies the intrinsic
+target shape. To tackle the inverse design problem, we introduce
+                                                                   curvature by in-plane shrinkage.
+the following technical contributions:
+                                                        Though our unit cells generally shrink anisotropically, we dis-
+    • modeling of the deformation as a macroscopic in-plane shrink-     cover the geometric conditions to achieve isotropic deformation.
+      age through experiments (Section 3);                  We constrain the design of unit cells to the ones that shrink isotropi-
+    • finding the geometric conditions of each unit to deform       cally to simplify the design algorithm. For the structure that exhibits
+       isotropically (Section 4); and                                     isotropic deformation, the design methods that utilize conformal
+    • an efficient computational workflow globally solving the     mapping are often presented [Chen et al. 2021; Guseinov et al.
+      geometric problems while locally solving the material behav-      2017; Konaković et al. 2016; Nojoomi et al. 2021]. We also adopted
+       iors to avoid globally solving complex nonlinear equilibrium      conformal mapping to flatten the target shape.
+      problems(Section 5).                                         Using conformal flattening, Chen et al. [2021]; Konaković et al.
+                                                                           [2016]; Nojoomi et al. [2021] assigned units by a regular grid on the
+2  RELATED WORK                               2D region; on the other hand, Guseinov et al. [2017] assigned trian-
+   Overview of shape-morphing structure from planar-to-curved. Shape-    gular rigid bodies according to the uniformly remeshed triangular
+morphing structures from planar to curved refer to structures     mesh on the target shape. Instead, we introduce an optimization
+manufactured in a planar state and then transformed into three-     algorithm to divide the 2D region with quadrilaterals to achieve
+dimensional curved shapes through external stimuli. Various fabri-     every unit to deform isotropically. This method enables the align-
+cation methods and design methods are proposed, e.g., inflatable     ment of units along the boundary of the flattened region and offers
+structure [Panetta et al. 2021], planar printing of thermoplastics      a certain amount of design freedom for the users when assigning
+with internal stress [Jourdan et al. 2023], or hydrogel [Nojoomi et al.      units to the target shapes.
+2021].
+  Our work aims to design a shape-morphing structure combining        Programmable Textiles. Here, we use the term "programmable
+a pre-stretched fabric and elastic rods in a planar state. Specifically,       textiles" in a broader sense to refer to the initially planar struc-
+we target a class of structures consisting of a quadrangular grid      tures combining stretchable or shrinkable membranes and elas-
+with all rods interconnected to create a periodically corrugated        tic rods that undergo nontrivial deformation. An early example
+shape.                                                                 of programmable textiles was conducted as a design project at
+   In terms of quadrangular grid structures, there is extensive re-      Self-assembly Lab, MIT [Guberan et al. 2013]. They 3D-printed
+search on bending active grid shells that deploy into the desired       elastic rods directly onto pre-stretched fabric. Sequentially, experi-
+shapes [Becker et al. 2023; Nishimoto and Tachi 2023; Panetta et al.     ments and prototyping were conducted in the contexts of architec-
+2019]. TensionFab[Lyu et al. 2024] proposed the structural system       ture [Aldinger et al. 2018; Kycia 2022; Liddell et al. 2019] or product
+to form room-scale curved structures by bending quads into corru-      design [Dorothee et al. 2016; Fields 2018; WASP 2021].
+gated shapes by connecting tension members. The material system          Parallel to the context of programmable textiles, studies of bend-
+composed of tension members and bending rods is similar to our      ing active textile hybrid structures in the structure engineering
+programmable textile. On the other hand, TensionFab differs in that      of architectures have been conducted. We refer to [Lienhard and
+
+[page 3]
+Curvature Design of Programmable Textile                                                                 SCF ’24, July 07–10, 2024, Aarhus, Denmark
+
+Gengnagel 2018] for a general overview. These structures are not           Pre-stretched Fabric    3D Printed Rod
+necessarily composed in a planar state; however, they have very
+similar structural systems to programmable textiles that bend rods                             l2                                      L2
+by a textile under tension. Bending active textile hybrid structures
+have the functional advantage that the curvature of the elastic
+rods is more homogeneous than that of bending active structures                                              l1                                L1
+without textiles.
+  Some research worked on the simulation and design of pro-                   t
+grammable textiles. For programmable textiles with discrete ar-          w                  Shrinkage
+rangements of rods, some research worked on the design problem.
+Jourdan et al. [2020] simulated the print-on-fabric structures. While     Figure 2: Composition of programmable textile. One unit
+they realized non-trivial curvatures by printing star-shaped rods      of crossing rod is shown surrounded by a dashed line. The
+with piecewise shape parameters on a regular grid, an inverse     rod buckles up and down as the pre-stretched fabric shrinks,
+design remained difficult. Another work by Jourdan et al. [2022]     causing an overall in-plane shrinkage.
+solved the inverse problem of programmable textiles with discrete
+arrangements of ribbons-like rods. They 3D-printed rods from both
+sides of the fabric and used a bi-layer effect to specify the extrinsic    3  COMPOSITION AND FABRICATION
+curvature. Structures with discrete arrangements of rods and fabrics     3.1  Structural Composition
+that translate tension forces only are called membrane tensegrity.
+                                                                        In this paper, the programmable textile is constructed by combining
+Shimoda et al. [2023] presented an origami-inspired inverse design
+                                                               a fabric pre-stretched in two directions with interconnected rods
+method of freeform membrane tensegrity that can be scaled up to
+                                                                  arranged in a quad grid, as shown in Figure 2. The rods are attached
+a meter scale.
+                                                                         to one side of the fabric. We define a unit with two rods intersecting
+  Programmable textiles with connected arrangements of rods
+                                                                            at their midpoints. Each rod has a rectangular section of constant
+have the advantage over discrete arrangements in that the stress                                                                      thickness 𝑡and the width 𝑤varying per unit. Each unit has design
+is not concentrated because there is no sharp vertex inside the
+                                                                    parameters: the rod lengths, widths, and angle between two rods.
+structure. The material properties of programmable textiles with a
+square grid are explored. Deng et al. [2020] measured noise mitiga-
+                                                         3.2  Fabrication Overview
+tion properties to demonstrate the possible applications for acoustic
+                                                                      Figure 3 illustrates the fabrication process. We fabricated programmablemetamaterials. Risso et al. [2022] confirmed the multi-stable nature
+                                                                                  textiles by 3D printing rods directly onto pre-stretched fabric. As theof the square-grid programmable textiles. Upon Risso’s work, we
+                                                                        pre-stretched fabric, 2-way stretch tricot (warp knit) with 80% nylonchoose a uniform mode where the convexities of the adjacent units
+                                                           and 20% polyurethane(Sawamura T6008) is stretched in two direc-are alternating because it has the lowest energy in the case of a
+                                                                          tions by 160% and fixed on the bed of the 3D printer. Ordinary Fusedsquare grid and causes a macroscopic in-plane shrinkage. Note that
+                                                                  Deposition Modeling 3D printer (Systemcreate Bellulo400) is usedthe sheet materials used in the two papers above are heat-shrinkable
+                                                              with thermoplastic polyurethane filament (polymaker TPU95HF).polymers, not pre-stretched fabric.
+                                                       The rod thickness 𝑡is set to 1.2 mm. The widths of the rods are  Although the material properties are explored, the shapes are
+limited to the regular grid, and the design method is not well-     determined in the design process. After printing the rods, the fabric
+established for these structures. To compute and design shapes        is removed from the print bed, then the perimeter of the structure is
+                                                                       cut off. Upon removal of the fabric from the bed, the tension force isof programmable textiles with connected rods, Pérez et al. [2017]
+                                                                            released, leading to the buckling of the rods and the transformationworked on these structures and modeled programmable textiles as
+                                                                       to a three-dimensional shape. In the initially transformed corru-Kirchhoff-Plateau surfaces. They proposed a simulation method
+                                                                 gated shape, the mode of each unit does not always periodicallyand an interactive design tool utilizing forward simulations. They
+implemented the user-guided design tool to enable users to edit       alternate convexities. The mode is aligned manually to form convex
+                                                           and concave alternately.equilibrium shapes. This method first computes a given equilibrium
+shape. Then, equilibrium shapes are deformed by moving rod ver-
+tices in the user-interactive edition, and the new equilibrium shape     3.3  Deformation as In-plane Shrinkage
+that is close to the user-edited shape is calculated by optimization.     Each unit buckles into a convex or concave shape; the structure can
+Our objective differs from this method in that we first take a target      take multiple stable configurations by their combination. Among
+shape as a surface and automatically design a programmable textile      such configurations, we choose the alternating mode where ad-
+that approximates it. Our method is particularly effective when the      jacent units have opposite convexity; the mode is shown to be
+users have a concrete intention of a global shape of the textile.         the lowest energy mode by Risso et al. [2022] for a square grid.
+  Our work subjects programmable textiles with the connected     Although there are two possible modes for alternating patterns,
+arrangements of rods. To study the behavior of our subject structure,         i.e., inverting all convex and concave, our design process does not
+we restrict it to the arrangement of rods based on quadrangles and      distinguish these two modes.
+present a curvature design method to approximate the target shape.     We consider the deformation from planar to curved state as a
+                                                                 macroscopic in-plane shrinkage as shown in Figure 2. Changing the
+                                                                 parameters of each unit results in non-uniform in-plane shrinkage
+
+[page 4]
+SCF ’24, July 07–10, 2024, Aarhus, Denmark                                                                                                Kamijo and Tachi.
+
+  a                  b                    c                  d
+
+                  x1.6
+
+Figure 3: The fabrication process. (a) Fabric is stretched in two directions by 1.6. (b) TPU rods are printed onto the fabric using a
+3D printer. (c) Planar state combines pre-stretched fabric and 3D-printed rods. (d) Deformed state after cutting the perimeter of
+the programmable textile.
+
+that leads to non-zero Gaussian curvature. Using such a principle,      lengths of the four oblique edges are equal to the rod lengths of
+we design a curved structure along the target shape by controlling      the unit. The height of the pyramid is set to satisfy the lengths of
+the in-plane scale factor of each unit. In particular, we assume the       rods; therefore, it does not coincide with the height of the actual
+isotropy of the shrinkage and use conformal mapping as a mapping      roundly deformed unit. Here, we limit our subjective unit to the
+between planar and curved surfaces in Section 5.                   one that keeps its four endpoints coplanar during the deformation.
+                                                                   Since the rods in the two directions intersect at the midpoint, the
+3.4  Prediction of Width through Experiment        bottom quadrilateral is limited to a parallelogram.
+We construct a function to predict the non-linear behavior of the
+units through an experiment. Here, we assume that the scale factor     4.2  Isometry of pyramids
+                                              Now we consider the pair of planar and deformed states of a single𝑆𝑖= 𝐿𝑖ℓ𝑖dominantly depends on the length ℓ𝑖and width 𝑤of the
+rods and not be affected by the intersecting angle 𝜃or global ar-     pyramid unit with the distance between both endpoints of each rod
+rangement of units. In reality, extreme angles are expected to affect         ℓ𝑖, 𝐿𝑖, the height 0 and 𝐷, and the angle of intersection of rods 𝜃,
+the scale factor. This will be discussed in Section 6.                   Θ, respectively, as shown in Figure 5. When the units expressed
+  An experiment was conducted to measure 𝑆𝑖for varied ℓ𝑖and 𝑤.     by these two pyramid models can deform from one to the other,
+Specimens are made with 3 × 3 square units by varying ℓB ℓ1 = ℓ2      there are two conditions, and we call them conditions of unit isom-
+every 5 mm from 25 mm to 40 mm and 𝑤every 1 mm from 1 mm to       etry because they express the preservation of the rod length and
+9 mm. Figure 4 (a) shows the deformed state of a subset of specimens       angle. First, the rod lengths are conserved during the deformation
+(we only show 𝑤every 2 mm starting from 1 mm for the sake of       reflecting that slender rods have negligibly small axial deformation
+visibility.) The deformed lengths 𝐿𝑖are measured around a central     compared to bending deformation. Second, the rotation of the rods
+unit as depicted in Figure 4 (b) The scale factor 𝑆is calculated as       at the intersection is fixed reflecting that the rods are 3D printed in
+an average of the 𝑆1 and 𝑆2. When the width is too large, a bi-layer     one piece that conveys a bending moment. These conditions are
+effect to roll the whole structure becomes non-negligible (Figure 4      expressed as below,
+(c)).   On        the            other                 hand,                  when                             the                              width                                                   is                                        too small,                                                  wrinkling
+                                                             𝐿𝑖= √︃ℓ2𝑖−4𝐷2              for 𝑖= 1, 2            (1)occurs         all         over              the                     textile                          (Figure                              4                                             (d)). We                                        excluded                                                parameters
+resulting in these results from the design space.                            Θ = 𝜃                                        (2)
+  A width function 𝑊(ℓ, 𝑆) returning predicted 𝑤matching the
+given ℓand 𝑆is constructed by fitting the experimental values with
+                                                         4.3  Parallelogram model
+a least-squares method using third-degree polynomials. Figure 4 (e)
+shows the contour plot of the width function 𝑊(ℓ, 𝑆). Note that    Now we consider a pair of a target shape S and a conformal flat-
+                                                                     tening 𝐹. To construct a programmable textile approximating S, Sthe design space is limited to the convex hull of the valid sample
+                                                                                        is discretized into a two-color quad mesh 𝑀, and then, units arepoints. The maximum and minimum scale factors are 0.94 and 0.59
+                                                                   assigned to every face of 𝑀and 𝐹(𝑀) as shown in Figure 6.in this design space.
+                                                                     For each face of 𝑀, a quad formed by the midpoints of the edges
+4 GEOMETRIC MODEL                                                is a parallelogram [Jiang et al. 2020] because two pairs of opposite
+                                                                        sides of the quad are parallel to the diagonals of the face, respec-
+4.1  Pyramid Unit                                                       tively, as illustrated in Figure 6. A pyramid unit is assigned to each
+The cross-shaped unit described in Section 3.1 is modeled by a      face so that four endpoints are coincident with the vertices of the
+pyramid unit, in which a unit is modeled as four line segments.      parallelogram. The convexities of units are decided according to
+The pyramidal shape is constructed so that the four base points      the color of faces. Pyramid units with zero height are assigned to
+are coincident with the four endpoints of the actual unit, and the      the quadrangles of planar mesh 𝐹(𝑀).
+
+[page 5]
+Curvature Design of Programmable Textile                                                                 SCF ’24, July 07–10, 2024, Aarhus, Denmark
+
+ a                                         b            c           d
+        9 mm
+                                                                                      2L1
+       7 mm
+                                               Design space               2L2
+                                                                Measured length       Bilayer effect          Wrinkles
+      5 mm
+                                           e
+     3 mm
+
+ w = 1 mm
+
+                    l = 40 mm     35 mm       30 mm       25 mm
+
+Figure 4: (a) A photo of representative specimens. Specimens that are not excluded are framed with a white curve representing
+the design space. (b) Measured length 𝐿1 and 𝐿2. The mean value is used for fitting. (c) Excluded case 1: Non-negligible bilayer
+effect. (d) Excluded case 2: wrinkles all over the fabric. (e) Fitted width function 𝑊(𝑆, ℓ). The sampling points and their values
+are shown as a scattered plot.
+
+                                                                 experimental result of Section 3.4. This strategy avoids solving a
+                               D                     highly non-linear equilibrium problem concerning geometric and
+                 l2                                 L2            L1                                         l1                               Θ                     material non-linearity.                 θ
+                                                                    For the first step, we easily obtain a conformal flattening 𝐹of S
+                                                                       since methods calculating conformal maps are well established.
+             Planar                     Deformed                                                                        In the second step, the arrangement of the units is determined
+                                                                through optimization. From the conformality of the flattening, each
+Figure 5: Planar and deformed state of a pyramid unit with
+                                                                      unit in the parallelogram models on 𝑀and 𝐹(𝑀) approximately
+notation.                                                                               𝐿1    𝐿2                                                                                  satisfies   =   and one condition of unit isometry 𝜃= Θ (Eq. 2).                                                                                                                          ℓ1      ℓ2
+                                                        The term ’approximately’ is used here because strict conformality
+                                                                                       is not maintained due to discretization. The remaining condition
+                                                                         of unit isometry described in Section 4.2 is 𝐿𝑖= √︃ℓ2𝑖−4𝐷2 (Eq. 1).
+                                                                                                                         𝐿2                                                                          =                                                                       Substituting 𝐿𝑖= √︃ℓ2𝑖−4𝐷2 to 𝐿1ℓ1                                                                                                                                                                     ℓ2 , we see that
+                                                                                                                       ℓ1 = ℓ2                               (3)
+            M
+                                                                  or 𝐷= 0. 𝐷= 0 is the trivial solution, so we ignore it. Therefore,
+  Parallelogram on a quad               F(M)             the only condition to be solved in this step is ℓ1 = ℓ2 on 𝐹(𝑀).
+                                            We call this condition condition of unit isotropy because the units
+Figure 6: Paralellogram model in deformed state (𝑀) and      that satisfy this condition should have the isotropic scale factor
+planar state 𝐹(𝑀). A quadrangle connecting four midpoints         i.e. 𝑆1 = 𝑆2. The parallelogram model on 𝑀is not needed in the
+of a face is a parallelogram as shown in the bottom left.           optimization.
+                                                                  For the third step, the rod width for each unit to realize the
+                                                                 determined deformation in the previous steps is calculated. Consol-
+5  INVERSE DESIGN                                                                         idating the material and equilibrium problems into this step allows
+5.1  Strategy for Inverse Design                           the previous steps to be solved geometrically.
+To design the programmable textile to approximate the target shape
+S, we adopted a strategy to divide the design problem into three     5.2  Algorithm Overview
+parts, firstly calculating conformal flattening 𝐹in a continuous      This algorithm takes a target NURBS surface S and a topology of a
+setting, secondly finding a quad mesh 𝐹(𝑀) on the planar region      two-color quad mesh 𝑀as inputs.
+𝐹(S) such that the conditions of unit isometry are achieved, and       As depicted in Figure 7, the three-step inverse design algorithm
+finally determining the widths of the rods from the fitting of the       initiates with a target shape S as input. The first step computes a
+
+[page 6]
+SCF ’24, July 07–10, 2024, Aarhus, Denmark                                                                                                Kamijo and Tachi.
+
+conformal map 𝐹to flatten S. Following this, S is discretized into       The angle constraints are equivalent to the conditions of unit
+a two-color quad mesh 𝑀, and pyramid units are subsequently as-      isotropy (Eq. 3) to be solved in this problem. The remaining linear
+signed to the mesh faces. In the second step, the vertices positions      springs are set to remove the variables that are not assumed in this
+of 𝐹(𝑀) are optimized to ensure the condition of unit isometry.      problem.
+During this optimization, users can interactively modify the po-         In this optimization, one condition of unit isotropy is set for each
+sition of vertices. In the third step, the rod widths necessary to       face, and the number of the valid variables are
+achieve the desired deformation of each unit is computed from the
+                                                                                        interior vertices × 2 + boundary vertices −4.
+experimental results. The design process concludes with generating
+a fabrication pattern in a planar state.                              For meshes with more faces than 1 × 2, the number of variables
+                                                                                          is greater than the constraints, and the solution space provides an
+5.3  Conformal Flattening                                 opportunity to set some𝜋 soft constraints (e.g., fairness, orthogonality
+                                                                         of pyramid units 𝜃= 2 ). For example, a mesh with 7 × 7 faces hasA conformal flattening 𝐹of S with minimal area distortion is com-
+                                                                49 condition of unit isotropy and 36 × 2 + 24 −4 = 92; therefore, a
+puted using boundary first flatening algorithm [Sawhney and Crane
+                                                                       solution space has 43 dimensions.
+2017]. Although our fabrication method only induces shrinkage,
+which bounds the scale factor from a planar state to be smaller than
+                                                         5.5  Width Calculation
+1, the range of the scale factor is not yet considered here because the
+whole planar state is scaled in the last step (Secition 5.5). NURBS     Now, we determine the width of the rods using the width function
+surface S is discretized into a high-resolution triangular mesh to     𝑊(𝑆, ℓ) constructed in Section 3.4. The scale factor 𝑆and each
+apply the boundary first flattening method. For example, a dome      rod’s length ℓare extracted from the parallelogram model solved
+surface designed in Figure 10 (a,d) is discretized with 1098 faces.        above.
+                                                       By reversely mapping the optimized quad mesh to the target
+                                                                       shape, the scale factor 𝑆of each face can be calculated. Considering
+5.4  Solving Constraints
+                                                                   the design space of a unit shown in Figure 4 (e), the planar mesh
+A mesh satisfying the condition of unit isotropy is obtained by     𝐹(𝑀) is scaled so that all pairs of ℓand 𝑆fit within the design space.
+optimization. The initial mesh for the optimization is constructed                                                                For a given target shape S, topology of 𝑀, or selected solution
+from a grid equally spaced in the uv-coordinate of the NURBS                                                                optimized in Section 5.4 do not have a satisfying scale. In such a
+surface parameterization.                                                                            case, this algorithm fails to generate a rod pattern as discussed in
+  The condition of unit isotropy for each unit is ℓ1 = ℓ2 as de-      Section 6.3.
+scribed in Section 5.1. The equal-diagonal constraint is equivalent                                                          The rod pattern is finally generated by offsetting the geometric
+to constraining the parallelogram to be a rectangle; furthermore, it                                                           model of a planar pattern with the widths calculated here.
+is equivalent to the orthogonality of the diagonals of a face of the
+planar mesh 𝐹(𝑀).                                               6  RESULTS AND DISCUSSION
+  The design variables of the optimization are the vertices co-
+ordinates of 𝐹(𝑀). Vertices on the boundary of S move on the     6.1  Evaluation
+boundary, and the four corners that take the maximum and mini-    We designed and fabricated various shapes and measured their
+mum 𝑢𝑣coordinates are anchored to the original point so that the      deviations to validate our design method. Figure 10 shows the
+mesh discretizes the entire surface.                                       results of the designs applied to different target shapes and rod
+   This optimization setup is solved by the dynamic relaxation       patterns. The first column shows the target shapes, the second
+method on Kangaroo2, a plug-in for the 3D CAD software Rhinoceros     shows the rod patterns, the third shows the photos of the fabricated
++ Grasshopper. The dynamic relaxation method takes three-dimensional   models, and the fourth shows the scanned model highlighting the
+points as variables and takes springs as constraints to solve the con-      deviation from the target shape.
+figuration that minimizes the energy. For this problem, constraints         Figure 10 (a-c) shows a variety of curvature that our method
+are set as depicted in Figure 8 and listed below.                        achieved, including a dome shape with only positive Gaussian
+                                                                      curvature, a saddle shape with only negative Gaussian curvature,
+   Angle Spring Make the angle between the diagonals of a face
+                                                            and a surface combining positive and negative Gaussian curvature.      90◦(represents the isotropy condition). [Angle]
+                                                                   Figure 10 (d) shows the design freedom in determining the mesh
+   Linear Spring 1 Keep the distance between a vertex and a
+                                                                  quadrangulation through a user interaction. This example realizes
+       plane 0 (represents that the vertices are coplanar). [OnPlane]
+                                                                   the same target shape as Figure 10 (a) with irregular, asymmetric
+   Linear Spring 2 Keep the distance between a boundary ver-
+                                                      mesh quadrangulation. Figure 10 (e) shows a case with a smaller
+       tex and a boundary curve 0 (represents that the boundary
+                                                         number of quadrangles of the mesh with the same target surface as
+       vertices move along the boundary). [OnCurve]
+                                                                         in Figure 10 (b).
+   Linear Spring 3 Keep the distance between a corner vertex
+                                                          As our design only specifies intrinsic curvature (the scale factor
+      and its original position 0 (represents that the corner vertices
+                                                                              distribution), the achieved shapes are subject to arbitrary intrinsi-
+       are anchored). [Anchor]
+                                                                            cally isometric deformations, i.e., bending without stretching. As
+Here [] represents the goal name of Kangaroo2, and implementation     many previous research [Chen et al. 2021; Panetta et al. 2021] con-
+is published by the developper [Piker 2021]. Figure 8 illustrates the      ducted, boundaries of the fabricated models should be fixed to
+goals set on a mesh.                                                 prevent isometric deformation. In our case, several points along the
+
+[page 7]
+Curvature Design of Programmable Textile                                                                 SCF ’24, July 07–10, 2024, Aarhus, Denmark
+
+                         Conformal flattening                   Optimization                        Calculate Width
+
+     Target shape                         Planar surface F(  )                Planar Mesh F(M)              Rod pattern
+
+Figure 7: Workflow of our design method. Conformal flattening 𝐹is calculated, then the planar mesh 𝐹(𝑀) is optimized to
+satisfy the geometric constraints. User interaction is available to choose a desired arrangement of the mesh. Finally, the with of
+the rod pattern is calculated from the experimental result.
+
+                      All vertices: OnPlane                           model is aligned to the target shape so that the sum of the devia-
+                                                                         tions defined below is minimized using a genetic algorithm imple-
+                                                           mented on Galapagos, a component of Grasshopper. The deviation
+                                                                                          is expressed as the distance between a vertex of the parallelogram
+                                                                      defined on 𝑀and its closest point on the scanned model expressed
+                                      Angle = 90°                  as a percentage of the diagonal of the bounding box of the target
+                                                                   shape. This definition intends to measure the deviation at points
+                                                          where our pyramid units explicitly coincide with the actual defor-
+                                                                    mation. This deviation is visualized as a colored dot in the rightmost
+                 Anchor    OnCurve                          column of Figure 10.
+                                                                      Figure 10 (a, b) exhibits precise agreements with target shapes
+Figure 8: Constraints put on the dynamic relaxation model                                                                     as measured by the small deviation of 1.1 −−1.2%. Moreover, the
+on Kangaroo2.                                                                        intersections of the translucent scanned model and target shape
+                                                          match well with the red parallelograms (bases of the convex pyra-
+                       Initial mesh                  Optimized mesh            mid units), visually indicating the agreement of the parallelogram    a                  b                            model representing the designed structure and the actual structure.
+                                                       The deviation is relatively larger at the surface boundary, where
+                                                                   the structure can easily deform by external force or the loss of
+                                                       membrane stresses. Figure 10 (c) also agrees with the target shape
+                                                                                  level, with the mean deviation being 1.7%. The scanned model is
+                                                                  not visible from the figure. Therefore, it sags lower than the target
+                                                             shape near the center, and the deviations are larger for the inner
+                                                                             vertices. This is because the surface is longer in the longitudinal
+    c User edited optimization    d   Out of design space             direction than in cases (a) and (b) and is thus more affected by
+                                                                              gravity. Figure 10 (d) also exhibits agreement with the target shape,
+                                                          showing that the quad mesh far from the regular quad mesh can
+                                                                     achieve the desired deformation. This indicates that the design free-
+                                                 dom offered by our optimization is effective in practice. However,
+                                                                   the deviation is larger than the case (a). One possible reason for
+                                                                               this deviation is the non-orthogonal angle between the intersecting
+                                                                          rods, as discussed in Section 6.3.
+                                                 On the other hand, Figure 10 (e), a saddle shape with a smaller
+Figure 9: (a) Initial mesh, (b) optimized mesh, (c) optimized
+                                                      number of quadrangles, does not reproduce the target curvature,
+mesh that user edited during the optimization, (d) optimized
+                                                                           resulting in a more planar shape. We consider this result due to the
+mesh with some faces out of the design space indicated by
+                                                                    coarse mesh, as discussed in Section 6.3.
+yellow highlight.
+
+                                                         6.2  Application
+boundary of the fabricated model are pin-supported at designated     Our automated design method is beneficial, especially for designing
+positions, which are indicated by the red dots on the rod patterns      a textile with many unit cells. Our method was applied to the
+in Figure 10.                                                      design of a dress, as shown in Figure 11. This dress is made of
+  The fabricated models were scanned using a 3D scanner (Artek      four pieces of textile. The largest piece consists of 798 units, and
+Leo) to reconstruct digital models of the structures. The scanned        its bounding rectangle spans 1160 mm × 1849 mm. For this dress,
+
+[page 8]
+SCF ’24, July 07–10, 2024, Aarhus, Denmark                                                                                                Kamijo and Tachi.
+
+                                                             Scanned data          Target shape      Rod pattern            Photo                                                                              highlighting deviation
+
+   a
+
+                                                                                                 Max: 4.4%
+                                                                                               Mean: 1.1%
+
+   b
+
+                                                                                                 Max: 5.9%
+                                                                                               Mean: 1.2%
+
+   c
+
+                                                                                                 Max: 6.9%
+                                                                                               Mean: 1.7%
+
+   d
+
+                                                                                                 Max: 6.8%
+                                                                                               Mean: 1.4%
+                                                                      0%          7%
+   e
+
+                                                                                                 Max: 14%
+                                                                                              Mean: 3.2%
+                                                  100 mm                          0%          14%
+
+Figure 10: Examples of our design. (a) Dome, (b) saddle, (c) positive and negative Gaussian curvatures, (d) dome with a less
+symmetric layout of units, (e) saddle with a smaller number of units. Each column shows the target shape, rod pattern, photo,
+and the comparison of the scanned model and the target shape highlighting the deviation as colored dots. Pin-supported points
+in the Photo are shown on the rod pattern as red dots. The scanned model is overlapped with the target shape with translucent
+gray.
+
+[page 9]
+Curvature Design of Programmable Textile                                                                 SCF ’24, July 07–10, 2024, Aarhus, Denmark
+
+                                                                              Failure in generating designs. For some optimized results in Sec-
+                                                                       tion 5.4, our method cannot provide the grid pattern because the
+                                                                            scale factor and rod length of some units are out of the design space
+                                                                          of the model obtained through experiments in Section 3.4. For some
+                                                                             failure cases, modifying the topology of 𝑀or interactively edit-
+                                                                   ing mesh during optimization solves the problem. However, some
+                                                                      surfaces are inherently impossible to be realized by our methods.
+                                                                                Specifically, a surface that requires a ratio between maximum and
+                                                   minimum scale factor in conformal flattening significantly larger
+                                                                 than the range of our model 0.94 : 0.59 cannot be usually designed.
+                                           A future direction to solve this issue is to broaden the design
+                                                                   space by adding more parameters. For example, if the thickness can
+                                                               be varied per unit, it can achieve a smaller or larger scale factor than
+                                                                     the units included in the design space in this paper. An alternative
+                                                                        future direction is to use anisotropic flattening to broaden the familyFigure 11: The dress designed by Haruto Kamijo, titled "Blank
+                                                                       of achievable surfaces. Although our design method limited theSolid". Our design method is applied to this dress designed
+                                                                      unit deformation to an isotropic one, the fabrication method canfor the "Future Fashion Award" exhibited at Isetan Shinjuku
+                                                                     generally induce anisotropic deformation. The computation withWindow Display.The target shape is shown at upper left.
+                                                                        anisotropic mapping would require the simultaneous optimization
+                                                                          of the flattening and isometry constraints, which is in contrast to the
+                                                                         simplicity of our method, which can separate these two processes.
+we used different materials and fabrication techniques, though the
+principle of deformation and the design process are the same. The        Manual Selection of Mode. The mode of unit convexity is aligned
+textile was fabricated using polyester tulle as stretchable fabric       alternately by hands after fabrication. This could be bothersome
+and polyethylene terephthalate (PET) film as rods. The PET film     when the number of units increases. In future development, a
+was cut into a designed rod pattern and then glued together with a       carefully designed sectional shape of the rods might induce a pre-
+stretched fabric. In the design process, the width function 𝑊(ℓ, 𝑆)      determined deformation into the repeating convex and concave
+was different from the presented data in this paper due to the       pattern.
+material difference.
+                                               7  CONCLUSION
+6.3  Limitations and Future Work                                                                This paper introduced an inverse design method for surface ap-
+  Bad agreements with target shapes. Our method could not realize      proximation using programmable textiles with quadrangular ar-
+the intended curvature for the design case with a small number of      rangements of interconnected rods fabricated using pre-stretched
+mesh faces. We consider this because the assumptions we made       fabric and 3D-printed rods. Our three-step method of flattening,
+in our method are not satisfied when the mesh is coarse. Firstly,      solving geometric constraints, and determining rod section per unit
+we assumed that the base of the pyramid unit is rectangular if 𝐹      according to the material properties avoids directly solving highly
+is conformal. However, for the coarse meshes sampled on points      non-linear equilibrium problems concerning geometry and material
+on 𝑀, the diagonals of the pyramid bases are not necessarily equal      behavior. Our method provides wide design freedom for unit lay-
+or form the same angle as that of the flat one. Solving the direct       out; in particular, it allows a user to change the grid patterns while
+isometry between 2D and 3D pyramids may solve this issue, but      keeping the design validity of the programmable textile. This fea-
+this remains a future work. Secondly, we neglected the effect of      ture broadens the possibility of providing a structure that matches
+bending strain energy at the connection of the units because it      the design intention. We hope our inverse design method of target
+becomes much smaller than the bending strain energy stored inside      shapes will help implement programmable textiles in society for
+a unit when the mesh is fine. However, when the mesh becomes      designing and fabricating products, architecture, fashion, etc.
+coarse, the angle between the faces (corresponding to the bending
+strain at the connection) becomes non-negligible compared to the   ACKNOWLEDGMENTS
+apex angle of the pyramid unit (corresponding to the bending strain
+                                                                 This project is supported by JST AdCORP JPMJKB2302, Nohmura
+of the rods inside a unit). Another potential improvement of this
+                                                               Foundation for Membrane Structures Technology, and JSPS KAK-
+study is to overcome the second point by modifying rod widths
+                                                    ENHI 22H04954.
+to balance the strain energy release due to the required bending
+deformation between units.
+                                      REFERENCES  The irregular mesh shown in Figure 10 (d) exhibited a larger
+deviation than (a). One possible reason for this deviation is the         Hillel Aharoni, Yu Xia, Xinyue Zhang, Randall D Kamien, and Shu Yang. 2018. Universal                                                                                            inverse design of surfaces with thin nematic elastomer sheets. Proceedings of the
+assumption that the scale factor is not affected by the angle be-           National Academy of Sciences 115, 28 (2018), 7206–7211.
+tween intersecting rods. In case (d), many of the rods intersected at        Lotte Aldinger, Georgia Margariti, Axel Körner, Seiichi Suzuki, and Jan Knippers.
+                                                                                             2018. Tailoring Self-formation fabrication and simulation of membrane-actuated
+angles far from orthogonal, and the deviation from this assumption             stiffness gradient composites. In Proceedings of IASS Annual Symposia, Vol. 2018.
+possibly affected the result.                                                             International Association for Shell and Spatial Structures (IASS), 1–8.
+
+[page 10]
+SCF ’24, July 07–10, 2024, Aarhus, Denmark                                                                                                Kamijo and Tachi.
+
+Byoungkwon An, Shuhei Miyashita, Aaron Ong, Michael T Tolley, Martin L Demaine,        Julian Panetta, Mina Konaković-Luković, Florin Isvoranu, Etienne Bouleau, and Mark
+   Erik D Demaine, Robert J Wood, and Daniela Rus. 2018. An end-to-end approach            Pauly. 2019. X-shells: A new class of deployable beam structures. ACM Transactions
+   to self-folding origami structures. IEEE Transactions on Robotics 34, 6 (2018), 1409–          on Graphics (TOG) 38, 4 (2019), 1–15.
+   1424.                                                                                 Jesús Pérez, Miguel A Otaduy, and Bernhard Thomaszewski. 2017. Computational
+Quentin Becker, Seiichi Suzuki, Yingying Ren, Davide Pellis, Francis Julian Panetta,           design and automated fabrication of kirchhoff-plateau surfaces. ACM Transactions
+   and Mark Pauly. 2023. C-shells: Deployable Gridshells with Curved Beams. ACM          on Graphics (TOG) 36, 4 (2017), 1–12.
+   Transactions on Graphics 42, 6 (2023), 1–17.                                          Daniel Piker. 2021. K2 Goals. https://github.com/Dan-Piker/K2Goals. (Accessed on
+J William Boley, Wim M Van Rees, Charles Lissandrello, Mark N Horenstein, Ryan L            14/12/2023).
+   Truby, Arda Kotikian, Jennifer A Lewis, and L Mahadevan. 2019. Shape-shifting        Yingying Ren, Uday Kusupati, Julian Panetta, Florin Isvoranu, Davide Pellis, Tian Chen,
+   structured lattices via multimaterial 4D printing. Proceedings of the National Acad-         and Mark Pauly. 2022. Umbrella meshes: elastic mechanisms for freeform shape
+  emy of Sciences 116, 42 (2019), 20856–20862.                                            deployment. ACM Transactions on Graphics 41, ARTICLE (2022), 1–15.
+Tian Chen, Julian Panetta, Max Schnaubelt, and Mark Pauly. 2021. Bistable auxetic       Giada Risso, Maria Sakovsky, and Paolo Ermanni. 2022. A Highly Multi-Stable Meta-
+   surface structures. ACM Transactions on Graphics (TOG) 40, 4 (2021), 1–9.                   Structure via Anisotropy for Large and Reversible Shape Transformation. Advanced
+Gary PT Choi, Levi H Dudte, and Lakshminarayanan Mahadevan. 2019. Programming            Science 9, 26 (2022), 2202740.
+   shape using kirigami tessellations. Nature materials 18, 9 (2019), 999–1004.            Rohan Sawhney and Keenan Crane. 2017. Boundary First Flattening. ACM Transactions
+Erik Demaine and Tomohiro Tachi. 2017. Origamizer: A practical algorithm for folding          on Graphics 37, 1 (Dec. 2017), 1–14.  https://doi.org/10.1145/3132705
+   any polyhedron. (2017).                                                         Yuta Shimoda, Kai Suto, Sei Hayashi, Tomoyuki Gondo, and Tomohiro Tachi. 2023.
+Heng Deng, Xianchen Xu, Cheng Zhang, Jheng-Wun Su, Guoliang Huang, and Jian           Developable Membrane Tensegrity Structures Based on Origami Tessellations. 303–312.
+   Lin. 2020. Deterministic self-morphing of soft-stiffhybridized polymeric films for           https://doi.org/10.1515/9783111162683-023
+   acoustic metamaterials. ACS applied materials & interfaces 12, 11 (2020), 13378–      Amela Šljivić, Slađana Miljanović, and Muhamed Zlatar. 2021. A new classification of
+   13385.                                                                                deployable structures. In E3S Web of Conferences, Vol. 244. EDP Sciences, 05016.
+Clasen Dorothee, Oliver Köneke, Sascha Praet, and Moritz Wallasch. 2016. sono-     A Sydney Gladman, Elisabetta A Matsumoto, Ralph G Nuzzo, Lakshminarayanan
+    grid. https://kisd.de/en/projects/3d-printing-design-award-kisd-project-sonogrid-          Mahadevan, and Jennifer A Lewis. 2016. Biomimetic 4D printing. Nature materials
+   among-top-5/. (Accessed on 14/12/2023).                                                       15, 4 (2016), 413–418.
+Gabe Fields. 2018.  Self Forming Structures: An Exploration into 3D Printing on      WASP. 2021. 3D printed textile workshop. https://www.3dwasp.com/en/3d-printing-
+   Pre-stretched Fabric.  https://n-e-r-v-o-u-s.com/blog/?p=8011.   (Accessed on             on-textile/. (Accessed on 14/12/2023).
+   14/12/2023).                                                                Zhizhou Zhang, Kahraman G Demir, and Grace X Gu. 2019. Developments in 4D-
+Qi Ge, Amir Hosein Sakhaei, Howon Lee, Conner K Dunn, Nicholas X Fang, and            printing: a review on current smart materials, technologies, and applications. Inter-
+   Martin L Dunn. 2016. Multimaterial 4D printing with tailorable shape memory           national Journal of Smart and Nano Materials 10, 3 (2019), 205–224.
+   polymers. Scientific reports 6, 1 (2016), 31110.
+Jianzhe Gu, David E Breen, Jenny Hu, Lifeng Zhu, Ye Tao, Tyson Van de Zande,
+  Guanyun Wang, Yongjie Jessica Zhang, and Lining Yao. 2019. Geodesy: Self-rising
+   2.5 d tiles by printing along 2d geodesic closed path. In Proceedings of the 2019 CHI
+   Conference on Human Factors in Computing Systems. 1–10.
+Christophe Guberan, Carlo Clopath, and MIT Self-Assembly Lab. 2013. Active Shoes.
+   https://selfassemblylab.mit.edu/active-shoes. (Accessed on 14/12/2023).
+Ruslan Guseinov, Eder Miguel, and Bernd Bickel. 2017. CurveUps: shaping objects
+   from flat plates with tension-actuated curvature. ACM Trans. Graph. 36, 4 (2017),
+   64–1.
+Caigui Jiang, Cheng Wang, Florian Rist, Johannes Wallner, and Helmut Pottmann. 2020.
+   Quad-mesh based isometric mappings and developable surfaces. ACM Transactions
+   on Graphics (TOG) 39, 4 (2020), 128–1.
+David Jourdan, Pierre-Alexandre Hugron, Camille Schreck, Jonas Martinez, and Sylvain
+   Lefebvre. 2023. Shrink & Morph: 3D-printed self-shaping shells actuated by a shape
+  memory effect. ACM Transactions on Graphics (TOG) 42, 6 (2023), 1–13.
+David Jourdan, Mélina Skouras, Etienne Vouga, and Adrien Bousseau. 2020. Printing-
+   on-fabric meta-material for self-shaping architectural models. Advances in Archi-
+   tectural Geometry 2020 (2020).
+David Jourdan, Mélina Skouras, Etienne Vouga, and Adrien Bousseau. 2022. Computa-
+   tional Design of Self-Actuated Surfaces by Printing Plastic Ribbons on Stretched
+   Fabric. In Computer Graphics Forum, Vol. 41. Wiley Online Library, 493–506.
+Mina Konaković, Keenan Crane, Bailin Deng, Sofien Bouaziz, Daniel Piker, and Mark
+   Pauly. 2016. Beyond developable: computational design and fabrication with auxetic
+   materials. ACM Transactions on Graphics (TOG) 35, 4 (2016), 1–11.
+Agata Kycia. 2022. Self-shaping textiles Form-finding of tensile surface structures through
+  3D printing on pre-stressed fabric. Ph. D. Dissertation. Technische Universität Berlin.
+Timothy Liddell, Isabella Flore, Massimo Fontana, Nina Romanova, Mahsa B Zamani,
+   Nataliia Antonenko, and Haykaz Poghosyan. 2019. Tension-actuated textiles for
+   architectural applications. In Proceedings of the TensiNet Symposium. 465–475.
+Julian Lienhard and Christoph Gengnagel. 2018. Recent developments in bending-
+   active structures.
+Yahui Lyu, Taiga Urata, Alessandro Garzanti, Ziyuan Jiang, Carlos Garcia Fernandez,
+   and Yasuaki Kakehi. 2024. TensionFab: Fabrication of Room-scale Surface Struc-
+   tures From the Tension-Active Form of Planar Modules. In Proceedings of the CHI
+   Conference on Human Factors in Computing Systems. 1–16.
+Koya Narumi, Kazuki Koyama, Kai Suto, Yuta Noma, Hiroki Sato, Tomohiro Tachi,
+   Masaaki Sugimoto, Takeo Igarashi, and Yoshihiro Kawahara. 2023. Inkjet 4D print:
+   Self-folding tessellated origami objects by inkjet UV printing. ACM Transactions
+   on Graphics (TOG) 42, 4 (2023), 1–13.
+Seri Nishimoto and Tomohiro Tachi. 2023. Transformable Surface Mechanisms by
+   Assembly of Geodesic Grid Mechanisms. Advances in Architectural Geometry 2023
+   (2023), 221.
+Amirali Nojoomi, Junha Jeon, and Kyungsuk Yum. 2021. 2D material programming for
+  3D shaping. Nature communications 12, 1 (2021), 603.
+Julian Panetta, Florin Isvoranu, Tian Chen, Emmanuel Siéfert, Benoît Roman, and
+  Mark Pauly. 2021. Computational inverse design of surface-based inflatables. ACM
+   Transactions on Graphics (TOG) 40, 4 (2021), 1–14.

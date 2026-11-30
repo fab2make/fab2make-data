@@ -1,0 +1,877 @@
+[page 1]
+InStitches: Augmenting Sewing Paterns with Personalized
+                  Material-Eﬀicient Practice
+
+               Mackenzie Leake                              Kathryn Jin
+                     leake@mit.edu                                         kjin@mit.edu
+                  MIT CSAIL                                  MIT CSAIL
+                  Cambridge, MA, USA                                  Cambridge, MA, USA
+
+                Abe Davis                                     Stefanie Mueller
+                   abedavis@cornell.edu                                  stefanie.mueller@mit.edu
+                     Cornell University                                MIT CSAIL
+                         Ithaca, NY, USA                                    Cambridge, MA, USA
+
+ Input                                    InStitches                                                  Results
+
+                                      Sewing instructions
+                                               analysis
+
+                                            Pattern layout &
+                                              Practice assessment
+
+ (a) Sewing pattern &      (b) User skill          (c) Analyze pattern &         (d) Interactive practice type         (e) Follow augmented     (f) Finished
+    instructions             survey           Suggest practice            selection & Optimized layout      sewing instructions     garment
+
+Figure 1: InStitches augments existing sewing patterns with targeted practice tasks that are eﬃcient in terms of time and
+materials. Starting with an (a) input sewing pattern and instructions and a (b) user skill survey, it automatically (c) suggests
+practice steps and (d) provides a layout for creating accompanying practice pieces for tasks that the user is likely to ﬁnd diﬃcult.
+The user then (e) follows these interwoven practice and main pattern sewing steps to produce a (f) ﬁnished garment.
+
+ABSTRACT                              CCS CONCEPTS
+There is a rapidly growing group of people learning to sew on-       • Human-centered computing →Interactive systems and
+line. Without hands-on instruction, these learners are often left       tools.
+to discover the challenges and pitfalls of sewing through trial and
+error, which can be a frustrating and wasteful process. We present   KEYWORDS
+InStitches, a software tool that augments existing sewing patterns                                                                      Deliberate practice, Personalized tutorials, Sewing
+with targeted practice tasks to guide users through the skills needed
+to complete their chosen project. InStitches analyzes the diﬃculty    ACM Reference Format:
+of sewing instructions relative to a user’s reported expertise in      Mackenzie Leake, Kathryn Jin, Abe Davis, and Stefanie Mueller. 2023. In-
+                                                                                         Stitches: Augmenting Sewing Patterns with Personalized Material-Eﬃcientorder to determine where practice will be helpful and then solves
+                                                                                    Practice. In Proceedings of the 2023 CHI Conference on Human Factors in
+for a new pattern layout that incorporates additional practice steps
+                                                                   Computing Systems (CHI ’23), April 23–28, 2023, Hamburg, Germany. ACM,
+while optimizing for eﬃcient use of available materials. Our user                                                     New York, NY, USA, 14 pages. https://doi.org/10.1145/3544548.3581499
+evaluation indicates that InStitches can successfully identify chal-
+lenging sewing tasks and augment existing sewing patterns with
+practice tasks that users ﬁnd helpful, showing promise as a tool for    1  INTRODUCTION
+helping those new to the craft.                                 Sewing has a history that long predates most modern technol-
+                                                         ogy [24]. For most of this history, practitioners learned the craft
+                                                                through direct apprenticeship, with experts guiding beginners through
+                                                                          basic skills. But the Internet has created new opportunities to learn
+                                                             sewing more independently, and online tutorials now bring skills
+                                                                       to a large and diverse group of new participants [25]. Sewing is
+                                                                diﬃcult to master, and those who explore it without a guide are
+This work is licensed under a Creative Commons Attribution-NoDerivs International
+4.0 License.                                                                              left to discover many of its challenges through trial and error. This
+                                                               can be expensive, as each mistake comes at a material cost that can
+CHI ’23, April 23–28, 2023, Hamburg, Germany                             become a limiting factor.
+© 2023 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9421-5/23/04.                                             In other domains in which the consequences of individual mis-
+https://doi.org/10.1145/3544548.3581499                                       takes can be high—for example, competitive sports, or musical
+
+[page 2]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                       Mackenzie Leake, Kathryn Jin, Abe Davis, and Stefanie Mueller
+
+performance—a common mitigating strategy is engagement in de-      able to choose among practice tasks generated using three diﬀer-
+liberate practice, which focuses on performing tasks designed to      ent strategies, each oﬀering diﬀerent material trade-oﬀs. Our user
+improve the learner’s skills in lower-stakes settings. For example,      evaluation indicates that InStitches is able to identify challenging
+in sports athletes will repeatedly perform drills for speciﬁc tech-     sewing tasks and augment existing sewing patterns with practice
+niques; while in music, performers will practice scales or repeatedly       tasks that users ﬁnd helpful. This helps makers explore the craft of
+play the most challenging segments from a longer piece of music.     sewing in the context of a project of their choice.
+The impact of deliberate practice can be remarkable [22], which
+is why it may seem surprising that this type of practice is quite                                               2  RELATED WORK
+uncommon in sewing. But the eﬀectiveness of practice depends on
+                                                             While this paper is the ﬁrst to focus on deliberate practice in sewing,being able to identify useful low-cost practice tasks that target the
+                                                                our work draws inspiration from closely related eﬀorts on a varietyabilities and objectives of individual learners. In sewing, this can
+                                                                        of adjacent topics.be a tall order; learners usually do not generally know which tasks
+will be diﬃcult, and even when they do, it can be unclear what form
+low-cost practice should take. Practice, after all, still requires fabric.     2.1  Deliberate practice
+As a result, practice is uncommon in sewing and often amounts to                                                       The deliberative practice framework, which argues that targeted
+multiple unsuccessful attempts at a project.                                                                          practice is essential to skill development, has been applied and eval-
+  Our work focuses on understanding the challenges that make                                                                  uated across a wide variety of tasks such as music performance [37],
+practice in sewing so rare and building a tool to help mitigate those                                                                     chess [7], writing [22], and software engineering [18, 49]. There are,
+challenges in existing workﬂows. To accomplish this, we present                                                               however, debates about how much practice is needed to achieve
+InStitches, a system that augments existing sewing patterns with                                                               a goal and what that practice should look like in diﬀerent do-
+targeted and material-eﬃcient practice tasks that are tailored to the                                                           mains [7, 37]. According to Kellogg & Whiteford [22], deliberate
+objectives and expertise of individual users. The design of InStitches                                                                       practice requires well-designed practice tasks, feedback, repeti-
+is driven by three key goals:                                                                                tion, eﬀort, and intrinsic motivation. In domains such as computer
+   Integration with existing workﬂows: Sewing is rich with      science education, guided practice has shown to be widely eﬀec-
+       tradition and established workﬂows. A system that is incom-       tive [12] with tools developed to support practicing speciﬁc prob-
+       patible with these workﬂows is unlikely to have the same      lems, such as Big-O analysis of algorithms [53]. Recent work by
+      impact as one that complements them. With this in mind, In-       Fanfarelli et al. [13] has applied this deliberative practice framework
+       Stitches is designed to work by augmenting existing sewing       to explore how digital badges could be used to encourage people to
+       patterns and instructions.                                        practice a wide range of professional skills. In this paper, we also
+   Personalization: For many learners, a key barrier to incorpo-      focus on designing a tool to promote practice but in the domain
+       rating practice in sewing is not being able to identify when      of garment sewing. We incorporate practice steps directly into a
+       practice is necessary in the ﬁrst place. Most new learners dis-      process people are already motivated to complete. We consider not
+      cover that a stitching task is diﬃcult only when they fail to      only the user’s skill level and time but also incorporate an additional
+      perform it. To be useful, our system needs to identify which      element: practicing eﬃciently in terms of material usage, which is
+       tasks will be diﬃcult before those tasks are performed. This      a consideration that arises in many types of physical making tasks.
+       requires incorporating knowledge of both the user’s skill
+       level and the relative diﬃculty of diﬀerent tasks.              2.2  Learning and Tutorial Systems
+   Eﬃcient material use: A signiﬁcant deterrent for practice in
+                                                                      Prior work has investigated several strategies for incorporating
+      sewing is material use. Practice has a material cost, as one
+                                                                       practice and learning into existing tasks and designing eﬀective
+         still needs fabric to practice on. Without careful planning,
+                                                                                   tutorials. WaitChatter incorporated vocabulary exercises into a chat
+       this cost can come to outweigh material saved by avoiding
+                                                            app to promote second language learning within the context of an
+       mistakes, so to beneﬁt users, we need to ensure that the cost
+                                                              everyday task [6]. Similarly, ALOE replaced English words with
+       of practice remains low.
+                                                            words in other languages on existing webpages to help users learn
+The ﬁrst of these goals aims to minimize barriers to adoption, while     new vocabulary while browsing websites [55]. MixT explored dif-
+the second two highlight aspects of our problem that are particu-      ferent combinations of text instructions and video demonstrations
+larly well-suited for integration with a computational tool. In the     and supported the creation of multimedia step-by-step tutorials [8].
+case of personalization, computation oﬀers a way to relate sewing      Several tools have also been developed to support speciﬁc domains
+patterns and user skill assessments to information harvested from      of tutorials, such as makeup application [54] and physical assem-
+texts on sewing. In the case of material eﬃciency, it lets us frame      bly [9]. There have also been several AR-guided interfaces for au-
+pattern layout as a 2D optimization problem, and by solving for      thoring and playing back tutorials, including ProcessAR [10] and
+layouts that minimize overall material cost, we can preferentially      TutorialLens [23]. While these tools utilize video in their interfaces,
+generate patterns that re-purpose previously wasted fabric to create       InStitches focuses on text instructions, which are common for the
+dedicated practice pieces.                                             application of sewing garments. While there have been several
+   InStitches ﬁrst identiﬁes steps in a provided sewing pattern that       tools developed for guiding users through creating e-textiles, such
+are likely to be diﬃcult for a user. It then optimizes for a new pattern      as [32], little support exists for working with existing sewing pat-
+layout and instructions that incorporate practice steps. Users are       terns. By incorporating domain-speciﬁc knowledge about sewing
+
+[page 3]
+InStitches: Augmenting Sewing Paterns with Personalized Material-Eﬀicient Practice                                CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+diﬃculty, InStitches is able to guide users through the challenges      Pattern pieces: The pattern pieces delineate the geometric design
+speciﬁc to sewing.                                                      of each element of the garment. These panels are drafted ﬂat, and
+                                                       some structural elements, such as pleats and gathers are denoted
+2.3  Physical Making Support Tools                      using symbols, such as notches and ticks. Pattern pieces for multiple
+                                                              garment sizes are nested on the page, and the maker typically selectsRecently, several tools have been developed to support physical
+                                                                    the pieces for a single size to construct their garment.making, such as through using AR to assist assembly [57], sensing
+to provide feedback on tool usage [16], and projection to help users     Cutting layout: The cutting layout suggests the placement and
+sculpt an object based on a 3D model [47]. Some tools actively       orientation of the pattern pieces on the fabric. It contains orientation
+change the path of a tool to correct users’ errors, e.g., improving      information because fabrics have varying levels of stretch in the
+precision in drawing diagrams [59] or correcting the path of tools     warp and weft directions. Following the layout diagram allows for
+for 2D cutting [48] and 3D sculpting [60]. Like these prior tools,      eﬃcient material use and avoids improper orientation that can lead
+InStitches helps guide users through a creative process. However,      to poor ﬁt and alignment between pieces.
+it does this through personalizing the recommended practice steps
+                                                        Sewing instructions: The sewing instructions provide the order forbased on a user’s skill level. Additional work focuses on creating
+                                                                  assembling the garment. Each step in the sewing instructions refer-short tutorials of physical making tasks [9] or generating assembly
+                                                                   ences certain pattern pieces and provides information about how toinstructions automatically [1, 19]. Our work, in contrast, takes
+                                                            combine them. These instructions sometimes provide illustrationsexisting sewing instructions and adds certain steps for practice.
+                                                                        to explain the construction.
+2.4  Textile design tools
+                                                                                                          NECKBAND   cut 1          fold
+Within the HCI community, there has been longstanding interest
+                                                                                                                                                     1. Fold the top edge
+in textiles as an application space. Recently, researchers developed                  ARMHOLE BINDING  cut 2
+                                                                                                                                of the pocket under
+several design tools for machine knitting to create soft objects and                                                       1in along the top.
+garments [20, 21, 35, 40, 41]. Tools for weaving have been intro-                                  POCKET
+duced that help weavers understand complex Jacquard patterns [43],                                             cut 1                                        . . .
+combine hand-weaving techniques with computational design [2],                FRONT      BACK
+and create woven fabrics and circuits together [15]. Tools have also                  cut 1 on fold   cut 1 on fold                                 5. Sew the front and
+been developed to help quilters create the design of the quilt top                                                back together along
+                                                                                                                    the shoulder seam.
+[17, 26–28] as well as sew layers of fabric together [30, 31].
+  Sewing 3D objects, such as garments, typically requires both                (a) Pattern pieces       (b) Cutting layout (c) Sewing instructions
+drafting 2D sewing patterns and constructing the corresponding 3D
+forms. Several approaches for supporting edits to a design across      Figure 2: A sewing pattern comprises three parts: (a) pattern
+2D sewing patterns and 3D forms have been developed for sewing      pieces, (b) cutting layout, and (c) sewing instructions.
+stuﬀed animals [38] and garments [4, 5, 56]. Some tools help design-
+ers navigate speciﬁc properties of working with fabric for garments,
+such as fabric pattern alignment across seams [58] and the addition      Together, these elements—the pattern pieces, cutting layout, and
+of folds and pleats as 3D design elements [29].                      sewing instructions—provide all of the information one needs to
+   In our work, we focus on helping users improve their sewing      complete a garment. However, without the accompanying skills
+skills by identifying the steps that are challenging to construct in      required for a particular pattern, executing the design often leads to
+3D. Most similar to our work, Berthouzoz et al. [5] introduced a       costly mistakes. This is where deliberate practice can oﬀer substan-
+method for working with existing home sewing patterns, inferring        tial beneﬁts. An important hypothesis of our work is that one barrier
+how the garment should be sewn together based on the geometry      to realizing these beneﬁts is the lack of clear strategies or instruc-
+of the pattern pieces and generating the corresponding 3D model.      tion for incorporating practice. Our initial formative study explores
+However, while this prior work focused on the geometry of the     what such strategies might look like. Building on our ﬁndings, In-
+pattern pieces, we instead focus on the text instructions and guide       Stitches leverages computation to incorporate these strategies into
+users through the sewing process step-by-step.                        the pattern, layout, and instructions of existing designs.
+
+3  SEWING BACKGROUND                      4  FORMATIVE STUDY: WHAT FORM SHOULD
+Garment sewing patterns provide the geometric layout and instruc-      PRACTICE TAKE?
+tions for cutting and assembling clothing. While some advanced      There are many books, tutorials, and videos on sewing and fashion
+garment creators draft their own custom patterns, many people turn      design, but none of the resources we found included instructions
+to store-bought or downloadable sewing patterns, which typically      or guidelines for deliberate practice (the closest we found was
+range in price from $2 to $30 USD. These sewing patterns typically     on the use of muslin prototyping, which we describe below). As
+comprise three elements: pattern pieces: a set of panels to be cut    we discussed in Section 1, part of what makes sewing practice
+and sewn together, cutting layout: a suggested layout diagram      diﬃcult is the lack of a clear way to generate low-cost proxy tasks.
+for placing these panels on the fabrics, and sewing instructions:     To investigate possible solutions to this problem, we conducted
+written instructions for assembling the panels (see Figure 2).          a formative study with 9 participants exploring three diﬀerent
+
+[page 4]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                       Mackenzie Leake, Kathryn Jin, Abe Davis, and Stefanie Mueller
+
+                                                          Study setup: We produced all swatches from 6-inch squares made
+                                                                       of 100% quilting weight cotton (4oz per sq. in.), except for the
+                                                                     lighter-weight material practice condition, which used cheaper
+                                                               muslin fabric (2oz per sq. in.). We pre-cut the fabrics using a laser
+                                                                        cutter to create uniform samples for all participants. We chose to
+     muslin     wedge   scale        muslin     wedge   scale        pre-cut the fabrics to focus our study strictly on the eﬀect of practice
+                                                       on the sewing step. We also included a 1/4-inch seam allowance
+Figure 3: Each participant sewed 2 curves for 3 practice condi-     along each curve (added after scaling) and instructed participants
+tions. The 3 practice conditions include using thinner fabric       to sew their swatches at this distance from the fabrics’ edges.
+(muslin), reducing the width of the piece by 50% while main-                                                          Study procedure: We gave each participant an overview of the task
+taining the curvature (wedge), and uniformly scaling the                                                          and sewing machine controls. Participants were assigned to one
+piece 50% in both dimensions (scale).                                                                       of two basic domestic sewing machines, each Janome MOD-50’s.
+                                                             Each participant practiced sewing two curves of diﬀerent curvature
+                                                                       in each of the practice conditions. First, participants sewed two
+approaches to generating reduced-cost practice tasks. Each strategy       baseline curves, i.e., one for each of the two curves (Figure 3). After
+adjusts material cost by varying a diﬀerent aspect of the given task:       this, participants sewed a practice curve followed by a test curve for
+                                                                each of the two curves in each practice condition, the order of which
+   Varying scale (Scale): One way to reduce material use is to
+                                                        was randomly assigned. In total, the study took around two hours
+       scale down the pattern pieces for the step being practiced.
+                                                                   per participant. We measured the time to complete the task and the
+      This has the advantage of creating pieces that can be assem-
+                                                                accuracy of the sewn sample. After sewing each pair of practice
+      bled in the same order and conﬁguration as their full-size
+                                                          and test curves, participants ﬁlled out a questionnaire about how
+       counterparts. However, some properties like curvature are
+                                                   much they enjoyed the practice condition and how helpful they
+      aﬀected by scaling.
+                                                                  perceived the practice type to be. In our ﬁnal questionnaire after
+   Varying area (Wedge): Another strategy is to keep a speciﬁc
+                                                                                         all pairs were completed, we also included open-ended questions
+     seam or pattern edge unchanged while removing fabric from
+                                                                about the participants’ attitudes toward practice and sewing.
+      other parts of its containing piece (i.e., cropping a piece
+      around the portion directly involved in a task). This changes
+      the area of fabric used without aﬀecting curvature where     4.1 How long does practice take?
+       stitching occurs. However, this strategy is limited to tasks     Even if we put aside material costs, practice still comes at a cost of
+       that only involve pieces of reasonable size.                     time and eﬀort, and practitioners must weigh this cost against any
+   Varying material (Muslin): While our research did not ﬁnd      beneﬁts that said practice brings. This makes time an important
+     any examples of established deliberate practice, we did ﬁnd      consideration for potential practice strategies. We analyzed the
+      one prototyping strategy sometimes used to test the ﬁt of gar-       results from our formative study to understand how long diﬀerent
+     ment patterns. The idea is to make a full-scale version of the      practice approaches take to complete. We measured time in two
+      garment using a less expensive (and typically lighter-weight)      ways: (1) the sewing time, measured from the time of the ﬁrst stitch
+      material called muslin. This strategy requires additional re-      to the last one for the seam, and (2) the task time, which is the
+      sources and may not reduce material waste initially, but it     amount of time the participant took for any preparation to sew,
+      can help the maker avoid sizing issues in the long run. As      such as pinning or clipping, plus the sewing time. To prepare and
+       such, we include it as an additional approach.                sew the swatches, across all conditions, participants took on average
+                                                                        5.07 min (SD = 2.5 min), during which less than half of the time
+Study task: We used each strategy to generate practice tasks for     was spent on sewing time 2.08 min (SD = 2.03 min). Because of the
+patterns consisting of curves with varying curvature. We chose       large variance in practice times among participants, we examined
+these patterns for their simplicity, representativeness (such curves      the ratio of completion times between the baseline swatches and
+are often sub-routines in more complex tasks [33, 34, 50, 51]), and       practice swatches for each participant: For the condition that used
+mid-level diﬃculty [33, 50, 51]. The varying curvature of these pat-      the lighter-weight material, participants were slightly faster on
+terns is also especially informative for highlighting the diﬀerence      average (85% of the test time), and several participants noted that
+between our two non-muslin strategies.                                   this material was easier to work with. For the conditions that used
+                                                                   the smaller scale, participants took roughly the same time to sew
+Conditions: We generated three practice conditions for each task:
+                                                                     the full-size and the smaller swatches (1% longer) although they had
+(1) scale: 75% reduction in material, scaled uniformly, (2) wedge: 50%
+                                                                       to sew less material. Decreasing scale increases the curvature of
+reduction in material, with seam curvature remaining the same but
+                                                                  seams, which is generally associated with increased diﬃculty. For
+reduced piece width, and (3) muslin: 100% scale, but with material
+                                                                     the wedge condition, participants took a bit longer for the practice
+that was 50% the thickness of the original and half the cost (Fig. 3).
+                                                            swatch than for the baseline swatch (14% longer). Although the
+Participants: We recruited 9 participants (P1-P9) (8 female, 1 male,      curvature of the seam is preserved, there is less material holding the
+mean age: 22) from a local sewing club. They had varying sewing       fabric in place, which can make the task more challenging. Based
+experience levels (3 beginner, 3 advanced beginner, 2 intermediate,     on these results, we conclude that all practice options are time
+1 advanced), and 5 had prior experience sewing curves.              consuming, regardless of scale or material, so it is important to
+
+[page 5]
+InStitches: Augmenting Sewing Paterns with Personalized Material-Eﬀicient Practice                                CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+select carefully which steps to practice to avoid slowing down the     4.4  Formative Study Conclusions
+sewing process by adding too many practice steps.                Our formative study indicates that, when provided with mate-
+                                                                            rial and instructions, participants ﬁnd practice enjoyable and
+                                                                 practice tends to increase accuracy. This observation provides
+4.2  Does practice improve accuracy?                     the primary motivation for InStitches, which we built with the goal
+We further analyzed our formative study results to investigate if      of supplementing existing patterns with practice instructions at
+sewing accuracy improved after practice. To score the accuracy     minimal added material costs. Other observations from our for-
+of each sample, we compared the shape of the swatch with the      mative study contributed to more speciﬁc aspects of the design of
+original cutting template. To do this, we photographed each of the       InStitches:
+swatches on a page with three ﬁducial markers. We then traced         • Diﬀerent types of practice can be eﬀective in improving
+the boundary of the two curved regions in the photograph and             accuracy, even at a smaller scale or with cheaper materials.
+the three markers. We averaged the area of the three markers to         • Diﬀerent users expressed preferences for diﬀerent types of
+determine the scale factor for the two curves, and then scaled the              practice, with muslin being the most popular overall but
+participant’s sample accordingly. We then divided the area of the             requiring an additional material budget.
+participant’s sewn result with the expected sewing sample area         • Practice takes time: nearly 1:1 with each original step in
+to score the sewing accuracy on a scale from 0 to 1. Regardless of             the sewing patterns we tested, which may discourage use if
+their indicated experience level, participants started at relatively            suggested practice is deemed unnecessary.
+high accuracy scores (M = 0.89, SD = 0.03). 6 of the 9 participants         In particular, we use these additional observations to inform our
+improved from their baseline in at least one of the later tests, and 7      approach to personalization in InStitches. First, we design InStitches
+of the 9 participants improved from the ﬁrst test to the third test      to focus practice suggestions on the sewing tasks a user is most
+for each curve (mean accuracy change = 0.046, SD = 0.037). P3, a       likely to ﬁnd diﬃcult. For this, we need a way to assess the diﬃculty
+participant with intermediate experience, improved the most from       of each task relative to a user’s experience (Section 5). Second, we
+their baseline to the ﬁnal test (0.11). There was no signiﬁcant dif-     make all practice optional, and the selection of practice types (i.e.,
+ference among the three practice types in improving participants’       scale, wedge, or muslin) user-controllable. To accomplish this, we
+accuracy. Throughout the study, participants reported trying diﬀer-     need a way to incorporate a user’s preferred practice type as a
+ent strategies for completing the task, such as pinning and holding      constraint on generated layouts and instructions (Sections 6-7).
+the fabrics diﬀerently and cutting notches in the curves, some of
+which were more eﬀective at improving accuracy than others. We    5  TASKS ASSESSMENT AND SELECTION
+observed that participants with higher experience levels took fewer
+                                                                  Like many crafting processes, sewing a garment consists of steps
+trials to ﬁnd a good technique for sewing curves. Less experienced
+                                                                with varying levels of diﬃculty. While opinions may vary somewhat
+participants tended to use several additional trials to try out hold-
+                                                       on the relative diﬃculty of speciﬁc tasks, most garment makers
+ing the fabrics in diﬀerent ways or pinning the fabrics diﬀerently,
+                                                                    agree at a coarse level on which tasks require more advanced skills.
+which led to more varied outcomes and less consistent accuracy
+                                                          To quantify this kind of diﬃculty, we identiﬁed three popular books
+gains throughout the trials.
+                                                          on garment sewing [33, 50, 51] that contain relative diﬃculty ratings
+                                                                  assigned to speciﬁc tasks (e.g., creating a particular type of collar
+                                                                  or seam ﬁnishing) and used these to identify and score common
+4.3  What type of practice do people prefer?          sewing tasks according to their diﬃculty.
+When analyzing the questionnaire results, we found that 7 out of         Altogether, we extracted diﬃculty ratings for 53 unique tasks,
+9 participants most enjoyed the cheaper material (muslin) prac-     with 32 of those appearing in each of the three books, 16 appearing
+tice, and 6 out of 9 least enjoyed the smaller scale practice. One      in two [50, 51], and 5 appearing only in [33]. Two of the books
+participant explained that the small scale practice “was not very      used a diﬃculty scale of 1-3, and the third used a scale of 1-4, with
+useful because it was so small, it impeded the use of the pins the way     low scores indicating easier tasks in all three scales. To unify these
+I wanted them, and it was also unnecessarily diﬃcult to practice on"       scores, we mapped the two tasks that had a score of 4 in [33] to
+(P9). 8 out of 9 participants agreed that the smaller scale practice      a score of 3 before taking an average of the scores for each task.
+was most challenging. Several participants (P2, P4, and P5) men-    We then re-normalized these averages to a range of 0 to 10. The
+tioned in open-ended responses that the lighter-weight material      average score across the 53 tasks on this scale was 3.5 out of 10.
+was easier to work with than the typical material. However, P2        While reading through the text instructions for each sewing task,
+actually preferred the smaller scale practice to the lighter weight    we found that the terminology used to describe the construction
+material practice because the lighter weight one “felt too basic and      process varied widely. We therefore chose to further summarize
+all the fun diﬃculty was gone." Several participants noted that they     sewing tasks into larger categories with less ambiguous language.
+sensed that their skills were improving throughout the study, with     Within each book, the sewing tasks are already divided into 10
+participants sharing, “I think my samples generally got better and      thematic chapters, including darts, facings, collars, waistbands,
+better as the study went on" (P9) and “I felt like I got better each       sleeves, pockets, seam neatening, zippers, fasteners, and yokes. 8
+time" (P5). Participants indicated that a tool that would help them       of these chapters appeared in all three books, darts appeared only
+practice in these three ways would encourage them to improve      in two books [50, 51], and yokes only appeared in one [33]. We
+their sewing skills (median = 6 on a 7-point Likert scale).             used these chapters to group the sewing tasks into higher level
+
+[page 6]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                       Mackenzie Leake, Kathryn Jin, Abe Davis, and Stefanie Mueller
+
+  Category                                    Sewing Tasks                                       Avg. Diﬀ. (SD)
+  Zipper      Lapped zipper, Centered zipper, Invisible zipper, Faced ﬂy-front zipper                                     7.5 (2.0)
+  Collar      Two-piece shirt collar, Simple collar, Peter pan collar                                                        5.8 (3.8)
+  Sleeve       Set-in sleeve, Pleated sleeve, Puﬀsleeve, Sleeve self hem, Sleeve elasticized hem, Bound opening, Faced   5.6 (1.7)
+              opening, One-piece cuﬀ, One-piece lapped cuﬀ
+  Fasteners   Two-hole button, Four-hole button, Shanked button, Oversized and layered buttons, Buttonholes, Covered   3.9 (2.8)
+               buttons, Button placket, Hooks and eyes, Snaps
+  Darts        Plain dart, Shaping darts to ﬁt, Contour or double pointed dart                                             3.3 (2.9)
+  Pocket      Pocket ﬂap, Lined patch pocket, In-seam pocket, Front hip pocket                                          3.1 (1.3)
+  Facing      Construction of a facing, Attaching a neck facing, Attaching an armhole facing, Bias-bound neck edge,   3.0 (1.1)
+              Waist with a facing
+  Yokes       Yoke on a pattern with a shoulder dart, Yoke on a dartless pattern, Yoke shoulder seams (burrito method),   2.5 (2.9)
+             Yoke shoulder seams (production style)
+  Waistband   Turning under a waistband, Serger stitching a waistband, Bias binding waistband, Attaching a straight   1.5 (2.2)
+              waistband, Tie belt
+  Seam neat-  Serged hem, Bias-bound hem, Zigzag hem, Pinked ﬁnish hem, Curved hem ﬁnish, Double-turn hem,  0 (0)
+  ening      Machined hem
+Table 1: Sewing operations and their diﬃculty scores as reported in three popular sewing books [33, 50, 51]. For all sewing
+tasks not listed in this table, steps are assigned a diﬃculty score of 0, assuming it is a simple seam.
+
+categories and averaged the diﬃculty of the sewing tasks to create      We obtained 93% accuracy in predicting which of the 10 sewing
+category-level diﬃculty scores as well. These normalized category      tasks was involved in each step. For cases in which we predicted
+scores are shown in Table 5. We found that zippers and collars      the wrong label, either the task name was mentioned in the step
+were among the most challenging tasks, while seam neatening was      although it was not the primary task (e.g., “sew the side seam from
+considered least challenging. For our later analysis, we consider all      the edge of the waistband" was incorrectly labeled as a waistband
+tasks not included in any category as “simple seams," which have a       step) or it contained an overloaded sewing term (e.g., “with the right
+low diﬃculty rating in all three sewing books.                          side of the fabric facing outwards" was labeled as a “facing" step
+                                                                although a diﬀerent meaning of the word “facing" was intended).
+                                                         Of the 15 sewing steps that were not assigned any of the 10 task
+5.1  Sewing task identiﬁcation:
+                                                                                   labels, all were manually conﬁrmed to correspond to simple seams,
+To automatically score the diﬃculty of sewing steps in a pattern,     which would have low diﬃculty scores.
+we ﬁrst identify if a step involves sewing by looking for a verb indi-       The ability to parse sewing instructions and evaluate the diﬃ-
+cating that pieces are being combined. To do this, we collected all      culty of individual steps gives us a way to identify where added
+of the verbs used to describe the 53 tasks in the three sewing books      practice is likely to beneﬁt users most. From this we can derive a
+and had an experienced garment maker identify those verbs related     more concrete objective for our interactive system: to supplement
+to joining pieces. These join words were: ‘sew,’ ‘stitch,’ ‘attach,’      existing patterns with practice steps based on this assessment. What
+‘serge,’ ‘overlock,’ ‘edgestitch,’ ‘topstitch,’ and ‘understitch.’ After      remains is the design of the system itself, which combines our as-
+identifying if an instruction step contains a join word, we search for      sessment with user-speciﬁed preferences and material constraints
+mentions of the 10 category labels (Table 5) within the text. Once       to supplement existing patterns with useful practice.
+we match the instructions to a category, we assign the category’s
+diﬃculty score. In steps that match multiple category labels, we
+use the highest diﬃculty score for each step. For instructions with    6  SYSTEM OVERVIEW
+no labels, we assign a score of 0.                                                         The only mandatory input to InStitches is an existing pattern, which
+                                                                     users can provide as a PDF or select from the open-source reposi-
+5.2  Evaluation of sewing task identiﬁcation           tory FreeSewing [11]. From this input, our system automatically
+                                                                      identiﬁes the most challenging steps and produces a new pattern
+To evaluate the performance of our system in identifying the sewing     augmented with practice for those steps. The interactive aspects
+task involved in each step, we created a dataset of 14 sewing patterns       of InStitches are designed to help personalize outputs according to
+from 6 diﬀerent pattern companies (Free Sewing, Fibre Mood, Hey      the preferences and constraints of individual users. To this end, we
+June, Peppermint, Fabrics-Store, and Sew House Seven). In total        let users provide additional information about their sewing back-
+we had 270 pattern steps (240 sewing steps and 30 preparation,     ground to customize our diﬃculty assessment, as well constraints
+e.g., cutting, pinning, and marking steps) and 77 pattern pieces. We      or preferences for particular types of practice, which we use to
+asked an experienced garment maker to manually label the primary      optimize our generated patterns. Our system supports generating
+sewing task among the 10 choices listed in Table 5 or mark the step        all three of the practice types we explored in our formative study:
+as “other" and explain if none of these choices ﬁt.                          scale, wedge, and muslin.
+
+[page 7]
+InStitches: Augmenting Sewing Paterns with Personalized Material-Eﬀicient Practice                                CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+                                                                                                              c  time and material panel
+
+                                                                                          d  fabric and
+                                                                                             muslin layout
+
+                            b  practice type selection
+  a  step
+   selection
+
+Figure 4: On the practice preparation page users review the recommended practice steps (a), having the option to add or remove
+practice steps or repetitions as desired. They can also adjust the type of practice chosen (b), which updates the corresponding
+material estimates in the time and material panel (c) and the cutting layout (d). The cutting layout makes use of the available
+leftover material from the garment or additional muslin and lays out the practice pieces. If there is not enough material
+available, the user receives an alert and can adjust the practice steps chosen or purchase additional supplies.
+
+6.1  Pattern selection                                         steps the user can practice with the available material and what
+By default, InStitches lets users select a pattern from the open-      type of practice to recommend. It also asks about the weight of the
+source sewing pattern repository FreeSewing [11], which allows     main fabric. This allows the tool to adjust the diﬃculty scoring for
+users to create made-to-measure garments through parameterized       steps involving particularly light or heavy weight materials, which
+patterns. Before starting their practice, users input their measure-     can be more challenging to sew [33, 50, 51]. Finally, the survey asks
+ments to create the custom-sized pattern pieces.                       the user to indicate their practice preferences, i.e., it gives users the
+                                                                   option to indicate speciﬁc skills they particularly want to work on
+                                                                                               (e.g., to make sure they practice any steps involving collars). Steps
+6.2  Skills survey                                                                       that involve tasks that are selected here will be recommended to
+After selecting a garment design, users are asked to ﬁll out a short      the user as practice steps, independent of how easy or hard they
+survey about their prior sewing experience, material availability,      are in comparison to other steps. Users can also indicate if they are
+and practice preferences. Users ﬁrst indicate their experience level      comfortable practicing at a smaller scale or if the system should
+(i.e., beginner, advanced beginner, intermediate, or advanced), and      not include this option. We provide this option because the small
+the system later uses this information to determine if a particular       scale practice received polarized reactions in our formative study.
+sewing step is above or below the diﬃculty threshold for the user.
+Next, the system asks the user how much material they have avail-
+able, i.e., how much of the main fabric and lightweight muslin fabric
+they have. Our system uses this information to decide how many
+
+[page 8]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                       Mackenzie Leake, Kathryn Jin, Abe Davis, and Stefanie Mueller
+
+6.3  Practice preparation page                       Sewing instruction extraction: FreeSewing patterns come with
+Once the user ﬁnishes ﬁlling out the survey, they move on to the     markdown instructions that are formatted according to their devel-
+practice preparation page.                                         oper community guidelines [11]. We extract the sewing steps from
+                                                                    the markdown instructions by going through each text and image
+Practice step selection: The practice preparation page shows all       block. We isolate the text within the section headers and between
+of the steps that involve sewing in the same order as they occur      paragraph tags and scrape the accompanying images. We treat each
+in the pattern (Figure 4a). It excludes steps not involving sewing,      block as a separate instruction even if the steps are not numbered.
+such as marking, clipping corners, and other ﬁnishing steps. Based    We exclude any videos and links to external websites.
+on the user’s preferences and skills and our system’s analysis of
+the diﬃculty of each sewing step, it recommends an initial set of      Pattern piece extraction: Our goal is to obtain the pattern piece
+practice steps, which are by default checked for practice in the      boundaries and labels within each piece to generate practice pieces
+UI. To provide the user with information about why a step is rec-     and create the cutting layouts. To generate a set of custom-sized
+ommended, the UI shows its diﬃculty score (0-10), practice type      pattern piece SVGs, our system submits the user’s measurements to
+recommendation (e.g., practicing on muslin fabric), an estimate of      the FreeSewing API [11], which returns the SVGs with the pattern
+the time it will take to complete the practice, which pattern pieces      piece boundaries and labels, such as fold lines and cut instructions.
+are involved, and whether it requires sewing a curve. The user has      In order to create the smaller scale and wedge practice pieces, we
+the option to change these recommendations by selecting or dese-     need access to the individual curves in the SVG and the locations of
+lecting steps for practice, changing the type of practice for a step,      the labels. To extract the boundary curves of the pattern pieces and
+or adding additional practice repetitions (the system recommends      the labels from the SVGs, we use PyMuPDF [36]. We distinguish
+at most one by default, but the user can add more) (Figure 4b).          pattern pieces from other geometric annotations in the ﬁle, such as
+                                                               arrows and tailoring marks, by taking the outermost closed curves
+Total time and material panel: Every time users update their     on the page (i.e., those curves not contained in any other curves).
+practice steps, the time and material panel in the UI updates (Figure    We identify the number of times a particular piece needs to be
+4c). In particular, it shows the current fabric and muslin usage and      cut using a regular expression to ﬁnd a label with the word “cut"
+alerts the user if they run out of material and need to adjust their      followed by a number. We also identify fold lines by searching for
+practice, either by selecting diﬀerent steps or by choosing a practice      the label “fold" and assigning this label to the nearest curve in the
+type that utilizes less material. It also shows the estimated total      pattern piece. If a fold line is present in the pattern piece, we use it
+time for making the garment and distinguishes the time for practice       to mirror the pattern piece properly in our fabric cutting layout.
+from the time for making the actual garment.
+                                                              Fabric cutting layout: We use a 2D packing tool called Pack-
+Cutting layout: The cutting layout window shows the garment      aide [3] to lay out the the pattern pieces on the fabric and muslin
+fabric and muslin fabric (Figure 4d) and the laid out pattern pieces       fabric. The layout tool arranges the shapes in a non-overlapping
+and practice pieces for the selected practice steps. Practice pieces      fashion, with a minimum oﬀset distance of 0.6in (1.5cm) to allow
+are highlighted in orange, while regular garment sewing pieces are       for manual cutting. In the examples we tested with 4-24 pattern
+outlined in black. Each time the user updates the practice steps, it       pieces, it produces a layout in 1-3 seconds, creating a short delay as
+changes the cutting layouts for the corresponding fabrics.              the user updates their practice choices. To preserve the fabric grain
+                                                                    information in the pattern (i.e., the orientation of the fabric’s wovenExport: Once the user ﬁnishes selecting their practice steps, they
+                                                                           threads), we restrict the rotation of the pattern pieces to 0 or 180°.can click the ‘download garment pattern’ and ‘download muslin
+                                                              Although many of the input patterns come with instructions to cutpattern’ buttons to print out and cut the practice and garment ma-
+                                                                       pieces “on the fold," our tool simpliﬁes the layout process by auto-terials. Once they are ready to sew, they can click on the ‘continue
+                                                                        matically mirroring the pattern pieces along the fold line so that allto sewing instructions’ button, which opens the sewing page.
+                                                                      pieces are cut out on a single, unfolded sheet of fabric. While this
+                                                   may add slightly more work for the user to cut out the fabric pieces,
+6.4  Sewing page                                                                     it allows the user to better see the remaining material available for
+                                                                               practice. We do not mirror the practice pieces intended to be cut on
+The Sewing Page guides users through the practice and actual                                                                   the fold because these pieces are symmetric, so mirroring would
+sewing steps. The sewing page includes all of the text and images                                                                       duplicate the practice.
+for each step from the original pattern, including the marking and
+ﬁnishing steps. Each of the practice steps that the user selected on      Material usage estimate: To estimate material usage, we compute
+the previous page is inserted immediately ahead of its correspond-      the bounding box around all of the pieces that have been laid out
+ing sewing step. After sewing each step, the user clicks “next" to     on the fabric and determine the size of the remaining area.
+move on to the next step, until they have ﬁnished their garment.
+                                                 Time estimate: We create and update the time estimates for the
+                                                              sewing pattern steps by aggregating data from all of the users who
+                                                              complete a speciﬁc pattern. Once a user completes a practice or
+7  IMPLEMENTATION                                                                       actual sewing step, we record the time the user took for the step
+We next describe how our system extracts the sewing instructions     by measuring how long they viewed the step before clicking on
+and pattern pieces, creates the cutting layout on the fabric, and      “next" and then average it with other users’ timing information.
+generates additional practice pieces.
+
+[page 9]
+InStitches: Augmenting Sewing Paterns with Personalized Material-Eﬀicient Practice                                CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+This time includes all of the tasks involved in completing a step,    We examined the diﬃculty score for each expected task at a par-
+such as preparing the sewing machine, pinning, sewing, etc. If the       ticular skill level listed in Table 5 to set the thresholds accordingly.
+user indicates they skipped a practice step, we do not include their     The thresholds we used were: beginner (1), advanced beginner (3),
+timing information from this step in our future estimates.              intermediate (5), and advanced (6). Our system then recommends
+                                                            any step for practice with a score above the threshold for the user’s
+Scaled practice piece generation: To produce the smaller scale
+                                                                                       skill level. Additionally, if a user speciﬁed on the survey page that
+practice pieces for a particular sewing step, the system scales the
+                                                                they were particularly interested in practicing a speciﬁc sewing
+pattern pieces involved in this step until the smallest dimension is
+                                                                             task, any steps involving this task are also recommended, even if
+3 inches for the smallest piece. This restriction is based on feedback
+                                                                    the task’s diﬃculty score is below the threshold.
+from our formative study about the diﬃculty of working with
+pieces smaller than this. For pieces that are originally smaller than      Practice type recommendation: To recommend the practice type
+3 inches, such as neckbands or cuﬀs, we do not allow for smaller       for each step, our system considers the user’s available material and
+scale practice.                                                           practice preferences. Initially, our tool attempts to lay out practice
+                                                                        pieces on the muslin, as this was the most popular and fastest option
+Wedge practice piece generation: Practice wedges preserve the
+                                                                          in our formative study. If there is not enough muslin available, our
+curvature of the practice step but remove the main area of the
+                                                                          tool iteratively attempts to switch practice pieces from the muslin
+fabric to save material. To produce a practice wedge, we must ﬁrst
+                                                                        to the main fabric by turning them into wedges, starting with the
+identify the pattern pieces involved in a particular sewing step
+                                                                          largest pieces. If the pieces still do not ﬁt, it attempts to ﬁt pieces
+and then extract the curve that is being sewn in the step (e.g.,
+                                                            from the remaining steps on the main fabric at a smaller scale and
+sewing the front piece and sleeve along the armhole seam (inset)).
+                                                        recommends smaller scale practice. If all of the fabric and muslin
+To identify which pieces
+                                                              have been depleted before all of the pattern and practice pieces have
+are to be sewn together,                                 sleeve center                                                              been                                                                                      laid                                                                                       out,                                                                                   the                                                                              UI                                                                                                indicates                                                                                                        to the                                                                                                        user that                                                                                            some                                                                                                                               practice                                                                                                                                   pieces                                             shoulderwe    ﬁrst        extract                    all pattern                                                                   sl                            eol                                                                           will                                                                    not                                                                          ﬁt                                                                   and                                                                              they                                                                          must decide                                                                                        whether                                                                                                                 to                                                                                                                skip                                                                                             some practice                                          ar                           h                                                                sleeve                                 ee
+                      mpiece     names           from                  the in-   neckline                                                           ve                       h                        mra                                                                        steps                                                                         or purchase                                                                                          additional                                                                                                       materials.                        o                                 h
+                        l
+struction step. Next, for        e   practice        em
+each of the pattern pieces,               wedges
+we extract the curve la-     front                                      under-     8  NON-PARAMETERIZED PATTERNS
+                                                          armbels (e.g., “armhole," “hem,"         front            side                                                       The default input to our system is a parameterized pattern from                                             Step 6: Sew theand “neckline") from the       center                                                 sleeve to the            FreeSewing, but InStitches also allows users to upload sewing pat-
+pattern piece and assign                          shirt front along           tern PDFs. InStitches parses these PDFs, identifying the text sewing
+each label to the closest        hem         the armhole.              instructions and pattern pieces and labels automatically.
+curve. An experienced gar-
+ment maker manually la-
+                                                         8.1  Extracting patterns from PDFsbeled each of these curves in the pattern pieces for the patterns
+in our dataset discussed in Section 5.2. We search the text of the     Our tool accepts PDF patterns with several diﬀerent page structures,
+sewing step for any mentions of these curve labels. Once we iden-        e.g., with diﬀerent text and image layouts. The main requirements
+tify the curves involved in each step, we create practice wedges for      are that the pattern must have sewing instructions ordered top-to-
+these curves from the corresponding pattern pieces. To create these     bottom on the page and that each pattern size must be saved on
+wedges, we oﬀset the SVG curve by 3 inches using a piecewise-      diﬀerent layers of the PDF ﬁle.
+linear approximation of each curve using svgpathtools [46] and
+                                                      Sewing instruction extraction: When users upload their own
+close the resulting wedge polygon. This 3-inch oﬀset comes from
+                                                            PDF, we extract the text and images from the sewing pattern in-
+our formative study, which indicated it was diﬃcult to work with
+                                                                          structions. To extract the text and images and their location on
+narrower pieces, which do not have as much fabric to hold onto.
+                                                                   the page, we use PyMuPDF [36]. In cases in which the text iden-
+Practice step recommendation: The diﬃculty score displayed to      tiﬁcation fails to extract the steps (often due to special fonts or
+users is the maximum score of any sewing task involved in each      formatting), we complete an additional pass using Tesseract OCR
+step (see Section 5 for more detail). Since the weight of the materials       [52]. We then remove extraneous text from the document, includ-
+contributes to the diﬃculty of a sewing task [33, 50, 51], if the user      ing URLs, hashtags, copyright symbols, and page numbers using
+indicates their fabric is heavier or lighter than standard quilting-      regular expressions. We use the location of the text to order the
+weight cotton, we increase the diﬃculty score for each step by 1.0      steps and to decide which image goes with each step.
+for light or heavy materials and 2.0 for very light or very heavy ma-
+                                                             Pattern piece extraction and labeling: Similar to how we pro-
+terials. To determine which practice steps to include for users based
+                                                                         cess parameterized patterns, we extract the pattern pieces and labels
+on their skill level, we set diﬃculty thresholds based on advice
+                                                                 using PyMuPDF [36]. However, if the user would like to practice
+from ﬁve sewing blogs. These blogs describe which sewing tasks
+                                                                 using wedges, they must provide curve-level annotations for the
+beginner, advanced beginner, intermediate, and advanced garment
+                                                                     input pattern pieces. Sewing patterns tend to consist of 2-15 pattern
+makers should be able to complete [14, 42, 44, 45] (e.g., intermediate
+                                                                      pieces with 4-10 curves each. If the user only wants to practice at
+garment makers should be comfortable inserting a set-in sleeve).
+                                                                     smaller scale or using muslin, they can simply choose to skip this
+                                                                         labeling step.
+
+[page 10]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                       Mackenzie Leake, Kathryn Jin, Abe Davis, and Stefanie Mueller
+
+9  USER STUDY                                      ID  Exp.    Rec. Practice      Act. Practice    Mistake
+                                                            P1   Beg.   hem, arm, neck   hem (muslin)        yes
+To learn how eﬀective InStitches is at augmenting patterns with
+                                                            P2   Beg.   hem, arm, neck    neck (scale)        nopractice steps and helping users evaluate the time and material
+                                                            P3   Adv.   hem, arm, neck   none             nocosts of practicing, we conducted a user study with 8 participants
+                                                                           Beg.in which each participant completed a sewing project with our tool.
+                                                            P4   Adv.   hem, arm, neck   none               yes
+Sewing task: The study task involved sewing the FreeSewing             Beg.
+“Aaron Tank Top" (Figure 1, f). This pattern features several easy      P5    Int.   hem, arm, neck   hem (muslin), neck  yes
+sewing steps, such as sewing the shoulder and side seams (diﬀ: 0),                                    (wedge)
+and some medium-diﬃculty steps, such as sewing the neckband      P6    Int.    arm, neck        none               yes
+and curved armhole bindings (diﬀ: 3.0). In total the pattern has                                                            P7    Int.    arm, neck       arm  (scale), neck  no
+18 steps, 8 of which involve sewing. The remaining steps involve                                                                                                       (muslin)
+cutting, marking, or preparing to sew.                                                            P8    Int.    arm, neck        neck (wedge)       no
+Study procedure: We gave each participant an overview of the     Table 2: InStitches recommended 2 or 3 practice steps for
+task and sewing machine controls. Participants were assigned to     each participant. 7 of the 8 participants skipped at least one
+one of two basic home sewing machines (Janome MOD-50’s). Each      practice step, and 4 participants made mistakes on recom-
+participant ﬁlled out the initial survey in InStitches to generate    mended practice steps they chose to skip.
+a custom-sized tank top pattern and to indicate their experience
+level and practice type preferences. They then used the tool to
+review the suggested practice steps and add or remove practice
+                                                                        Additionally, for some participants the pattern pieces for the rec-steps or change the practice type. Each participant was given 1
+                                                   ommended practice steps could not ﬁt on the available materials.yard of a lightweight jersey knit stretch fabric (36 x 60in) and 1
+                                                              These participants had to select a subset of the steps to practice dueyard of muslin (36 x 44in). We assisted users with printing and
+                                                                          to time and material limitations. Participants ended up selecting 1-3cutting their patterns and practice pieces. Users then followed the
+                                                                        steps for practice in the tool and went on to complete 0-2 practiceinstructions in InStitches to practice and produce their ﬁnished top.
+                                                                        steps while sewing (Table 2).We instructed participants to complete their work within a two
+hour period. Participants were then provided with $40 gift cards at      Regretting skipping practice: We designed InStitches with the
+the end of the study.                                                    principle that users should always be able to opt out of suggested
+                                                                           practice steps. 7 out of 8 of our participants made use of this featureParticipants: We recruited 8 participants (all women, mean age:
+                                                          by deselecting at least some of the recommended practice (Table21) from a local textile crafts club. All 8 participants had at least
+                                                                                        2). Of these, 4 participants ended up making a signiﬁcant costlysome prior experience using a sewing machine (2 beginner, 2 ad-
+                                                                                  error, classiﬁed as one that required ripping out an entire seam (P1,vanced beginner, 4 intermediate) (Table 2), and 7 of the 8 had sewn
+                                                                       P4, P5, P6) (Figure 5). In every such case, the failed step hadgarments before. Only two had ever sewn a muslin mock-up, and
+                                                      been recommended for practice by InStitches, but ignorednone of the participants indicated they practice sewing regularly
+                                                     by the participant. Meanwhile, not a single practiced stepoutside of projects. Five of the participants (P2, P3, P5, P6, P7) said
+                                                               resulted in such a failure. This observation was also reﬂectedthey often focus on taking their time sewing. For example, one par-
+                                                                       in the written feedback of participants. For example, P1 said, “Iticipant shared, “I sew recreationally, and I try not to stress myself out
+                                                                    should have probably chosen to actually practice binding on muslinwhen sewing" (P7). On the other hand, the other three participants
+                                                                           at least once, as recommended." P5 completed an early practice step(P1, P4, P8) indicated they try to work as quickly as possible. P8
+                                                                            for the hem, but later opted to skip the practice step for an armholeshared, “I always want to get to the ﬁnished product faster!" 6 of
+                                                                       binding, explaining, “I thought practicing step 3 (the hem) was verythe 8 participants indicated they regularly try to reduce waste and
+                                                                         useful [to do] before I worked on it in the actual project. I skippedstay aware of their material usage when sewing. Concerned about
+                                                                          the practice for step 9 [the armhole] that was recommended because Imaterial costs, P1 shared, “I usually get a bit more than I need as I
+                                                                   thought I didn’t need it, but that would have been most helpful."know I make mistakes – so I try to be economical, but it’s hard" (P1).
+                                                                  InStitches vs. standard patterns: A majority of our participants
+                                                                            (P1, P2, P3, P4, and P5) preferred sewing with InStitches to using
+9.1  Results                                                    standard patterns. The remaining three participants were the most
+                                                                 experienced prior to the study, with P7 reporting no preference
+In our study, participants were presented with personalized practice
+                                                          and P6 and P8 preferring standard patterns. In each of the three
+steps, and we explored how participants chose to proceed with
+                                                                     cases where a participant did not prefer InStitches, they reported
+sewing their garment based on these suggestions.
+                                                                         feeling that the added practice was unnecessary given their skill
+Practice recommendation: InStitches initially recommended 2 or       level. However, having made a signiﬁcant error on a step that In-
+3 practice steps for each participant. The time estimates displayed       Stitches had recommended for practice, P6 (the neutral participant)
+in the UI for completing the task were 97-134 minutes, depending      noted that they believed the system would be valuable for more
+on which practice steps were recommended. In some cases this      diﬃcult projects. Among the ﬁve participants that preferred In-
+meant that the expected time exceeded the time of the study slot.      Stitches, one participant cited their preference for personalized
+
+[page 11]
+InStitches: Augmenting Sewing Paterns with Personalized Material-Eﬀicient Practice                                CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+                                               10  DISCUSSION
+                                                      Our work began with the observation that deliberate practice is
+                                                                           largely absent from the workﬂows of most people who sew. This is
+                                                                   notable because the comparative high cost of mistakes in sewing
+                                                           would normally make it an especially good candidate for such prac-
+                                                                                          tice. Our initial research pointed to a few key barriers: most notably,
+   Hole from failing      Improper overlap        Pleating in              that existing patterns did not contain instructions for practice, and
+   to catch edge (P5)     on binding (P1)       hem seam (P6)          there were no obvious strategies for interested users to design their
+                                                  own low-cost practice tasks. InStitches addresses these barriers by
+Figure 5: Several participants made errors after choosing to      leveraging computation to supplement patterns based on practice
+ignore practice steps suggested by InStitches. P5 skipped the       strategies that were found to be useful in our formative study. Our
+practice for the armhole binding and failed to catch the edge      study results indicate that the practice suggested by InStitches is
+of the shirt with the binding strip, creating a hole. P1 did       useful, but out ﬁndings also highlight some current limitations and
+not practice the armhole binding either and ended up with      possible opportunities for future work.
+improper overlap in the underarm area. Instead of sewing a
+smooth bottom hem, P6 created several unintentional pleats
+                                                      10.1  Limitationsafter not practicing this step.
+                                                       Our current implementation of InStitches could be improved in a
+                                                                        variety of ways.
+
+                                                      Sewing tasks: Our formative study and current tool focus on in-
+                                                                          structions that are composed of several common sewing tasks, e.g.,
+                                                                             facings, zippers, and collars. To support patterns that include more
+practice recommendations, sharing, “The augmented pattern feels
+                                                             custom or advanced sewing techniques, such as those used in some
+far more tailored to me as a sewer than a standard one" (P2). Another
+                                                                formal wear or costume design, we would need to broaden the
+commented on InStitches “I like how it breaks down the steps for
+                                                                corpus of sewing references used.
+you, how you can go back and forth between steps, and how you can
+customize the practice types" (P5). Several participants noted that,     Dependencies between steps: InStitches adds targeted practice
+even if they felt suggested practice was not needed for this speciﬁc       at the level of individual steps in the sewing pattern instructions. In
+project, they thought it could be helpful for other types of projects,     many cases, practicing these steps in isolation is eﬀective. However,
+particularly those with long and complex processes (P4) and those         if the original pattern’s steps rely on context from previous steps,
+above a user’s current skill level (P1, P2, P3, P6).                      the practice steps may require some additional preparation. For
+                                                                   example, in the ‘Aaron tank top’ from our user study, there are two
+Time and material usage: The time and material panel and the
+                                                                      separate steps for pinning the neckband into place and for sewing
+layout diagrams were the most popular features of InStitches. Partic-
+                                                                   the neckband. In our system, only the sewing step is considered
+ipants strongly indicated that the tool helped them be more aware
+                                                                a candidate for practice. In future work, we plan to consider how
+of the materials (median = 7 on a 7-point Likert scale) and time
+                                                                         to identify these dependencies so that we can incorporate relevant
+(median = 7) required to practice. Although one participant noted
+                                                                       preparation.
+that practicing added time to the process, they shared, “Working on
+the speciﬁc skills beforehand made sewing the actual garment easier"     Manual curve annotation: To obtain curve-level information
+(P8). Participants indicated they liked the interwoven practice and      about our sewing pattern pieces, we obtained manual labels for
+actual sewing steps, sharing that it “made every small step feel like      each of the curves in the pattern pieces in our pattern dataset. This
+an accomplishment" (P2) and that it “almost gamiﬁes sewing a bit"      curve-level information enables the creation of practice wedges.
+(P4). P7 said they especially appreciated the feedback about mate-     Without this information, users can only practice at a smaller scale
+rial usage, sharing that this tool ﬁt with their existing sustainable      or using muslin. In future work, this curve labeling process could be
+sewing goals: “I started altering clothes as a personal sustainability      automated by taking this small set of manual labels and developing
+initiative so I like not to make too much waste when I sew."              a tool to label other pattern pieces with similar geometry.
+
+Future practice motivation: Participants indicated that InStitches     Study size and user skill assessment: One goal of InStitches
+would motivate them to incorporate practice into their sewing more        is to function as a tool to help those learning how to sew. In this
+in the future (median = 6 on a 7-point Likert scale). After skipping       regard, we designed the system to adapt to diﬀerent user skill levels
+the arm binding practice step and making a mistake, resulting in a     and tested it with participants that had a wide range of sewing
+hole in the shirt, P1 said, “I want to actually ﬁgure out how to sew      experience. However, the limited number of participants in our
+binding now!" P1 also indicated they wanted to try this integrated      study makes it diﬃcult to draw conﬁdent conclusions about users
+practice approach for knitting. P2 was particularly interested in       of a particular skill level. This is further complicated by using self-
+incorporating practice more in their future sewing projects and      assessment to measure each user’s skill level; our studies showed
+suggested adding links to videos or external resources for each step        little evidence that participants who indicated they were more
+to provide further assistance with challenging tasks, such as the      experienced at sewing actually sewed seams more accurately or
+neck binding.                                                    with fewer mistakes. In the future, studying a larger group of users
+
+[page 12]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                       Mackenzie Leake, Kathryn Jin, Abe Davis, and Stefanie Mueller
+
+and evaluating skill based on performance in the study could help     how to help users evaluate these design and construction diﬃculty
+with these issues.                                                      trade-oﬀs.
+
+                                                               Generalization to other domains: While the structure of sewing
+                                                                      patterns and the language of their accompanying instructions are
+10.2  Future Directions                                                                  speciﬁc to stitching, our approach of combining domain-speciﬁc
+Beyond improvements to the current design of InStitches, our work     knowledge of what is challenging and making use of existing struc-
+highlights several potential new directions for future research.         ture in making processes can be applied more broadly to other
+                                                                  types of fabrication tasks. Other domains, such as woodworking
+Practice motivation: Most participants recognized the utility of
+                                                           and cooking, that require people to perform tasks of varying diﬃ-
+practice and began their garment with the intention of completing
+                                                                      culty levels in a speciﬁed order are good candidates for a similar
+all of the recommended practice steps. However, asking participants
+                                                                 approach. For example, P1 suggested building a similar tool for
+to complete their task within two hours created time pressure, and
+                                                                           knitting. The importance of making users aware of material and
+several participants ended up choosing to skip at least one sug-
+                                                                  time constraints only becomes more critical in domains with higher
+gested practice step as remaining time decreased. Two participants
+                                                                                cost, such as jewelry making and carpentry, and those with longer
+(P1, P5) explicitly reported regretting this decision. While it is diﬃ-
+                                                                  production times, such as weaving and furniture making.
+cult to know for sure if they would have made the same decision
+under reduced time pressure, or if they would have made the same
+mistakes had they practiced, their feedback indicates a belief that    11  CONCLUSION
+the skipped practice steps would have been beneﬁcial. Ultimately,    We began this work by investigating why practice is so uncommon
+the beneﬁts of a system like InStitches depend on users taking its      in sewing despite the comparatively high cost of mistakes. Our
+recommendations at least some of the time. This highlights an in-       initial ﬁndings led us to believe that much of the barrier to practice
+teresting design dimension to explore in possible future work: how      could be attributed to a lack of obvious practice strategies. Our
+strict should practice suggestions be in a system like InStitches?      formative study supported this hypothesis, suggesting that users
+Our current implementation represents a particularly accommo-      could be motivated to practice if provided with appropriate guid-
+dating point in this design space. Alternatively, one can imagine      ance. With these observations in mind, we designed InStitches to
+an interface that hides subsequent steps from the user until sug-     augment existing sewing patterns with useful and material-eﬃcient
+gested practice has been completed. In between these two extremes,      practice steps, and our evaluation suggests that it is eﬀective in this
+one could also imagine designs that display practice suggestions       regard. We believe that similar observations can be made in other
+alongside statistics or images showing likely failure modes for the     domains where deliberate practice may have strong potential but
+relevant step.                                                             strategies for engaging in such practice are diﬃcult for beginners
+                                                                        to deduce.Evaluation and feedback during use: Our current system de-
+sign makes no attempt to evaluate the user’s performance at each
+step, but this could be done manually by asking users to report the   ACKNOWLEDGMENTS
+success or failure of steps, semi-automatically with an interactive    We thank Bryan Dumond, Faraz Faruqi, Hannah Kaufman, and
+vision-based system, or automatically by augmenting materials      Emily Vasquez for helping us explore techniques for labeling sewing
+with sensors (e.g., conductive thread [39]). The ability to evaluate       patterns. We also thank our user study participants who patiently
+and adapt to a user’s performance in real-time would create op-     sewed some tricky seams.
+portunities to oﬀer more targeted feedback and encouragement, as
+well as improve the overall user experience. In the case of a vision-
+                                      REFERENCES
+based system, visual feedback could also be oﬀered to highlight
+                                                                                                  [1] Maneesh Agrawala, Doantam Phan, Julie Heiser, John Haymaker, JeﬀKlingner,
+potential problems that a beginner might not notice. Integrating             Pat Hanrahan, and Barbara Tversky. 2003.  Designing eﬀective step-by-step
+evaluation and feedback would also create opportunities to explore            assembly instructions. ACM Transactions on Graphics (TOG) 22, 3 (2003), 828–
+gamiﬁcation of the sewing process and to analyze sewing behavior              837.
+                                                                                                  [2] Lea Albaugh, James McCann, Lining Yao, and Scott E. Hudson. 2021. Enabling
+at larger scales among diﬀerent users.                                              Personal Computational Handweaving with a Low-Cost Jacquard Loom. In Pro-
+                                                                                               ceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+Adapting pattern diﬃculty: While our system uses diﬃculty            (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New York,
+scores to recommend practice steps, another interesting direction           NY, USA, Article 497, 10 pages.  https://doi.org/10.1145/3411764.3445750
+                                                                                                  [3] Daniel Anderson. 2021.  Packaide. https://github.com/DanielLiamAnderson/
+for future work is to use these diﬃculty scores to make changes             Packaide.
+to a pattern to simplify it for less experienced makers. Within our          [4] Aric Bartle, Alla Sheﬀer, Vladimir G. Kim, Danny M. Kaufman, Nicholas Vining,
+dataset of sewing tasks, we found that the diﬃculty sometimes           and Floraine Berthouzoz. 2016. Physics-driven pattern adjustment for direct
+                                                                   3D garment editing. ACM Transactions on Graphics 35, 4 (July 2016), 1–11.
+varied among diﬀerent construction methods for sewing tasks in              https://doi.org/10.1145/2897824.2925896
+the same category. For example, inserting a two-piece shirt-collar          [5] Floraine Berthouzoz, Akash Garg, Danny M Kaufman, Eitan Grinspun, and
+has a diﬃculty score of 10.0, but adding a simple collar only has           Maneesh Agrawala. 2013.  Parsing sewing patterns into 3D garments. Acm                                                                                                Transactions on Graphics (TOG) 32, 4 (2013), 1–12.
+a score of 5.0. Adjusting individual elements of a sewing pattern          [6] Carrie J Cai, Philip J Guo, James R Glass, and Robert C Miller. 2015. Wait-learning:
+can be quite challenging because multiple pieces interact in the            Leveraging wait time for second language education. In Proceedings of the 33rd
+                                                                                  Annual ACM Conference on Human Factors in Computing Systems. 3701–3710.
+ﬁnished garment and therefore need to be adapted together. Future          [7] Guillermo Campitelli and Fernand Gobet. 2011. Deliberate practice: Necessary
+work could explore both how to create these design alternatives and             but not suﬃcient. Current directions in psychological science 20, 5 (2011), 280–285.
+
+[page 13]
+InStitches: Augmenting Sewing Paterns with Personalized Material-Eﬀicient Practice                                CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+ [8] Pei-Yu Chi, Sally Ahn, Amanda Ren, Mira Dontcheva, Wilmot Li, and Björn        [30]  Yifei Li, David E. Breen, James McCann, and Jessica Hodgins. 2019. Algorithmic
+    Hartmann. 2012.  MixT: automatic generation of step-by-step mixed media              Quilting Pattern Generation for Pieced Quilts. In Proceedings of the 45th Graphics
+      tutorials. In Proceedings of the 25th annual ACM symposium on User interface               Interface Conference on Proceedings of Graphics Interface 2019 (Kingston, Canada)
+     software and technology. 93–102.                                                                   (GI’19). Canadian Human-Computer Communications Society, Waterloo, CAN,
+ [9] Pei-Yu Chi, Joyce Liu, Jason Linder, Mira Dontcheva, Wilmot Li, and Bjoern              Article 13, 9 pages.  https://doi.org/10.20380/GI2019.13
+    Hartmann. 2013. Democut: generating concise instructional videos for physi-        [31] Chenxi Liu, Jessica Hodgins, and James McCann. 2017. Whole-Cloth Quilting
+      cal demonstrations. In Proceedings of the 26th annual ACM symposium on User              Patterns from Photographs. In Proceedings of the Symposium on Non-Photorealistic
+      interface software and technology. 141–150.                                           Animation and Rendering (Los Angeles, California) (NPAR ’17). Association for
+[10] Subramanian Chidambaram, Hank Huang, Fengming He, Xun Qian, Ana M           Computing Machinery, New York, NY, USA, Article 7, 8 pages.  https://doi.org/
+     Villanueva, Thomas S Redick, Wolfgang Stuerzlinger, and Karthik Ramani. 2021.            10.1145/3092919.3092925
+     Processar: An augmented reality-based tool to create in-situ procedural 2d/3d ar        [32] Emily Lovell and Leah Buechley. 2010. An e-sewing tutorial for DIY learning. In
+      instructions. In Designing Interactive Systems Conference 2021. 234–249.                      Proceedings of the 9th International Conference on Interaction Design and Children.
+[11] Joost De Cock. 2019. Free Sewing. https://github.com/freesewing/freesewing.              230–233.
+[12] Stephen H Edwards, Krishnan P Murali, and Ayaan M Kazerouni. 2019. The        [33] Nicole Mallalieu. 2017. The Savvy Seamstress: An Illustrated Guide to Customizing
+     Relationship Between Voluntary Practice of Short Programming Exercises and            Your Favorite Patterns. Stash Books, Concord, CA.
+    Exam Performance. In Proceedings of the ACM Conference on Global Computing        [34] May Martin. 2014. May Martin’s Sewing Bible. Harper Collins, London.
+     Education. 113–119.                                                                   [35] James McCann, Lea Albaugh, Vidya Narayanan, April Grow, Wojciech Matusik,
+[13] Joseph R. Fanfarelli and Rudy McDaniel. 2015. Digital Badges for Deliberate              Jennifer Mankoﬀ, and Jessica Hodgins. 2016. A compiler for 3D machine knitting.
+      Practice: Designing Eﬀective Badging Systems for Interactive Communication        ACM Transactions on Graphics (TOG) 35, 4 (2016), 1–11.
+     Scenarios. In Proceedings of the 33rd Annual International Conference on the Design        [36]  Jorj X. McKie. 2012–2022. PyMuPDF. https://github.com/pymupdf.
+      of Communication (Limerick, Ireland) (SIGDOC ’15). Association for Computing        [37] Elizabeth J Meinz and David Z Hambrick. 2010. Deliberate practice is necessary
+     Machinery, New York, NY, USA, Article 49, 8 pages.  https://doi.org/10.1145/            but not suﬃcient to explain individual diﬀerences in piano sight-reading skill:
+     2775441.2775454                                                            The role of working memory capacity. Psychological science 21, 7 (2010), 914–919.
+[14] Blueprints for Sewing. n.d.. Diﬃculty Level.  https://www.blueprintsforsewing.        [38] Yuki Mori and Takeo Igarashi. 2007. Plushie: An Interactive Design System for
+     com/diﬃculty-level                                                                 Plush Toys. ACM Trans. Graph. 26, 3 (jul 2007), 45–es.  https://doi.org/10.1145/
+[15] Mikhaila Friske, Shanel Wu, and Laura Devendorf. 2019. Adacad: Crafting soft-            1276377.1276433
+    ware for smart textiles design. In Proceedings of the 2019 CHI Conference on Human        [39] Ken Nakagaki and Yasuaki Kakehi. 2012. Needle User Interface: A Sewing In-
+      Factors in Computing Systems. 1–13.                                                          terface Using Layered Conductive Fabrics. In Adjunct Proceedings of the 25th
+[16] Jun Gong, Fraser Anderson, George Fitzmaurice, and Tovi Grossman. 2019. Instru-           Annual ACM Symposium on User Interface Software and Technology (Cambridge,
+     menting and analyzing fabrication activities, users, and expertise. In Proceedings             Massachusetts, USA) (UIST Adjunct Proceedings ’12). Association for Computing
+      of the 2019 CHI Conference on Human Factors in Computing Systems. 1–14.                 Machinery, New York, NY, USA, 1–2.  https://doi.org/10.1145/2380296.2380298
+[17] Jordan Graves, Karen Royer, Gillian Smith, and Anne Sullivan. 2021. Procedural        [40] Vidya Narayanan, Lea Albaugh, Jessica Hodgins, Stelian Coros, and James Mc-
+     Patchwork: Community-Focused Generative Design for Quilting. In Creativity             cann. 2018. Automatic machine knitting of 3D meshes. ACM Transactions on
+    and Cognition (Virtual Event, Italy) (C&C ’21). Association for Computing Ma-            Graphics (TOG) 37, 3 (2018), 1–15.
+     chinery, New York, NY, USA, Article 56, 3 pages.  https://doi.org/10.1145/3450741.        [41] Vidya Narayanan, Kui Wu, Cem Yuksel, and James McCann. 2019. Visual knitting
+     3466635                                                                       machine programming. ACM Transactions on Graphics (TOG) 38, 4 (2019), 1–13.
+[18] Florian Hauser, Theresa Stark, Jürgen Mottok, Hans Gruber, and Rebecca Reuter.        [42] House of Sew. n.d.. Sewing Levels.  https://www.houseofsew.com/sewing-level/
+     2020. Deliberate Practice in Programming: How is It Carried out by Programmers?.        [43] Daniëlle Ooms, Nick Voskuil, Kristina Andersen, and Hanna Ottilia Wallner.
+     In Proceedings of the 4th European Conference on Software Engineering Education             2020.  Ruta, a Loom for Making Sense of Industrial Weaving. In Companion
+     (Seeon/Bavaria, Germany) (ECSEE ’20). Association for Computing Machinery,              Publication of the 2020 ACM Designing Interactive Systems Conference (Eindhoven,
+    New York, NY, USA, 42–46.  https://doi.org/10.1145/3396802.3396815                      Netherlands) (DIS’ 20 Companion). Association for Computing Machinery, New
+[19]  Julie Heiser, Doantam Phan, Maneesh Agrawala, Barbara Tversky, and Pat Han-             York, NY, USA, 337–340.  https://doi.org/10.1145/3393914.3395815
+     rahan. 2004.  Identiﬁcation and validation of cognitive design principles for        [44] Allison Page. 2008. To Judge a Pattern Start with its Cover.   https://www.
+     automated generation of assembly instructions. In Proceedings of the working             threadsmagazine.com/2008/11/16/to-judge-a-pattern-start-with-its-cover
+     conference on Advanced Visual Interfaces. 311–319.                                     [45] Misusu Patterns. n.d.. Sewing Skill Levels. https://www.misusu.co/pages/sewing-
+[20] Megan Hofmann, Lea Albaugh, Ticha Sethapakadi, Jessica Hodgins, Scott E               skill-level
+    Hudson, James McCann, and Jennifer Mankoﬀ. 2019.  KnitPicking textures:        [46] Andrew Port. 2016. SVG Path Tools. https://github.com/mathandy/svgpathtools.
+    Programming and modifying complex knitted textures for machine and hand        [47] Alec Rivers, Andrew Adams, and Frédo Durand. 2012. Sculpting by numbers.
+      knitting. In Proceedings of the 32nd annual ACM symposium on user interface        ACM Transactions on Graphics (TOG) 31, 6 (2012), 1–7.
+     software and technology. 5–16.                                                         [48] Alec Rivers, Ilan E Moyer, and Frédo Durand. 2012. Position-correcting tools for
+[21] Alexandre Kaspar, Liane Makatura, and Wojciech Matusik. 2019. Knitting skele-         2D digital fabrication. ACM Transactions on Graphics (TOG) 31, 4 (2012), 1–7.
+     tons: A computer-aided design tool for shaping and patterning of knitted gar-        [49] Mario Sánchez and Pedro Salazar. 2020. A Feedback-Oriented Platform for
+     ments. In proceedings of the 32nd annual ACM symposium on user interface software             Deliberate Programming Practice. In Proceedings of the 2020 ACM Conference on
+    and technology. 53–65.                                                                    Innovation and Technology in Computer Science Education (Trondheim, Norway)
+[22] Ronald T Kellogg and Alison P Whiteford. 2009. Training advanced writing skills:             (ITiCSE ’20). Association for Computing Machinery, New York, NY, USA, 531–532.
+    The case for deliberate practice. Educational Psychologist 44, 4 (2009), 250–266.              https://doi.org/10.1145/3341525.3393996
+[23] Junhan Kong, Dena Sabha, Jeﬀrey P Bigham, Amy Pavel, and Anhong Guo. 2021.        [50] Alison Smith. 2012. Dressmaking: The Complete Step-by-Step Guide to Making
+     TutorialLens: authoring Interactive augmented reality tutorials through narration            your Own Clothes. DK, London.
+    and demonstration. In Symposium on Spatial User Interaction. 1–11.                    [51] Alison Smith. 2021. Sew Your Own Wardrobe: More Than 80 Techniques. DK,
+[24] D. Kooler. 2009. Donna Kooler’s Encyclopedia of Sewing. Leisure Arts, Incorporated.           London.
+     https://books.google.com/books?id=j4zMwAEACAAJ                                  [52] Ray Smith. 2007. An Overview of the Tesseract OCR Engine. In ICDAR ’07:
+[25] Stacey Kuznetsov and Eric Paulos. 2010. Rise of the expert amateur: DIY projects,             Proceedings of the Ninth International Conference on Document Analysis and
+     communities, and cultures. In Proceedings of the 6th Nordic conference on human-             Recognition. IEEE Computer Society, Washington, DC, USA, 629–633.   http:
+     computer interaction: extending boundaries. 295–304.                                      //www.google.de/research/pubs/archive/33418.pdf
+[26] Mackenzie Leake, Gilbert Bernstein, and Maneesh Agrawala. 2022. Sketch-Based        [53] Rebecca Smith and Scott Rixner. 2020.  Compigorithm: An Interactive Tool
+     Design of Foundation Paper Pieceable Quilts. In Proceedings of the 35th Annual              for Guided Practice of Complexity Analysis. In Proceedings of the 2020 ACM
+   ACM Symposium on User Interface Software and Technology. 1–11.                         Conference on Innovation and Technology in Computer Science Education. 363–
+[27] Mackenzie Leake, Gilbert Bernstein, Abe Davis, and Maneesh Agrawala. 2021. A              369.
+     mathematical foundation for foundation paper pieceable quilts. ACM Transactions        [54] Anh Truong, Peggy Chi, David Salesin, Irfan Essa, and Maneesh Agrawala.
+     on Graphics 40, 4 (Aug. 2021), 1–14.  https://doi.org/10.1145/3450626.3459853               2021. Automatic generation of two-level hierarchical tutorials from instruc-
+[28] Mackenzie Leake, Frances Lai, Tovi Grossman, Daniel Wigdor, and Ben Lafreniere.              tional makeup videos. In Proceedings of the 2021 CHI Conference on Human Factors
+     2021. PatchProv: Supporting Improvisational Design Practices for Modern Quilt-              in Computing Systems. 1–16.
+      ing. In Proceedings of the 2021 CHI Conference on Human Factors in Computing        [55] Andrew Trusty and Khai N Truong. 2011. Augmenting the web for second
+     Systems (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New            language vocabulary learning. In Proceedings of the SIGCHI Conference on Human
+     York, NY, USA, Article 500, 17 pages.  https://doi.org/10.1145/3411764.3445601               Factors in Computing Systems. 3179–3188.
+[29] Minchen Li, Alla Sheﬀer, Eitan Grinspun, and Nicholas Vining. 2018. Foldsketch:        [56] Nobuyuki Umetani, Danny M. Kaufman, Takeo Igarashi, and Eitan Grinspun.
+     enriching garments with physically reproducible folds. ACM Transactions on             2011. Sensitive Couture for Interactive Garment Modeling and Editing. ACM
+     Graphics 37, 4 (Aug. 2018), 1–13.  https://doi.org/10.1145/3197517.3201310                   Trans. Graph. 30, 4, Article 90 (jul 2011), 12 pages.   https://doi.org/10.1145/
+
+[page 14]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                       Mackenzie Leake, Kathryn Jin, Abe Davis, and Stefanie Mueller
+
+     2010324.1964985                                                                 Annual ACM Symposium on User Interface Software and Technology (St. Andrews,
+[57] Matt Whitlock, George Fitzmaurice, Tovi Grossman, and Justin Matejka. 2020.             Scotland, United Kingdom) (UIST ’13). Association for Computing Machinery,
+    AuthAR: concurrent authoring of tutorials for AR assembly guidance. (2020).          New York, NY, USA, 203–210.  https://doi.org/10.1145/2501988.2502017
+[58] Katja Wolﬀand Olga Sorkine-Hornung. 2019. Wallpaper pattern alignment along        [60] Amit Zoran and Joseph A Paradiso. 2013. FreeD: a freehand digital sculpting tool.
+    garment seams. ACM Transactions on Graphics 38, 4 (July 2019), 62:1–62:12.             In Proceedings of the SIGCHI conference on human factors in computing systems.
+     https://doi.org/10.1145/3306346.3322991                                                2613–2616.
+[59] Junichi Yamaoka and Yasuaki Kakehi. 2013. DePENd: Augmented Handwriting
+    System Using Ferromagnetism of a Ballpoint Pen. In Proceedings of the 26th

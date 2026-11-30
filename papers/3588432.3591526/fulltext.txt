@@ -1,0 +1,518 @@
+[page 1]
+Constructing Printable Surfaces with View-Dependent
+                      Appearance
+
+            Maxine Perroni-Scharf                     Szymon Rusinkiewicz
+                    Princeton University                                     Princeton University
+                        Princeton, USA                                            Princeton, USA
+                  maxi@princeton.edu                                  smr@princeton.edu
+
+Figure 1: Left: A heightfield in which heights and colors have been optimized by our method in order to produce desired
+appearances from 3 different directions as indicated. Right: Snapshots of this heightfield from the 3 viewing directions together
+with the desired and rendered appearances of the regions of interest.
+
+ABSTRACT                                  ACM Reference Format:
+We present a method for the digital fabrication of surfaces whose      Maxine Perroni-Scharf and Szymon Rusinkiewicz. 2023. Constructing Print-
+                                                                               able Surfaces with View-Dependent Appearance. In Special Interest Groupappearance varies based on viewing direction. The surfaces are
+constructed from a mesh of bars arranged in a self-occluding colored      on Computer Graphics and Interactive Techniques Conference Conference Pro-
+                                                                              ceedings (SIGGRAPH ’23 Conference Proceedings), August 06–10, 2023, Los
+heightfield that creates the desired view-dependent effects. At the
+                                                                                 Angeles, CA, USA. ACM, New York, NY, USA, 10 pages. https://doi.org/10.
+heart of our method is a novel and simple differentiable rendering       1145/3588432.3591526
+algorithm specifically designed to render colored 3D heightfields
+and enable efficient calculation of the gradient of appearance with
+respect to heights and colors. This algorithm forms the basis of    1  INTRODUCTION
+a coarse-to-fine ML-based optimization process that adjusts the      Recent advances in 3D printing technology, including the ability
+heights and colors of the strips to minimize the loss between the      to print the entire color spectrum at very high resolutions, have
+desired and real surface appearance from each viewpoint, deriving      enabled many new applications in digital fabrication. One such
+meshes that can then be fabricated using a 3D printer. Using our       application of these capabilities is making directly printable 3D ob-
+method, we demonstrate both synthetic and real-world fabricated       jects whose surface appearance changes dynamically with viewing
+results with view-dependent appearance.                            angle to create multi-image displays. Such tangible displays have
+                                                                        applications in various communication tasks and art. For example,
+CCS CONCEPTS                                        one could use such a surface to display co-located AprilTags on
+• Computing Methodologies →Image Manipulation.            one small square [Olson 2011], or to make color changing artwork
+                                                                  [Lee et al. 2022; Weissman 2015] and interactive objects.
+KEYWORDS                                            The current state of the art solution for this task, “Lenticular
+Digital Fabrication, Ultraviolet Printer                                 Objects” [Zeng et al. 2021], employs a UV printer to print 3D objects
+                                                                  covered in tiny lenses. Underneath each lens lies an array of colored
+                                                                           dots. The lenses then cause different colors to appear based on
+                                                              viewing direction, allowing multiple images to be displayed on
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                       a single object’s surface. However, this method requires the use
+                                                                       of clear material, and the printed objects appear to have dark a
+SIGGRAPH ’23 Conference Proceedings, August 06–10, 2023, Los Angeles, CA, USA         hexagonal overlay around the edges of each lens. These objects
+©  2023       Copyright                 held by the owner/author(s).                                    also require a polish coating to be painted on them after printing,ACM     ISBN           979-8-4007-0159-7/23/08.
+https://doi.org/10.1145/3588432.3591526                                  and the visual effects of the surfaces are very sensitive to the type
+
+[page 2]
+SIGGRAPH ’23 Conference Proceedings, August 06–10, 2023, Los Angeles, CA, USA                                                          Perroni-Scharf and Rusinkiewicz
+
+of coating used. Furthermore, lens-based approaches can only a      walls that block the colors of certain subcells from certain view-
+achieve low resolutions: with lenticular objects, the resolution of      ing directions. This method, however, compromises image quality,
+the images is limited by the requirement that each lens be large      as the black walls and fragments of the other colors are visible
+enough to cover a given number of dots (equal to the number of     from each view angle, creating a grainy texture. This method is
+viewing directions).                                                      also explicitly limited to a low number of views and cannot exploit
+  Our work aims to achieve higher printable resolutions than prior      the benefits of shared pixel color across viewpoints, whereas our
+approaches by using a self-occluding colored heightfield that can be     method can.
+directly fabricated with UV 3D printers and require no additional         Lenticular lens surfaces can also be used to create surface ap-
+fabrication steps such as lenses or polish. In the heightfield, cer-     pearance that changes with view angles. Most recently, Zeng et al.
+tain strips will obstruct each other from different vantage points,      [2021] demonstrate printing lenses directly onto 3D objects to cause
+creating view-dependent effects such as those shown in Fig. 1. We      changing surface appearance. Due to the nature of the lenses, these
+propose a machine-learning based method for automatically cre-      surfaces have the appearance of a thin dark hexagonal lattice over-
+ating these heightfields based on the desired surface appearance.      lay due to the shadows between the lenticular lenses, whereas our
+At the heart of our method lies a novel differentiable rendering     method produces no dark regular artifacts or shadows.
+algorithm tailored specifically to 3D heightfields.                   Klehm et al. [2014] and Nindel et al. [2021] both propose ap-
+  We present a suite of various optimization techniques for self-     proaches for respectively optimizing synthetic and 3D printable
+occluding heightfields. To better search for a global optimum of our      surfaces by changing the material color and opacity of the surface
+system, we use coarse-to-fine stochastic-gradient-descent (SGD)      per voxel to achieve a desired appearance. However, unlike our
+interspersed with simulated annealing. Furthermore, we employ      approach, neither focus on updating surface geometry to create
+alternating block coordinate descent to improve the accuracy of      view-dependent appearance.
+our results. We regularize our surfaces to make them suitable for
+3D printing with extra barrier loss and neighbor loss terms in         Self-Occlusion and self-shadows. The technique of fabricating
+                                                            complex surfaces that have self-occluding or self-shadowing prop-our objective function. We also conduct a series of experiments
+                                                                             erties has also been previously used in a variety of applicationsto validate the effectiveness of these various techniques and the
+                                                                    outside of fabricating multi-image displays. Alexa and Matusiklimitations of our approach in terms of number and range of viewing
+                                                                   [2011] uses self-shadowing heightfields to produce images thatdirections, accuracy and resolution.
+                                                              vary based on the direction of incident light. Additionally, Alexa   In this work we contribute:
+                                                            and Matusik [2012] exploits shadowing to dither images by placing
+    (1) A novel special-purpose differentiable renderer designed for       irregular pits on surfaces where the deeper the pit, the darker the
+       self-occluding heightfields.                                 appearance at that point on the surface. Along these same lines,
+    (2) A tailored SGD-based optimization algorithm that includes     Peng et al. [2019] fabricates indented 3D surfaces to create QR codes
+       coarse-to-fine surface subdivision, alternating block coordi-     on 3D objects. Our current algorithm does not consider the effects
+      nate descent, steps of simulated annealing, and surface regu-      of self-shadowing, but as a future extension of our work it could be
+       larization, which is effective for optimizing self-occluding     augmented to do so using a similar approach to that in [Alexa and
+       heightfields.                                              Matusik 2011].
+    (3) A demonstration of the effectiveness of our algorithm on
+       synthetic and real-world 3D printed results.                         Applications of Digital Fabrication. The process of applying graph-
+                                                                                   ics to the physical world has been the subject of a longstanding and
+2  RELATED WORK                                    growing area of research [Salisbury Jr 1999; Séquin 2013], with a
+                                                        number of studies focusing in particular on creating surfaces with
+  View Dependent Appearance and Fabrication. Previous research      unique and unusual optical effects. Papas et al. [2011] uses the tech-
+employs a variety of methods to achieve surfaces capable of dis-                                                                  nique of indenting surfaces in order to manipulate incident light so
+playing multiple images. Pjanic and Hersch [2015] propose a metal-                                                                          that when light shines through the surface, a desired image appears
+printing method that uses superposition of horizontal and vertical                                                          on a projection plane. Regg et al. [2010] fabricates 3D holograms by
+colored lines to create surfaces which appear to change color with                                                                     indenting parabolic and hyperbolic grooves into specular materials.
+view direction. Their results, however, have a grainy quality. Also,                                                                         Pereira et al. [2017] uses magnetic flakes embedded in resin to print
+the approach is specific to metal media and a maximum of two                                                                      surfaces with anisotropic appearance. Weyrich et al. [2009] opti-
+distinct images can be embedded into a single surface.                                                                 mizes microfacet heightfields to replicate desired reflected highlight
+   Self-occlusion is a popular technique for displaying multiple im-                                                                      shapes, and manufactures these surfaces with a milling machine.
+ages or changing images on a single surface. Snelgrove et al. [2013]
+employs parallax walls to cause certain colors to appear depending          Differentiable Rendering. There is a large body of previous work
+on the direction of incident light on the surface. Unlike our method,      that designs and employs differentiable rendering on meshes for
+the heights of these walls are regular and fixed regardless of the      a variety of applications [Kato et al. 2020]. To tackle discrete dis-
+desired input images, making the method constrained to changes       continuities that occur from occlusion and object boundaries, one
+in appearance across only one axis. In one of the closest existing      can facilitate gradient computation by approximating the rendering
+works to ours, Sakurai et al. [2018] uses a UV printer to create tiny      forward pass with a smooth function. For example, Rhodin et al.
+heightfields that induce self-occlusion by creating several subcells      [2015] fades the density of objects at boundaries, and Liu et al.
+for each desired color at each point in the image and designing      [2019] proposes the Soft Rasterizer, which utilizes spatial blurring
+
+[page 3]
+Constructing Printable Surfaces with View-Dependent Appearance                  SIGGRAPH ’23 Conference Proceedings, August 06–10, 2023, Los Angeles, CA, USA
+
+                                                                                                                               𝑐1,𝑟               𝑐𝑎𝑚1,𝑥
+                                                                                                                       𝑐1,𝑔               𝑐𝑎𝑚1,𝑦
+                                                                           ℎ1             𝑐1,𝑏                𝑐𝑎𝑚1,𝑧
+                                                                                                                                                                                                                                                 .                                                                                                                                                                        , 𝐶=                    ...                                                                                                                                                                                                   , 𝐶𝐴𝑀=                                      ...                                       𝐻=                  ...
+                                                                                 ℎ|𝐻|            𝑐|𝐶|,𝑟            𝑐𝑎𝑚|𝐶𝐴𝑀|,𝑥
+                                                                                                                   𝑐|𝐶|,𝑔           𝑐𝑎𝑚|𝐶𝐴𝑀|,𝑦
+                                                                                                                  𝑐|𝐶|,𝑏            𝑐𝑎𝑚|𝐶𝐴𝑀|,𝑧
+                                                We use weak perspective projections due to the relatively shallow
+                                                                   nature of our heightfields. Each camera 𝑐𝑎𝑚𝑖is simply parameter-
+                                                                      ized by a 3D viewing direction vector. For each of these viewing
+                                                                              directions, there is a given desired image 𝐷. Below, we describe the
+                                                                 rendering algorithm to find the actual projected image 𝐼for eachFigure 2: Diagram of setup of our system for two arbitrary
+                                                                 camera.
+views. 𝐷1 and 𝐷2 are desired appearance images. A heightfield
+                                                                   For each camera, we obtain a matrix of camera rays by tracing
+with heights 𝐻and colors 𝐶are viewed by cameras 𝑐𝑎𝑚1 and
+                                                           from evenly distributed points on the 𝑥𝑦plane backwards along𝑐𝑎𝑚2 to produce actual appearance images 𝐼1 and 𝐼2.
+                                                                     the direction of the camera. Each camera ray has a direction vector
+                                                                        (𝑑𝑖,𝑑𝑗,𝑑𝑘) and origin (𝑜𝑖,𝑜𝑗,𝑜𝑘).
+
+                                                         3.2  Slicing the Heightfieldand a probabilistic pixel color aggregation method. Recently, Pe-
+tersen et al. [2022] presents a generalized family of differentiable     To render the resulting image for each camera, we slice the height-
+renderers that employ a large variety of sigmoid functions to ap-       field to obtain a cross-section for each camera ray. We do this by
+proximate the Heaviside stepwise function. In our work we also      projecting the original 3D ray r onto the 𝑥𝑦plane to obtain a 2D
+utilize a smooth Heaviside stepwise function approximation for      projected ray r𝑥𝑦. On the 𝑥𝑦plane, we determine which heightfield
+differentiable rendering. However, unlike previous methods, our       strips this 3D projected vector intersects with and the correspond-
+differentiable renderer is optimized for 3D heightfields. This is a      ing coordinates of each intersection.
+computationally inexpensive approach that allows us to directly      We then calculate the distance between each adjacent pair of
+compute gradients in terms of the heights and colors of the bars in      intersection points. We use these distances to construct a slice
+the heightfield.                                                    represented by a 1D array of strip heights 𝐻′, a cumulative sum
+                                                                       of widths 𝑊′ and colors 𝐶′. We then re-project the original ray
+  3D Reconstruction. 3D reconstruction is a popular computer vi-     onto this slice to retrieve a final projected ray p. The process of
+sion task, with a variety of deep-learning based approaches being      projecting a 3D ray to obtain a 2D slice of the heightfield and 2D
+used for this purpose [Maxim and Nedevschi 2021]. Typically these      ray is illustrated in Fig. 3.
+aim for the appearance of the object to be consistent and coherent
+across views. In contrast, our work aims for the surface of an ob-     3.3  Rendering a Single Pixel
+ject to change its appearance when viewed from different vantage
+                                            We can determine the color of a single ray by determining which
+points. For example, NeRF achieves very accurate and consistent
+                                                                             strip of the heightfield slice is hit by the projected ray p with
+results by using a neural radiance field representation for scenes
+                                                                       direction (𝑑𝑝𝑥,𝑑𝑝𝑦). We first set the origin of p at 𝑥= 0 and solve[Mildenhall et al. 2021] but is not necessarily well-suited for our
+                                                                         for the corresponding 𝑦value at this point, to get a projected ray
+task, as it does not output an explicit geometry suitable for 3D
+                                                                        origin (𝑜𝑝𝑥,𝑜𝑝𝑦).printing. Algorithms have been proposed to reconstruct 3D meshes
+                                              We then back-trace along the direction of 𝑝from each strip to
+from volumetric representations [Lorensen and Cline 1987; Uy et al.
+                                                                           find strip boundary parameters 𝑌= (𝑦0, . . . ,𝑦𝑛+1) for each strip, as2022], but often suffer from artifacts and introduce an additional
+                                                                       visualized in Fig. 4. We can calculate 𝑦0, . . . ,𝑦𝑛+1 from the slicedphase in the reconstruction process. This is why we instead propose
+                                                                             strip heights 𝐻1𝐷= ℎ0, . . . ,ℎ𝑛+1 and cumulative widths 𝑊1𝐷=an explicit heightfield optimization approach tailored to creating
+                                                                      (𝑤0, . . . ,𝑤𝑛+1) by using the invertible function 𝑓defined assurfaces with view-dependent appearances.
+
+                                                                                                       𝑥
+                                                                                                                                                                                · (𝑖+ 1) · 𝑤𝑖  .               (1)                                                              𝑦𝑖= 𝑓(𝑖) = ℎ𝑖−𝑑𝑝
+3  HEIGHTFIELD RENDERING ALGORITHM                                   𝑑𝑝𝑦
+We propose a special-purpose differentiable rendering method for                                               We can determine which strip the ray 𝑝hits by looking for an 𝑖
+3D heightfields, which we describe below.
+                                                              such that, for the pair of boundary parameters (𝑦𝑖,𝑦𝑖+1), we have
+                                                 𝑦𝑖< 𝑜𝑝𝑦< 𝑦𝑖+1 as shown in Fig. 4. Note that we first need to make
+3.1  Heightfield and Camera Setup                        sure that the set of boundary parameters is monotonically increas-
+A heightfield is represented by a height matrix 𝐻and color matrix      ing by using a cumulative maximum, to deal with the case where a
+𝐶. The heightfield is viewed by an series of orthographic cameras       strip is entirely obstructed and should be “skipped” accordingly, as
+𝐶𝐴𝑀pointed at the heightfield, as shown in Fig. 2.                shown in Fig. 5.
+
+[page 4]
+SIGGRAPH ’23 Conference Proceedings, August 06–10, 2023, Los Angeles, CA, USA                                                          Perroni-Scharf and Rusinkiewicz
+
+Figure 3: Left: a 3D ray 𝑟(red) hitting 3D heightfield, with its projected ray (black) and the strips the projected ray intersects
+highlighted. Right: the corresponding 2D slice of the heightfield with multiple projected camera rays hitting it.
+
+                                                            Figure 5: Left: An example of non-monotonic back-traced
+                                                                     strip heights. Right: The same strips back-traced convertedFigure 4: An illustration of two camera rays hitting the sur-
+                                                                into monotonically increasing heights.
+face of the heightfield. Ray 𝑝0 will be green, as 𝑦2 < 𝑜𝑝0𝑦< 𝑦3.
+Ray 𝑝1 will be purple, as 𝑦3 < 𝑜𝑝0𝑦< 𝑦4.
+
+                                                                  This formula can be rearranged as
+  We devise a formula for directly obtaining the strip that ray 𝑝
+hits based on the reasoning above. Let 𝑔(𝑦) be the Heaviside step                    𝑐𝑜𝑙𝑜𝑟(𝑝) =  𝑔(𝑜𝑝𝑦−𝑦0) · 𝑐0
+function where 𝑔(𝑦) = 0 if 𝑦< 0 and 𝑔(𝑦) = 1 if 𝑦≥0. Then,                                                                       + 𝑔(𝑜𝑝𝑦−𝑦1) · (𝑐1 −𝑐0)
+  𝑦𝑖≤𝑜𝑝𝑦< 𝑦𝑖+1 ⇐⇒𝑔(𝑜𝑝𝑦−𝑦𝑖+1) == 0,𝑔(𝑜𝑝𝑦−𝑦𝑖) == 1    (2)                       +  . . .                                      (5)
+Thus:                                                                       + 𝑔(𝑜𝑝𝑦−𝑦𝑛) · (𝑐𝑛−𝑐𝑛−1)
+    𝑦𝑖≤𝑜𝑝𝑦< 𝑦𝑖+1 ⇐⇒𝑔(𝑜𝑝𝑦−𝑦𝑖) −𝑔(𝑜𝑝𝑦−𝑦𝑖+1) == 1     (3)
+                                                                            −𝑔(𝑜𝑝𝑦−𝑦𝑛+1) · 𝑐𝑛.
+Now, as the 𝑦boundary values are monotonically increasing, for
+the ray 𝑝with origin height 𝑜𝑝𝑦we are guaranteed that we will have    We thus have a simple formula in terms of backtraced strip heights
+                                                                                                                        the view of𝑦𝑖≤𝑜𝑝𝑦< 𝑦𝑖+1 exactly once across all pairs (𝑦𝑖,𝑦𝑖+1); in all other       𝑦0, . . . ,𝑦𝑛, strip colors 𝑐0, . . . ,𝑐𝑛, and ray height 𝑜𝑝𝑦for
+                                                                  ray 𝑝on a given slice of the heightfield:cases, either 𝑜𝑝𝑦< 𝑦𝑖,𝑦𝑖+1 or 𝑜𝑝𝑦≥𝑦𝑖,𝑦𝑖+1, in which case the value
+𝑔(𝑜𝑝𝑦−𝑦𝑖) −𝑔(𝑜𝑝𝑦−𝑦𝑖+1) = 0 (as the values in this subtraction are               𝑐𝑜𝑙𝑜𝑟(𝑝) =  𝑔(𝑜𝑝𝑦−𝑦0) · 𝑐0 −𝐻(𝑜𝑝𝑦−𝑦𝑛+1) · 𝑐𝑛
+0 or both are 1). Thus we can calculate the color seen by ray 𝑝as                          𝑛                                                                                                                                                            (6)
+                                                                           𝑦−𝑦𝑖) · (𝑐𝑖−𝑐𝑖−1).          𝑐𝑜𝑙𝑜𝑟(𝑝) =   𝑐0 𝑔(𝑜𝑝𝑦−𝑦0) −𝑔(𝑜𝑝𝑦−𝑦1)                              + ∑︁ 𝑔(𝑜𝑝
+                                                                                                   𝑖=0
+                + 𝑐1 𝑔(𝑜𝑝𝑦−𝑦1) −𝑔(𝑜𝑝𝑦−𝑦2)
+                                                                         (4)       To enable differentiation of the above formula, we use a smooth
+                +  . . .                                                                 approximation of the Heaviside step function 𝑔. More details of this
+                + 𝑐𝑛 𝑔(𝑜𝑝𝑦−𝑦𝑛) −𝑔(𝑜𝑝𝑦−𝑦𝑛+1)  .                 are provided in Section 4.1.
+
+[page 5]
+Constructing Printable Surfaces with View-Dependent Appearance                  SIGGRAPH ’23 Conference Proceedings, August 06–10, 2023, Los Angeles, CA, USA
+
+3.4  Rendering all the pixels                            Table 1: MSE loss after 100 steps on two-view optimization
+
+For each camera, we render all of the rays coming from the camera
+                                                                                                                                 barrier
+with the process above. Note that we can simplify the process       camera 1  camera 2  none  barrier  smoothing                                                                                                          smoothing
+somewhat, as for each camera every column of rays will have the
+same corresponding heightfield slice, so we do not need to re-slice           black      white    0.066    0.092       0.087          0.136
+                                                                                 black     random   0.086    0.105       0.127          0.133
+the heightfield for every camera pixel. These rendered rays form
+                                                                                 black       stripes    0.156    0.162       0.168          0.169
+an output image 𝐼𝑖for camera 𝑐𝑎𝑚𝑖.                                  random     stripes    0.198    0.249       0.209          0.203
+                                                                 random    random   0.116    0.131       0.113          0.124
+3.5  Optimization Process
+Based on the above, the complete process to get from a ray 𝑟𝑖to a
+view color consists of the following steps:                                Table 2: Heaviside function approximations
+    (1) Project the ray onto the 𝑥𝑦axis and obtain the parameters
+      𝐻′,𝑊′,𝐶′, of the corresponding slice of the heightfield and       Heaviside approximation            Formula
+      the new “2D” ray p.                                                                                                                 1    1     𝑥
+                                                                                                         circle                𝜆(𝑥,𝑘) = 2 + 2  (𝑥2+𝑘2)1/2    (2) Apply the differentiable, invertible function 𝑓to all of the
+        strips heightsℎ′0, . . . ,ℎ′𝑛, to obtain backtraced boundary heights               circle distance         𝜆(𝑥,𝑘) ∼Bern  12 + 12  (𝑥2+𝑘2)1/2𝑥
+       𝑦0, ...𝑦1.                                                                                                                       1    1        2                                                                                                    erfc          𝜆(𝑥,𝑘) = 2 + 2  1 − √𝜋 ∫𝑘𝑥0   𝑒−(𝑘𝑥)2 𝑑𝑥    (3) Make the sequence of 𝑦𝑖monotonically increasing, via the
+      function 𝑚𝑜𝑛𝑜𝑡𝑜𝑛𝑖𝑐(𝑦𝑖) = max{𝑦0, ...,𝑦𝑖}.                                    tanh                 𝜆(𝑥,𝑘) = 21 + 21 tanh(𝑘𝑥)
+    (4) Calculate the color of the ray with 𝑐𝑜𝑙𝑜𝑟(𝑝).                                     log              𝜆(𝑥,𝑘) ∼Bern  2                                                                                                                                                      1 + 12 tanh(𝑘𝑥)
+   This establishes a completely differentiable forward rendering
+process to derive the image seen by a camera pointed at the height-
+field. Let this mapping be denoted as
+
+                 𝐼𝑖= forward(𝑐𝑎𝑚𝑖, 𝐻,𝐶).                     (7)
+   Repeating Units. There are two general application scenarios of
+our method: reproducing single images or reproducing repeated
+patterns. If we wish to reproduce repeated patterns, we optimize
+for a smaller unit of the heightfield and repeat this unit while
+considering the occlusion that occurs across units.
+
+4  OBJECTIVE FUNCTION
+
+Our objective is to minimize the pixel-wise 𝑀𝑆𝐸loss between the
+actual appearance of the heightfield obtained from our forward
+rendering algorithm and the given 𝑚by 𝑚desired appearance
+images 𝐷1, . . . , 𝐷|𝐶𝐴𝑀|:                                        Figure 6: Convergence curves for various smooth approxi-
+                                                       mations for the Heaviside stepwise function. erfc and tanh
+               |𝐶𝐴𝑀| 𝑚 𝑚                                     2       approximations outperform circle distance, circle and log.         1
+ min        ∑︁ ∑︁ ∑︁ 𝐷𝑖𝑥,𝑦−forward 𝑐𝑎𝑚𝑖, 𝐻,𝐶 𝑥,𝑦     .  𝐻,𝐶 𝑚2|𝐶𝐴𝑀|                   𝑖=1  𝑥=1 𝑦=1
+                                                                         (8)      parameter 𝑘which increases the amount of smoothing. We per-
+  We also consider several variants on this objective function ob-     form an ablation study across various estimation functions with
+tained by adding extra loss terms for surface regularization and       fixed 𝑘= 0.1, comparing the change in loss over time for a surface
+different choices for the smooth Heaviside approximation function.      optimization over two cameras from opposite sides of the surface
+We perform an ablation across the regularization variants, which is      with 45 degree elevation. The cameras have desired surface ap-
+presented in Table 1. In this ablation, we find that additional loss      pearance of solid white and solid black respectively. The results of
+terms for surface regularization decrease the resulting accuracy of      our ablation are presented in Fig. 6. Based on this study, we iden-
+the images on the heightfield’s surface. However, this trade-offis        tify the hyperbolic tan (tanh) approximation as the most effective
+necessary to ensure that our surfaces remain within height bounds      approximation for our algorithm.
+and do not contain spikes that can easily break or deep troughs
+that may have extreme shadowing.                             4.2  Regularization
+                                                                              Barrier Loss. We regularize our surfaces by enforcing a minimum
+4.1  Smooth Heaviside Approximations                 height ℎ𝑚𝑖𝑛and maximum height ℎ𝑚𝑎𝑥via a barrier loss term:
+The Heaviside step function is not differentiable. We solve this prob-                                                                                                          |𝐻|
+lem by choosing a smooth approximation of this function 𝜆(𝑥,𝑘)                                                                                    barrier_loss = − ∑︁ log(ℎ𝑚𝑎𝑥−ℎ𝑖) −log(ℎ𝑚𝑖𝑛−ℎ𝑖).     (9)
+from a variety of options (outlined in Table 2) with an additional
+                                                                                                    𝑖=1
+
+[page 6]
+SIGGRAPH ’23 Conference Proceedings, August 06–10, 2023, Los Angeles, CA, USA                                                          Perroni-Scharf and Rusinkiewicz
+
+   Smoothing. We also add a neighbor loss term for the difference     Algorithm 1 Simulated Annealing [Bertsimas and Tsitsiklis 1993]
+in height between adjacent strips, so that there are no “spikes” in
+                                              𝑇←𝑇𝑚𝑎𝑥the heightfield:
+                                                                        𝐶, 𝐻←init_C, init_H
+                                       |𝐻|                                 while 𝑇> 𝑇𝑚𝑖𝑛do
+              𝑛𝑒𝑖𝑔ℎ𝑏𝑜𝑟_𝑙𝑜𝑠𝑠= − ∑︁ |ℎ𝑖−ℎ𝑖−1|.             (10)           𝐶𝑟𝑎𝑛𝑑, 𝐻𝑟𝑎𝑛𝑑←RANDOM_NEIGHBOUR(𝑇,𝐶, 𝐻)
+                                     𝑖=1                               Δ𝐿←LOSS(𝐶𝑟𝑎𝑛𝑑, 𝐻𝑟𝑎𝑛𝑑) −ENERGY(𝐶𝑟𝑎𝑛𝑑, 𝐻𝑟𝑎𝑛𝑑)
+                                                                                                    if Δ𝐿< 0 then
+                                                                 𝐶𝑂𝐿, 𝐻←𝐶𝑟𝑎𝑛𝑑, 𝐻𝑟𝑎𝑛𝑑
+Table 3: Loss after 100 steps on surfaces with uniform initial                                                                                   else if random() < 𝑒−Δ𝐿/𝑇then
+configurations, for different combinations of optimizations.               𝐶, 𝐻←𝐶𝑟𝑎𝑛𝑑, 𝐻𝑟𝑎𝑛𝑑
+
+                                                      𝑇←COOL(𝑇,𝐶, 𝐻)                                            coarse to fine
+                          coarse   coord.
+ cam 1  cam 2  none                                             coord. descent              return 𝐶, 𝐻                           to fine  descent
+                                            sim. annealing
+
+   black    white    0.136    0.067     0.107        0.011
+ random  random   0.124    0.099     0.108        0.093
+   black   random   0.133    0.108     0.094        0.051
+   black    stripes   0.169    0.124     0.141        0.037
+ random   stripes   0.203    0.205     0.180        0.057
+
+5  OPTIMIZATION METHODS
+
+Our basic optimization algorithm uses the Adam Optimizer [Kingma
+and Ba 2015] to minimize the MSE loss between the desired views
+and actual appearance of the surface for each camera. To design our
+                                                             Figure 7: Renders of 8 × 8 initial surface configurations (leftsurfaces, we introduce a suite of various optimization techniques.
+                                                                 to right: flat, vertical wall, horizontal wall, cross, random).We perform an ablation across these methods, which is presented
+in Table 3. We find that a combination of coarse-to-fine optimiza-
+tion, alternating block coordinate descent, and simulated annealing
+significantly improves performance in all test cases.
+
+5.1  Coarse-To-Fine Optimization
+
+We use coarse-to-fine optimization, whereby every 50 steps of the
+algorithm, each of the heightfield strips is subdivided into a 2 × 2
+block of strips with the same height and color as the original strips.
+We begin the optimization process with heightfields of 8 × 8 strips,
+and end the process with heightfields of 32×32 strips. This provides
+some additional surface regularization and also improves the overall
+performance of the algorithm.
+
+5.2  Alternating Block Coordinate Descent            Figure 8: Comparison of convergence curves across different
+During optimization, we alternately update heights of the strips for       initial surface configurations.
+10 steps and the colors of the strips for 20 steps, until convergence.
+This greatly improves the performance of our algorithm relative to
+optimizing both heights and colors simultaneously at each iteration.     5.4  Initial Configurations
+
+                                             We experiment with several different initial configurations for our
+5.3  Simulated Annealing                                   optimization, including uniform, random, and preset configura-
+To improve our results for more complicated cases and better escape       tions, as illustrated by Fig. 7. We compare the convergence curves
+local optima, we optionally perform steps of simulated annealing     when using these initial configurations for the four-view optimiza-
+[Bertsimas and Tsitsiklis 1993], as outlined in Algorithm 1, on      tion problem (with elevation 30 and desired appearances of solid
+both the strip heights and colors at the start of the algorithm and      cyan, magenta, yellow and black). The results of this experiment
+subsequently every 100 steps. We set𝑇𝑚𝑎𝑥= 3,𝑇𝑚𝑖𝑛= 0.5 and cool      are shown in Fig. 8. We find that using a criss-cross initial config-
+𝑇using exponential decay with a factor of 0.99. If a more uniform      uration gives the best performance, closely followed by vertical
+final pattern is desired, then simulated annealing can be omitted     and horizontal wall configurations (which, aside from randomness,
+from the optimization process.                                     should theoretically all be equivalent for this four-view problem).
+
+[page 7]
+Constructing Printable Surfaces with View-Dependent Appearance                  SIGGRAPH ’23 Conference Proceedings, August 06–10, 2023, Los Angeles, CA, USA
+
+                                               7  FABRICATION
+
+                                                        To fabricate the surfaces, we first convert the heightfields into
+                                                            meshes and material template libraries using Blender. We then fab-
+                                                                               ricate the surfaces using a Stratasys J55 Polyjet UV printer. Results
+                                                                      are shown in Fig. 9 and Fig. 12. An example of a rendered and fab-
+                                                                         ricated version of the same surface can be seen in Fig. 14a, which
+                                                                        also shows a close match between rendered and real results. We
+                                                                            identified the best workable resolution for the printer by perform-
+                                                                    ing several strip tests, and found that 300dpi was possible without
+                                                                                aliasing. We used this resolution as the minimum strip width for our
+                                                                              fabrication. We are able to achieve view-dependent effects at a very
+                                                               high resolution as can be seen in Fig. 14b, which is less than 1cm
+                                                                  wide. In order to prevent strip breakage for such high-resolution
+                                                                                prints, we added a layer of ultra-clear printed material on top of this
+                                                                           surface. This layer, however, reduces the actual elevation requiredFigure 9: Printed surfaces viewed from two directions, each
+                                                                           for the desired surface appearance due to refraction.displaying two images. The surface printed with lower bar
+                                                      Some results also suffer from color mixing across views due towidth (bottom) suffers from more color mixing due to translu-
+                                                                 undesired printing material translucency, such as in Fig. 9. Ourcency, compared to the one with higher bar width (top).
+                                                                     current approach to solve this is to reduce the printing resolution
+                                                                           for a given target. Future work may also regularize the heightfield
+5.5  Post-optimization projection                      by minimizing high color variance between neighboring bars to fur-
+                                                                       ther mitigate the negative effects of material translucency without
+As an additional step after optimizing the heights and colors of the
+                                                               having to compromise on printing resolution.
+field, we create multiple vertical segments for each heightfield bar,
+and then re-project the desired images onto the heightfield. This
+                                               8  DISCUSSION AND LIMITATIONS
+allows us to achieve higher resolution results without additional
+optimization, which is particularly important for detailed images.     Our algorithm explores the use of self-occluding heightfields in fab-
+                                                                            ricating multi-image displays. We demonstrate generating surfaces
+6  OPTIMIZATION RESULTS                            with view-dependent appearance at up to five distinct viewing an-
+                                                                          gles and fabricate surfaces that closely match the rendered results
+We implemented the optimization algorithm using PyTorch, and the                                                                              at high resolution and with up to four viewing angles. The most im-
+fabrication mesh conversion script in Blender with the Python bpy                                                                     portant advantages of our method as opposed to prior works are the
+module. Optimization times range from 30 minutes to 2 hours.
+                                                                 high working resolution and ability to share colors across views. We
+  We perform optimizations for various test cases, with varying
+                                                                       are also able to use bright colors on our surfaces, as we do not rely
+numbers of cameras, viewing angles and desired appearance. In
+                                                          on additional walls that darken the overall surface appearance as in
+Fig. 10, we show surfaces optimized for five views (top) and four
+                                                                    Sakurai et al. [2018]. However, we observe that the quality of results
+views (bottom). The results closely match the desired appearance,
+                                                           from our procedure is highly dependent on the relative azimuth
+but we can see some quality degradation occurring when introduc-
+                                                            and elevation of the cameras, unlike with lenticular-based methods.
+ing the fifth view. We show additional rendered heightfields in our
+                                                                       Additionally, we do not take the self-shadowing of environment
+video.
+                                                                        lighting into account. Future work could, however, augment our
+  We also carry out a study to determine which pairs of viewing
+                                                                  algorithm to account for self-shadows by darkening or lightening
+angles are compatible with each other. We examine the loss after
+                                                                    the colors in the heightfield to offset these effects.
+100 steps on a two-view (solid black vs. solid white) optimization. In
+Fig. 13a both views have the same elevation and different azimuth,
+                                               9  CONCLUSION
+and in Fig. 13b both views have the same azimuth and different
+elevation. We find that as difference in elevation and azimuth in-    We devise a novel approach for fabricating multi-image displays
+creases beyond 40 degrees and 60 degrees respectively, we are able      that does not rely on building fixed-color walls or using lenses
+to achieve a final MSE loss of < 0.1.                             and polish. We present a suite of techniques that comprise a new
+   Additionally, we compare our approach to a lenticular-based      optimization algorithm specifically tailored to our task, including
+approach [Zeng et al. 2021], and present renders of resulting sur-     a simple differentiable ray-casting inspired rendering algorithm
+faces in Fig. 11 that reflect the highest possible resolution for each      designed to render colored heightfields to achieve our task. Our
+approach with the same 3D printer. We find that our approach is      approach allows us to use a UV printer to successfully fabricate
+qualitatively better at capturing sharp lines and high-resolution       colorful 3D objects whose surface-appearance changes depending
+details from the desired appearance images, although it does suffer     on viewing angle.
+slightly more from color contamination across views. We also note
+that our method displays a smaller crop of the desired appearance   ACKNOWLEDGMENTS
+image than the lenticular surface, due to the need for cropping    We thank Baffour Osei, the Princeton Robotics Lab, and Princeton
+during image projection onto the heightfield surfaces.              SEAS for their help and support during this project.
+
+[page 8]
+SIGGRAPH ’23 Conference Proceedings, August 06–10, 2023, Los Angeles, CA, USA                                                          Perroni-Scharf and Rusinkiewicz
+
+REFERENCES                                                                         that can change their appearance depending on the viewpoint. In The 34th Annual
+Marc Alexa and Wojciech Matusik. 2011. Images from self-occlusion. In Proceedings of       ACM Symposium on User Interface Software and Technology. 1184–1196.
+   the International Symposium on Computational Aesthetics in Graphics, Visualization,
+   and Imaging. 17–24.
+Marc Alexa and Wojciech Matusik. 2012. Irregular pit placement for dithering images
+   by self-occlusion. Computers & Graphics 36, 6 (2012), 635–641.
+Dimitris Bertsimas and John Tsitsiklis. 1993. Simulated annealing. Statistical science 8,
+   1 (1993), 10–15.
+Hiroharu Kato, Deniz Beker, Mihai Morariu, Takahiro Ando, Toru Matsuoka, Wadim
+   Kehl, and Adrien Gaidon. 2020. Differentiable rendering: A survey. arXiv preprint
+   arXiv:2006.12057 (2020).
+Diederik P. Kingma and Jimmy Lei Ba. 2015. Adam: A method for stochastic optimiza-
+    tion. In Proc. ICLR.
+Oliver Klehm, Ivo Ihrke, Hans-Peter Seidel, and Elmar Eisemann. 2014. Property and
+   lighting manipulations for static volume stylization using a painting metaphor.
+   IEEE Transactions on Visualization and Computer Graphics 20, 7 (2014), 983–995.
+Eunsil Lee, Jae-Hwan Kang, Jun-Dong Cho, and Junsuk Kim. 2022. Touch the color
+   change: Representation of color change using tactile grating patterns. Psychology
+   of Aesthetics, Creativity, and the Arts (2022).
+Shichen Liu, Tianye Li, Weikai Chen, and Hao Li. 2019. Soft rasterizer: A differentiable
+   renderer for image-based 3d reasoning. In Proceedings of the IEEE/CVF International
+   Conference on Computer Vision. 7708–7717.
+William E Lorensen and Harvey E Cline. 1987. Marching cubes: A high resolution
+  3D surface construction algorithm. ACM siggraph computer graphics 21, 4 (1987),
+   163–169.
+Bogdan Maxim and Sergiu Nedevschi. 2021. A survey on the current state of the art
+   on deep learning 3D reconstruction. In 2021 IEEE 17th International Conference on
+    Intelligent Computer Communication and Processing (ICCP). IEEE, 283–290.
+Ben Mildenhall, Pratul P Srinivasan, Matthew Tancik, Jonathan T Barron, Ravi Ra-
+   mamoorthi, and Ren Ng. 2021. Nerf: Representing scenes as neural radiance fields
+   for view synthesis. Commun. ACM 65, 1 (2021), 99–106.
+Thomas Klaus Nindel, Tomáš Iser, Tobias Rittig, Alexander Wilkie, and Jaroslav
+   Křivánek. 2021. A gradient-based framework for 3D print appearance optimization.
+  ACM Transactions on Graphics (TOG) 40, 4 (2021), 1–15.
+Edwin Olson. 2011. AprilTag: A robust and flexible visual fiducial system. In 2011 IEEE
+   international conference on robotics and automation. IEEE, 3400–3407.
+Marios Papas, Wojciech Jarosz, Wenzel Jakob, Szymon Rusinkiewicz, Wojciech Matusik,
+   and Tim Weyrich. 2011. Goal-based caustics. In Computer Graphics Forum, Vol. 30.
+   Wiley Online Library, 503–511.
+Hao Peng, Lin Lu, Lin Liu, Andrei Sharf, and Baoquan Chen. 2019. Fabricating QR
+   codes on 3D objects using self-shadows. Computer-Aided Design 114 (2019), 91–100.
+Thiago Pereira, Carolina LA Paes Leme, Steve Marschner, and Szymon Rusinkiewicz.
+   2017. Printing anisotropic appearance with magnetic flakes. ACM Transactions on
+   Graphics (TOG) 36, 4 (2017), 1–10.
+Felix Petersen, Bastian Goldluecke, Christian Borgelt, and Oliver Deussen. 2022. GenDR:
+  A Generalized Differentiable Renderer. In Proceedings of the IEEE/CVF Conference
+   on Computer Vision and Pattern Recognition. 4002–4011.
+Petar Pjanic and Roger D Hersch. 2015.  Color changing effects with anisotropic
+   halftone prints on metal. ACM Transactions on Graphics (TOG) 34, 6 (2015), 1–12.
+Christian Regg, Szymon Rusinkiewicz, Wojciech Matusik, and Markus Gross. 2010.
+   Computational highlight holography. ACM Transactions on Graphics (TOG) 29, 6
+   (2010), 1–12.
+Helge Rhodin, Nadia Robertini, Christian Richardt, Hans-Peter Seidel, and Christian
+   Theobalt. 2015. A versatile scene model with differentiable visibility applied to
+   generative pose estimation. In Proceedings of the IEEE International Conference on
+   Computer Vision. 765–773.
+Kaisei Sakurai, Yoshinori Dobashi, Kei Iwasaki, and Tomoyuki Nishita. 2018. Fabricat-
+   ing reflectors for displaying multiple images. ACM Transactions on Graphics (TOG)
+   37, 4 (2018), 1–10.
+J Kenneth Salisbury Jr. 1999. Making graphics physically tangible. Commun. ACM 42,
+   8 (1999), 74–81.
+Carlo H Séquin. 2013. Making graphics tangible. Computers & graphics 37, 3 (2013),
+   148–164.
+Xavier Snelgrove, Thiago Pereira, Wojciech Matusik, and Marc Alexa. 2013. Parallax
+   Walls: Light fields from occlusion on height fields. Computers & graphics 37, 8
+   (2013), 974–982.
+Mikaela Angelina Uy, Yen-Yu Chang, Minhyuk Sung, Purvi Goel, Joseph G Lambourne,
+   Tolga Birdal, and Leonidas J Guibas. 2022. Point2Cyl: Reverse Engineering 3D
+   Objects From Point Clouds to Extrusion Cylinders. In Proceedings of the IEEE/CVF
+   Conference on Computer Vision and Pattern Recognition. 11850–11860.
+Yitzhak Weissman. 2015. 3D Lenticular Imaging for Art. In Proceedings of Bridges 2015:
+   Mathematics, Music, Art, Architecture, Culture. 507–510.
+Tim Weyrich, Pieter Peers, Wojciech Matusik, and Szymon Rusinkiewicz. 2009. Fabri-
+   cating microgeometry for custom surface reflectance. ACM Transactions on Graphics
+   (TOG) 28, 3 (2009), 1–6.
+Jiani Zeng, Honghao Deng, Yunyi Zhu, Michael Wessely, Axel Kilian, and Stefanie
+   Mueller. 2021. Lenticular objects: 3D printed objects with lenticular lens surfaces
+
+[page 9]
+Constructing Printable Surfaces with View-Dependent Appearance                  SIGGRAPH ’23 Conference Proceedings, August 06–10, 2023, Los Angeles, CA, USA
+
+Figure 10: Top: Optimized surface with five distinct desired appearances. Bottom: Optimized surface with four distinct desired
+views.
+
+Figure 11: Top: desired appearances. Middle: Renders of lenticular surface from three different viewing directions. Bottom:
+Render of self-occluding surface generated via our method from three different viewing directions.
+
+[page 10]
+SIGGRAPH ’23 Conference Proceedings, August 06–10, 2023, Los Angeles, CA, USA                                                          Perroni-Scharf and Rusinkiewicz
+
+Figure 12: Photographs of various fabricated surfaces. Top row: The same surface as viewed from four directions, displaying
+four unrelated colorful patterns. Bottom row: The same surface as viewed from two directions, displaying the Stanford Dragon
+and the Stanford Bunny.
+
+Fig. 13a. MSE loss after 100 steps with two viewing directions. The                Fig. 13b. MSE loss after 100 steps with two viewing directions. The
+first viewing direction has a desired appearance of solid black,                first viewing direction has a desired appearance of solid black,
+with elevation 60 and azimuth 0. The second viewing direction            with elevation 20 and azimuth 0. The second viewing direction
+has a desired appearance of solid white, elevation 60 degrees and            has a desired appearance of solid white, variable elevation and
+variable azimuth.                                                  azimuth 0.
+
+Fig. 14a. Top: Render of synthetic surface as viewed from two               Fig. 14b. High-resolution fabrication of a biking/no biking sign
+directions. Bottom: Fabricated version of this same surface.                 as viewed from two high-elevation directions (60 degrees). The
+                                                                          surface is less than 1cm wide.

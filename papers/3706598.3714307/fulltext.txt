@@ -1,0 +1,981 @@
+[page 1]
+CompAct: Designing Interconnected Compliant Mechanisms with
+              Targeted Actuation Transmissions
+
+       Humphrey Yang                 I-Chao Shen                 Nikolas Martelaro
+     Human-Computer Interaction           The University of Tokyo          Human-Computer Interaction
+                   Institute                  Graduate School of Information                      Institute
+       Carnegie Mellon University              Science and Technology             Carnegie Mellon University
+       Pittsburgh, Pennsylvania, USA                Tokyo, Japan                   Pittsburgh, Pennsylvania, USA
+          hanliny@cs.cmu.edu                 jdilyshen@gmail.com               nmartelaro@gmail.com
+
+           Bo Zhu                   Haoran Xie                 Takeo Igarashi
+     Georgia Institute of Technology                  JAIST                     The University of Tokyo
+           Atlanta, Georgia, USA                    Ishikawa, Japan                       Tokyo, Japan
+          bo.zhu@gatech.edu                        xie@jaist.ac.jp                     takeo@acm.org
+
+                                           Lining Yao
+                                      Mechanical Engineering Department
+                                           University of California, Berkeley
+                                                Berkeley, California, USA
+                                              liningy@berkeley.edu
+
+Figure 1: CompAct design pipeline and tools. (A) Given the desired kinematic transmission properties, our tool helps designers
+to (B) model them as a graph topology and (C) optimize it toward target transmission functions. (D) The tool then parses
+the optimized graph topology and procedurally generates compliant joint modeling instructions to help users produce a (E)
+physical design.
+
+Abstract                                                            concepts, including building modular physical interface toolkits, en­
+Compliant mechanisms enable the creation of compact and easy-      crypting tangible interactions, and customizing user augmentation
+to-fabricate devices for tangible interaction. This work explores       for accessibility. We believe the tool will facilitate the generation
+interconnected compliant mechanisms consisting of multiple joints       of new interfaces with enriched affordance.
+and rigid bodies to transmit and process displacements as signals
+that result from physical interactions. As these devices are difficult   CCS Concepts
+to design due to their vast and complex design space, we developed                                                                                    • CCS; Human-centered computing;; • Human computer in­
+a graph-based design algorithm and computational tool to help                                                                 teraction (HCI);; • Interaction devices;; • Haptic devices.;
+users program and customize such computational functions and
+procedurally model physical designs. When combined with active
+materials with actuation and sensing capabilities, these devices    Keywords
+can also render and detect haptic interaction. Our design exam­     Tangible interface, compliant mechanism, design tool, shape-
+ples demonstrate the tool’s capability to respond to relevant HCI      changing interface
+
+                                           ACM Reference Format:
+                                                           Humphrey Yang, I-Chao Shen, Nikolas Martelaro, Bo Zhu, Haoran Xie,
+This work is licensed under a Creative Commons Attribution-NonCommercial 4.0      Takeo Igarashi, and Lining Yao. 2025. CompAct: Designing Interconnected
+International License.                                                    Compliant Mechanisms with Targeted Actuation Transmissions. In CHI
+CHI ’25, Yokohama, Japan
+                                                                              Conference on Human Factors in Computing Systems (CHI ’25), April 26–May© 2025 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-1394-1/2025/04                                                    01, 2025, Yokohama, Japan. ACM, New York, NY, USA, 19 pages. https:
+https://doi.org/10.1145/3706598.3714307                                             //doi.org/10.1145/3706598.3714307
+
+[page 2]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                             Humphrey Yang et al.
+
+1  Introduction
+Compliant mechanisms garner interest in HCI to enable tangible
+interactions. They are single-part flexible structures that afford
+motions through structural deformation, eliminating the need for
+complex hinges and bearings. They are used to build compact,
+easy-to-fabricate devices that provide force feedback [33, 66] or
+simulate hand-feel [62] in small, customizable form factors, as well
+as kinematic sculptures, gadgets, and toys [21, 22, 24, 38]. When
+arranged into an interconnected network, such mechanisms can
+also transmit and transform displacements at distant locations, cre­
+ating mechanical circuits where displacements and forces resulting
+from interactions can trigger targeted physical responses.
+  However, unlike single-joint mechanisms, designing intercon­
+nected compliant mechanisms is inherently challenging due to
+the interdependencies among compliant joints. The behavior of
+                                                            Figure 2: (A) Design heuristics for refining a transmissiveone joint can significantly impact the entire structure. These sys­
+                                                        graph topology, including removing redundant componentstems also exhibit nonlinear structural behavior, where small design
+                                                                                  (left) and resolving disrupted transmission flow (right). De­changes can drastically alter overall device kinematics. Moreover,
+                                                                sign examples: (B) modular physical interface, (C) smart lockwith each added joint increasing the number of interdependent
+                                                      mechanism, and (D) augmentative wearable device.parameters, the design space grows exponentially with device com­
+plexity. Literature often accounts for these challenges with finite el­
+ement simulation and topology optimization [26, 47, 68]. Still, such
+                                                                       of actuation. The design tool helps users to tailor – amplify andtools are computationally expensive and are often limited to planar
+                                                                   transform - simple active material behaviors (e.g., linear contractionmechanism designs with fewer attainable degrees of freedom and
+                                                                                      [9], resistance changes [46]) into specific, predictable responses foractuation modes. Alternatively, conversion-based methods [37, 38]
+                                                                        tangible interactions.require an existing linkage mechanism as input and, therefore, fall
+                                                                 Using this design tool, we explore and implement several exam­short in customizability and adaptability to new use contexts or
+                                                                        ples that showcase the enabled HCI interaction design opportuni­users.
+                                                                                         ties. These examples include modular physical interfaces that can   This work explores enabling customizable and interactive design
+                                                                         detect and render haptic feedback and be reconfigured into variousof interconnected compliant mechanisms with targeted actuation
+                                                           form factors depending on the use scenario (Figure 2B), a smartbehaviors, creating CompAct devices. We develop a tool (Figure 1)
+                                                                   lock mechanism that requires a specific manipulation sequenceto facilitate creating interactive mechanical devices from end (input-
+                                                                       to unlock and enables encrypted and conditional tangible inter­output transmission behaviors, Figure 1A) to end (physical model,
+                                                                       actions (Figure 2C), and customizing wearable devices that detectFigure 1E). The tool features an algorithm that uses graph-based
+                                                         hand gestures to enhance and proxy object manipulation (Figureand componentized kinematic structure design to save computation
+                                                                      2D). We advocate that CompAct devices are ideal for applicationstime (Figure 1B), making it possible to interactively (i.e., delays in
+                                                                       that require flexibility, adaptability, and minimal footprint, thusthe magnitude of seconds) design three-dimensional transmissive
+                                                                    enabling functional and dynamic physical interactions to blend intocompliant mechanisms with motions in six degrees of freedom.
+                                                               everyday life. The intellectual contribution of this work includes:The tool employs heuristics engines (Figure 2A) to help designers
+create and refine a topology toward desired transmission functions            1. A computational design tool to support various workflows
+(Figure 1C) and provides procedural modeling instructions to create              (inverse, suggestive, forward) to produce an interconnected
+the compliant structure (Figure 1D).                                       compliant mechanism design.
+  Two design opportunities are identified with the proposed design            2. Numerical validation of the design tool’s effectiveness by
+tool. First, existing compliant mechanism design tools are typically            mechanically validating the generated design’s performance
+focused on a single actuation mode and simple interactions (e.g.,             against targeted transmissive functions.
+button presses [33, 66]) and less applicable to more complex or            3. Demonstrations of active material integration.
+conditional responses that require multiple concurrent actuation            4. Design examples demonstrating the enabled design space.
+modes. By contrast, the presented design tool can support users in
+programming multiple transmission modes into a device to respond    2  Related work
+to the user differently depending on the received manipulation.     2.1  Designing Kinematic Devices for Physical
+Second, while compliant mechanisms are conventionally passive                                                          Interactionin tangible interactions, inspired by the ongoing trend in HCI [7,
+34], we show that integrating active materials can augment the      Kinematic devices in HCI leverage mechanical structures to provide
+affordance of interconnected, transmissive compliant mechanisms.      different interactivity, such as animated props [23, 51, 61], instal­
+Specifically, actuatable [9, 35, 57] and sensing [5, 12, 56] materials       lations [27, 28], and robotic agents [13, 32, 41, 52]. These systems
+can be incorporated in a CompAct device as the input or output      use mechanical linkages and hinges (e.g., linkage scissor mecha­
+                                                          nism in Xs [61]) or compliant structures (e.g., flexible truss [51])
+
+[page 3]
+CompAct: Designing Interconnected Compliant Mechanisms with Targeted Actuation Transmissions                   CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+to create mechanical features. Their design is often challenging as     2.3  Designing Compliant Mechanisms
+they require the user to consider transformative behaviors; there is      Despite the growing interest in and utility of compliant mechanisms,
+more than meets the eye. For this reason, literature often provides     few tools exist to create transmissive structures, and even fewer
+computational tools to facilitate their design process. In the editing       tools can integrate active materials. Available design tools often
+environment, the tools allow users to composite building blocks       target single-joint designs [33, 62, 66]. Existing computational meth­
+into an assembly and preview their collective mechanical perfor­     ods for generating interconnected compliant mechanisms also have
+mance using simulations. This enables a forward design workflow       their limitations in customizing a transmissive structure. While
+where the user may iteratively modify the design until reaching the      topology optimization [29] can generate a mechanical structure to
+desired outcome. Some tools also provide functions to help users op­       satisfy a desired transmission behavior, it is slow to compute due
+timize structural rigidity [27] or generate control schemes [13] for      to iterative finite element simulations. As a result, such method is
+targeted motion. Still, given target kinematic functions, predicting       often limited to planar structures that only afford in-plane motions
+what device compositions are required to satisfy the specifications       [26]. The computation time also makes topology optimization less
+remains difficult. CompAct contributes to this research commu­      suitable for interactive and iterative design prototyping. Moreover,
+nity by providing a design tool that helps designers generate and      designing for multiple load (transmission) modes through topology
+refine a transmissive kinematic structure of compliant mechanisms.      optimization may lead to competing design gradients that cause
+In addition to the tool, we also explore new design opportunities      the design to oscillate (i.e., repeatedly decimating and reinstating
+for transmissive kinematic structures, such as encrypting tangible     an element) or become invalid (i.e., non-manufacturable) [47, 68].
+interaction.                                                               Alternatively, the rigid body replacement method [37, 38] requires
+                                                            an existing linkage system as input and converts it into a compliant
+                                                           mechanism; therefore, they do not support ground-up synthesis
+                                                            from arbitrary transmission specifications. By contrast, CompAct2.2  Interactive Compliant Mechanisms                                                                       builds upon existing graph- and component-based transmissive-
+Compliant mechanisms are structures that enable kinematic mo­     compliant mechanism analysis approaches [15–17] to develop a
+tions by structural deformation. They are popular in mechanical      design tool. Compared to topology optimization, our tool, leverag­
+engineering for their miniaturizability, reliability, and assembly-free      ing the freedom and constraint topology design method, affords
+fabrication advantages. Examples of applications include aerospace      near real-time (<5 seconds) user interaction even when handling 3D
+engineering [39], microelectromechanical systems [59], and more.      design problems, therefore more suitable for implementing interac­
+In HCI, researchers favor their simplicity and manufacturability in       tive design tools for concept prototyping by the HCI community.
+prototyping mechanical devices without requiring assembly. For     The tool may also robustly attain multiple transmission modes by
+instance, Metamaterial Mechanisms [21, 23] enable users to create       algebraically modeling viable flexure layouts. Compared to the
+gadgets and tools (e.g., door locks, pliers) using 3D-printable planar,       rigid body replacement method, the presented design tool also al­
+grid-like structures. Broader applications also include producing      lows users to customize transmission functions without requiring
+action figures [38, 48] and creating haptic devices [22, 33, 62, 66].     an existing linkage system as the input.
+In this work, the transmission-centric design approach allows de­
+signers to better navigate these design spaces by enabling users to
+prescribe conditional interaction behaviors (i.e., establishing multi­     2.4  Active Materials in HCI
+ple transmission modes and conditioning its feedback on the user       Digital design and fabrication tools empower HCI researchers to
+input). For example, combining CompAct with FlexHaptics [33]      create and augment objects with functional materials [58]. For in­
+or Shape-Haptics [66] may enable haptic devices whose feedback       stance, actuatable materials may be used to create shape-changing
+depends on how the user manipulates the input stick. Such trans­      interfaces that render dynamic haptic feedback [4, 6, 9, 10] or shape
+mission prescription also allows mechanical structures to possess       [34, 56]. Compared to electromechanical systems, active materials
+embedded kinematic sensors and display functionalities without      can be conveniently customized into different form factors, making
+requiring external controllers, similar to the fluidic intelligence     them suitable for integration with daily life objects. However, these
+demonstrated by Venous Materials [40].                               materials often have primitive behaviors (e.g., linearly contract
+  While compliant mechanisms are often passive to tangible inter­       [9, 56], swell [6]) and must rely on additional deformable struc­
+action, there is a growing interest in combining them with sensing      tures (e.g., fabric [2, 14], paper [56, 65]) to direct their motions to
+or actuating materials to better support physical interactions, such       attain specific transformative behaviors. Literature often provides
+as MetaSense [12] and ReCompFig [62] using sensing materials to      examples of primitive structure design to guide users in applying
+detect user manipulation for digital contents or ConeAct [34] and      the materials.  Still, available design methods (e.g., [53]) mostly
+Robotic Metamaterials [7] using actuatable materials to create struc­      focus on designing unitary functional building blocks (i.e., such
+tures that dynamically change shape and adapt functions. In this      as a bending sheet) and planar or linear structures; they put less
+work, we demonstrate through application examples that the pre­     emphasis on conducting, amplifying, and compositing active mate­
+sented tool can also support active material integration. Moreover,       rial transformations for complex interactions. CompAct responds
+while prior literature mostly focuses on developing and characteriz­      to this challenge and provides a design tool for integrating active
+ing individual devices or building blocks, the presented design tool      materials in compliant mechanical structures to create complex
+will enable users to systematically generate and customize novel       interactions. In addition to actuatable materials, sensing materials
+designs with computational guidance.                                  that respond to mechanical loads or deformations (e.g., capacitive
+
+[page 4]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                             Humphrey Yang et al.
+
+sensors [12, 56]) may also be incorporated into CompAct devices.
+In this work, we use common, off-the-shelf active materials (i.e.,
+shape-memory alloy seen in [14, 34] and rubber stretch sensors in
+[62]) to demonstrate this feature.
+
+3  Background
+3.1  Compliant Mechanism
+Compliant mechanisms consist of rigid stages and deformable flex-
+ures. Rigid stages are bulky and resist deformation, while flexures
+allow deformation in specific directions due to their slender aspect
+ratios. The type and arrangement of the connecting flexures deter­
+mine the degree of freedom (DOF) between two rigid stages. A rod
+flexure (Figure 3A) creates one degree of constraint (DOC) along its
+longitudinal axis, blocking axial translation but allowing other DOF.
+A blade flexure (Figure 3B) restricts translations in its plane and ro­
+tations about its face normal but permits rotations within its plane
+and translation along its normal. A compliant joint may include
+multiple flexures, and the joint’s DOF will depend on the flexure lay­
+out. The freedom and constraint topology (FACT) method [15–17]
+models the relationship between flexure arrangements and joint
+mobilities. This approach represents flexural DOC and DOF as lines
+in 3D space (i.e., six-dimensional screw vectors), each encoded by
+its direction and a reference point on the line. DOF vectors can be
+linearly combined to generate motions between stages, forming
+the joint’s freedom space. Conversely, constraint vectors create
+the constraint space, which describes the compliant joint’s flexure
+layout. Given a desired DOF, the FACT method identifies the nec­
+essary flexure layout to achieve the targeted mobility, which can     Figure 3: Compliant mechanism design through the free­
+then be parsed into instructions for modeling compliant joints [62].    dom and constraint topology (FACT) method. The flexure
+                                                        elements used in this work include (A) rod and (B) blade
+3.2  Transmissive Compliant Mechanism               flexures. A mathematical relation exists between a flexure’s
+An interconnected compliant mechanism assembles multiple rigid     degrees of constraint (blue lines) and freedom (red lines).
+stages and deformable joints into a transmissive network that al­     (C) A transmissive compliant mechanism consisting of in­
+lows displacements and forces to flow between distal ends (Figure     terconnected joints can transmit displacements, whose (D)
+3C). In such a network, a displacement along a joint’s DOF causes     topology can be represented and computed as an (E) directed
+deformation, dissipating the load. Conversely, displacements along      abstract graph. Stages (nodes) and joints (edges) are labeled
+the joint’s constraint space will cause minimal deformation and      S1-S4 and E1-E5, respectively.
+flow through. This arrangement enables the mechanism to relay,
+negate, and transform displacements and loads to provide compu­
+tational behavior. The network’s transmissive behavior depends
+on its topology (i.e., rigid body and connectivity) and each joint’s
+DOF/DOC configuration. Literature [50] has developed tools for an­
+alyzing such behaviors by combining the FACT method with graph      the problem globally to create the desired transmission function,
+theory, where the rigid stages form the nodes, and the compliant      while the third step models the device joint-wise, independent from
+joints are the edges. Given its topology and joint configuration,     one another. In topology synthesis and refinement (steps 0&1), we
+this method enables the prediction of a mechanism’s transmissive      seek to find and refine a transmissive graph to satisfy the desired
+behaviors. However, a FACT design tool for synthesizing compliant      transmissions. Only the connectivity and need for intermediate
+mechanisms to achieve targeted transmissive behaviors remains       stages are determined at this step. The compliant joints’ DOF/DOC
+unavailable. This work addresses this gap by adapting the FACT        is solved in step 2: joint displacement estimation, where we predict
+analysis algorithm to create a computational design-synthesis tool.    how rigid stages should displace in sync to transmit displacements
+                                                           between inputs and outputs. Steps 1 and 2 are repeated several
+4  Overview of design algorithm                         times to reduce a design’s redundancy until reaching a simplistic
+Given a set of transmission design goals, an interconnected com­     graph topology. At this point, the compliant joints’ DOF/DOC
+pliant mechanism is designed in three subsequent steps: 1) graph      requirements are identified, which are then processed using the
+topology synthesis/refinement, 2) joint displacement estimation,    FACT method to generate procedural instructions to guide users in
+and 3) flexure joint modeling (Figure 4). The first two steps solve      step 3: flexural joint modeling to create a physical model.
+
+[page 5]
+CompAct: Designing Interconnected Compliant Mechanisms with Targeted Actuation Transmissions                   CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+                                                            Figure 5: Active material integration in an interconnected
+                                                        compliant mechanism. (A) Actuators and sensors may be
+                                                           considered transmissions’ input and output to produce or
+                                                                  detect displacements, respectively. Example active materials:Figure 4: Interconnected compliant mechanism computa­
+                                                                     (B) shape-memory alloy spring capable of contraction upontional design pipeline. The algorithm starts from transmis­
+                                                          exposure to heat and (C) conductive rubber cord sensor thatsion I/O specifications and an initialized graph topology (top
+                                                         changes resistance when stretched.left). The graph topology is then iteratively modified to pro­
+duce a valid design (bottom left). The resulting joint dis­
+placement estimations are parsed into flexure layouts and
+modeling instructions (bottom right). Users can then follow        is prescribed with a displacement corresponding to the actuation.
+the instructions to model a physical device achieving the      This input motion should be specified with desired output motions
+targeted functions (top right).                                        to create transmission coupling. Similarly, sensors that sit between
+                                                          two stages are modeled as the transmission output, and the relative
+                                                                   displacement between the two connected stages indicates how the
+4.1  Representation                                         sensor will be deformed in response to the transmission.
+Transmissive Graph Topology. An interconnected compliant
+mechanism is represented as a directed abstract graph (Figure 3D,     4.2  Iterative Transmissive Graph Refinement
+E). The nodes represent rigid bodies within the structure, connected    We employ an iterative refinement algorithm (Algorithm 1) to han­
+by compliant joints that constitute the edges. The nodes (stages)       dle topology synthesis and joint kinematics configuration in design­
+are prescribed with boundary conditions such as fixed ends or in-      ing transmissive compliant mechanisms. The algorithm first dis-
+put/output displacements. At the beginning of its design, the graph       cretizes the design domain (i.e., the physical space occupied by the
+may be incomplete. I.e., only the I/O and ground stages are known,      interconnected compliant mechanism) into a dense graph network
+but their connectivity, including the need for intermediate stages,      of rigid stages connected by compliant joints, forming the input
+may be undetermined. Similarly, individual joints’ DOF/DOC are       for design iteration (Figure 1A, B). To iterate the design, the algo­
+also unknown factors that must be solved.                           rithm then interlaces displacement estimation and heuristics-based
+  Transmission of Displacements. When describing transmis­      refinement (Figure 2A). A solver (see Section 7.1: Stage Displace­
+sions, a stage is selected as the fixed, grounded stage with no dis­     ment Estimation) takes the initial topology as input to estimate
+placement and serves as the reference frame for all motions. Each     how rigid stages should displace against each other to achieve the
+of the other stages may be prescribed with an input or output mo­      specified kinematic transmission, creating the DOF requirement
+tion. A motion is described by its motional DOF: motional axis       at each joint. The displacement estimation will also expose topo­
+direction, position, and magnitude. If a node is not assigned with       logical redundancies and potential problems in the transmission
+any displacement, its motion is left undetermined and will be solved     pathway (Figure 2A), such as kinematic decoupling between the
+by the design algorithm. A device may be prescribed with multiple      input and output stages (i.e., when output stages may move freely
+independent transmission modes, acting concurrently or one at       regardless of input motions). Several design heuristics monitor and
+a time.  It is possible to prescribe signal amplification using this      resolve these issues (Figure 1C, see Section 7.2: Graph Topology
+schema. For example, to double the displacement of an actuation,      Refinement Heuristics). The algorithm then re-iterates the modified
+the output is assigned twice the input’s displacement magnitude.       design until producing a simplified topology and joint DOF/DOC
+  Active Material Integration. In an interconnected compliant      assignment that satisfies the specified transmission functions. The
+mechanism design, the actuators are represented and prescribed as     outcomes are then translated into modeling instructions with the
+transmission inputs (Figure 5). An actuator is placed between two     FACT method to guide users in modeling the flexural joints (Figure
+rigid stages; one is considered the grounded stage, and the other      1D), creating the physical design (Figure 1E).
+
+[page 6]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                             Humphrey Yang et al.
+
+Algorithm 1 Iterative Transmissive Graph Refinement Algorithm
+def iterative_transmissive_graph_refinement(domain, goals,
+max_iteration):
+heuristics = topology_simplification_heuristics +
+decoupling_fix_heuristics
+graph = discretize(domain, goals) # step 0 of Figure 4 (synthesis)
+iteration_count = 0
+done = False
+do while not done:
+iteration_count += 1
+ is_modified = False
+  displacement = displacement_estimation(graph, goals) # step 2
+of Figure 4
+  for heuristic in heuristics:
+     is_applicable = heuristic.check(graph, displacement)
+     if(is_applicable):
+      graph = heuristic.refine(graph, displacement) # step 1 of       Figure 6: The design tool interface consists of a (A) model
+Figure 4 (refinement)                                         viewport and a (B) panel with modeling functions.
+       is_modified = True
+      break
+   if((not is_modified) or (iteration_count == max_iteration)):
+  done = True
+end do
+return graph, displacement
+
+5  Design Tool Walkthrough
+5.1  Design Tool
+We implement the iterative design algorithm as a plug-in for the      Figure 7: The physical interface design example: (A) knob and
+modeling software Rhinoceros 3D. The tool is implemented primar­      (B) button transmission modes, and (C) the specified design
+ily in Python, and the interface is constructed using Grasshopper     domain enclosed by the rigid frame. Color codes – gray:
+and UI+ by David Manns [8]. As a prerequisite for using the tool,      fixed stage; orange: input stage; blue: transmission mode 1
+the user should be able to numerically describe motions (i.e., mo­     output stages; green: transmission mode 2 output stage. The
+tion axis direction, position, and magnitude) and model flexures.     following figures use a similar color-coding scheme.
+The tool proxies the solution-finding process, but the user needs to
+interpret and complete the guidance for creating a flexure layout.
+                                                                             rigid stages with custom geometries to better visualize the design,Hence, the user should understand the parameters constituting a
+                                                           and the tool guides the user to model joint flexures.flexure (i.e., orientation, position, aspect ratio, dimensions). The
+                                                We show a button-knob combo to exemplify the tool’s workflowtool also provides visual previews and textual prompts to facilitate
+                                                                      (Figure 7A, B). The design has an input stage at the top that canunderstanding.
+                                                             be twisted or pressed. These two motions are prescribed as inde­  A user approaches the tool with a listing of the bodies of inter­
+                                                               pendent transmission modes; each input action will cause differentest and their input and output motions. The tool helps the user
+                                                                          side plates to displace laterally and transmit their displacements tomodel the initial graph and prescribe the transmission goals, which
+                                                                    adjacent units (see Section 6.1: Design Examples: Modular Physi­are subsequently sent to the design solver and iterated with the
+                                                                            cal Interface Building Blocks). A coarse model is used to initiaterefinement heuristics until a valid and simple graph topology and
+                                                                   the design problem, which contains the I/O stage positions and ajoint modeling requirements are found. The tool then generates
+                                                                              rigid frame that serves as the grounded fixed end. The connectivitymodeling instructions and procedurally guides the user to model
+                                                            between rigid bodies and flexure layouts is left to be solved by theflexural joints using a schema identical to that of ReCompFig [62].
+                                                                    design tool, and the space enclosed by the rigid frame I/O bodies isThe design tool organizes these steps into different functional tabs
+                                                                   assigned as the design domain (Figure 7C).(Figure 6).
+  The design tool uses an abstract visualization to represent the
+                                                         5.2  Phase 1. Constructing Initial Transmissiontransmission graph topology. Rigid stages are proxied by cubic
+boxes, and compliant joints are represented as lines connecting        Graph Topology
+rigid stages. We opted for this representation to avoid visually     The design workflow starts with modeling an initial-guess graph.
+overloading the modeling viewport and to make the topology easier     The user may create the topology by (Figure 8A) manually adding
+to manipulate. In the joint modeling phase, the user can replace the       rigid stages (nodes) and compliant joints (edges) or by discretizing
+
+[page 7]
+CompAct: Designing Interconnected Compliant Mechanisms with Targeted Actuation Transmissions                   CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 8: Topology initialization: (A) manual topology mod­
+eling and (B) topology initialization with domain discretiza­
+tion.                                                        Figure 9: Goal displacement modeling: (A) goal modeling
+                                                         panel and adding transmission I/O to rigid stages by spec­
+                                                               ifying their axis and magnitude.  (B) shows the resulting
+                                                            transmission mode assignments for the knob-button device,
+a design domain (Figure 8B). If the user begins the workflow with      including a button press driving y-axis-facing side plates to
+a design domain represented by a volumetric shape, the design      translate along the y-axis, and a knob twist driving other
+tool will allow the user to select a discretization resolution for each      side plates to translate along the x-axis.
+axis (Figure 8B) to establish the graph. Once discretized, the user
+may drag and move stages around to further modify the topology,
+and the edges are updated accordingly. Users may also manipulate     5.4  Phase 3. Refining Transmissive Graph
+the topology at any point in the design tool—even while using the     With the initial graph topology and transmission goals, the design
+iterative solver. The design tool also provides functions to export       tool helps the user apply the iterative algorithm and produce a valid
+and import design models as a .json file.                              design (Figure 10A). Several indicators communicate the heuristic
+   In the button-knob example, we initialize the graph by discretiz-      evaluations in the solver panel. A green light indicates that a heuris­
+ing the design domain. We use a 3x3x3 resolution for the design        tic does not apply to the current design, a yellow light suggests an
+problem without knowing what topology is needed for the transmis­     opportunity to apply a topological simplification heuristic, and a
+sion design. This density provides the minimal resolution required      red light indicates a transmission decoupling issue that must be
+for representing the rigid bodies of interest, and the topology will      addressed to produce a valid design.
+be simplified in the later steps.                                     The tool provides two design interactions to refine a transmissive
+                                                             graph topology - automation and manual/suggestive editing. The
+5.3  Phase 2. Prescribing Target Transmission        automation mode requires no user input but runs on a pre-defined
+    Displacements                                                logic agnostic of the design’s contextual needs. Conversely, in the
+                                                         manual mode, the user has complete control over modifying the
+The next step pertains to prescribing design goals over elements                                                               graph topology with the design tool’s visual and textual hints. Still,
+in the graph. The user should specify the number of transmission                                                                                            all decisions must be made by the user, and it can be overwhelming
+modes needed for the design. The design tool then populates the                                                                       in early design iterations where the topology is complex. The
+interface with modeling panels for each transmission mode. In the                                                                     suggestive mode compromises between the two modes and allows
+panel, the user should specify a fixed stage for a transmission mode,                                                                   the user to choose from suggested changes to iterate the graph
+and a pop-up window (Figure 9A) will prompt the user to select the                                                                       topology. This way, the designer can co-steer and modify the design
+scoped nodes, kind (i.e., input or output), and displacement. This                                                                with the tool’s scaffolding. The user may seamlessly switch between
+step can be repeated several times to prescribe multiple I/O to a                                                                     these design modes at any point, enabling flexible workflows.
+transmission mode. The design tool also visualizes the prescriptions
+for preview, but only the prescribed stages’ motions are captured.        5.4.1  Automation Mode. In the automation mode, the user leaves
+  When designing the button-knob, the two transmission modes      the tool to finish a design task without manual input. The user may
+share the same grounded stage. The bottom-center stage serves      specify the tool to run for certain iterations or indefinitely until
+as a proxy for the rigid, fixed frame. The top-center stage is se­      the design is completed. The solver will terminate early if it cannot
+lected as the transmission input and assigned with corresponding      simplify the design further and finds no transmission decoupling
+motions. The stages on the middle layer are designated as the trans­       issues. The exit status is then textually communicated to the user.
+mission output, and each transmission mode drives different stages      All heuristic indicators should turn green in the finalized design,
+to translate outward along the axis they face (Figure 9B).               signaling no further changes are needed.
+
+[page 8]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                             Humphrey Yang et al.
+
+                                                            Figure 11: Decoupling fix workflow. (A) The tool helps the
+                                                              user inspect decoupling sites and suggests a biasing displace­
+                                                          ment. (B) The pop-up menu presents potential fixes or allows
+                                                            the user to specify a manually formulated fix. (C) The drop-
+                                               down menu to alter the design tool’s priorities in picking a
+                                                                                  fix.
+
+Figure 10: Graph topology simplification workflow. (A) The
+user clicks on the “Topology simplification” heuristic to bring
+up (B) a pop-up menu that helps to formulate a refinement.
+(C) The user previews the solver-generated group assignment
+and accepts the change. The “view groups” option color-codes
+the stages into corresponding groups to be combined.
+
+5.4.2  Manual or Suggestive Mode. To collaboratively work with
+the heuristic engines, the user should click the “Analyze” button to
+generate a displacement estimation. The design tool then checks the
+graph topology and displacement estimation against each heuristic     Figure 12: Button-knob design iteration history: (A) de­
+to generate their status report and refinement suggestions. The      sign iterations and (B) modeled flexure layout. Top row:
+status report updates the indicator signals, and the user can click     graph topology changes across iterations. Bottom row: solver
+on a heuristic to formulate a refinement in a pop-up menu, as      heuristics check result.
+introduced below.
+  Topology Simplification. If a design presents an opportunity
+for merging synchronized stages (i.e., stages sharing the same move­     By default, the user may allow the design tool to “Auto Complete”
+ment, resembling a rigid connection in-between), the pop-up panel      the design using its built-in heuristics or optionally alter the heuris­
+(Figure 10B) will render the stages in color-coded groups to com­       tic engine’s priorities when formulating refinements (Figure 11C,
+municate a potential merge plan (Figure 10C). If the user decides to      see also Section 7.2). Users attempting to fix the decoupling issues
+merge stages manually, the tool will double-check the assignment     manually can pick from the design tool’s suggested biasing dis­
+to ensure the selected stages are indeed synchronized, or it will      placements or manually specify one (Figure 11B) to supersede the
+prompt the user to correct them. Alternatively, the user may flag       heuristic engine’s decision.
+stages for exclusion from merging, and the tool will attempt to        Both automated and suggestive modes are used to create a valid
+merge synchronized stages accordingly. Lastly, should the user      knob-button design (Figure 12A). In the first iteration, the user
+be satisfied with the suggested merge plan, they may also click      accepts the changes suggested by the heuristics engine to merge
+the “AutoComplete” button to apply the merge. The linear arc and      synchronized stages. In the subsequent step, the design tool identi­
+saturated joints heuristics provide the same interaction to allow the       fies a decoupling issue in the modified graph topology. The user
+user to simplify the topology manually or suggestively (See Section      then examines the biasing options and picks a biasing displacement
+7.2 for heuristic details).                                                 for each transmission mode-node combination from the design
+  Decoupling Fix. If a decoupling issue (i.e., when the displace­       tool’s suggestions.
+ment flow between inputs and outputs is interrupted) is found, the
+design tool will highlight the decoupled edges and nodes for the     5.5  Phase 4 Transmission Preview
+user to examine (Figure 11A). Such issues are fixed by assigning    A separate tab allows the user to visualize the stages’ displacements
+a biasing displacement to decoupled edges or nodes, which forces      as estimated by the solver (Figure 13A). The estimations are not lim­
+them to displace in certain ways to reestablish displacement flows.       ited to the finalized design. Users may use this function to preview
+
+[page 9]
+CompAct: Designing Interconnected Compliant Mechanisms with Targeted Actuation Transmissions                   CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 13: Transmission preview. The rigid stages are visual­
+ized using proxy boxes. However, they could be modeled into
+any shape in the later step. (A) The panel for previewing and
+combining modal displacements. (B) Previewing the knob                                                             Figure 14: Flexure Modeling. (A) In this example workflow,
+mode’s displacement, where the top stage rotates in place                                                              the designer first replaces the rigid stage proxy boxes with the
+and the side plates shaded in blue translate laterally.                                                               coarse knob model. (B) A pop-up window communicates the
+                                                                 targeted flexural joint layout for each joint. (C) The designer
+                                                        then models the flexures (i.e., blades in this case) according
+                                                                 to the procedurally updated information.
+an intermediate design’s displacements to inform their decision.
+A slider lets the user preview each transmission mode’s motions
+from 0% to 100% displacements (Figure 13B). Multiple transmission
+modes may be actuated and visualized simultaneously to preview
+how they would behave in combination. We note that this pre­
+view is purely kinematic and does not consider collision, flexure
+dimension, and material limits. These factors will necessitate com­     6.1  Modular Physical Interface Building Blocks
+putationally expensive finite element methods, compromising the    We use the design tool to create three physical interface building
+design tool’s real-time interactivity. Still, future implementations      blocks: knob, trigger, and button (Figure 7, Figure 15A-B, Figure
+may incorporate these features.                                              16). The input element is located at the top side of the blocks, and
+                                                                   the internal structures transmit the input motions to drive side
+5.6  Phase 5. Flexural Joint Modeling                     plates to translations. The knob transmits an input rotation or
+                                                                     press into different side plates’ movements, creating two concur­
+Once the solver checks and validates a design, the tool helps the
+                                                                      rent transmission modes (Figure 17A). The trigger and button areuser model the flexural joints constituting the transmissive graph
+                                                                designed with a singular transmission mode and I/O pair (Figuretopology. The tool parses the solver output (displacement estima­
+                                                                      17B-C). These building blocks can be joined with an actuator-sensortions) to generate modeling instructions per joint (Figure 14). These
+                                                        hub (Figure 15C) via magnets on the side plates to render hapticinstructions are organized into panels to help users tackle one joint
+                                                                  feedback (Figure 17D) and detect motions (Figure 17E). Given thatat a time. Under each panel, the tool provides visual and textual
+                                                                    these designs are relatively simple, the design tool can automateprompts to inform flexure placements (Figure 14B). Users may use
+                                                           most of the heuristic decisions (Figure 12, Figure 16) to produce aflexural rods or blades (i.e., thin sheet flexure) to create the needed
+                                                                              satisfactory, viable design.flexure layout (Figure 14C, see Figure 12B for the completed flex­
+                                                            The interface building blocks have modular dimensions thature layout), and the prompts are updated in real time. Note that
+                                                                  allow recomposition into different form factors depending on thedesigners may also replace the rigid stages with custom geometries
+                                                                          interaction context (Figure 17F). Users may disassemble an assemblyto better iterate and visualize the design (Figure 14A). The stages
+                                                                          of building blocks and rearrange them into a new form factor suitedmay be modeled into any shape as long as they are sufficiently
+                                                                         for a different use case (see supplementary video). Compared torigid (i.e., at least one magnitude thicker than the flexures at any
+                                                                 conventional electromechanical interfaces, these devices may becross-section). Yet, the tool does not perform a rigidity check for
+                                                                      quieter to operate. The absence of mechanical articulations andthe user.
+                                                             motors makes these devices lightweight and compact. In addition
+                                                                       to these building blocks, the design tool also enables future users
+6  Design Examples                                            to easily create more block types, potentially enabling a low-cost
+The devices demonstrated in this section are designed with the      prototyping toolkit. In particular, the most complex unit – the knob
+computational tool and prototyped with an off-the-shelf 3D printer     – costs less than $2.5 USD in material and weighs shy of 30 grams.
+(Ultimaker S5 with PETG or PC filaments), active material actuators     The active materials in the actuator-sensor hub cost around $14
+(Nitinol shape-memory alloy spring, Fuxus), and sensors (Stretch­    USD ($13 USD shape-memory alloy spring, $0.3 USD rubber cord
+able Rubber Cord Sensor, Adafruit). The actuators are activated at      sensor) and are reusable. Anecdotally, this design example also
+43℃ and are safe for continuous skin exposure for no more than an     shows that topologically and functionally complex devices may be
+hour [25].                                                            created by modularization.
+
+[page 10]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                             Humphrey Yang et al.
+
+Figure 15: Modular interface building block design: (A) dif­
+ferent types of building blocks, (B) the devices’ dimensions
+and internal structure designed with the tool, and (C) the
+actuator-sensor hub.
+
+                                                            Figure 17: Modular physical interface building block pro­
+                                                                 totypes: (A) knob, (B) trigger, and (C) button.  (D) When
+                                                         connected with an actuator-sensor hub, the shape-memory
+                                                              spring contracts to provide force and displacement feedback
+                                                                      at the input stage. Similarly, (E) the sensor is stretched when
+                                                          displacements transmit through the side panel, triggering
+                                                              events (changing background screen color). (F) The modular
+                                                              building blocks can be reconfigured into different form fac­
+                                                                   tors depending on the interaction context.
+
+Figure 16: The interface building block design iterations: (A)      the latch, causing a resistance change that a microcontroller can
+the trigger and (B) the button. From left to right: initial coarse      detect to trigger further events.
+model, initial graph topology, simplified (final topology).          The device is designed with an initial sketch model to establish
+                                                                   the design domain and bodies of interest (Figure 19). Three trans­
+                                                                mission modes are specified to create the design problem, each
+6.2  Smart Lock Mechanism                                 creating a pin and latch movement in Figure 18B. The flexures are
+In this example, we use the design tool to create a lock mechanism     modeled according to the design tool’s instructions, and the rigid
+wholly made of a compliant mechanism and only unlockable by      bodies are modeled to connect between flexures and provide the
+manipulating the handle in a correct sequence of actions. The lock      intended function. The physical lock pin and latch movements can
+consists of an input handle, a lock pin, and a latch (Figure 18A).     be seen in Figure 20. Qualitatively, our design tool enables the
+When closed, the latch and lock pin extend into the lock block, me­      design of more complex behaviors than metamaterial mechanisms
+chanically preventing it from unlocking. To unlock the mechanism,       [21, 23, 24]. The door latch in [21] is limited to planar motions and
+the input handle should be pushed upward to disengage the lock      a singular transmission mode. In contrast, this example demon­
+pin from the hook, followed by (Figure 18B) rotating the handle       strates 3D motions (i.e., out-of-plane X-rotation and Y-translation)
+downward to move the lock pin into a clear passageway. The lock     and concurrent transmissions, creating computational behavior
+is then opened by pushing the handle forward to retract the latch     where the output bodies’ motions are conditioned on the input’s
+and lock pin. A stretchable sensor is attached between the fixed      displacement. Such a design affords an “encrypted” tangible inter­
+frame and the latch stage. The sensor is stretched when retracting      action with the user: the latch may only be unlocked by users who
+
+[page 11]
+CompAct: Designing Interconnected Compliant Mechanisms with Targeted Actuation Transmissions                   CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+                                                              Figure 19: Smart lock design process. The design tool is used
+                                                                to discretize a space inside of the fixed frame to produce
+                                                         a 3 × 2 × 3 rigid body array. The latch and lock pins are
+                                                     manually added to the graph topology. The input handles’
+                                                               position and connectivity are also adjusted in this step. The
+                                                            design tool suggests topology simplification in the first twoFigure 18: Smart lock mechanism design. (A) The lock com­
+                                                                        iterations, which the designer accepts, and the tool is allowedprises a transmissive structure and a sensor. The latch and
+                                                                 to automate the decisions. At the third iteration, the designlock pin extend into a lock block, preventing it from opening.
+                                                                 tool identifies a transmission decoupling issue. The user(B) The lock may only be disengaged by moving the handle
+                                                               resolves this problem by picking from the tool’s suggestedin three consecutive steps.
+                                                             changes.
+
+                                                                        In this design, the input and output motions are modeled as
+know about the unlocking sequence (Figure 20). We speculate that                                                                      individual transmission modes. While the tool is allowed to au­
+such features may enable the community to create tangible security                                                             tomate most of the decisions, we more frequently edit the graph
+and mechanical computation.                                                                 topology to prevent generating stages and joints that collide with
+                                                                   the hand (Figure 23). The final design weighs 108.14 grams and
+6.3  Wearable Haptic Augmentations                      costs less than $34 USD in material. The rigid stages contribute to
+                                                          most of the device weight, and we speculate that switching to aThe algorithm and design tool enable the customization of devices
+                                                                      material with a higher specific strength (i.e., elastic modulus overthat augment the wearer’s ability to interact with objects. In this
+                                                                         density) and topology optimization [3] may further reduce its foot­example, we contextualize in upper-body motor impairment [31]
+                                                                             print. Other than the accessibility scenario, we also foresee thatand presume a user with limited hand motor functions (i.e., no
+                                                                        similar exoskeletal devices may enable proxying and simulatingfinger mobility and wrist extension; capable of wrist flexion). A
+                                                                  kinematic experiences of a different skeletal frame (e.g., downscal­device is designed to be worn at the right hand to proxy a grasping
+                                                                     ing the wearer’s finger motion range [44]), and the provided designmotion with wrist flexion as input (Figure 21, Figure 22A). Flex­
+                                                                         tool will enable interaction designers to customize devices withing the wrist (i.e., rotating the hand toward the palm) will stretch
+                                                                 varying kinematic transmission and user factors.the sensors, changing their resistance (Figure 21B, Figure 22B). A
+controller monitors this change and relays current to the shape-
+memory springs, causing them to contract and close the grasper    7  Algorithm Details
+(Figure 21C, Figure 22C). Compared to directly transmitting the      This section provides a conceptual description of the components
+input motion into the output, such a modulated device can allow      behind the iterative design algorithm. We note that users may use
+users to use their dexterous muscles to generate a signal, and the      the design tool without a strong understanding of the mathematical
+actuator proxies the output to generate the required forces (Figure       principles, and this section provides a conceptual introduction to
+22D).                                                             guide (re)implementations and facilitate understanding the design
+
+[page 12]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                             Humphrey Yang et al.
+
+                                                             Figure 22: Wearable grasper prototype: (A) Overall view, (B)Figure 20: The smart lock mechanism unlocking sequence
+                                                           sensor extension by wrist flexion, (C) closing grippers bytaken from a physical prototype. Inset images show a rubber
+                                                              actuator contraction, and (D) using the device to grasp andcord sensor detecting an unlocking event at the final step to
+                                                         manipulate objects.change the ambient light color from red to green.
+
+                                                            Figure 23: Wearable grasper design iteration. The space
+                                                       around the hand is discretized into a 3x3x5 network of rigid
+                                                                    stages. The stages colliding with the hand are removed to
+                                                                create the initial graph topology. The design tool suggests
+                                                    and automates topology simplification, but a stage is pre­
+                                                           served to prevent the joints from collapsing and collidingFigure 21: Wearable device for user augmentation: (A) device
+                                                         with the hand. Next, the graph topology is manually editedschematics, (B) input motion, (C) output motion.
+                                                                 to allow more actuator space and to remove a joint between
+                                                            the output bodies. The tool identifies no decoupling issue.
+tool’s interface options. Detailed mathematical models are provided
+in the supplementary materials. In the following part, we will
+explain the algorithm using the simple transmission design shown
+                                                              These constraint equations concatenate into a linear system of
+in Figure 3C-E as an example. The matrices representing its abstract
+                                                                      equations, which allows us to numerically solve how joints in the
+graph topology can be found in Figure 24.
+                                                                topology should displace to carry out transmissions. Below is
+                                                               a summary of the joint displacement estimation algorithm. See7.1  Joint Displacement Estimation
+                                                           Appendix A.8 for the algorithm’s mathematical formulation.
+Given a graph topology, the joint displacements required to satisfy a
+transmission are found by modeling and solving several constraint       7.1.1   Input. The transmissive graph topology is defined by its
+equations. The constraint equations pertain to the graph topology’s      signed adjacency and incidence matrices, as well as the stages
+inherent connectivity and the I/O bodies’ target displacements.      centroids and a pivot point per compliant joint. Multiple (>=1)
+
+[page 13]
+CompAct: Designing Interconnected Compliant Mechanisms with Targeted Actuation Transmissions                   CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 24: The graphical representation of the interconnected
+compliant mechanism shown in Figure 3C-E. The rigid stages
+and compliant joints’ connectivity are represented by a (A)
+directed adjacency matrix [ 𝑱 ] and an (B) incidence matrix [𝑪],     Figure 25: Interconnected compliant mechanism design con­
+respectively. The entries in the matrix indicate the direction      straints using the specification and graph topology in Figure
+of connection – 0: not connected; -1: sender of connection; 1:     3C-E as an example: (A) kinematic loop constraints, (B) stage
+receiver of connection.                                       mobility constraints, and (C) transmission constraints.
+
+kinematic transmission modes may be prescribed to the transmis­      involves multiple transmission modes, the minimization target
+sive graph, each defined by setting one stage (node) as the fixed end     may be adjusted to promote reusing joint DOF across transmission
+and a set of I/O prescriptions. The inputs and outputs are defined      modes. See also Appendix A.7 Solving Design Requirements.
+by a target stage index and a displacement (as a DOF twist vector).
+                                                                                     7.1.6  Step 5. Identify the required DOF.. A joint’s mobility require­See also Appendix A.1: Topology Representation.
+                                                         ment (i.e., DOF) to enable a transmission mode is found by analyzing
+7.1.2  Step 1. Model joint freedom space. For each joint in the      the corresponding DOF velocities found in the previous step. In
+graph topology, model their possible displacement DOF as screw       principle, a design problem involving multiple transmission modes
+vectors using their pivot points (i.e., the midpoint between adjacent       will produce one DOF requirement per mode and joint. See also
+stages). These available DOF may be linearly combined to produce a     Appendix A.7 Solving Design Requirements.
+displacement, which will be calculated later. See also Appendix A.3:
+                                                                                     7.1.7  Output. The algorithm outputs each joint’s mobility require­Joint Modeling. When a joint’s DOF is undetermined, we assume
+                                                        ment as a collection of DOF vectors describing their displacementall six DOF are available, creating the full freedom space.
+                                                            under each mode. These vectors are used to visualize how rigid
+7.1.3  Step 2. Modal kinematic constraints. For each transmission      bodies are displaced under a transmission mode. A joint’s cor­
+mode, construct three types of kinematic constraint equations. The      responding DOF vector(s) forms a freedom space that is used to
+constraints accumulate displacements along connected edges in the      generate flexure modeling instructions using the FACT method
+graph, and the summed value should equate to a targeted kinematic       [16, 17] and ReCompFig’s single-joint modeling tool [62].
+relation between the starting and ending stages. See also Appendix
+A.5: Constraint Modeling.                                    7.2  Graph Topology Refinement Heuristics
+    • Kinematic loop constraints. A transmissive graph topol­     The design refinement heuristics fall under two categories: topology
+     ogy often contains multiple closed loops (Figure 25A). The       simplification and decoupling fix. The order of applying these rules
+      displacements along the edges in a loop must sum to zero,        is deliberately structured to prioritize topology simplification over
+      which indicates that the stages do not displace against them­      decoupling fixes. The former eliminates redundant joints and stages
+       selves and obey the rigid body assumption (Figure 25A).          in the early stage, reducing computation time while decimating the
+    • Stage mobility constraints. The displacements accumu­      design problem’s complexity. We note that Topology Simplifica­
+       lated from the fixed stage to an input or output should equate       tions are optional in producing a valid design, but Decoupling Fix is
+       to the prescribed motion (Figure 25B).                        mandatory. Each heuristic has a check to evaluate its applicability
+    • Transmission constraints. For each input and output pair,     and a refine function to alter the graph topology. See Appendix
+      the accumulative displacement between the transmission      A.8: Topology Simplification Heuristics and A.9: Decoupling Fix
+      pathway should equate the difference between them (i.e., the       for more information and visual examples.
+       output’s displacements minus the input’s, Figure 25C).
+                                                                                     7.2.1  Topology Simplification: Merging Synchronized Stages. Based
+7.1.4  Step 3. Model problem linear system. The kinematic con­     on the displacement estimations, adjacent stages sharing the same
+straints and joint freedom spaces are composited into a system of      displacement can be optionally merged into a single body. These
+linear equations per transmission mode. The linear system readily      synchronized stages have no relative displacement, resembling rigid
+describes all desired kinematic relations and the topology’s intrinsic      connections. Consequently, these stages could be combined into a
+properties. See also Appendix A.2: Numerical Model, A.4: System       rigid body without compromising the transmission functions.
+Kinematics Modeling, and A.6: Constructing Linear Systems.
+                                                                                    7.2.2  Topology Simplification: Collapsing Linear Arcs. A linear arc
+7.1.5  Step 4. Solve the design problem. A transmission estimation        is a subset of serially connected edges within a graph. In graph-
+that requires a small number of joint DOF is found by solving      based kinematics analysis, these arcs have identical design implica­
+the linear system using L1 minimization.  If the design problem       tions as a single joint: the DOF/DOC of a serially connected arc can
+
+[page 14]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                             Humphrey Yang et al.
+
+be equivalently established by a single compliant joint [18]. Thus,
+they can be combined to simplify the graph topology.
+
+7.2.3  Topology Simplification: Removing Saturated Joints. An edge
+within a transmissive graph topology may be removed if all six
+DOF are used. In this case, the edge must afford zero DOC between
+the connected stages, leading to no legal flexure placement. Hence,
+the joint could be removed.
+
+7.2.4  Decoupling Fix. The input and output stages’ motions are
+decoupled when the input can be displaced independently without
+incurring displacement of the output node. This issue often oc­
+curs in the transmission pathway between input and output nodes,
+where an intermediate stage is displaced in specific ways to cancel
+out the flow of motions. To resolve this issue, a biasing displace­
+ment should be prescribed to the decoupling site to re-establish the
+                                                             Figure 26: Devices for validation. Images show design specsdisplacement flow.
+                                                                                 (left) and the modeled test samples (right).  (A) A simple
+                                                             device consisting of one kinematic input and two outputs.8  Numerical validation                                                                             (B). A dual-transmission device consisting of one kinematic
+8.1  Test Setup                                           input and two potential outputs. The input’s XY-translations
+We use finite element analysis (FEA) to validate the effectiveness      drive separate outputs.
+of the algorithm and design tool. Unlike physical experiments (e.g.,
+using Instron machines), FEA enables the simultaneous setup of
+various load conditions and measurement of multiple output dis­
+placements, providing a repeatable method for analyzing transmis­
+sive compliant mechanisms with multiple I/Os. Although slower
+to compute, FEA offers accurate evaluations and is often used as an
+alternative to physical prototyping in mechanical engineering to
+evaluate complex mechanical systems.
+  Two devices are designed using the tool (Figure 26), with rigid
+stages modeled as simple geometries to maintain generalizability.
+The flexures are modeled according to the tool’s recommendations.
+We validate the designs using Ansys’s static structural analysis
+with isotropic material settings (Ultimaker Polycarbonate, elastic
+modulus: 2579 MPa, Poisson ratio: 0.3). In the tests, displacement
+loads are applied to the input stage, and the output displacements
+are measured against design specifications.
+
+8.2  Targeted Transmission
+The first device verifies whether the generated design carries out
+the specified transmission functions (Figure 26A). It converts the
+input stage’s X-translation into Y-translation and Z-rotation at
+two distal stages (Figure 27A, B). The results (Figure 27C) show
+good agreement with the transmission target. Both output stages
+are displaced along the targeted DOF with at least an order of
+magnitude greater motions than the unwanted ones. However,
+due to compliant mechanisms’ inherent nonlinear behaviors, the
+                                                              Figure 27: Simple IO device simulation result - (A) test setup,output motions were not consistently proportional to the input—an
+                                                                      (B) visual results, and (C) measured displacements along eachexpected outcome for mechanisms with large deflections (e.g., >10%
+                                                    DOF. Dashed lines in (C) show the expected displacementof flexure length; our examples have 20%) [19, 55]. Still, minimal
+                                                                 curve. Solid lines show simulation results.displacements occur along non-targeted DOFs, indicating that the
+device effectively minimizes undesired transmissions.
+                                                                    This device maps two independent translations (X & Y) at the in­
+8.3  Concurrent Transmission Modes                   put stage to corresponding rotations along the other axis, forming
+The second device verifies the tool’s ability to generate designs     two transmission pathways (Figure 28A). An X-translation of the
+affording multiple simultaneous transmission modes (Figure 26B).      input stage triggers a Y-axis rotation of output stage 2, while a
+
+[page 15]
+CompAct: Designing Interconnected Compliant Mechanisms with Targeted Actuation Transmissions                   CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+                                                            Figure 29: Using intermediate nodes to circumvent impass­
+                                                              able spaces. (A) The edge between the input (X-translation)
+                                                     and output (Y-translation) trespasses the designated impass­
+                                                               able zone, invalidating the design. However, (B) the impass­
+                                                                 able zone can be circumvented by rerouting the gear train via
+                                                    an intermediate stage (Z-rotation) to redirect the displace­
+                                                          ments.
+
+                                                                   Additional intermediate stages may also be useful in redirecting
+                                                                      transmissions around corners and limited spaces between I/O stages
+                                                                       (Figure 29), such as the wearable device example Figure 23.
+
+                                                         9.2  Scalability
+                                                     CompAct design can potentially scale beyond the mesoscale (cen­
+                                                                       timeter scale) demonstrated here. Compliant mechanisms are com­
+Figure 28: Double IO device simulation result - (A) test setup,     monly used at smaller scales, such as in micro-electromechanical
+(B) visual results, and (C) measured output stage displace­     systems [59]. However, fabricating smaller-scale devices presents
+ments. Each row shows a different input condition; from      challenges in fabrication resolution due to the flexures’ slender
+top to bottom, the input stage moves along X-translation,      geometries. At larger scales, compliant mechanisms are used in
+Y-translation, and both translations simultaneously. Dashed      automobile springs [64] and building structures [45]. Nonetheless,
+lines in (C) show the expected displacement curve. Solid         it is worth noting that scaling up CompAct devices will introduce
+lines show simulation results.                                  a challenge in material selection. Flexures need to be thickened
+                                                                       to withstand the device weight and interaction forces that scale
+                                                                       cubically with size, but their stiffness also scales quartically with
+Y-translation triggers an X-axis rotation of output stage 1. The                                                                   increased dimensions, presenting a tradeoff between robustness
+transmission modes can be activated independently or in combi­                                                           and compliance. Hence, when scaling compact designs to a meter
+nation, depending on the input stage’s displacement DOF (Figure                                                                               scale, using materials with higher elastic moduli may be more vi­
+28B). Results indicate that the transmission modes are effectively                                                                             able. As an example, steel is 100x stiffer but only 7x denser than
+decoupled: when one transmission mode is activated, the other                                                                 polycarbonate plastic, making it possible to keep flexures slender
+output stage remains nearly stationary (<0.87°, 5.1% of the mo­                                                           and compliant without much slacking to its own weight.
+bile output stage’s displacement). When both transmission modes
+are activated simultaneously (i.e., diagonal movement along the     9.3  Kinetics Design
+X-Y plane), both output stages move with comparable magnitudes,
+                                                            The design tool presented in this work is focused on kinematics de­demonstrating that the device can concurrently support multiple
+                                                                              sign, relating only to a device’s displacement behavior. The flexureindependent transmissions.
+                                                                     layout recommended by the design tool maximizes compliance for
+9  Discussion AND Design Guidelines                    the targeted motions and stiffness for the undesired ones. Still, cer­
+                                                                           tain load-sensitive application scenarios, such as rendering precise
+9.1  Topological Complexity                                haptic feedback or using small-force actuators (e.g., thermoplastic
+The topological complexity needed for a design depends on the      residual stress [63]), may require considering device stiffness. In
+transmission specifications. Generally, the more required transmis­      principle, the longer and thinner a flexure is, the easier it is to
+sion modes and varying displacements, the more compliant joints       displace it. A flexure’s dimension may also affect its robustness as
+and stages are needed. As a guideline, there should be more edges      the fatigue threshold is a function of the cyclic load. The higher the
+than concurrent modes (e.g., one joint for unimodal designs, two       strain, the less robust a flexure is (failing with fewer load cycles).
+joints with one intermediate stage for bimodal designs). An inter­     Moreover, the maximum strain in a bent flexure increases with
+mediate stage between I/O nodes can compound displacements,      thickness [11]. Hence, it is advised to keep flexures as thin as pos­
+enabling multiple modal displacements to arithmetically recombine.       sible to avoid premature flexure failure. Anecdotally, this work’s
+
+[page 16]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                             Humphrey Yang et al.
+
+devices made from polycarbonate with a max strain no higher than
+5% could withstand hundreds of load cycles during test runs and
+documentation, in line with that suggested by literature [20]. The
+devices are also robust against haptic interactions. The modular
+interface (Figure 17) and smart doorknob (Figure 20) are made with
+1 mm diameter rod flexures and 0.2-0.3 mm thick blade flexures, and
+they could sustain typical physical interface manipulation forces in
+the range of 25N [69]. Still, the flexures are susceptible to rupture
+or permanent deformation if exposed to excessive forces. Future
+works may consider combining the CompAct tool with a screw
+algebraic kinetic model [55] to generate, iterate, and optimize the
+flexural layout and geometry design, potentially achieving end-to-
+end device design automation for both kinematics and kinetics.
+
+9.4  Mechanical design limitations                     Figure 30: Device design and fabrication preparation using
+                                                             the knob-button design as an example. (A) The knob buttonThis work builds on a conventional flexure design and shares similar
+                                                     model shown in figure 15B-left was segmented into multiplelimitations (e.g., limited motion range, no continuous movement).
+                                                               parts for fabrication. The model is color-coded, with eachWhile these devices can transmit displacements between distal
+                                                               color corresponding to a rigid body or a type of flexure. (B)parts, they cannot threshold signals or decouple I/O motions to
+                                            An exploded view of the parts assembly. A rigid body may becreate digital behaviors like those of Digital Metamaterial Mecha­
+                                                              divided into multiple parts (annotated with different shadesnisms [21]. For instance, an AND gate with inputs of 1 and 0 should
+                                                              of the same color) that sit flatly on the 3D printer platform.output 0 (where 1 indicates a displacement and 0 indicates no dis­
+                                                                 Colors: magenta, rod flexures; cyan, blade flexures. (C) Flex-placement), a condition that inherently involves I/O decoupling
+                                                            ures are printed flat on the print bed to ensure continuityand is incompatible with the current algorithm. Future work may
+                                                           along the load direction.explore using contact-aided compliant mechanisms [36, 43, 54] for
+signal thresholding. This enables displacements to transmit only
+when rigid stages move past a certain threshold and come into                                                        on developing an enabling tool, its usability and learnability may
+contact with another rigid body. Incorporating stiffness-changing                                                                         also be examined in future research.
+materials [67] may also allow stimuli-responsive transmission re­
+configuration (e.g., buckling under displacement when softened,    10  Future Work
+transmitting when hardened), enhancing a device’s versatility and
+                                                                     This work mainly focuses on designing interconnected compliant
+adaptability. Anecdotally, we also note that joints that require a
+                                                            mechanisms, but the fabrication challenge also bottlenecks their
+screw motion (i.e., simultaneously rotating about and displacing
+                                                                broader impact. The flexures’ extreme aspect ratios make them
+along the same axis) to transmit forces usually have smaller mo­
+                                                              prone to deformations in additive manufacturing processes when
+tion ranges and higher stiffness. Thus, users should avoid creating
+                                                                      printed as a whole, compromising device precision and quality. In
+designs where two adjacent stages rotate and translate along the
+                                                                            this work, we circumvent this issue by decomposing the devices
+same axis to increase a device’s mobility and compliance.
+                                                                       into smaller parts that can lay flat on the build platform and as­
+                                                                 sembling them post-fabrication using plastic-weld glue (Figure 30).
+9.5  Design Tool Interaction                           While it is a manual process, this approach ensures good flexure
+The design tool provides multiple modes to refine a CompAct de­      quality and dimensions. Still, to reduce assembly labor, we spec­
+sign. Anecdotally, we found that automation effectively reduces       ulate that support-free fabrication methods like powder-sintering
+the graph topology complexity in the early iterations, removing      [39] and embedded printing [1] may monolithically produce in­
+redundant components to make the graph topology easier to ma­      terconnected compliant mechanisms without compromising their
+nipulate and reason. The manual mode allows users to fix design       precision. Alternatively, slacking and vibration during fabrication
+issues that arise from the context-agnostic algorithm, as seen in      could be minimized by planar flexure layout [60] or cutting-away
+the wearable device design example, for preserving rigid stages to      supports. Leveraging transformative active materials (e.g., self-
+avoid collision. Still, making effective mechanical design changes       folding structures [42] or 4D printing [57]) may also support print­
+may require certain design intuition or demonstration [11], and      ing devices in more fabricable forms that self-assemble into a 3D
+we speculate that the options and complexity in the manual and      functional shape.
+suggestive mode may overwhelm less experienced users. Moreover,       The transmissions of interconnected compliant mechanisms can
+in manual and suggestive modes, the tool does not assess or com­     be viewed as a form of mechanical computing [30, 49], where dis­
+municate a modification’s long-term impact on the final design. If      placements are signals, and the structure is the processing medium
+the design grows complex or over-constrained, the user may also       that does not rely on electrical circuits. Integrating active materials
+become frustrated with managing and assessing their decisions to      further augments their ability to detect and respond to ambient
+iterate the design. Still, further research is required to evaluate how      interactions or adapt their functions without a mediating digital
+designers interact with such a tool. While this work mainly focuses       processor. This design paradigm has pros and cons that set it apart
+
+[page 17]
+CompAct: Designing Interconnected Compliant Mechanisms with Targeted Actuation Transmissions                   CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+from conventional electronic IoT. While they may be limited in          [3] Chen, X. “Anthony,” Tao, Y., Wang, G., Kang, R., Grossman, T., Coros, S. and
+computation speed and versatility, they could be less expensive            Hudson, S.E. 2018. Forte: User-Driven Generative Design. Proceedings of the 2018
+                                                                           CHI Conference on Human Factors in Computing Systems (New York, NY, USA,
+and more resilient to environmental hazards (e.g., outdoor, humid).              2018), 1–12.
+Speculating on its implications in HCI, CompAct’s broader appli­         [4] Cheng, T., Park, J.W., Li, J., Ramey, C., Lin, H., Abowd, G.D., Brum Medeiros,
+cations may include distributed sensors (energy harvesting and               C., Oh, H. and Giordano, M. 2022. PITAS: Sensing and Actuating Embedded                                                                                          Robotic Sheet for Physical Information Communication. Proceedings of the 2022
+environment monitoring), wearable technologies (lightweight and           CHI Conference on Human Factors in Computing Systems (New York, NY, USA,
+reconfigurable exoskeleton), and input devices. These design spaces              2022).
+                                                                                                  [5] Cheng, T., Tabb, T., Park, J.W., Gallo, E.M., Maheshwari, A., Abowd, G.D., Oh, H.
+may be further supported by providing active material selection           and Danielescu, A. 2023. Functional Destruction: Utilizing Sustainable Materials’
+and suggestion features in the design interface, creating future de­            Physical Transiency for Electronics Applications. Proceedings of the 2023 CHI
+velopment opportunities. More design guidelines may also come             Conference on Human Factors in Computing Systems (New York, NY, USA, 2023).
+                                                                                                  [6] Cheng, T., Zhang, Z., Zong, B., Zhao, Y., Chang, Z., Kim, Y., Zheng, C., Abowd,
+from extensive uses of the design tool.                                             G.D. and Oh, H. 2023. SwellSense: Creating 2.5D interactions with micro-capsule
+                                                                                               paper. Proceedings of the 2023 CHI Conference on Human Factors in Computing
+11  Conclusion                                                                Systems (New York, NY, USA, 2023).                                                                                                  [7] Cui, Z., Wang, S., Han, V.Y., Rae-Grant, T., Yang, W.Y., Zhu, A., Hudson, S.E.
+This work develops a computational tool for designing intercon­           and Ion, A. 2024. Robotic Metamaterials: A Modular System for Hands-On
+nected compliant mechanisms with transmissive behaviors. These             Configuration of Ad-Hoc Dynamic Applications. Proceedings of the 2024 CHI                                                                                            Conference on Human Factors in Computing Systems (New York, NY, USA, 2024).
+systems use deformable joints to transmit and negate forces and          [8] David Mans 2024. UI+.
+displacements, resulting in structures capable of processing dis­         [9] Forman,  J., Kilic Afsar, O., Nicita,  S., Lin, R.H.-J., Yang, L., Hofmann, M.,
+                                                                                    Kothakonda, A., Gordon, Z., Honnet, C., Dorsey, K., Gershenfeld, N. and Ishii,
+placements as signals. Devices based on such mechanisms can            H. 2023. FibeRobo: Fabricating 4D Fiber Interfaces by Continuous Drawing of
+provide interaction-dependent haptic response and enable mechan­           Temperature Tunable Liquid Crystal Elastomers. Proceedings of the 36th Annual
+ical logic. While challenging to design, this work’s computational        ACM Symposium on User Interface Software and Technology (New York, NY, USA,
+                                                                                                     2023).
+tool facilitates the customization and modeling of devices. The        [10] Forman, J., Tabb, T., Do, Y., Yeh, M.-H., Galvin, A. and Yao, L. 2019. ModiFiber:
+design tool allows users to prescribe device behaviors by specify­          Two-Way Morphing Soft Thread Actuators for Tangible Interaction. Proceedings
+ing the transmission input and output. The interactive workflow               of the 2019 CHI Conference on Human Factors in Computing Systems (New York,                                                                                  NY, USA, 2019), 1–11.
+helps users plan out a device’s mechanical structure and guides        [11] Gmeiner, F., Yang, H., Yao, L., Holstein, K. and Martelaro, N. 2023. Exploring
+users in creating a physical design through procedurally generated            Challenges and Opportunities to Support Designers in Learning to Co-create
+                                                                                    with AI-based Manufacturing Design Tools. Conference on Human Factors in
+modeling instructions. The proposed design system also paves the           Computing Systems - Proceedings (Apr. 2023).
+way for integrating sensing and actuation materials to augment        [12] Gong,  J., Seow, O., Honnet, C., Forman, J. and Mueller, S. 2021. MetaSense:
+a device’s affordance further. Using this tool, we create several              Integrating Sensing Capabilities into Mechanical Metamaterial. The 34th Annual
+                                                            ACM Symposium on User Interface Software and Technology (New York, NY, USA,
+design examples to demonstrate the enabled design opportuni­              2021), 1063–1073.
+ties. These include modular physical interfaces with haptic I/O        [13] Gu, J., Lin, Y., Cui, Q., Li, X., Li, J., Sun, L., Yao, C., Ying, F., Wang, G. and
+functions, a smart lock that can provide encrypted tangible interac­             Yao, L. 2022. PneuMesh: Pneumatic-driven Truss-based Shape Changing System.                                                                                            Conference on Human Factors in Computing Systems - Proceedings (Apr. 2022).
+tion, and a wearable device that can proxy gestures and help users        [14] Haynes, A.C. and Steimle, J. 2024. Flextiles: Designing Customisable Shape-
+manipulate objects. We believe the proposed design concept, algo­          Change in Textiles with SMA-Actuated Smocking Patterns. Proceedings of the
+                                                                           CHI Conference on Human Factors in Computing Systems (New York, NY, USA,
+rithm, and design tool (available at https://github.com/morphing-              2024).
+matter-lab/CompAct) will empower HCI researchers to navigate        [15] Hopkins, J.B. 2013. Designing hybrid flexure systems and elements using Freedom
+new design spaces while enriching interactivity through physical           and Constraint Topologies. Mechanical Sciences. 4, 2 (2013), 319–331. DOI:https:
+                                                                                                //doi.org/10.5194/ms-4-319-2013.
+interfaces. Envisioning future implications, we also anticipate that        [16] Hopkins, J.B. and Culpepper, M.L. 2010. Synthesis of multi-degree of freedom,
+our contribution will pave the way for embodied computation and               parallel flexure system concepts via Freedom and Constraint Topology (FACT)
+interaction to integrate seamlessly into everyday life.                                   - Part I: Principles. Precision Engineering. 34, 2 (Apr. 2010), 259–270. DOI:https:                                                                                                    //doi.org/10.1016/j.precisioneng.2009.06.008.
+                                                                                            [17] Hopkins, J.B. and Culpepper, M.L. 2010. Synthesis of multi-degree of freedom,
+Acknowledgments                                                                        parallel flexure system concepts via freedom and constraint topology (FACT). Part
+                                                                                                                                                    II: Practice. Precision Engineering. 34, 2 (2010), 271–278. DOI:https://doi.org/https:
+This work is partially supported by the National Science Foun­              //doi.org/10.1016/j.precisioneng.2009.06.007.
+dation award numbers CAREER-2427455, 2427553, 2118924, and        [18] Hopkins, J.B. and Culpepper, M.L. 2011. Synthesis of precision serial flexure
+                                                                                       systems using freedom and constraint topologies (FACT). Precision Engineering.
+2433313. Author H.Y. acknowledges the Translational Fellowship               35, 4 (2011), 638–649. DOI:https://doi.org/https://doi.org/10.1016/j.precisioneng.
+by Carnegie Mellon University’s Center for Machine Learning and              2011.04.006.
+Health. We want to thank Koya Narumi for the logistical support        [19] Howell, L.L., Olsen, B.M. and Magleby, S.P. 2013. Handbook of compliant mecha­
+                                                                                             nisms. (2013).
+and feedback regarding this research. The authors are also grateful        [20] Hughes, J.M., Lugo, M., Bouvard, J.L., McIntyre, T. and Horstemeyer, M.F. 2017.
+for the reviewers’ comments that helped improve the paper.                     Cyclic behavior and modeling of small fatigue cracks of a polycarbonate polymer.
+                                                                                                       International Journal of Fatigue. 99, (2017), 78–86. DOI:https://doi.org/https://doi.
+References                                                                         [21] org/10.1016/j.ijfatigue.2016.12.012.Ion, A., Frohnhofen, J., Wall, L., Kovacs, R., Alistar, M., Lindsay, J., Lopes, P.,
+ [1] Arun, N.D., Yang, H., Yao, L. and Feinberg, A.W. 2023. Nonplanar 3D Printing            Chen, H.-T. and Baudisch, P. 2016. Metamaterial Mechanisms. Proceedings of the
+     of Epoxy Using Freeform Reversible Embedding. Advanced Materials Technolo­             29th Annual Symposium on User Interface Software and Technology (New York,
+      gies. 8, 7 (Apr. 2023), 2201542. DOI:https://doi.org/https://doi.org/10.1002/admt.           NY, USA, Oct. 2016), 529–539.
+     202201542.                                                                            [22] Ion, A., Kovacs, R., Schneider, O.S., Lopes, P. and Baudisch, P. 2018. Metamaterial
+ [2] Buckner, T.L., Bilodeau, R.A., Kim, S.Y. and Kramer-Bottiglio, R. 2020. Roboticiz-             Textures. Proceedings of the 2018 CHI Conference on Human Factors in Computing
+     ing fabric by integrating functional fibers. Proceedings of the National Academy            Systems (New York, NY, USA, 2018), 1–12.
+      of Sciences. 117, 41 (Oct. 2020), 25360–25369. DOI:https://doi.org/10.1073/pnas.        [23] Ion, A., Lindlbauer, D., Herholz, P., Alexa, M. and Baudisch, P. 2019. Understand­
+     2006211117.                                                                             ing Metamaterial Mechanisms. Proceedings of the 2019 CHI Conference on Human
+                                                                                                    Factors in Computing Systems (New York, NY, USA, May 2019), 1–14.
+
+[page 18]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                             Humphrey Yang et al.
+
+[24] Ion, A., Wall, L., Kovacs, R. and Baudisch, P. 2017. Digital Mechanical Metama-        [47] Rong, J., Rong, X., Peng, L., Yi, J. and Zhou, Q. 2021. A new method for optimizing
+      terials. Proceedings of the 2017 CHI Conference on Human Factors in Computing             the topology of hinge-free and fully decoupled compliant mechanisms with
+     Systems (New York, NY, USA, May 2017), 977–988.                                          multiple inputs and multiple outputs. International Journal for Numerical Methods
+[25] Jeschke, M.G., van Baar, M.E., Choudhry, M.A., Chung, K.K., Gibran, N.S. and              in Engineering. 122, 12 (Jun. 2021), 2863–2890. DOI:https://doi.org/https://doi.
+     Logsetty, S. 2020. Burn injury. Nature Reviews Disease Primers. 6, 1 (2020), 11.             org/10.1002/nme.6644.
+     DOI:https://doi.org/10.1038/s41572-020-0145-5.                                        [48] Skouras, M., Thomaszewski, B., Coros, S., Bickel, B. and Gross, M. 2013. Compu­
+[26] Kirmse, S., Campanile, L.F. and Hasse, A. 2021. Synthesis of compliant mech­              tational design of actuated deformable characters. ACM Transactions on Graphics.
+     anisms with selective compliance – An advanced procedure. Mechanism and               32, 4 (Jul. 2013), 1–10. DOI:https://doi.org/10.1145/2461912.2461979.
+     Machine Theory. 157, (2021), 104184. DOI:https://doi.org/https://doi.org/10.1016/j.        [49] Song, Y., Panas, R.M., Chizari, S., Shaw, L.A., Jackson, J.A., Hopkins, J.B. and Pas-
+     mechmachtheory.2020.104184.                                                                              call, A.J. 2019. Additively manufacturable micro-mechanical logic gates. Nature
+[27] Kovacs, R., Ion, A., Lopes, P., Oesterreich, T., Filter, J., Otto, P., Arndt, T., Ring,            Communications. 10, 1 (Feb. 2019), 882. DOI:https://doi.org/10.1038/s41467-019-
+      N., Witte, M., Synytsia, A. and Baudisch, P. 2018. TrussFormer. Proceedings of the             08678-0.
+      31st Annual ACM Symposium on User Interface Software and Technology (New        [50] Sun, F. and Hopkins, J.B. 2017. Mobility and Constraint Analysis of Intercon­
+     York, NY, USA, Oct. 2018), 113–125.                                                     nected Hybrid Flexure Systems Via Screw Algebra and Graph Theory. Journal of
+[28] [28] Kovacs, R., Rambold, L., Fritzsche, L., Meier, D., Shigeyama, J., Katakura, S.,           Mechanisms and Robotics. 9, 3 (Mar. 2017). DOI:https://doi.org/10.1115/1.4035993.
+     Zhang, R. and Baudisch, P. 2021. Trusscillator: a System for Fabricating Human-        [51] Sun, L., Li, J., Chen, Y., Yang, Y., Yu, Z., Luo, D., Gu, J., Yao, L., Tao, Y. and Wang, G.
+     Scale Human-Powered Oscillating Devices. The 34th Annual ACM Symposium on              2021. FlexTruss: A Computational Threading Method for Multi-material, Multi­
+     User Interface Software and Technology (New York, NY, USA, 2021), 1074–1088.            form and Multi-use Prototyping. Proceedings of the 2021 CHI Conference on Human
+[29] Lazarov, B.S., Schevenels, M. and Sigmund, O. 2011. Robust design of large-              Factors in Computing Systems (New York, NY, USA, 2021).
+     displacement compliant mechanisms. Mechanical Sciences. 2, 2 (Aug. 2011),        [52] Suzuki, R., Zheng, C., Kakehi, Y., Yeh, T., Do, E.Y.-L., Gross, M.D. and Leithinger, D.
+     175–182. DOI:https://doi.org/10.5194/ms-2-175-2011.                                        2019. ShapeBots: Shape-changing Swarm Robots. Proceedings of the 32nd Annual
+[30] Lee, R.H., Mulder, E.A.B. and Hopkins, J.B. 2022. Mechanical neural networks:        ACM Symposium on User Interface Software and Technology (New York, NY, USA,
+     Architected materials that learn behaviors. Science Robotics. 7, 71 (Oct. 2022).             Oct. 2019), 493–505.
+     DOI:https://doi.org/10.1126/scirobotics.abq7278.                                       [53] Talyan, A. 2023. Kirisense: making rigid materials bendable and functional. (Sep.
+[31]  Li, F.M., Liu, M.X., Zhang, Y. and Carrington, P. 2022. Freedom to Choose: Un­              2023).
+     derstanding Input Modality Preferences of People with Upper-body Motor Im­        [54] Tummala, Y., Wissa, A., Frecker, M. and Hubbard, J.E. 2014. Design and optimiza­
+     pairments for Activities of Daily Living. Proceedings of the 24th International              tion of a contact-aided compliant mechanism for passive bending. Journal of
+   ACM SIGACCESS Conference on Computers and Accessibility (New York, NY, USA,           Mechanisms and Robotics. 6, 3 (Jun. 2014). DOI:https://doi.org/10.1115/1.4027702.
+      2022).                                                                                 [55] Turkkan, O.A., Venkiteswaran, V.K. and Su, H.-J. 2018. Rapid conceptual design
+[32]  Li, J., Samoylov, A., Kim, J. and Chen, X. 2022. Roman: Making Everyday Objects           and analysis of spatial flexure mechanisms. Mechanism and Machine Theory. 121,
+     Robotically Manipulable with 3D-Printable Add-on Mechanisms. Conference on             (Mar. 2018), 650–668. DOI:https://doi.org/10.1016/j.mechmachtheory.2017.11.025.
+    Human Factors in Computing Systems - Proceedings (Apr. 2022).                         [56] Wang, G., Cheng, T., Do, Y., Yang, H., Tao, Y., Gu, J., An, B. and Yao, L. 2018.
+[33] Lin, H., He, L., Song, F., Li, Y., Cheng, T., Zheng, C., Wang, W. and Oh, H. 2022.             Printed Paper Actuator. Proceedings of the 2018 CHI Conference on Human Factors
+     FlexHaptics: A Design Method for Passive Haptic Inputs Using Planar Compliant              in Computing Systems (New York, NY, USA, Apr. 2018), 1–12.
+      Structures. Proceedings of the 2022 CHI Conference on Human Factors in Computing        [57] Wang, G., Tao, Y., Capunaman, O.B., Yang, H. and Yao, L. 2019. A-line. Proceedings
+     Systems (New York, NY, USA, 2022).                                                             of the 2019 CHI Conference on Human Factors in Computing Systems (New York,
+[34] Lin, Y., Gonzalez, J.T., Cui, Z., Banka, Y.R. and Ion, A. 2024. ConeAct: A Multistable           NY, USA, May 2019), 1–12.
+     Actuator for Dynamic Materials. Proceedings of the CHI Conference on Human        [58] Wang, G., Yao, L., Wang, W., Ou, J., Cheng, C.-Y. and Ishii, H. 2016. xPrint: A
+      Factors in Computing Systems (New York, NY, USA, 2024).                              Modularized Liquid Printer for Smart Materials Deposition. Proceedings of the
+[35] Luo, D., Maheshwari, A., Danielescu, A., Li, J., Yang, Y., Tao, Y., Sun, L., Patel,            2016 CHI Conference on Human Factors in Computing Systems (New York, NY,
+      D.K., Wang, G., Yang, S., Zhang, T. and Yao, L. 2023. Autonomous self-burying           USA, 2016), 5743–5752.
+     seed carriers for aerial seeding. Nature. 614, 7948 (Feb. 2023), 463–470. DOI:https:        [59] Wenjing Ye, Mukherjee, S. and MacDonald, N.C. 1998. Optimal shape design
+     //doi.org/10.1038/s41586-022-05656-3.                                                      of an electrostatic comb drive in microelectromechanical systems. Journal of
+[36] Mankame, N.D. and Ananthasuresh, G.K. 2002. CONTACT AIDED COMPLIANT             Microelectromechanical Systems. 7, 1 (Mar. 1998), 16–26. DOI:https://doi.org/10.
+    MECHANISMS: CONCEPT AND PRELIMINARIES.                                           1109/84.661380.
+[37] Mattson, C.A. 2013. Synthesis through Rigid-Body Replacement. Handbook of        [60] Xie, Y.M., Burry, J., Lee, T.U., Ma, J., Lee, M. and Tachi, T. 2023. Design and
+     Compliant Mechanisms. Wiley. 109–121.                                                  Evaluation of Compliant Hinges for Deployable Thick Origami Structures.
+[38] Megaro, V., Zehnder, J., Bächer, M., Coros, S., Gross, M. and Thomaszewski, B.        [61] Xu, V. and Nakagaki, K. 2023. Xs: Interactive Scissor Mechanisms as Portable
+     2017. A computational design tool for compliant mechanisms. ACM Transactions           and Customizable Shape-Changing Interfaces. Proceedings of the Seventeenth
+     on Graphics. 36, 4 (Aug. 2017), 1–12. DOI:https://doi.org/10.1145/3072959.3073636.              International Conference on Tangible, Embedded, and Embodied Interaction (New
+[39] Merriam, E.G., Jones, J.E., Magleby, S.P. and Howell, L.L. 2013. Monolithic 2             York, NY, USA, 2023).
+    DOF fully compliant space pointing mechanism. Mechanical Sciences. 4, 2 (2013),        [62] Yang, H., Johnson, T., Zhong, K., Patel, D., Olson, G., Majidi, C., Islam, M. and Yao,
+     381–390. DOI:https://doi.org/10.5194/ms-4-381-2013.                                            L. 2022. ReCompFig: Designing Dynamically Reconfigurable Kinematic Devices
+[40] Mor, H., Yu, T., Nakagaki, K., Miller, B.H., Jia, Y. and Ishii, H. 2020. Venous            Using Compliant Mechanisms and Tensioning Cables. Proceedings of the 2022
+     Materials: Towards Interactive Fluidic Mechanisms. Proceedings of the 2020 CHI           CHI Conference on Human Factors in Computing Systems (New York, NY, USA,
+     Conference on Human Factors in Computing Systems (New York, NY, USA, 2020),              2022).
+     1–14.                                                                                  [63] Yu, Y., Liu, H., Qian, K., Yang, H., McGehee, M., Gu, J., Luo, D., Yao, L. and Zhang,
+[41] Nakagaki, K., Leong, J., Tappa, J.L., Wilbert, J. and Ishii, H. 2020. HERMITS: Dy­                 Y.J. 2020. Material characterization and precise finite element analysis of fiber
+     namically Reconfiguring the Interactivity of Self-propelled TUIs with Mechanical             reinforced thermoplastic composites for 4D printing. Computer-Aided Design.
+      Shell Add-ons. Proceedings of the 33rd Annual ACM Symposium on User Interface              122, (May 2020), 102817. DOI:https://doi.org/10.1016/j.cad.2020.102817.
+     Software and Technology (New York, NY, USA, 2020), 882–896.                         [64] Yu, Z., Liu, Y., Tinsley, B. and Shabana, A.A. 2015. Integration of Geometry and
+[42] Narumi, K., Koyama, K., Suto, K., Noma, Y., Sato, H., Tachi, T., Sugimoto, M.,            Analysis for Vehicle System Applications: Continuum-Based Leaf Spring and
+      Igarashi, T. and Kawahara, Y. 2023. Inkjet 4D Print: Self-folding Tessellated             Tire Assembly. Journal of Computational and Nonlinear Dynamics. 11, 3 (Oct.
+     Origami Objects by Inkjet UV Printing. ACM Transactions on Graphics. 42, 4 (Aug.              2015). DOI:https://doi.org/10.1115/1.4031151.
+      2023). DOI:https://doi.org/10.1145/3592409.                                            [65] Zheng, C., Gyory, P. and Do, E.Y.-L. 2020. Tangible Interfaces with Printed Paper
+[43] Nelson, T.G. and Herder, J.L. 2018. Developable compliant-aided rolling-contact            Markers. Proceedings of the 2020 ACM Designing Interactive Systems Conference
+     mechanisms. Mechanism and Machine Theory. 126, (Aug. 2018), 225–242.          (New York, NY, USA, 2020), 909–923.
+     DOI:https://doi.org/10.1016/j.mechmachtheory.2018.04.013.                            [66] Zheng, C., Yong, Z.Z., Lin, H., Oh, H. and Yen, C.C. 2022. Shape-Haptics: Planar
+[44] Nishida, J., Matsuda, S., Matsui, H., Teng, S.-Y., Liu, Z., Suzuki, K. and Lopes, P.        & Passive Force Feedback Mechanisms for Physical Interfaces. Proceedings of the
+     2020. HandMorph: a Passive Exoskeleton that Miniaturizes Grasp. Proceedings            2022 CHI Conference on Human Factors in Computing Systems (New York, NY,
+      of the 33rd Annual ACM Symposium on User Interface Software and Technology           USA, 2022).
+    (New York, NY, USA, 2020), 565–578.                                                  [67] Zhong, K., Fernandes Minori, A., Wu, D., Yang, H., Islam, M.F. and Yao, L. 2023.
+[45] Poppinga, S., Körner, A., Sachse, R., Born, L., Westermeier, A., Hesse, L., Knippers,           EpoMemory: Multi-State Shape Memory for Programmable Morphing Interfaces.
+         J., Bischoff, M., Gresser, G.T. and Speck, T. 2016. Compliant Mechanisms in Plants             Proceedings of the 2023 CHI Conference on Human Factors in Computing Systems
+    and Architecture. 169–193.                                                 (New York, NY, USA, 2023).
+[46] Roberts, P., Zadan, M. and Majidi, C. 2021. Soft Tactile Sensing Skins for Robotics.        [68] Zhu, B., Zhang, X. and Fatikow, S. 2014. Design of single-axis flexure hinges using
+     Current Robotics Reports. 2, 3 (Jul. 2021), 343–354. DOI:https://doi.org/10.1007/           continuum topology optimization method. Science China Technological Sciences.
+     s43154-021-00065-2.                                                                              57, 3 (2014), 560–567. DOI:https://doi.org/10.1007/s11431-013-5446-4.
+
+[page 19]
+CompAct: Designing Interconnected Compliant Mechanisms with Targeted Actuation Transmissions                   CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+[69]  Zoeller, A.C. and Drewing, K. 2020. A Systematic Comparison of Perceptual Per­        & Psychophysics. 82, 7 (2020), 3696–3709. DOI:https://doi.org/10.3758/s13414-020-
+     formance in Softness Discrimination with Different Fingers. Attention, Perception,             02100-4.

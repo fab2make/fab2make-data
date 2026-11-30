@@ -1,0 +1,378 @@
+[page 1]
+3D Hatching: Linear Halftoning for Dual Extrusion Fused
+                    Deposition Modeling
+
+         Tim Kuipers               Eugeni Doubrovski              Jouke Verlinden
+               Ultimaker                 DelftUniversity of Technology        DelftUniversity of Technology
+          Watermolenweg 2                  Delft, Zuid-Holland 2628 CE             Delft, Zuid-Holland 2628 CE
+    Geldermalsen, Gelderland 4191 PN               Netherlands                         Netherlands
+              Netherlands
+
+Figure 1: 3D prints obtained by applying vertical and diagonal hatching on a 14 cm 3D scan, a 15 cm artistic figurine, a full size
+soda can with textual information, and the result of a stress analysis performed on a 16 cm connecting rod of a piston engine.
+
+ABSTRACT                           KEYWORDS
+This work presents halftoning techniques to manufacture 3D ob-    FDM, 3D printing, dual extrusion, color, tone, grayscale, mono-
+jects with the appearance of full grayscale imagery for Fused De-     chrome, linear, halftone, dithering, hatching, engraving
+position Modeling (FDM) printers. While droplet-based dithering                                           ACM Reference format:
+is a common halftoning technique, this is not applicable to FDM     Tim Kuipers, Eugeni Doubrovski, and Jouke Verlinden. 2017. 3D Hatch-
+printing, since FDM builds up objects by extruding material in semi-       ing: Linear Halftoning for Dual Extrusion Fused Deposition Modeling. In
+continuous paths. A set of three methods is presented which apply       Proceedings of SCF ’17, Cambridge, MA, USA, June 12-13, 2017, 7 pages.
+a linear halftoning principle called ’hatching’ to horizontal, vertical      DOI: http://dx.doi.org/10.1145/3083157.3083163
+and diagonal surfaces. These methods are better suited to FDM
+compared to other halftoning methods: their applicability stands                                               1  INTRODUCTION
+irrespective of the geometry and surface slope and the perceived
+                                                                     This paper presents a process for fabricating 3D grayscale objectstone is less sensitive to the viewing angle. Furthermore, the meth-
+                                                                   using the Fused Deposition Modeling (FDM) 3D printing method. Itods have little effect on printing time. Experiments on a dual-nozzle
+                                                                    uses a principle which is based on modulating the visible width ofFDM printer show promising results. Future work is required to
+                                                                       printed lines of two alternating colors to produce the appearance ofoptimize the interaction between the presented methods.
+                                                                  continuous tone gradients. The principle of creating the perception
+                                                                         of continuous tones by printing small patterns of discrete colors is
+CCS CONCEPTS                                          termed ’halftoning’.
+•Applied computing →Computer-aided manufacturing;          The ability to apply color to 3D printed parts is relevant for both
+                                                                  prototyping and manufacturing. Possible applications include re-
+                                                                   production of color-scanned 3D objects and fabrication of products
+                                                                with logos and labeling. Color can also be used as a design feature
+                                                                  or to visualize geometric information such as the results of finite
+                                                                element analyses. See figure 1.
+ This work is licensed under a Creative Commons                        At present, 3D printing in color is available for a variety of Addi-
+ Attribution International 4.0 License.                                     tive Manufacturing (AM) systems that are predominantly based on
+                                                                             ink-jet technology. However, printing objects with high frequency
+SCF ’17, Cambridge, MA, USA
+© 2017 Copyright held by the owner/author(s). 978-1-4503-4999-4/17/06...$15.00         color details using the FDM principle itself, without additional
+DOI: http://dx.doi.org/10.1145/3083157.3083163                              hardware such as ink-jet heads, was not available.
+
+[page 2]
+SCF ’17, June 12-13, 2017, Cambridge, MA, USA                                                       Tim Kuipers et al.
+
+  Implementing color variation with high frequency details using       The different commercial systems discussed above all use ink-
+FDM is a challenge. FDM builds up objects by extruding material in        jet technology, and the color halftoning methods considered are
+semi-continuous paths, which makes it impossible to apply droplet-     based on the ability of ink-jet to deposit discrete droplets of color
+based halftoning principles that are commonplace in existing color      in the micrometer range. This allows the production of high fre-
+3D printers.                                                  quency details. However, FDM lacks the ability to deposit discrete
+  A promising approach to fabricate continuous tone objects using      features in this size range, since it builds up objects by extruding
+FDM has been presented by Reiner et al.. However, since that      semi-continuous lines of material. Therefore, the halftoning princi-
+technique inherently produces textures at a relatively low sample       ples discussed above cannot be directly adapted to FDM. To create
+rate, it does not allow the fabrication of high frequency details.     high frequency details using FDM, the development of different
+Furthermore, the approach does not allow fabrication of textures      halftoning approaches is needed.
+on horizontal surfaces and degrades for diagonal surfaces with a
+slope approaching horizontal.                                  2.3  Color Fused Deposition Modeling
+  Addressing these issues, we propose a novel approach for 3D
+                                                                 Limited by the semi-continuous material extrusion principle of
+halftoning for dual-extrusion FDM that combines distinct strate-
+                                                    FDM, approaches have been presented that aim to reproduce con-
+gies for horizontal, vertical, and diagonal surfaces. The proposed
+                                                                  tinuous tones in FDM prints. These can be categorized into two
+halftoning principle is based on hatching, an established 2D halfton-
+                                                                                    tactics. (1) Mixing material and color prior to extrusion. (2) Apply-
+ing principle based on lines instead of dots. The implementation
+                                                                   ing halftone principles.
+of the methods described in this paper is open source and can be
+                                                                        Corbett’s FDM grayscale printing technique performs contin-
+found at github.com/Ultimaker/CuraEngine [Kuipers 2017].
+                                                           uous color mixing by implementing a mixing nozzle in the print
+                                                            head [Corbett2012]. In this setup, multiple feeders are connected
+2  RELATED WORK                                           to a single nozzle. Multiple materials are fed into a volume of the
+                                                                   nozzle where they are molten and mixed. The main limitation of
+2.1  Commercial color 3D printers
+                                                                              this approach is that abrupt color changes require the full volume
+The first commercial full color 3D printing systems date back to                                                                         inside the mixing nozzle to be flushed.
+1993 [Corporation 2005]. These systems use ink-jet technology to                                                                      Reiner et al. have shown that a modified dithering principle can
+apply colored binder onto white powder [Iliescu et al. 2009]. Con-                                                             be applied to dual-nozzle FDM systems in order to produce two-
+secutive layers of bound powder form the final 3d model. Instead of                                                                   tone texture mapped 3D prints [Reiner et al. 2014]. Their technique
+jetting a binder onto a substrate, Mcor developed a process in which                                                                     involves applying sine patterns to the outer contour of each layer,
+conventional ink is jetted onto sheets of paper, which are then cut                                                              with each layer alternating amplitude and alternating between
+and stacked [Mcor 2013]. Stratasys uses ink-jet technology to print                                                                      black and white filament. A texture-based amplitude modulation is
+the building material itself. Their recent system incorporates six                                                                 then applied in order to make the dots of the one filament protrude
+heads, each able to print a colored material [Stratasys 2016]. More                                                       more than the other, which results in a shift in perceived color
+recently, HP Inc. introduced a printing technology in which liquid                                                             toward the former filament. The main challenge of this technique
+agents are jetted onto powder in order to alter the powder’s fusing        is to align the phase of the sine pattern across different layers
+behavior. According to the company, these agents may also include      that have a different geometry. The horizontal resolution of the
+color in the future [HP 2014].                                                               produced textures is limited by the sine’s wavelength, which in turn
+                                                                                           is limited by the width of the extruded lines. The application of the
+2.2  3D Halftoning                                               sine pattern therefore results in loss of high frequency details in the
+                                                                  geometry. Moreover, this approach works best for vertical surfaces
+Because printers work with a limited number of base colors, specific
+                                                           and performs significantly less on near-horizontal surfaces.
+strategies need to be applied in order to make full color prints.
+In 2D printing, this is usually done through different halftoning
+techniques.                                        3 METHOD
+  2D ink-jet technologies apply a halftoning principle called dither-     Hatching is a halftoning principle which dates back to 17th century
+ing. In dithering, the distance between printed colored dots is varied      engraving techniques [Lavin 2004]. An example of this can be
+to create perceived variations of colors. While halftoning for 2D      seen in figure 2a.Variations in the perceived tone are achieved
+printing industry is well developed, halftoning for 3D printers is     by varying the local ratio between the width of black lines and
+still an active field of research. The first mention of halftoning in      the width of the white background surrounding it [Praun et al.
+3D printing is not focused on color reproduction but on material       2001]. In more recent developments, image processing algorithms
+density variation for stereolithography [Lou and Stucki 1998]. Prin-     have been proposed which convert grayscale images into black
+ciples for 3D color dithering have been presented for binder jetting     and white engraving-style halftone images [Yamamoto 2006]. Their
+printers [Cho et al. 2003]. Vidim et al. presented a programmable       results resemble figure 2b, which was produced using the linear
+pipeline for multi-material 3D printing. In their pipeline, dithering      Newsprint filter from the GNU Image Manipulation Program. More
+is applied for both visual and mechanical properties [Vidim et al.      recently, Freudenberg et al. adapted a hatching technique for the
+2013]. With the aim to produce full-color prints using material        artistic rendering of 3D meshes [Freudenberg et al. 2002]. The linear
+jetting technology, Brunton et al. presented a halftone approach       characteristic of hatching makes it a particularly suitable approach
+that takes into account the translucency of the printed material.         for halftoning in FDM.
+
+[page 3]
+3D Hatching: Linear Halftoning for FDM                                   SCF ’17, June 12-13, 2017, Cambridge, MA, USA
+
+  (a) Closeup of ’The Sudarium’ [Mellan 1649]. a    (b) Engraving-style halftone image.
+                                                                                  Figure 3: Semi-continuous
+            aThis image is in the public domain.                                                       lines in FDM.
+
+                        Figure 2: Examples of 2D hatching.
+
+   This paper presents a hatching approach for 3D models where     The most commonly used pattern to fill in these areas is a regular
+three distinct techniques are applied depending on the slope of       grid of equidistant straight lines. Gray scale gradients are achieved
+the 3D surface. Hatching techniques for horizontal, vertical and     by modulating the width of these lines. When printing a black layer
+diagonal surfaces differ in the method by which the visible width      the line widths are modulated so that parts of the adjacent white
+of the extruded lines is modulated. Different strategies are needed       layer become visible and vice versa. A visual representation of this
+since the visibility of printed paths varies strongly under different        is presented in figure 4b. The resulting halftoning images resemble
+slopes of the surface. Because in FDM the objects are built up in      the image in figure 2b.
+discrete planar layers, a surface exposes either the top of a layer,       The texture image is sampled at regular intervals along the skin
+the sides of layers, or both. Each of the techniques are discussed       lines and the widthw of each line segment between two consecutive
+separately in the following sections.                               sample points is determined by the line distance d and the average
+  The overall patterns by which conventional slicing software ap-      texture lightness L, which is in the range (0, 1): w = Ld.
+plications generate semi-continuous lines to build up a 3D printed        Varying the width of lines is achieved by increasing and de-
+object are unaltered by the proposed hatching techniques. Each      creasing the amount of deposited material. For Bowden style FDM
+layer contains walls, which are the paths following the outer con-      printers it takes relatively long to change the amount of material
+tours of the object. The areas within those walls which are near      departing the nozzle per second - a.k.a. the flow. Therefore we pro-
+the shell of the 3D mesh are filled by dense top/bottom skin. See      pose keeping the flow constant and varying the movement speed v
+figure 3. The layers are printed with alternating black and white       of the print head: v = c/A, where A is the area of a cross section of
+filament and the amount of visible area of one layer with respect      the printed line and c is an empirically determined constant flow.
+to the adjacent layers is altered in order to vary gray scale values.    We model the cross section as a rectangle with semicircular sides:
+                                            A = π( 12h)2 + h(w −h), where h is the layer height. See figure 4c.
+3.1  Horizontal Hatching                                  For lines narrower than the layer height we model the cross section
+Horizontal top and bottom surfaces of 3D meshes are hatched by      as a circle: if w < h then A = π( 12w)2.
+modulating the widths of the lines used to print the top/bottom skin.
+
+    (a) Viewing       (b) Hatching                 (c) Method                          (a) Viewing       (b) Hatching              (c) Method
+      angle           principle                                              angle           principle
+
+Figure 4: Horizontal hatching of a linear gradient. The ’c’     Figure 5: Vertical hatching. b shows a frontal view of a
+marks where the cross section of figure c is located. The     hatched linear gradient. The dashed lines show the height at
+dashed lines in b show the travel paths of the center of the     which the white and the black layers are laid down. c shows
+nozzle while printing the black lines. c shows the model     a cross section of the technique used to achieve varying line
+used for achieving lines of a given width.                       widths.
+
+[page 4]
+SCF ’17, June 12-13, 2017, Cambridge, MA, USA                                                       Tim Kuipers et al.
+
+3.2  Vertical Hatching
+The layer-wise construction of 3D printed objects is used to de-
+termine the line pattern used for hatching vertical sections of the
+3D meshes. The line widths are not - as one might think - var-
+ied by varying the thickness of the layers over different locations;
+although non-planar FDM printing has seen some developments
+[Chakraborty et al. 2008], it is not yet available in most slicing
+software.
+   Instead, the line width modulation is achieved by using the            (a) Viewing        (b) Hatching                (c) Method
+viscosity of the filament when it departs the nozzle. By extending a            angle            principle
+given layer past the previous one, the upper layer will sag over the
+lower one, which results in the lower layer being partially occluded,     Figure 6: Hatching of diagonal surfaces of a sphere with a ra-
+as has been shown by Reiner et al.. Layers with alternating color      dial gradient with black on top and white at the equator. The
+use occlusion to modify the visual thickness of lines by applying an      grayscale value decreases linearly with the angle of the alti-
+amplitude modulated offset to the outlines of each layer. Figure 5      tude. b shows how lines farther toward the middle become
+shows the technique and the implementing method.              more widely spaced. Note how the black lines in the middle
+                                                               are wider than the white lines in the middle and vice versa
+3.3  Diagonal Hatching                                    for the lines near the equator. c shows how varying lines
+                                                          widths are achieved.
+Because objects are built up by discrete planar layers, diagonal sur-
+faces result in layers with differently shaped outlines corresponding
+to the boundary mesh at horizontal cross sections. In areas of the      the range within which the offset varies with respect to the outlines
+mesh with angles close to vertical surfaces, consecutive layers tend       of the 3D mesh.
+to be quite similar. When viewed from above, the difference in area       The displacement for diagonal hatching Δ/ of a point p in the
+between two such consecutive layers would be a thin area that re-      outlines is given by equation 2, where n is the normal vector of
+sembles a line. By varying the widths of these area’s, hatching can      the face to which p belongs. Note that the fraction in that equa-
+be implemented on diagonal surfaces. The resulting line patterns       tion evaluates to the tangent of the vertical component of the face
+are therefore concentric polygons of arbitrary shapes.                 normal.
+   In diagonal hatching an amplitude modulated offset is applied
+to the outlines of each layer which is based on the local grayscale
+                                                                        1                     +1       if processing white
+value and angle of the surface. The closer the surface angle comes      Δ| = C +  sgn(2L −1)f (h |2L −1|) ×
+to being horizontal, the further consecutive layers will be apart,              2                     −1       if processing black
+which results in a greater distance between the lines of the hatching                                                                                (1)
+pattern. In order to make the perceived grayscale value independent                1          nz     +1       if processing white
+of the surface angle, the applied offset is proportional to the distance       Δ/ = C + 2(2L −1)h     ×  −1       if processing black   (2)between the lines. For surface areas with lower slope, the outward                                       n2y n2x
+offset on the outlines of black layers will be greater at a dark region       The displacement given by the equations above is used to gener-
+in the textured mesh. Figure 6 shows the technique used and the       ate a variable offsetted polygon from the existing outlines of a layer.
+method to achieve varying line widths for that hatching technique.     Both vertices and intermediate points on line segments are dis-
+                                                                     placed in the outward direction perpendicular to the polygon. Line
+4  VARIABLE OFFSET                                   segments are offsetted by displacing points sampled at a regular
+This section describes the implementation of the variable offsets       interval, as can be seen in figure 7a.
+required for vertical and diagonal hatching. Before the variable        Given that vertices in the outline generally belong to an edge
+offsets are applied, the model textures are mapped onto the outlines      of the 3D model connecting two faces, which can have different
+of each layer. Each location on the polygons of the outlines of a      texture image locations at that vertex, applying a variable offset
+layer has a corresponding point in the texture image. The gray scale      should take two displacement values into account. The offset ΔB
+value at the point in the image is then used to calculate by which      applied to the vertex at the corner between two line segments BA
+distance the outline is displaced at the location.                    and BC is given by
+  The      displacement                      for                          vertical hatching                                                       is given                                           by equation                                                                              1,                                      Δ|                                                                  ΔBA BA BC + ΔBC BC BA    Cwhere           is a constant                     displacement,                            L is the                                           texture                                           image                                                          lightness
+                                                                                                                                                            (3)                                                               ΔB =value between 0 and 1, h is the thickness of all layers and f  is a                                                                                                 det BAT BC T
+function such that f −1(x) gives the amount of vertical sagging of
+a segment overhanging the previous layer by a distance of x. For            , where ΔBA is the offset at B which follows from the texture coor-
+simplicity, a linear function f (z) = Az is used, where the amplitude      dinates at B on the mesh face which AB is located on and likewise
+A is determined experimentally. Note that the value returned by       for ΔBC.
+f  is multiplied by 12 because the layer below is offsetted in the        For inward offsets like the one shown in figure 7b, the offsetted
+opposite direction by a similar amount. The term C is used to shift     corner bypasses part of the connected line segments. Projecting the
+
+[page 5]
+3D Hatching: Linear Halftoning for FDM                                   SCF ’17, June 12-13, 2017, Cambridge, MA, USA
+
+                         (a) Variable offset for vertical hatching                            (b) Shortcut corner               (c) Beveled corner
+
+Figure 7: Visual explanation of variable offset applied to parts of a polygon. The original polygon is shown in orange, the
+resulting offsetted polygon in black, the sampling points in yellow and the offsets in blue. The grayscale values determine
+the amplitude of the offset. The green offsets show how variable offsetting of corners should be handled. The red items are
+omitted from the end result.
+
+offset ΔB onto the line segments BA and BC gives the distance by     and vice versa for white. Results of this tests can be seen in fig-
+which we disregard the sampling points along those line segments.      ure 8b. Based on these tests, we estimate that with about 0.16 mm
+The disregarded sampling points on the edges are not displaced;      overhang, the filament sags 0.1 mm down.
+they are omitted from the variably offsetted polygon.                      In tests on diagonal hatching no setting values have been exper-
+  When using the above formula, sharp corners which take an out-     imented with. While vertical hatching depends on sagging, which
+ward displacement into account, could result in corners which are       in turn depends on quite some physical factors, diagonal hatching
+displaced by a distance greatly exceeding either displacement value.     has no such dependencies. Figure 8c shows a texture printed at a
+The resulting corner is therefore beveled when the displacement ΔB       45° from a top view.
+is larger than the bevel distance of both line segments. The bevel         Tests on horizontal hatching culminated in a result which can
+distance of a line segment BA is given by bΔBA, where b > 1.0 is a      be seen in figure 8d, which shows the top of a test print containing
+constant ratio which determines how much of the corner is beveled      a single wall and skin lines. The horizontal hatching method was
+off. In figure 7c a bevel ratio b = 1.1 was used.                      performed on the top black layer with a fully dense white layer
+  Where line segments in the original outlines are close to each      below. The texture was sampled at 0.4 mm intervals. A line distance
+other and the offsets applied are larger than the distance between       of 0.7 mm was used, a reference speed of 25 mm/s and a reference
+the line segments, the variably offsetted polygon would contain       line width of 0.35 mm to produce the constant flow of 0.875 mm3/s.
+self-intersections. The self-intersecting parts of the polygon should         Figure 1 shows hatched objects with geometric and organic
+be removed by applying a polygon clipping operation which uses a      shapes and with low and high frequency texture detail, which have
+filling rule based on a positive winding number. For further reading,     been produced using an ad hoc combination of diagonal and vertical
+see Vatti [1992].                                                       hatching. The equations for vertical and diagonal hatching (1 and 2)
+                                                            were combined linearly; the variable offset used adds 95% diagonal
+                                                                  hatching to the vertical hatching test setup as described above.
+                                                         The time it took to print these objects using the 3D hatching
+                                                                 techniques was up to 20% longer when compared to printing the
+5  RESULTS                                            same models with a single extruder. This was unforeseen, provided
+Experiments were performed on an Ultimaker 3 machine, using       that switching extruder on the Ultimaker 3 typically takes up less
+black and white polylactic acid (PLA) - resp. Ultimaker 9014 and      than 1% of the print time. We postulate that the difference in
+Ultimaker 9016. The nozzle size of this machines is 0.4 mm and a       printing time is caused by the irregularity introduced by the variable
+line width of 0.35 mm was used. A default layer height of 0.1 mm       offset. This irregularity causes the print head movement to be
+was used. Different head movement speeds were used throughout       limited by its acceleration settings.
+the printing process; most notably, the outer walls were printed
+with a speed of 15 mm/s. We used a sampling distance of 0.1 mm.    6  DISCUSSION
+Furthermore we applied a static offset of C = 0.1mm for all cases      Figure 8b shows a result obtained using hatching on vertical sur-
+of vertical and/or diagonal hatching.                                      faces. The vertical resolution depends on the layer height, which
+   In an initial testing phase of vertical hatching multiple ampli-     was 0.1 mm. The results obtained using vertical halftoning have a
+tudes A were tested at 0.01 mm intervals with f (z) = Az in for-      higher horizontal resolution than results obtained by Reiner et al.,
+mula 1. After these experiments it seemed that using an amplitude      but also show artifacts most probably due to errors in horizontal
+of 0.08 mm yields satisfactory results: 0.08 mm was the minimal      positioning and the unpredictability in the nature of sagging. Be-
+tested amplitude at which black pixels in the texture appeared black      cause vertical hatching is not limited by the horizontal size of dots,
+
+[page 6]
+SCF ’17, June 12-13, 2017, Cambridge, MA, USA                                                       Tim Kuipers et al.
+
+             (a) Input image                   (b) Vertical hatching                 (c) Diagonal hatching              (d) Horizontal hatching
+
+Figure 8: Comparison of a 35 mm × 35 mm surface between the linear halftoning methods presented in this paper. b and c use
+a layer height of 0.1 mm and d uses a line distance of 0.7 mm. Image courtesy of ©Playboy Magazine 1972.
+
+the resolution of the resulting print is not limited by the line width,      to viewing angle than existing techniques. Moreover, a higher
+which is related to the physical size of the hole in the nozzle.            resolution can be obtained. Another major advantage of this method
+   Moreover, because the surface produced with 3D hatching will        is that it requires no hardware modifications for dual extrusion
+be less irregular than when the dithering technique of Reiner et al.    FDM.
+is used, we expect the perceived tone to depend less on the azimuth
+of the viewing angle. When shifting the viewing angle sideways,    8 FUTURE WORK
+the perceived grayscale values change less.                       8.1  Optimizing perceived tone with respect to
+  Other visual artifacts in vertical and diagonal hatching stem from
+                                                    viewing angle
+the fact that a grayscale value based variable offset is applied on a
+layer-by-layer basis. The perceived grayscale value at a place in a      Diagonal hatching has been designed for a viewing angle exactly
+given layer depends on the offsets applied at that place in the layer     from above, while one might want to optimize the perceived tone
+below and the layer above. Visual artifacts occur where the texture       for a specific viewing angle with lower altitude. Alternatively, the
+tones or face angles in an area wildly differ between layers. The      perceived tone might be optimized at each place for a viewing angle
+implementation of vertical and diagonal hatching assume consecu-     orthogonal to the local surface. Furthermore, diagonal hatching
+tive layers have the same layer thickness. Where this assumption      should in some proportion be combined with either vertical or
+is violated visual defects occur as well.                                horizontal hatching, depending on the surface angle. One could
+   Horizontal hatching shows a significantly lower resolution than      apply horizontal hatching to the wall lines themselves, but then
+the other techniques presented in figure 8.  That’s because the      diagonal hatching would be affected at higher angles.
+resolution is determined predominantly by the nozzle size, which
+is high in comparison to the layer height. It should be noted that     8.2  Tone Calibration
+the hatched print is dark in comparison with the source image.     The amount of sagging when the filament is extended horizontally
+Because the black lines sit on top of a white layer, the perceived      over the previous layer determines the amount of occlusion and the
+tone tends toward black when viewing the surface from a lower      perceived tone in vertical hatching. In our tests we used a simple
+altitude angle. Other visual artifacts in horizontal hatching may       linear formula to compute the required offset to achieve a given
+result from reduced layer bonding when printing thinner lines.       amount of sagging. Such a simple formula might mis-render inter-
+   Close examination of figure 8d reveals that at places where the     mediary grayscale values. Once an appropriate model of sagging
+lightness value of the texture is high, black lines appear to be printed      has been found, the perceived grayscale values of vertical surfaces
+thinner, rather than narrower. It seems that these thinner lines only      can be calibrated, and the proportion of vertical and diagonal hatch-
+partially block light from the previous layer, resulting in a gray      ing on diagonal surfaces can be computed.
+scale value close to the texture lightness even though their width       The formula by which the print speed is computed from the line
+is larger than intended.                                           width in horizontal hatching also provides an opportunity for tone
+                                                                              calibration. Given that thin lines seem semi-transparent additional
+                                                                  tone calibration might impact the required amount of material per
+7  CONCLUSION                                                    line segment, which affects the line width modulation.
+We presented 3D hatching; linear halftoning techniques suited for
+FDM printing. The results demonstrate the ability to manufacture     8.3  Colors and multiple materials
+objects with the appearance of full grayscale textures, while the     One could adopt a similar approach for FDM printers which have
+techniques have little effect on printing time (maximum 20% more     more than two extruders; if it is capable of printing with cyan,
+than monochrome). Their applicability stands irrespective of the      magenta, yellow, black and white filament, hatching could be used
+geometry and surface angle and the perceived tone is less sensitive      to produce full color prints. This might enable new behaviors on
+
+[page 7]
+3D Hatching: Linear Halftoning for FDM                                   SCF ’17, June 12-13, 2017, Cambridge, MA, USA
+
+a macro scale, when applying the offsetting techniques on a meso
+scale to materials with different properties on a micro scale.
+
+ACKNOWLEDGMENTS
+We would like to thank Leo Haslam (Blockade figurine), Beerend
+Groot (tin can) and COMSOL (connecting rod) for permission to
+use their models. We would also like to thank Jaime van Kessel for
+suggestions and improvements.
+
+REFERENCES
+A. Brunton, C. A. Arikan, and P Urban. 2015. Pushing the limits of 3d color printing:
+   Error diffusion with translucent materials. ACM Transactions on Graphics (TOG)
+    35, 1 (2015), 4.
+D Chakraborty, B. A. Reddy, and A. R. Choudhury. 2008. Extruder path generation
+    for Curved Layer Fused Deposition Modeling. Computer-Aided Design 40, 2 (2008),
+   235–243.
+W Cho, E M Sachs, N M Patrikalakis, and D E Troxel. 2003. A dithering algorithm for
+    local composition control with three-dimensional printing. CAD Computer Aided
+   Design 35, 9 (2003), 851–867.
+James Corbett. 2012. Reprap colour mixing project. Final Year MEng Project, Department
+    of Mechanical Engineering, Faculty of Engineering and Design, University of Bath,
+   Bath (2012).
+Z Corporation. 2005. Z Corporation 3D Printing Technology - Fast, Affordable and
+   Uniquely Versatile. (2005). https://www.ucy.ac.cy/arch/documents/3d Printer Lab/
+  3D Printing Technology.pdf
+Bert Freudenberg, Maic Masuch, and Thomas Strothotte. 2002. Real-time halftoning: a
+   primitive for non-photorealistic shading. In Rendering Techniques. 227–232.
+HP. 2014. HP Multi Jet Fusion technology. (2014). h41367.www4.hpe.com/campaigns/
+   ga/3dprinting/4AA5-5472ENW.pdf
+Mihaiela Iliescu, Emil Nutu, Kamran Tabeshfar, and Constantin Ispas. 2009. Z Printing
+   Rapid Prototyping Technique and SolidWorks Simulation–Major Tools in New
+   Product Design. In Proceedings of the 2nd WSEAS International Conference on Sensors,
+   and Signals and Visualization, Imaging and Simulation and Materials Science. World
+    Scientific and Engineering Academy and Society (WSEAS), 148–153.
+Tim Kuipers. 2017.  CuraEngine: 3D Hatching: Linear Halftoning.  (2017).  DOI:
+   http://dx.doi.org/10.5281/zenodo.571229
+Irving Lavin. 2004. Claude Mellan’s Holy Face. (2004).
+Qun Lou and Peter Stucki. 1998.  Fundamentals of 3D Halftoning.  In Electronic
+   Publishing, Artistic Imaging, and Digital Typography. Springer Berlin Heidelberg,
+   224–239.
+Mcor. 2013.  How Paper-based 3D Printing Works: The Technology and Ad-
+   vantages.   (2013).  http://mcortechnologies.com/wp-content/uploads/2013/04/
+   MCOR-WP-19032013-EU (accessed April, 2017).
+Claude Mellan. 1649. The Sudarium.  (1649). http://hdl.handle.net/10934/RM0001.
+   collect.152641
+Emil Praun, Hugues Hoppe, Matthew Webb, and Adam Finkelstein. 2001. Real-time
+   hatching. In Proceedings of the 28th annual conference on Computer graphics and
+    interactive techniques. ACM, 581.
+Tim Reiner, Nathan Carr, Radom´ır Mˇech, Ondˇrej ˇSt’ava, Carsten Dachsbacher, and
+   Gavin Miller. 2014. Dual-color mixing for fused deposition modeling printers. In
+   Computer Graphics Forum, Vol. 33. 479–486.
+Stratasys. 2016. Stratasys J750. (2016). http://usglobalimages.stratasys.com/Main/Files/
+   Machine Spec Sheets/PSS PJ StratasysJ750 0217a Web.pdf
+Bala R Vatti. 1992. A generic solution to polygon clipping. Commun. ACM 35, 7 (1992),
+   56–63.
+Kiril Vidim, Szu-Po Wang, and Jonathan Ragan-kelley. 2013. OpenFab: A Programmable
+   Pipeline for Multi-Material Fabrication. ACM Transactions on Graphics 32, 4 (2013),
+   1–11.
+Akio Yamamoto. 2006. Producing engraving-style halftone images. (2006). US Patent
+   7,126,723.

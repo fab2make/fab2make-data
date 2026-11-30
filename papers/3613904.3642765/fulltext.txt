@@ -1,0 +1,962 @@
+[page 1]
+SolderlessPCB: Reusing Electronic Components in PCB
+     Prototyping through Detachable 3D Printed Housings
+
+                 Zeyu Yan                                      Jiasheng Li
+             University of Maryland, College Park                      University of Maryland, College Park
+                   College Park, MD, USA                                   College Park, MD, USA
+                  zeyuy@umd.edu                                       jsli@umd.edu
+
+                  Zining Zhang                              Huaishu Peng
+             University of Maryland, College Park                      University of Maryland, College Park
+                   College Park, MD, USA                                   College Park, MD, USA
+                 znzhang@umd.edu                                 huaishu@umd.edu
+
+Figure 1: Bristlebot design iterations using SolderlessPCB: the initial design is assembled using a SolderlessPCB housing; the
+updated design is assembled into the fnal prototype by reusing SMD components harvested from the initial prototype.
+
+ABSTRACT                                                promote the recycling and reuse of electronic components. Central
+The iterative prototyping process for printed circuit boards (PCBs)      to this approach are custom 3D-printable housings that allow SMD
+frequently employs surface-mounted device (SMD) components,     components to be mounted onto PCBs without soldering. We de­
+which are often discarded rather than reused due to the challenges        tail the design of SolderlessPCB and the experiments conducted to
+associated with desoldering, leading to unnecessary electronic      evaluate its design parameters, electrical performance, and durabil­
+waste. This paper introduces SolderlessPCB, a collection of tech­        ity. To illustrate the potential for reusing SMD components with
+niques for solder-free PCB prototyping, specifcally designed to      SolderlessPCB, we discuss two scenarios: the reuse of components
+                                                           from earlier design iterations and from obsolete prototypes. We
+                                                                         also provide examples demonstrating that SolderlessPCB can han­
+                                                                       dle high-current applications and is suitable for high-speed data
+This work is licensed under a Creative Commons
+Attribution-NonCommercial-ShareAlike International 4.0 License.                     transmission. The paper concludes by discussing the limitations of
+                                                              our approach and suggesting future directions to overcome these
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                      challenges.
+© 2024 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-0330-0/24/05
+https://doi.org/10.1145/3613904.3642765
+
+[page 2]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                                 Yan, et al.
+
+CCS CONCEPTS                                               interview guide our work on SolderlessPCB. We detail the key de­
+• Social and professional topics → Sustainability; • Hardware      sign considerations and the fabrication method for the 3D-printable
+→ Printed circuit boards; • Human-centered computing →      housings. We then present a series of experiments on resistance,
+Systems and tools for interaction design.                           impedance reproducibility, and high-frequency signal loss in cir­
+                                                                           cuits made with SolderlessPCB. These experiments characterize
+                                                                   the electrical performance and stability of our approach. To con­KEYWORDS
+                                                                         textualize SolderlessPCB, we present two scenarios in which it
+PCB prototyping, Sustainability, Reuse, Electronic Component, Sol­                                                             can encourage the reuse of electronic components during proto­
+dering                                                                      typing, accompanied by three additional examples: a mug heater,
+                                                               a mini game console with an OLED display, and an FTDI code-
+ACM Reference Format:
+                                                                  uploading module, showcasing the applicability of our method. WeZeyu Yan, Jiasheng Li, Zining Zhang, and Huaishu Peng. 2024. Solder­
+lessPCB: Reusing Electronic Components in PCB Prototyping through De­      conclude with a discussion on the limitations of our approach and
+tachable 3D Printed Housings. In Proceedings of the CHI Conference on Hu­     our thoughts on future research directions.
+man Factors in Computing Systems (CHI ’24), May 11–16, 2024, Honolulu, HI,
+USA. ACM, New York, NY, USA, 17 pages. https://doi.org/10.1145/3613904.    2  RELATED WORK
+3642765
+                                                         2.1  Sustainability in HCI: Making and
+                                                      Prototyping
+1  INTRODUCTION                                           Sustainable Interaction Design(SID) [8] highlights the importance
+Circuit prototyping is a key step in both product design and research.      of considering environmental impacts and human behaviors in de­
+The process often involves multiple rounds of iteration and testing,      signing interaction technologies, particularly regarding the material
+beginning with circuit validation using breadboards and breakout     outcomes of physical making. Subsequent works (e.g., [9, 33, 58])
+boards, and later transitioning to custom printed circuit boards     have explored the impact of various design paradigms on sustain­
+(PCBs).                                                                            ability. In particular, prior eforts have demonstrated methods to
+  The two stages of circuit prototyping have distinct diferences.     reduce the environmental impact of waste generated during the
+Breadboard circuitry allows engineers and designers to quickly as­      design process by utilizing decomposable and recyclable materi­
+semble a circuit by inserting through-hole components and jumper       als [13, 30, 47, 50] or bio-materials [4, 5, 20, 28, 34]. However, mate­
+wires into a standardized baseboard. It ofers the fexibility to eas­       rials with unique properties are often not easily replaceable with
+ily modify the circuit by reconnecting diferent parts or replacing      eco-friendly alternatives, which may require special fabrication
+electronic components if mistakes are identifed.                       processes [45] or certain levels of manual manipulations [6, 36, 55].
+   In contrast, PCB prototyping is less fexible. Since it usually oc­        Besides using alternative materials, much research has explored
+curs closer to the fnal stages of the design process, the form factor of      the concepts of repairing and repurposing wasted materials, or
+the circuit becomes critical. As a result, the electronic components     “unmake” artifacts that are beyond their design lifespan [17, 27, 32,
+used in PCB prototyping are often surface-mounted (SMD) with       35, 39, 40, 51]. For example, FabricatINK [21] has proposed making
+small footprints, requiring assembly through a semi-permanent      personal, bespoke displays using electronic ink from upcycled E-
+bonding method—soldering. As such, PCB prototyping boards are      Readers. Unfabricate [59] has demonstrated design practices for
+often one-of creations. When errors are identifed during proto­      reclaiming and reusing materials in the context of smart textiles.
+typing, or when a PCB assembly is no longer needed, these PCB         Recently, HCI researchers have also argued that the design itera­
+boards are often not disassembled like with breadboard prototyping.      tion during the prototyping process should also be viewed from a
+Instead, new PCBs are produced and assembled with an entirely       sustainability perspective [37, 60]. As most prototyping processes
+new suite of electronic components. The components on the old      involve multiple iterations, modules and materials are often in­
+prototyping boards, even though they mostly function perfectly,      tegrated into the interim results but are rarely reused or recov­
+are not reused or salvaged, leading to unnecessary e-waste.            ered [60]. In other words, their lifespan is as short as the duration
+   This paper explores an alternative approach to traditional PCB      of the testing process for each prototyping iteration. In this re­
+prototyping, aimed at promoting the reuse of still-functional SMD       search, we examine the prototyping process of PCBs and propose
+components. The key to our idea is a set of 3D-printable housings      a suite of techniques aimed at reusing the electronic components
+that can mechanically mount SMD components onto custom PCBs.      involved. We hope this research will spark discussions revolving
+This eliminates the need for soldering and desoldering during PCB      around reuse and recycling during electronic design iterations.
+assembly, thereby allowing designers and engineers the fexibil­
+ity to interchange SMD components similarly to how they would     2.2  Supporting the Reuse of Electronics
+with through-hole components in breadboard prototyping. This ap­     Research on sustainability in electronics, especially PCBs, extends
+proach enables the reuse or replacement of SMD components, while      across multiple domains and encompasses various stages of the
+also allowing the exploration of the comparably small form factor    PCB lifecycle.
+of custom PCBs. We call our prototyping technique SolderlessPCB.     A common set of industrial approaches for recycling electronics
+   In the remainder of the paper, we frst report on a formative      involves extracting raw materials from PCB scrap. Both chemical
+interview exploring how designers and engineers currently con­     and mechanical techniques are employed to reclaim valuable mate­
+duct circuit prototyping. The design implications drawn from the        rials, including refractory metals and elements from the platinum
+
+[page 3]
+SolderlessPCB: Reusing Electronic Components in PCB Prototyping through Detachable 3D Printed Housings               CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+group, found in standard PCB waste [23, 41]. New recycling meth­     3.1  Method
+ods are also being developed to extract valuable materials from    We recruited fve participants (four male, one female, aged 26-42)
+several more specifc types of semiconductors, such as ICs and      through local makerspaces’ email lists and social media platforms.
+LEDs [10, 64]. However, these methods have yet to demonstrate       All participants have at least fve years of experience in PCB design
+generalizability across a wide range of components.                 and prototyping. We visited their labs and makerspaces to conduct
+   Besides extracting raw materials from discarded PCBs, various       in-person, semi-structured interviews. During these interviews, we
+research eforts have explored new materials that can make func­     asked about their general practices of circuit prototyping, as well
+tional PCBs more sustainable. For example, several works have      as their approaches to handling used electronic components. This
+shown that paper [15, 31, 56], wood [26], and water-soluble materi­      included both the validation of circuit designs (e.g., using a bread­
+als [7, 16, 19, 29] can all serve as circuit substrates, which can be      board) and the process of making PCB prototypes. Each interview
+easily recycled after their lifecycle. Similarly, transient electronics,      lasted between 60 and 90 minutes. Participants who successfully
+utilizing novel composite materials, can be engineered to actively      completed our interviews were compensated at a rate of $15 per
+or passively degrade into the environment [24, 52, 54, 63].              hour. The interviews were audio-recorded and transcribed for anal­
+  From a systems perspective, HCI researchers have explored al­       ysis. Thematic analysis [11] was conducted individually by two
+ternative methods to encourage the reuse of electronic components.      investigators and unifed through discussion to derive proper fnd­
+For example, CurveBoards [65] has proposed a custom-shaped       ings. In the rest of this section, we present the key fndings from
+breadboard design that is versatile for rapid prototyping, enabling      the interviews, which informed the design of SolderlessPCB.
+the reuse of through-hole components. Shorter et al. [49] have
+demonstrated methods that utilize conductive everyday objects,     3.2  Findings
+such as binder clips, to create circuits that can be easily disas­
+                                                                                     3.2.1   Circuit validation with breadboarding. While all interviewees
+sembled, albeit with limitations on the resolution and size of the
+                                                                   prototype circuit boards for various objectives, including research,
+resulting circuits. ecoEDA [39] has demonstrated how interactive
+                                                                        robotic product development, and personal projects, they reported
+circuit design software, by integrating early-stage suggestions for
+                                                          an inevitable circuit validation phase to gain confdence in their
+utilizing recyclable electronic components from stock PCBs, can
+                                                                              circuit diagram. According to the interviewees, breadboarding is
+facilitate the reuse of electronics throughout the design process.
+                                                                   the most commonly used technique to conduct circuit validation,
+Like ecoEDA, our work also aim to encourage the reuse of elec­
+                                                                     as it allows for easy modifcations when necessary. By the end of
+tronic components during the PCB prototyping stage. However,
+                                                                            this phase, over 60% of the components are stored for future use.
+our focus is on simplifying the assembly and disassembly of SMD
+                                                                   This includes larger components that are placed on the breadboard
+components through the use of a non-soldered mounting method.
+                                                              with DIP packages, such as breakout modules, transducers, and
+                                                                microphones, as well as through-hole components like transistors
+                                                          and LEDs. One participant stated, “The nature of my projects is
+2.3  Circuit Assembly and Disassembly               more or less related, so a lot of components will be reused between
+                                                                                projects for breadboards.” Additionally, apart from small components
+While recent HCI research has explored the use of CO2 and fber
+                                                                               like resistors and capacitors, which are difcult to have their pins
+lasers to facilitate the soldering and assembly of PCBs [44, 62],
+                                                                     straightened after use, people agree that it is easy and efcient to
+the removal and desoldering of electronic components from PCBs
+                                                                       recycle these components from the breadboard for future use.
+remains time-consuming and energy-intensive [22].
+   In the industry, heating methods such as infrared, solder baths,       3.2.2  PCB prototyping and assembly. After the circuit diagram
+and hot fuids are often used for desoldering [41], but they require      has been verifed, PCBs are made and assembled for long-term
+expensive equipment and are neither environmentally friendly nor       use. According to the interviewees, PCBs are either outsourced
+safe for health [43, 57]. Other works have examined the use of      or made in-house using CNC machines, laser cutters, or chemical
+conductive epoxy, rather than solder paste, as a method for circuit      etching processes. All of them revealed that more than 80% of the
+assembly [3]. However, while epoxy does not require the high     components used in these PCB assemblies are SMD components.
+melting temperatures as with soldered PCBs, it is still difcult to    Two of the interviewees had experience ordering PCB assemblies
+remove without damaging the components.                         with components pre-installed by the manufacturer. However, due
+  Our work introduces a new mounting method for PCB assembly,      to diferences in cost-efectiveness and lead time between ordering
+thus entirely eliminates the need of soldering, reduce the risk of      pre-assembled boards and bare PCBs, they ultimately converged
+damaging SMD components and facilitate solder-free replacement       their decision with the rest of the interviewees. They chose to
+and reuse of these components.                               make or purchase bare PCB boards and components separately and
+                                                                 conduct PCB assembly themselves using soldering irons, heat guns,
+                                                                   or refow ovens.
+                                                                      Despite their experience working with SMD components, none
+3 UNDERSTANDING THE CURRENT PCB                                                                         of the interviewees chose to desolder them for reuse between iter­
+  PROTOTYPING PRACTICE                              ations or projects, except in the case of expensive or hard-to-fnd
+To better understand current practices and challenges in PCB proto­     components. Interviewees highlighted several challenges in reusing
+typing, we conducted semi-structured interviews with experienced    SMD components. For example, one interviewee mentioned, “Many
+PCB designers.                                                  components have plastic housing or plastic parts in their packaging.
+
+[page 4]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                                 Yan, et al.
+
+When desoldering them using a heat gun, it is easy to mess them up,
+and the components end up not being usable anyway.” Besides the
+desoldering techniques, cleaning the leftover solder also presents
+challenges. “Sometimes, it’s hard to make sure all pins are prop­
+erly cleaned after desoldering, so when using components like that,
+it is hard to solder them again,” said a circuit designer with eight
+years of PCB prototyping experience. Reportedly, less than 15% of
+components in PCB assemblies get desoldered and reused.
+
+3.3  Design Implications
+The interviews confrmed that the low incentive for recycling elec­
+tronic components during PCB prototyping is largely due to the
+extensive efort required to desolder components from existing     Figure 2: SolderlessPCB: a) rendering of an exploded view
+PCBs. We argue that the tedious and unreliable process could be      of a SolderlessPCB assembly. b) a photo of a SolderlessPCB
+signifcantly alleviated if the assembly process did not require sol­     assembly.
+dering the components onto the PCB in the frst place.
+   Inspired by the principles of commonly used breadboards [1] and
+                                                            custom housing needs to exert sufcient pressure to keep the elec­conventional in-circuit testing methods [12], we propose assem­
+                                                                           tronic components pressed against the baseboard. We explored twobling SMD components onto PCBs by applying external pressure
+                                                                             sets of housing anchoring mechanisms: snap-ft and screw bolting.to the conductive pads. Ideally, the agent applying this pressure
+would eliminate the need for solder, thereby facilitating a smoother        4.1.1   Snap-fit. Snap-ft anchoring consists of four or more custom
+and less cumbersome disassembly process, which in turn makes       clips located at the four corners and along the edges of a housing,
+it easier to reuse and recycle SMD components. In the following      as shown in Figure 3. These clips are designed with groove heights
+sections, we detail our method of solder-free PCB assembly.             that exactly match the thickness of an FR-4 baseboard. As a result,
+                                                                     the housing can achieve a tight ft with a baseboard without requir­
+                                                                  ing any additional manual process beyond simply pressing them
+4  SOLDERLESSPCB
+                                                                          together.
+We develop SolderlessPCB, a novel rapid PCB prototyping tech­
+nique that facilitates easy assembly and disassembly of PCBs as
+well as the reuse of SMD components.
+   Figure 2 illustrates the exploded view of a PCB assembly made
+with SolderlessPCB. As shown in the fgure, the key to our approach
+is a custom 3D-printable housing that secures small SMD compo­
+nents to a PCB. The housing includes custom cavities sized to ft the
+SMD components and positioned to align with their locations on
+the PCB. End-users can place all the SMD components inside these
+cavities and then directly bolt the entire housing to the PCB all at
+once. The housing frmly presses the SMD components against the
+PCB, forming the electrical connection with its internal tab struc­
+tures, which also compensate for any height diferences among
+the components. With this technique, the PCB assembly process
+becomes solder-free. In turn, the process for reusing electronic com­
+ponents from assembled PCBs will involve only the unscrewing of
+the bolts and nuts to release the SMD components from the board.
+   In the remainder of Section 4, we document the detailed de­     Figure 3: Snap-ft housing PCB assembly with zoomed-in
+signs of SolderlessPCB, which include: 1) the housing anchoring      view.
+mechanism; 2) the cavity design for various types of electronic com­
+ponents; and 3) the fabrication and design workfow for creating a        While snap-ft is the easiest assembly method, our experiments
+SolderlessPCB prototype.                                       have shown that this anchoring mechanism does not provide uni­
+                                                             form electrical connections across the entire area of a PCB. Because
+                                                                     the downward force is primarily generated through clipping, com­
+4.1  Housing Anchoring and Pressure                                                                 ponents situated closer to the edges receive greater force than those
+     Generation                                              nearer to the center of the baseboard. Although allocating more
+The key to a successful SolderlessPCB assembly is establishing a       slots for snap-ft mechanisms would improve the overall pressure
+reliable electrical connection between the electronic components      generated, it’s important to note that these slots take up a consid­
+and the FR-4 PCB baseboard. To maintain such a connection, the       erable amount of circuit board area to accommodate the compliant
+
+[page 5]
+SolderlessPCB: Reusing Electronic Components in PCB Prototyping through Detachable 3D Printed Housings               CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+snap-fit tabs. Each slot occupies around 9 mm2 of area. As a result,      Due to their small size, these two-terminal components often
+snap-fit housing will either severely interfere with PCB design and     have a degree of height variance. While this tolerance does not
+routing, or not provide reliable electrical connections across the      afect their performance, as they are designed to be soldered onto
+board unless the prototyping board is sufficiently small. Due to this      PCBs, it can pose a challenge for solderless assembly. Inconsistent
+major reliability issue, we will not recommend this design overall.      height tolerances can afect the pressure applied during assembly.
+                                                                For example, if a component is slightly lower than its expected
+4.1.2  Screw bolting. Our second approach uses bolts and nuts with                                                                 design height, it may not receive enough pressure to establish a
+diameters as small as 1 mm to serve as the primary hardware for                                                                              reliable contact with the baseboard. Conversely, if the component
+attaching the housing to the PCB baseboard, as shown in Figure 4.                                                                                         is taller than expected, the housing may bend away from the PCB
+While bolting requires additional manual assembly effort, it allows                                                                         in that area. This could potentially allow neighboring components
+us to distribute fixture hardware, and thus the downward force,                                                        more vertical movement, resulting in loose connections.
+evenly across the entire area of a PCB, regardless of their size.
+Since each bolt occupies only 0.8 mm2 of area per hole on the
+board, its footprint does not significantly interfere with circuit trace
+routing. To ensure optimal pressure generation without damaging
+the housing, we apply a torque of 0.01 N m to each of the nuts.
+Unless otherwise specified, all the examples in the paper are based
+on the screw bolting mechanism.
+
+                                                              Figure 5: Flexible tab structure accommodating two-terminal
+                                                         components: a) a 0805 component with a housing cavity fea­
+                                                             turing fexible tabs, b) an exploded view illustration of the
+                                                              housing, a two-terminal component, and the PCB, c) an illus­
+                                                                   tration of the housing pressing the component onto the PCB
+                                                           using fexible tabs.
+
+                                              We propose a cubic cavity design with a pair of fexible tabs to
+                                                              compensate for possible height variations caused by manufacturing
+                                                                     tolerances (Figure 5). These fexible tabs are located on the side
+                                                                       walls of the cavity, angled at 30◦ towards the PCB baseboard. Upon
+                                                                     assembly, the tabs will deform inward, towards the cavity’s ceiling.
+                                                           Depending on the actual height of each two-terminal component,
+                                                                   they will bend to varying degrees (Figure 5). This design will ensure
+       Figure 4: SolderlessPCB assembly using bolts.             adequate pressure between the components and the PCB, while at
+                                                                     the same time absorbing energy through tab deformation to prevent
+                                                                    the housing from bending away from the PCB.
+
+4.2  Cavity Design                                                      4.2.2  Integrated circuits. In addition to two-terminal components,
+                                                                    the majority of commonly used ICs for rapid prototyping are alsoIn addition to generating sufcient downward force, the housing
+                                                                           available in standardized package designs. These include the Smallmust also accommodate a variety of SMD components with diferent
+                                                                    Outline Integrated Circuit (SOIC), Thin Shrink Small Outline Pack­packages and reliably hold them in place mechanically. Common
+                                                              age (TSSOP), Thin Quad Flat Package (TQFP), Ball Grid ArraySMD components include: 1) two-terminal components with reg­
+                                                                 (BGA), and Quad Flat No-Lead Package (QFN). We categorize theseulated package standards, such as resistors, capacitors, and LEDs;
+                                                               package designs into two main types: Type 1, which includes SOIC,2) integrated circuits (ICs) with standardized packages, such as
+                                                          TSSOP, and TQFP, features pins extending from the plastic enclo­microcontrollers, IMUs and transistors; and 3) non-standard SMD
+                                                                          sure; and Type 2, which includes BGA and QFN, where pins arecomponents like battery holders, terminal connectors, and various
+                                                               exposed only on the bottom of the chips. These two types of pack­specialized sensors. We design diferent types of cavities for each
+                                                                   ages present diferent challenges for cavity design. We address themtype of component to optimize housing performance. We document
+                                                                           separately.these designs in detail below.
+                                                                   For Type 1 components, the extended metal pins are generally
+4.2.1  Two-terminal components. Two-terminal components are       at the same height, although there may be some manufacturing
+among the most commonly seen SMD components. They come      tolerance errors. When a downward force is applied solely to the
+in a series of numerically ordered package designs, with their di­      center of the IC enclosure, as with the cavity designed for two-
+mensions in length and width measured in hundredths of an inch.      terminal components, the pressure will not be evenly distributed
+Packages sized 0603, 0805, and 1206 are commonly used for PCB      across all the pins of the IC (Figure 6). Pins that are initially higher
+prototyping.                                                      than others will not experience the same pressure as the lower ones
+
+[page 6]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                                 Yan, et al.
+
+                                                                                       is set so that there is only a 0.3 mm thick of material connecting
+                                                                   the component housing to the main housing. The 0.3 mm-thick
+                                                                 connection will deform to absorb energy and prevent housing de-
+                                                                 formation from propagating to the neighboring components. The
+                                                                         entire structure of the 3D housing remains as one piece during
+                                                                           printing.
+
+Figure 6: Type 1 IC: a) IC with extended metal pins; b) illus­
+tration of unsettled extended pins when pressure is applied
+at the center; c) illustration of all pins complying when the
+housing structure is pressed directly upon them.
+
+and may not sufciently connect to the baseboard. To account for
+potential manufacturing discrepancies, our cavity design for Type
+1 ICs includes additional solid volumes at the top of each row of
+metal pins. These structures directly press on the metal pins, rather
+than applying pressure to the center of the IC enclosure (Figure 6c).
+This approach ensures that all metal pins receive downward force,     Figure 8: Groove structure: a) around the IC cavity (high­
+regardless of their individual height diferences.                        lighted), b) illustration of the side sectional view of grooves
+  For Type 2 components, an exact negative volume is provided     surrounding a component.
+in the housing to accommodate the component, since the exposed
+metal connectors are not fexible and therefore do not require height
+compensation.                                                                   4.2.3  Custom form factor components. For SMD components that
+  However, one challenge for Type 2 components is that the ex­     do not come in standard packaging, we individually design a cus­
+posed metal connectors are not always the lowest point of the      tomized cavity for each one. All these designs are tested for proper
+package design. Therefore, when pressing downwards, these metal       electrical connectivity and are stored in a component library.
+connectors may not make contact with the baseboard. This can
+be mitigated by deliberately making the copper pads on the PCB     4.3  Fabrication
+baseboard taller than the surrounding areas, as illustrated in Figure       All housings are 3D printed with a desktop LCD resin printer [18].
+7.                                                                 Since the cavity design includes miniature tabs that act as a de­
+                                                                 formable bufer (Section 4.2.1), the standard resin is too brittle for
+                                                                               this purpose. Following the printing guidelines for fexible resin [61]
+                                                            and through experimentation, we empirically found that a mixture
+                                                                       of tough UV resin [2] and fexible UV resin [46] in a 3:2 weight
+                                                                              ratio produces reliable printing results. This mix allows the detailed
+                                                                      tab features to function as intended.
+
+                                                         4.4  Design Workfow
+                                                        The SolderlessPCB housings in our work were designed using Au­
+                                                                 todesk Fusion 360, which ofers integrated PCB design and 3D
+                                                             modeling features. To facilitate the design process, we developed
+                                                               a custom IC component library that contains the bolt hole loca­
+                                                                         tions and the 3D cavity designs co-existing with each IC’s symbol
+Figure 7: Type 2 ICs: a) IC with hidden pins on the bottom                                                          and footprint. The library is open-sourced and can be found at:
+(bottom view); b) illustration of Type 2 ICs working with                                                                     https://github.com/zyyan20h/solderlessPCB. Below, we briefy ex­
+conductors higher than clearance areas.                                                                         plain the PCB and housing design workfow using the IC component
+                                                                                 library.
+   For both Type 1 and Type 2 cavities, we employ the bolting tech­       As shown in Figure 9a, the design begins with the standard PCB
+nique introduced in Section 4.1.2 to generate localized downward      design pipeline, from schematic to 2D layout. In this stage, the
+pressure. A strong force applied to the corners of the ICs by the      user completes the circuit schematic by placing and connecting
+bolts may cause local deformation in the housing structure. This      symbols of electronic components from our custom IC library onto
+could afect neighboring small two-terminal components when      the canvas. When transitioning from the schematic design to the
+multiple such components are required for a PCB design. This issue     PCB design (Figure 9b), the bolt holes associated with each IC com­
+can be alleviated by carving a groove in the housing surrounding      ponent are automatically rendered on the board design canvas. The
+each component that requires bolting (Figure 8). The groove’s depth       cavity models for each IC are also automatically loaded into the 3D
+
+[page 7]
+SolderlessPCB: Reusing Electronic Components in PCB Prototyping through Detachable 3D Printed Housings               CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+                                                              Figure 10: Bolt hole allocation for two-terminal components:
+                                                                      a) assigning bolt holes to all closely-spaced two-terminal
+                                                     components may lead to an excess of bolts, b) achieving the
+                                                    same connection quality using only half the number of bolts.
+
+Figure 9: Design workflow: a) import component from the
+library and build schematic, b) route the PCB while working
+with bolt holes linked from the library footprint, c) push
+the PCB design to 3D automatically with 3D cavity models
+linked from the library, d) use Boolean operation to create
+cavities in the housing to accommodate components.
+
+modeling canvas, as shown in Figure 9c. To create a SolderlessPCB
+housing, the user simply extrudes a 3D shape based on the PCB
+board profile to the height of the intended housing thickness. A
+Boolean operation between the extruded shape and the 3D cavity
+models of the ICs results in the final housing design, as shown in
+Figure 9d. Once the design is finalized, the PCB design file is sent
+to a CNC milling machine, and the housing design can be exported
+and sliced for 3D printing.
+
+5  CHARACTERIZATION AND VALIDATION
+In this section, we present a set of experiments to characterize
+our SolderlessPCB approach, including design characterization,
+electrical validation, and durability testing.
+
+5.1  Design Parameter Characterization
+5.1.1   Bolts allocation. In the IC component library, we have incor-
+porated pre-allocated bolt holes into each IC footprint, and the same
+approach can also be extended to two-terminal components. How-
+ever, it’s a common practice in PCB design to place two-terminal
+components closely together, as illustrated in Figure 10. In such
+scenarios, a set of predefined bolt holes for each two-terminal com-
+ponent may be unnecessary and could simply increase the manual
+assembly time. Instead, it is possible for a group of closely placed     Figure 11: Bolting distance experiment: a) rendering of the
+two-terminal components to share bolts (Figure 10b). Here, we re-    PCB for the experiment; b) housings in different thicknesses;
+port on an experiment that determines the maximum allowable       c) graph showing the maximum bolting distance versus hous-
+distance between neighboring bolts for a specific thickness of 3D-     ing thickness.
+printed housing. The results of this experiment can serve as guide-
+lines for the placement of bolts in two-terminal components that
+do not have pre-allocated holes.                                        also prepared nine 3D printed housings the size of the PCB, with
+  As shown in Figure 11a, we prepared a 23 mm by 91 mm PCB      the thickness ranging from 1 mm to 5 mm, at intervals of 0.5 mm.
+with a pair of bolt holes every 3 mm along the longitudinal axis. Be-         In the experiment, we first placed all 29 0805 0-ohm resistors into
+tween each pair of bolt holes, there is space for a 0805 two-terminal     one of the 3D printed housings. We then bolted the housing to the
+component. In total, the PCB can host 29 0805 SMD resistors. We     PCB, installing one pair of bolts at the very left end of the PCB, and
+
+[page 8]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                                 Yan, et al.
+
+another pair of bolts starting from the very right end and moving      ATtiny85, ATtiny84A, and ATtiny828, chosen for their identical
+towards the first pair. While moving this second pair of bolts, we       architecture, which enables them to run the same testing code. This
+measured the conductivity of all resistors located between them       selection enables us to test five different yet commonly used SMD
+and the left pair, until all resistors in between showed continuous      packages: the ATtiny85 is available in BGA, SOIC, and TSSOP; the
+connection. The distance between the two pairs is the maximum     ATtiny84A in a QFN package, and the ATtiny828 in a TQFP pack-
+distance between bolts that can ensure reliable conductivity for the       age. Among the five different packages, the TSSOP has the minimal
+given thickness of the housing.                                         pitch between pins at 0.6 mm; the BGA has the smallest contacting
+  We repeated the same experiment for all nine housings, with     pad area of 0.0625 mm2.
+each housing tested three times. As shown in the graph (Figure 11c),
+the maximum distance between bolt holes monotonically increases
+with the thickness of the housing. This experiment enables us to
+determine the maximum distance between bolts for each housing
+thickness. For example, for a 3D printed housing with a thickness
+of 3 mm, as long as the distance between bolts is less than 27 mm,
+we can ensure that the electronic components in between have a
+reliable connection to the base PCB. All examples presented in this
+paper adhere to this design rule.
+
+5.1.2  Tab dimensions. For two-terminal components, the flexible
+tab structure must be sufficiently pliable to absorb energy, thereby
+preventing the housing from bending. At the same time, it must
+exert enough pressure on the components to ensure good conduc-
+tivity without causing breakage. We experimented with different
+geometric parameters and converged on the following empirical
+formula:
+
+  𝑇= 𝑡;𝛼= 30◦;𝑊= 0.6 × 𝑤; 𝐿= 0.45 × 𝑙;𝐻= 𝑡+ 0.1 mm;
+  Where 𝑇represents tab thickness, 𝛼is the tab’s slope angle,
+𝑊and 𝐿denotes width and length, and 𝐻indicates the height
+with respect to the housing surface. These parameters are deter-
+mined by the specifications of a two-terminal component, where t,
+w, l represent the rated component thickness, width, and length,
+respectively.                                                    Figure 13: IC validation: a) schematic used for IC package val-
+                                                                    idation, b) example circuit board used for validation (TQFP-
+                                                                            32), c) example PCB assembly (TQFP-32), d) all packages and
+                                                     components used during validation.
+
+                                                         Our testing circuit comprises five LEDs, each connected to one
+                                                                          of the five GPIO pins of the ATtiny ICs. Every LED features a 1206
+                                                                       footprint and is serially connected to a 100 Ωresistor in a 0805
+                                                                  package. Power is supplied to the circuit through two soldered
+                                                                 through-hole pin headers. To test the housing cavity design, we
+                                                              uploaded code that controls the sequential flashing of each LED,
+                                                                       as shown in Figure 13 and the accompanying video. We confirmed
+                                                                       that all five packages establish reliable mechanical contact with
+                                                                   the PCB baseboards. As a result, they effectively control the LED
+   Figure 12: Tab dimensions with respect to component.
+                                                                          blinking, free from any glitches or ghost connections.
+
+  We report that, using the aforementioned parameters and setup,     5.2  Electrical Characterization
+we can reliably print housings for two-terminal components the
+                                                       As the SolderlessPCB approach alters the method of bonding elec-
+size of or larger than the 0603 series. For the 0603 package, the tab
+                                                                        tronic components to the PCB board, we conducted three sets ofhas a length of 0.69 mm, a width of 0.48 mm, and a thickness of
+                                                               experiments to understand how it might impact specific circuit0.45 mm.
+                                                                                 electric characteristics. Specifically, we focused on examining three
+5.1.3  IC cavity validation. To validate our housing cavity design      aspects of a circuit: resistance, impedance, and high-frequency sig-
+for ICs, we developed a simple testing circuit incorporating AT-      nal energy loss, as these are critical for circuits with AC and DC
+tiny microcontrollers. We specifically selected three types of ICs:       functionalities.
+
+[page 9]
+SolderlessPCB: Reusing Electronic Components in PCB Prototyping through Detachable 3D Printed Housings               CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+5.2.1   Resistance. We measured 177 connection points created by
+SolderlessPCB across various packages of SMD components. For
+each measurement, we produced custom PCB boards and housings,
+enabling us to place two measurement probe leads: one at the IC’s
+metal lead, and the other at the contacting trace for ICs, or alterna-
+tively, at each side of the contacting traces for two-terminal com-
+ponents. Figure 14 illustrates our measuring setup. We measured
+the resistance using a Keysight 3446SECU digital multimeter and
+reported an average resistance of 0.46 Ωwith a standard deviation
+of 0.139 Ω. The extra resistance should not affect the performance of
+common DC circuits when the electrical load is significantly larger
+than the connection point resistance. Note that the resistance data
+does not include connection points for any BGA package due to
+the lack of exposed conductors available for direct measurement,
+however, all prototypes made with UFBGA-15 package fulfill their     Figure 15: Waveform results: a) the PCB used for the wave-
+functionalities.                                          form experiment, b) the sinusoidal wave measured from both
+                                                          input and output terminals, c) the quasi-square wave mea-
+                                                          sured from both input and output terminals, d) zoomed-in
+                                                         view in the time domain of the quasi-square wave measured
+                                                    from all terminals.
+
+                                                                  redesigned the PCB with 65 mil traces (Figure 16a). We also used
+                                                                       individual input pins for each trace to prevent uneven splitting of
+                                                                        signal energy at a shared input pin. For accurate power loss data,
+                                                                     the test PCB was connected to a Vector Network Analyzer Keysight
+Figure 14: Measurement procedure: a) the resistance mea-     E5071C and fed with a pure sinusoidal wave signal within a range
+sured at IC pins, b) the resistance measured for two-terminal       of 100 kHz to 5 GHz. The average signal energy loss across the full
+components.                                                           testing frequency was −18.96 dB for SolderlessPCB and −21.61 dB
+                                                                         for the soldered PCB, with higher frequencies exhibiting greater
+                                                               energy loss in both cases (Figure 16b).
+5.2.2  High-frequency signal energy loss. Besides resistance, the                                                         The results of our experiment show that the SolderlessPCB is
+quality of the electrical connection also affects signal transmission                                                             comparable to the soldered PCB even for high-frequency signal
+power, especially at higher frequencies [14, 48].                                                                      transmission.
+  To understand how SolderlessPCB preserves waveforms across
+different frequency ranges, we designed a test PCB equipped with       5.2.3  Impedance circuit reproducibility. Impedance is crucial in
+two identical traces sharing the same input pin header. One trace      prototyping applications like radio, Bluetooth, and WiFi antennas,
+includes a soldered 0 Ωresistor, while the other features a 0 Ωre-     where impedance matching circuits are often developed through
+sistor assembled using the SolderlessPCB approach (Figure 15a).     an iterative process [42]. In such scenarios, minimizing impedance
+We supplied both a sinusoidal wave and a quasi-square wave to      variance at the connection interfaces between components and
+the common pin header using a Function Generator BK PRECI-      the PCB during assembly and disassembly is preferable. To assess
+SION 4053, with frequencies ranging from 100 Hz to 10 MHz (the      impedance variance through multiple (dis)assembly iterations with
+equipment’s maximum frequency). We then output the waveform      SolderlessPCB, we designed and fabricated two identical PCBs car-
+from both output terminals and the input terminal as a benchmark,      rying a pi-network circuit, commonly used for impedance match-
+using an Oscilloscope SIGLENT SDS 1104X-E (Figure 15b, c, and      ing [38]. We assembled the same set of components, both soldered
+d). The results indicate no waveform attenuation through either     and solderless, on these boards. Using a Vector Network Analyzer
+the soldered or solderless circuit. For example, in the output graphs      Keysight E5071C, we measured the impedance values for both PCBs
+shown in Figure 15, both signals–the soldered trace (pink curve)      across five (dis)assembly iterations. A pure sinusoidal wave signal
+and the solderless trace (blue curve)–exhibit the same amplitude      ranging from 100 kHz to 5 GHz was supplied to the input end. It
+level as the input signal (yellow curve), for both the sine wave and      should be noted that frequencies below 100 kHz were not tested, as
+the zoomed-in view of the square wave.                             they are not relevant for impedance circuit applications [14, 48].
+  To further assess the power loss of the high-frequency signals      We report the results for both the soldered and solderless PCBs,
+through mechanical connection points compared to soldered con-      along with their variances, in Figure 17. As shown in the figure, the
+nections, we measured the energy loss between input and output     impedance variance for solderless PCBs across different assembly
+signals using two 0 Ωresistors. Each resistor was assembled to       iterations remains on par with that of the soldered ones. The results
+close the circuit using either a soldered connection or the Solder-      indicate that SolderlessPCB can be used for prototyping impedance
+lessPCB approach. To minimize energy loss on the trace itself, we      matching circuits and other similar applications.
+
+[page 10]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                                 Yan, et al.
+
+                                                         5.3  Reliability Test
+                                            We performed additional tests to understand the reliability of Sol-
+                                                                   derlessPCB.
+
+                                                                                  5.3.1  Housing reliability. All prototypes described in Section 5.1
+                                                          and Section 6, including those with both IC cavity and tab hous-
+                                                                            ings, remained fully functional three months post-assembly. This
+                                                                  demonstrates that our SolderlessPCB methods can be reliably used
+                                                                           for prototyping purposes.
+                                                          As one potential application of SolderlessPCB is to facilitate the
+                                                                 replacement of defective SMD components with new ones, we fur-
+                                                                      ther investigated the housing reliability for component switching.
+                                                        Our focus was specifically on the tab structures of the two-terminal
+                                                         component housing, which are printed on a sub-millimeter scale
+                                                          and can be vulnerable to fatigue during the re-installation of a
+                                                                  housing. To test the reliability of the printed tab structures, we
+                                                                      repeatedly assembled and disassembled housings of three 0805 0 Ω
+                                                                                  resistors. For each iteration, we unbolted the housing and took out
+                                                                    the resistors, and reassembled them from scratch. Using the same
+                                                          method as in Section 5.2.1, we measured the resistance values at the
+                                                                  connection points after each assembly. We report the average resis-
+                                                                  tance value across ten disassembly-assembly iterations in Figure
+                                                                              18. The resistance value remains consistent for the initial assembly
+                                                                         cycles but begins to increase after the seventh iteration, indicating a
+Figure 16: Signal energy loss for solderless and soldered PCB.       failure of the tabs to exert adequate pressure beyond this point. We
+a) the PCB used for the waveform experiment, b) the energy      conclude that SolderlessPCB can be reliably used for component
+loss curve (dB) in the frequency domain.                         switching up to seven times before a new housing is required.
+
+                                                              Figure 18: Resistance at contact pads after each disassembly-
+                                                        assembly iteration.
+
+                                                                                     5.3.2  Drop test. We conducted a drop test to investigate the robust-
+Figure 17: Impedance values between the solderless and sol-      ness of SolderlessPCB. Specifically, we dropped the PCB assembly
+dered PI PCB: a) rendering of the PCB used in the impedance      described in Section 5.1.3 from heights ranging from 0.3 m to 2 m,
+experiment, b) the PCB connection and experiment setup, c)       at 0.3 m intervals. We conducted three drops from each height;
+the impedance values and variances (Ohm) in the frequency      the PCB assembly remained fully functional after the entire series
+domain.                                                              of drop tests. For an additional stress test, we dropped the same
+                                                 PCB assembly from a height of 6 m three more times. The PCB
+                                                                assembly continued to function properly. Our accompanying video
+                                                           documented one of these tests.
+
+[page 11]
+SolderlessPCB: Reusing Electronic Components in PCB Prototyping through Detachable 3D Printed Housings               CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+6  SCENARIOS AND WALKTHROUGHS                Thanks to the SolderlessPCB approach, the kitchen timer could
+In this section, we present two walkthrough examples to demon­     be easily disassembled using just a screwdriver. Alex then designed
+strate: 1) how SolderlessPCB enables designers to create prototypes      a new PCB for a scoreboard, utilizing all the components from the
+without soldering; 2) how it allows for the reuse of old electronic      previous project. In the new design, the two 8-digit displays were
+components in new projects; and 3) how SolderlessPCB aids in      positioned on either side, now serving to display the game scores.
+iterative prototyping practices by requiring fewer new electronic         Figure 19d shows that the scoreboard installed on the foosball
+components.                                                                 table. When a player scores a goal, pressing a button will update
+                                                                    the display accordingly.
+6.1  From Kitchen Timer to Foosball Scoreboard:
+                                                         6.2  Design Iteration on a Bristlebot    Reusing SMD Components for a New Project
+                                                                                    6.2.1   Iteration one: malfunctioning IC. A bristlebot is a tiny robot6.1.1  Building a timer with the SolderlessPCB approach. Alex is a
+                                                                             built from a toothbrush head. With bristles on its bottom, it canmaker and a designer. She recently moved to a new apartment and
+                                                     move in arbitrary patterns or follow a predefned trajectory whenwanted to take up cooking as a new hobby. While the kitchen was
+                                                                         vibrating. Alex saw it online and would like to build one as a toywell-equipped, it lacked one essential tool for Alex: a kitchen timer.
+                                                                           for her newborn nephew.Rather than using a smartphone, which could get greasy during
+                                                                Alex tested the circuit with a breadboard frst. However, as acooking, or purchasing a brand-new kitchen timer, which might
+                                                                 breadboard was too big for a toothbrush head, the fnished toy hadtake time to be delivered, Alex decided to build her own timer using
+                                                                        to have a compact design using a custom PCB.electronic parts she had saved previously.
+                                                                    Like before, Alex employed the SolderlessPCB approach and
+                                                             manufactured her own PCB baseboard and 3D-printed housing.
+                                                                   Figure 20a shows the frst iteration. It featured an ATtiny84 as
+                                                                     the microcontroller and utilized two top-open JST connectors, one
+                                                                    reserved for a vibration motor and the other for a Li-Po battery.
+                                                                  Alex used a bench power supply to power the circuit for testing.
+                                                                    Unfortunately, the two terminals of the supply were incorrectly
+                                                              connected to the board, resulting in the small IC on the circuit
+                                                                       getting burned. Figure 20b shows the fried IC.
+
+Figure 19: Kitchen timer example: a) and b) the kitchen timer
+was fully assembled without soldering. c) and d) when Alex
+decided to start a new project, she was able to fully salvage
+the SMD components from the old timer and repurposed
+them to create the scoreboard.
+
+   Alex’s design was a PCB measuring 90 mm by 50 mm, featuring
+the following components: one ATtiny828 IC in TQFP-32 format,
+two 8-digit displays, two push buttons, and a battery holder (Figure
+                                                            Figure 20: Bristlebot iterations: a) the frst iteration PCB
+19a). Adhering to the design workflow of SolderlessPCB, Alex de-
+                                                                design, b) fried microcontroller, c) assembly of the second
+signed the circuit and generated the corresponding 3D housing. She
+                                                                     iteration, involving a simple replacement of the fried IC
+fabricated the circuit using a desktop CNC machine and printed the
+                                                        with a new one, d) the PCB design for the third iteration
+housing with an off-the-shelf resin printer. Figure 19b showcases
+                                                              incorporating new sensors and actuators, e) assembly of the
+the completed assembly, which functions as a 60-minute timer.
+                                                                 third iteration.
+6.1.2  Reuse electronic components for a foosball scoreboard. Alex
+recently received two birthday gifts: a professional kitchen timer
+and a mini foosball table—the DIY timer she made earlier was no        6.2.2   Iteration two: IC replacement. In most cases, a burned multi-
+longer needed. However, noting all the electronic components in      pin IC can pose a problem since it is challenging to desolder from a
+the DIY timer are perfectly functioning, she decided to reuse and    PCB and to clean all the pins properly. As a result, the fried PCB
+repurpose them to create a digital scoreboard for the new foosball     and all its onboard electronic components are often disposed of
+table.                                                                           directly.
+
+[page 12]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                                 Yan, et al.
+
+   In Alex’s case, however, replacing the IC was much simpler. After
+disassembling the housing from the PCB baseboard, Alex popped
+out the broken IC. Noticing that the circuit traces were intact, she
+directly inserted a new IC into the design. This time, the circuit
+worked properly, and Alex had a functioning bristlebot (Figure 20c).
+
+6.2.3   Iteration three: upgrading the design with new features. Since
+the bristlebot lacked the capability to respond to its environment
+and was not controllable, Alex embarked on a third design iteration.
+In this iteration, she decided to include an ambient light sensor to
+sense environmental light as a means to control the bot’s motion.
+Additional features like an LED to indicate the bot’s status and a
+buzzer to make sounds were also added (Figure 20d). Because these
+extra components could add weight, Alex also upgraded the bot
+from one brush head to two, and with two vibration motors.
+  Alex still needed to prepare a new PCB baseboard, but because
+she used SolderlessPCB approach, she was able to recycle all the
+SMD components from the second iteration. Alex also modified
+the PCB housing to include a few additional features, allowing it to
+clamp directly onto the two brush heads. The housing now serves
+two functions: it secures the SMD components to the PCB, and it
+also forms part of the bot’s structure. Figure 20e shows the final
+design iteration.
+
+6.3  Additional Examples
+In this section, we showcase three additional example circuits cre-
+ated using SolderlessPCB, each illustrating different electronic func-
+tionalities.
+
+6.3.1  Mug heater. SolderlessPCB can be used in circuits that de-
+liver higher current beyond those used in typical logic signaling.
+Here, we demonstrate a tabletop mug heater designed to maintain
+liquid temperature. The mug heater composes a 3D printed mug
+base plate, an aluminum topping, and a PCB made using Solder-
+lessPCB approach. As illustrated in Figures 21a, b, and d, the main
+component of the PCB is a 12 V, 60 W heating element. This element
+is undervolted and powered by a 7.4 V, 2500 mA h Li-Po battery
+with a 35C rating, and is controlled through a relay.
+  The logic circuit is made with an ATtiny84A microcontroller in
+an SOIC package and powered by a 2032 coin cell battery. It reads
+the temperature of the aluminum and controls the relay accordingly.
+The PCB housing design is directly integrated into the cylindrical
+frame of the mug heater and was manufactured as a single piece,
+as shown in Figure 21c. Upon turning on the device, the aluminum     Figure 21: Mug heater made with SolderlessPCB approach:
+surface of the mug heater quickly reaches 40 ◦C (as shown in Figure      a) the schematic design for the heater, b) a rendering of the
+21e and f) within 1 minute and then stabilizes at around 45 ◦C. The      heater PCB, c) a rendering of the PCB housing that integrated
+current draw during heating is around 3.3 A.                      with the heater’s cylinder frame, d) the assembled heater, e)
+                                                           a mug being heated on the heater, f) the thermal imaging of
+6.3.2  Game console. In this example, we utilized the SolderlessPCB     the heater surfaces.
+approach to create a mini game console, where the display data
+was transmitted through the I2C protocol. The PCB comprises an
+ATtiny84A microcontroller, four non-lock push buttons, and a 4-pin                                                                     data loss. The example demonstrates that SolderlessPCB can be used
+SMD JST connector that interfaces with an OLED display (Figure                                                                           for prototyping circuits that require fast-speed data transmission.
+22a). The housing of the SolderlessPCB is assembled as part of
+the game console, with the top housing holding the OLED display        6.3.3  FTDI unit. In this example, we show that the SolderlessPCB
+screen while the bottom houses the circuits and the buttons (Figure      approach can reliably support ICs transmitting data at even higher
+22 b and c). We implemented a snake game operated on the OLED      speeds. Future Technology Devices International (FTDI) modules,
+display through I2C, transmitting data at a rate of 100 kHz with no     which convert USB to serial communication, are commonly used
+
+[page 13]
+SolderlessPCB: Reusing Electronic Components in PCB Prototyping through Detachable 3D Printed Housings               CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+Figure 22: Game console: a) rendering of the game console      Figure 23: FTDI unit: a) rendering of the PCB design of FTDI
+PCB design, b) the front page of the snake game displayed      unit, b) FTDI unit assembled and connected to USB, c) FTDI
+on the OLED display, c) player gaming with the console.         unit successfully uploading code to an Arduino Pro Mini.
+
+for code uploading in miniature Arduino boards lacking on-board      housing was 3D printed with a Bambu Lab X1 3D printer using a
+UART (universal asynchronous receiver/transmitter) support (Fig-       0.2 mm nozzle, while the CNC housing was milled using a Bantam
+ure 23a). Here, we built a custom miniature FTDI adapter using      Tools desktop PCB milling machine. We report that both housings
+SolderlessPCB, with a 28-pin FTDI232RL IC in an SSOP package     worked with the timer PCB baseboard without additional changes
+and an SMD micro-USB connector. The 3D printed housing secures       to the housing design. This indicates that the SolderlessPCB method
+both the IC and the USB connector with six bolts (Figure 23b). The      could potentially be extended to other materials for hosting ICs
+custom FTDI module, made with the SolderlessPCB approach, tol-     and larger SMD components such as buttons and displays (Figure
+erates repeated plugging and unplugging of the USB cable, and       24). However, it should be noted that we were unable to create the
+can communicate with the USB at the default rate of 12 Mbps and      small tabs design for two-terminal components with either FDM
+reliably upload code to an Arduino Pro mini (Figure 23c).           3D printing or CNC milling, as these tabs require a higher precision
+                                                                than either of the machines can achieve.
+7  DISCUSSION
+7.1  Housing Waste and Alternatives
+The key idea of SolderlessPCB is to facilitate the easy swapping
+of SMD components on a PCB prototyping board, so that still-
+functional electronic components can be salvaged from an old de-
+sign and reused in the future. While our method promotes the
+reuse of a wide range of different SMD components, the use of
+resin-based 3D printed housing requires additional material con-
+sumption, which is one limitation of our method.
+                                                             Figure 24: Custom housings in alternative materials: a) PLA
+  To mitigate this limitation, we are exploring alternative materials
+                                                       housing printed with an FDM 3D printer, b) MDF housing
+that can be biodegradable and recyclable, thereby reducing the
+                                                       manufactured with a CNC milling machine.
+potential for material waste from the housing. Specifically, we
+explored two additional housing fabrication materials: PLA [53],
+used with FDM 3D printing, and MDF [25], used with CNC milling.
+  As one example, we replicated the same housing design for the     7.2  Oxidization
+previous kitchen timer example (Section 6.1.1) using both methods.     Throughout the development of SolderlessPCB, we observed a cer­
+The kitchen timer PCB contains six SMD electronic components       tain level of oxidation on the FR-4 surfaces, which could potentially
+but no small-scale, two-terminal electronic components. The PLA      afect the solderless connection between the oxidized copper and
+
+[page 14]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                                 Yan, et al.
+
+electronic components. To understand how the assembly process     7.5  Assembly Efort
+infuences material oxidation, we compared the oxidation levels of      SolderlessPCB eliminates the need for soldering and desoldering of
+two bare FR-4 boards, one handled by an operator with gloves and    SMD components; instead, the primary assembly and disassembly
+the other without. The results show that when there is no direct      eforts involve screwing and unscrewing the bolts. As anecdotal
+skin contact, the FR-4 does not exhibit signs of oxidation even af­      evidence, we measured the time it took for the frst author to as­
+ter a month of daily handling. In contrast, the FR-4 handled with      semble and disassemble the scoreboard (Figure 19), which has the
+bare hands begins to oxidize within two weeks. It should be noted      highest number of bolts (24) among all the examples presented
+that the oxidized prototype remained functional despite signs of      in the paper. We report that the assembly process took 5 minutes
+oxidation. However, we recommend wearing gloves when directly      while disassembly took 3 minutes. It should be noted that the efort
+handling the FR-4 PCBs during the assembly process.                  required for manual (dis)assembly may vary among individuals,
+                                                          and our timing represents just one data point. Generalizing the
+7.3  Working with Outsourced PCB                     assembly efort requires further investigation.
+So far, all the PCB baseboards discussed in our paper have been
+fabricated with FR-4 and machined using a CNC milling machine.
+To further explore the applicability of the SolderlessPCB approach,
+we investigated its compatibility with outsourced PCBs. We out­
+sourced PCBs for the kitchen timer, featuring a lead-free HASL
+(Hot Air Solder Leveling) surface fnish. These outsourced PCBs
+were then encased in three diferent materials: DLP-printed resin
+housing, CNC-milled MDF housing, and FDM-printed PLA hous­
+ing. We report that all housings facilitated reliable connections, as
+demonstrated in Figure 26b and c. This suggests that SolderlessPCB
+can also be utilized with outsourced PCBs, making it applicable
+to engineers and designers who may not have the capability to
+fabricate PCBs in-house.
+
+                                                              Figure 26: Closely adjacent bolts used in the bristlebot exam­
+                                                                        ple.
+
+                                                         7.6  Design Automation and Software
+                                                         The main focus of this paper is on a new technique that enables the
+                                                               assembly of PCBs without soldering. As mentioned in Section 4.4,
+Figure 25: SolderlessPCB working with outsourced PCBs: a)    we have constructed, and open-sourced a custom Fusion 360 com­
+an outsourced PCB with the same layout of the timer exam-     ponent library to ensure SolderlessPCB design compatibility with
+ple, b) the outsourced PCB working with FDM 3D-printed      a variety of existing, of-the-shelf SMD components. This library
+housing, c) the outsourced PCB working with CNC-milled      can be further expanded by the PCB prototyping community.
+MDF housing.                                                   Looking ahead, we envision opportunities for a more advanced,
+                                                                   end-to-end software pipeline that can optimize housing generation
+                                                            and reduce design efort for designers. For example, future software
+                                                                  could determine the placement of bolts by holistically considering
+7.4  Adding Thickness to PCB Design                          all SMD components. This approach could potentially lessen the
+                                                             need for bolts compared to our current method (Figure 26). As dis­Our method requires an additional housing for a PCB prototype,
+                                                                   cussed in Section 7.4, another feature of future software could be theresulting in an increase in the overall thickness. This is a limitation
+                                                                   automatic integration of PCB housings into the overall design formof our approach when the thickness of the PCB is a critical design
+                                                                          factor when necessary. Finally, we anticipate that future softwareconstraint.
+                                                  may assist in counting the number of old SMD components made  However, for certain designs, it is possible to integrate the PCB
+                                                                         possible for reuse through SolderlessPCB. This may encourage andhousing as part of the overall form factor, mitigating the efect
+                                                            promote the practice of reusing electronic components within thecaused by the housing thickness. For example, in the third iteration
+                                                             community.of the bristlebot toy (Figure 20c and e), the bot’s PCB housing
+was directly integrated into the toothbrush bases with a single
+                                                         7.7  Retroftting Current PCB Prototypingprint. Similarly, the mug heater and its PCB housing shown in
+Figure 21c were also integrated as one piece. We expect future       Workfow
+research to automate this process, suggesting designs that combine     As the assembly and disassembly process is the only major difer­
+the SolderlessPCB housing and the surrounding 3D-printed cases      ence between SolderlessPCB and conventional PCB prototyping
+when necessary.                                                 methods, we expect that SolderlessPCB can be integrated into the
+
+[page 15]
+SolderlessPCB: Reusing Electronic Components in PCB Prototyping through Detachable 3D Printed Housings               CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+daily PCB prototyping workfow with minimal efort. To validate        [10] David J. Bradwell, Sebastian Osswald, Weifeng Wei, Salvador A. Barriga, Gerbrand
+this expectation, we plan to conduct a longitudinal study by deploy­             Ceder, and Donald R. Sadoway. 2011. Recycling ZnTe, CdTe, and Other Compound
+                                                                                     Semiconductors by Ambipolar Electrolysis. Journal of the American Chemical
+ing SolderlessPCB among electronic designers in the near future.              Society 133, 49 (2011), 19971–19975.  https://doi.org/10.1021/ja208577j
+We anticipate that the qualitative results from this study will pro­        [11] Virginia Braun and Victoria Clarke. 2006. Using thematic analysis in psychology.
+vide insights into how designers can incorporate SolderlessPCB              Qualitative Research in Psychology 3, 2 (2006), 77–101.  https://doi.org/10.1191/                                                                                     1478088706qp063oa
+into their daily routines, and shed light on its potential to facilitate        [12] Allen Buckroyd. 2015.  In–Circuit Testing. Butterworth-Heinemann.   https:
+the recycling and reuse of electronic components in prototyping           //books.google.com/books?id=GD8BvwEACAAJ
+                                                                                            [13] Leah Buechley, Ruby Ta, and Alyssa Johnson. 2023. 3D Printable Play-Dough. In
+practices.                                                                            Extended Abstracts of the 2023 CHI Conference on Human Factors in Computing
+                                                                                           Systems (CHI EA ’23). Association for Computing Machinery, New York, NY, USA,
+8  CONCLUSION                                                              [14] ArticleAlbert Chen.428, 4 2013.pages.Whyhttps://doi.org/10.1145/3544549.3583927Signal Always Be Loss in a High Speed High Frequency
+We have presented SolderlessPCB, a suite of techniques specif­            Transmission Line. concern 1, 4 (2013), 8GHz. https://www.circuitinsight.com/
+                                                                                            pdf/signal_loss_high_speed_high_frequency_ipc.pdf
+cally designed to support PCB prototyping without the need for        [15] Tingyu Cheng, Koya Narumi, Youngwook Do, Yang Zhang, Tung D. Ta, Takuya
+soldering. We detail the design and fabrication guidelines, along              Sasatani, Eric Markvicka, Yoshihiro Kawahara, Lining Yao, Gregory D. Abowd,
+                                                                              and HyunJoo Oh. 2020.   Silver Tape: Inkjet-Printed Circuits Peeled-and-
+with parameter characterizations, to ensure reliable PCB assemblies.             Transferred on Versatile Substrates. Proc. ACM Interact. Mob. Wearable Ubiquitous
+We showcase two sets of scenarios and three additional examples,              Technol. 4, 1, Article 6 (mar 2020), 17 pages. https://doi.org/10.1145/3381013
+which demonstrate both the salvage and reuse of SMD components        [16] Tingyu Cheng, Taylor Tabb, Jung Wook Park, Eric M Gallo, Aditi Maheshwari,
+                                                                                 Gregory D. Abowd, Hyunjoo Oh, and Andreea Danielescu. 2023. Functional
+and the diverse types of circuits that can be realized using Sol­             Destruction: Utilizing Sustainable Materials’ Physical Transiency for Electronics
+derlessPCB. We conclude with discussions on the limitations of             Applications. In Proceedings of the 2023 CHI Conference on Human Factors in
+our approach, potential methods to mitigate these limitations, and            Computing Systems (CHI ’23). Association for Computing Machinery, New York,
+                                                                                  NY, USA, Article 366, 16 pages.  https://doi.org/10.1145/3544548.3580811
+future research directions.                                                           [17] Kristin N. Dew and Daniela K. Rosner. 2019. Designing with Waste: A Situated
+                                                                                              Inquiry into the Material Excess of Making. In Proceedings of the 2019 on Designing
+                                                                                                       Interactive Systems Conference (San Diego, CA, USA) (DIS ’19). Association for
+ACKNOWLEDGMENTS                                              Computing Machinery, New York, NY, USA, 1307–1319.  https://doi.org/10.1145/
+                                                                                         3322276.3322320
+We thank the Anlage Research Group at the University of Maryland        [18] Elegoo. 2020. Elegoo Mars LCD-SLA 3D Printer.   http://en.godsaid3d.com/
+for sharing access to their measurement equipment, and Jingnan            ?attachment_id=17671
+Cai for providing the necessary training. We also thank the Jagdeep        [19] Daniel Groeger and Jürgen Steimle. 2018. ObjectSkin: Augmenting Everyday
+                                                                                          Objects with Hydroprinted Touch Sensors and Displays.  Proc. ACM Interact.
+Singh Family Makerspace for providing access to tools during the           Mob. Wearable Ubiquitous Technol. 1, 4, Article 134 (2018), 23 pages.   https:
+development and documentation processes of this project. ChatGPT             //doi.org/10.1145/3161165
+is used in this work solely to correct spelling or grammar errors.          [20] Sofía Guridi, Emmi Pouta, Ari Hokkanen, and Aayush Jaiswal. 2023. LIGHT                                                                                      TISSUE: Development of Cellulose-Based Optical Textile Sensors. In Proceedings
+                                                                                                           of the Seventeenth International Conference on Tangible, Embedded, and Embodied
+REFERENCES                                                                            InteractionNew York, NY,(Warsaw,USA, ArticlePoland)27, (TEI14 pages.’23). Associationhttps://doi.org/10.1145/3569009.3572798for Computing Machinery,
+ [1] Adafruit. 2022. Half Sized Premium Breadboard.  https://www.adafruit.com/        [21] Ollie Hanton, Zichao Shen, Mike Fraser, and Anne Roudaut. 2022. FabricatINK:
+     product/64                                                                             Personal Fabrication of Bespoke Displays Using Electronic Ink from Upcycled E
+ [2] Anycubic. 2020.  Anycubic UV Tough Resin.    https://www.anycubic.com/             Readers. In Proceedings of the 2022 CHI Conference on Human Factors in Computing
+     products/anycubic-uv-tough-resin?variant=40893986603170                              Systems (New Orleans, LA, USA) (CHI ’22). Association for Computing Machinery,
+ [3] Ruchi Aradhana, Smita Mohanty, and Sanjay Kumar Nayak. 2020. A review on         New York, NY, USA, Article 173, 15 pages.   https://doi.org/10.1145/3491102.
+     epoxy-based electrically conductive adhesives. International Journal of Adhesion            3501844
+     and Adhesives 99 (2020), 102596.  https://doi.org/10.1016/j.ijadhadh.2020.102596        [22] Juanjuan Hao, Yishu Wang, Yufeng Wu, and Fu Guo. 2020.  Metal recovery
+ [4] Fiona Bell, Latifa Al Naimi, Ella McQuaid, and Mirela Alistar. 2022. Designing           from waste printed circuit boards: A review for current status and perspectives.
+     with Alganyl. In Sixteenth International Conference on Tangible, Embedded, and              Resources, Conservation and Recycling 157 (2020), 104787.  https://doi.org/10.1016/
+     Embodied Interaction (Daejeon, Republic of Korea) (TEI ’22). Association for              j.resconrec.2020.104787
+     Computing Machinery, New York, NY, USA, Article 2, 14 pages.  https://doi.org/        [23] Emily Hsu, Katayun Barmak, Alan C. West, and Ah-Hyung A. Park. 2019. Ad­
+     10.1145/3490149.3501308                                                        vancements in the treatment and processing of electronic waste with sustain­
+ [5] Fiona Bell, Derrek Chow, Hyelin Choi, and Mirela Alistar. 2023. SCOBY BREAST­                ability: a review of metal extraction and recovery technologies. Green Chem. 21
+    PLATE: SLOWLY GROWING A MICROBIAL INTERFACE. In Proceedings of the               (2019), 919–936. Issue 5. https://doi.org/10.1039/C8GC03688H
+     Seventeenth International Conference on Tangible, Embedded, and Embodied Inter­        [24] Xian Huang, Yuhao Liu, Suk-Won Hwang, Seung-Kyun Kang, Dwipayan Pat­
+      action (Warsaw, Poland) (TEI ’23). Association for Computing Machinery, New              naik, Jonathan Fajardo Cortes, and John A. Rogers. 2014.  Biodegradable
+     York, NY, USA, Article 34, 15 pages.  https://doi.org/10.1145/3569009.3572805               Materials for Multilayer Transient Printed Circuit Boards.  Advanced Ma­
+ [6] Fiona Bell, Netta Ofer, and Mirela Alistar. 2022. ReClaym our Compost: Biodegrad­               terials 26, 43 (2014), 7371–7377.    https://doi.org/10.1002/adma.201403164
+      able Clay for Intimate Making. In Proceedings of the 2022 CHI Conference on Human             arXiv:https://onlinelibrary.wiley.com/doi/pdf/10.1002/adma.201403164
+      Factors in Computing Systems (CHI ’22). Association for Computing Machinery,        [25] Mark  Irle, François Privat, Laetitia Couret, Christophe Belloncle, Gérard
+    New York, NY, USA, Article 454, 15 pages.   https://doi.org/10.1145/3491102.            Déroubaix, Estelle Bonnin, and Bernard Cathala. 2019. Advanced recycling
+     3517711                                                                                      of post-consumer solid wood and MDF. Wood Material Science & Engineering 14,
+ [7] Kurki N. Bharath, Puttegowda Madhu, Thyavihalli G. Y. Gowda, Akarsh Verma,            1 (2019), 19–23. https://doi.org/10.1080/17480272.2018.1427144
+     Mavinkere R. Sanjay, and Suchart Siengchin. 2020. A novel approach for develop­        [26] Ayaka Ishii, Kunihiro Kato, Kaori Ikematsu, Yoshihiro Kawahara, and Itiro Siio.
+    ment of printed circuit board from biofber based composites. Polymer Composites              2021. Fabricating Wooden Circuit Boards by Laser Beam Machining. In Adjunct
+      41, 11 (2020), 4550–4558.  https://doi.org/10.1002/pc.25732                                  Proceedings of the 34th Annual ACM Symposium on User Interface Software and
+ [8]  Eli Blevis. 2007. Sustainable Interaction Design: Invention & Disposal, Renewal            Technology (Virtual Event, USA) (UIST ’21 Adjunct). Association for Comput­
+   & Reuse. In Proceedings of the SIGCHI Conference on Human Factors in Computing             ing Machinery, New York, NY, USA, 109–111.  https://doi.org/10.1145/3474349.
+     Systems (San Jose, California, USA) (CHI ’07). Association for Computing Ma­            3480191
+      chinery, New York, NY, USA, 503–512.  https://doi.org/10.1145/1240624.1240705        [27] Steven J. Jackson and Laewoo Kang. 2014. Breakdown, Obsolescence and Reuse:
+ [9]  Eli Blevis, Chris Preist, Daniel Schien, and Priscilla Ho. 2017. Further Connecting          HCI and the Art of Repair. In Proceedings of the SIGCHI Conference on Human
+     Sustainable Interaction Design with Sustainable Digital Infrastructure Design.              Factors in Computing Systems (Toronto, Ontario, Canada) (CHI ’14). Association
+     In Proceedings of the 2017 Workshop on Computing Within Limits (Santa Barbara,              for Computing Machinery, New York, NY, USA, 449–458.  https://doi.org/10.
+      California, USA) (LIMITS ’17). Association for Computing Machinery, New York,            1145/2556288.2557332
+     NY, USA, 71–83.  https://doi.org/10.1145/3080556.3080568
+
+[page 16]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                                 Yan, et al.
+
+[28] Jungho Jin, Daewon Lee, Hyeon-Gyun Im, Yun Cheol Han, Eun Gyo Jeong,        [45] Pat Pataranutaporn, Jaime Sanchez De La Vega, Abhik Chowdhury, Audrey Ng,
+    Marco Rolandi, Kyung Cheol Choi, and Byeong-Soo Bae. 2016. Chitin nanofber           and Galina Mihaleva. 2018. Toward Growable Robot : Exploring and Integrating
+     transparent paper for fexible green electronics. Advanced Materials 28, 26 (2016),              Flexible – Biological Matter with Electronics. In 2018 International Flexible Elec­
+     5169–5175. https://doi.org/10.1002/adma.201600336                                            tronics Technology Conference (IFETC). 1–4. https://doi.org/10.1109/IFETC.2018.
+[29]  Jiva. 2023. The World’s First Fully Recyclable Printed Circuit Board Laminate.            8584034
+     https://www.jivamaterials.com/.                                                       [46] RESIONE. 2020. RESIONE F39/F69 Material Datasheet.  https://www.resione.
+[30] Elvin Karana, Davine Blauwhof, Erik-Jan Hultink, and Serena Camere. 2018.             com/products/f39-white-fexible-rubber-like-3d-printer-resin-1kg-1
+   When the Material Grows: A Case Study on Designing (with) Mycelium-based        [47] Michael L. Rivera, S. Sandra Bae, and Scott E. Hudson. 2023. Designing a Sus­
+     Materials. International Journal of Design 12, 2 (2018), 119 – 136.  https://www.             tainable Material for 3D Printing with Spent Cofee Grounds. In Proceedings of
+     ijdesign.org/index.php/IJDesign/article/viewFile/2918/817                                   the 2023 ACM Designing Interactive Systems Conference (Pittsburgh, PA, USA)
+[31] Yoshihiro Kawahara, Steve Hodges, Benjamin S. Cook, Cheng Zhang, and Gre­             (DIS ’23). Association for Computing Machinery, New York, NY, USA, 294–311.
+     gory D. Abowd. 2013.  Instant Inkjet Circuits: Lab-Based Inkjet Printing to              https://doi.org/10.1145/3563657.3595983
+     Support Rapid Prototyping of UbiComp Devices. In Proceedings of the 2013 ACM        [48] Mohammad S Sharawi. 2004. Practical issues in high speed PCB design. IEEE
+     International Joint Conference on Pervasive and Ubiquitous Computing (Zurich,              Potentials 23, 2 (2004), 24–27. https://doi.org/10.1109/MP.2004.1289994
+     Switzerland) (UbiComp ’13). Association for Computing Machinery, New York,        [49] Michael Shorter, Jon Rogers, and John McGhee. 2014. Practical Notes on Paper
+     NY, USA, 363–372.  https://doi.org/10.1145/2493432.2493486                                  Circuits. In Proceedings of the 2014 Conference on Designing Interactive Systems
+[32] Sunyoung Kim and Eric Paulos. 2011. Practices in the Creative Reuse of E-Waste.            (Vancouver, BC, Canada) (DIS ’14). Association for Computing Machinery, New
+     In Proceedings of the SIGCHI Conference on Human Factors in Computing Systems             York, NY, USA, 483–492.  https://doi.org/10.1145/2598510.2602965
+     (Vancouver, BC, Canada) (CHI ’11). Association for Computing Machinery, New        [50] Katherine W Song, Aditi Maheshwari, Eric M Gallo, Andreea Danielescu, and
+     York, NY, USA, 2395–2404.  https://doi.org/10.1145/1978942.1979292                        Eric Paulos. 2022. Towards Decomposable Interactive Systems: Design of a
+[33] Bran Knowles, Adrian K. Clear, Samuel Mann, Eli Blevis, and Maria Håkans­            Backyard-Degradable Wireless Heating Interface. In Proceedings of the 2022 CHI
+     son. 2016.  Design Patterns, Principles, and Strategies for Sustainable HCI.            Conference on Human Factors in Computing Systems (New Orleans, LA, USA)
+     In Proceedings of the 2016 CHI Conference Extended Abstracts on Human Fac­           (CHI ’22). Association for Computing Machinery, New York, NY, USA, Article
+      tors in Computing Systems (San Jose, California, USA) (CHI EA ’16). Asso­             100, 12 pages.  https://doi.org/10.1145/3491102.3502007
+     ciation for Computing Machinery, New York, NY, USA, 3581–3588.   https:        [51] Katherine W Song and Eric Paulos. 2021. Unmaking: Enabling and Celebrating the
+     //doi.org/10.1145/2851581.2856497                                                         Creative Material of Failure, Destruction, Decay, and Deformation. In Proceedings
+[34] Marion Koelle, Madalina Nicolae, Aditya Shekhar Nittala, Marc Teyssier, and               of the 2021 CHI Conference on Human Factors in Computing Systems (CHI ’21).
+     Jürgen Steimle. 2022. Prototyping Soft Devices with Interactive Bioplastics. In             Association for Computing Machinery, New York, NY, USA, Article 429, 12 pages.
+     Proceedings of the 35th Annual ACM Symposium on User Interface Software and              https://doi.org/10.1145/3411764.3445529
+     Technology (Bend, OR, USA) (UIST ’22). Association for Computing Machinery,        [52] Katherine Wei Song and Eric Paulos. 2023. Vim: Customizable, Decomposable
+    New York, NY, USA, Article 19, 16 pages. https://doi.org/10.1145/3526113.3545623               Electrical Energy Storage. In Proceedings of the 2023 CHI Conference on Human
+[35] A. Kumar, K. Kumari, R. Sadasivam, and M. Goswami. 2021. Development of a              Factors in Computing Systems (CHI ’23). Association for Computing Machinery,
+    3D printer–scanner hybrid from e-waste. International Journal of Environmental         New York, NY, USA, Article 180, 18 pages.   https://doi.org/10.1145/3544548.
+     Science and Technology 19, 3 (2021), 1447–1456. https://doi.org/10.1007/s13762­            3581110
+     021-03131-6                                                                           [53] Nur-Azzah Affah Binti Taib, Md Rezaur Rahman, Durul Huda, Kuok King Kuok,
+[36] Eldy S. Lazaro Vasquez, Netta Ofer, Shanel Wu, Mary Etta West, Mirela Alistar, and             Sinin Hamdan, Muhammad Khusairy Bin Bakri, Muhammad Rafq Mirza Bin
+     Laura Devendorf. 2022. Exploring Biofoam as a Material for Tangible Interaction.               Julaihi, and Afrasyab Khan. 2023. A review on poly lactic acid (PLA) as a
+     In Proceedings of the 2022 ACM Designing Interactive Systems Conference (DIS             biodegradable polymer.  Polymer Bulletin 80, 2 (2023), 1179–1213.    https:
+      ’22). Association for Computing Machinery, New York, NY, USA, 1525–1539.             //doi.org/10.1007/s00289-022-04160-y
+     https://doi.org/10.1145/3532106.3533494                                               [54] Eldy S. Lazaro Vasquez and Katia Vega. 2019. From plastic to biomaterials: proto­
+[37] Eldy S. Lazaro Vasquez, Hao-Chuan Wang, and Katia Vega. 2020. Introducing             typing DIY electronics with mycelium. In Adjunct Proceedings of the 2019 ACM
+     the Sustainable Prototyping Life Cycle for Digital Fabrication to Designers. In              International Joint Conference on Pervasive and Ubiquitous Computing and Proceed­
+     Proceedings of the 2020 ACM Designing Interactive Systems Conference (Eindhoven,              ings of the 2019 ACM International Symposium on Wearable Computers (London,
+     Netherlands) (DIS ’20). Association for Computing Machinery, New York, NY,            United Kingdom) (UbiComp/ISWC ’19 Adjunct). Association for Computing Ma­
+    USA, 1301–1312.  https://doi.org/10.1145/3357236.3395510                                   chinery, New York, NY, USA, 308–311.  https://doi.org/10.1145/3341162.3343808
+[38] Yongseok Lim, Hoyoung Tang, Seungok Lim, and Jongsun Park. 2014. An Adap­        [55] Eldy S. Lazaro Vasquez and Katia Vega. 2019.  Myco-Accessories: Sustain­
+      tive Impedance-Matching Network Based on a Novel Capacitor Matrix for Wire­             able Wearables with Biodegradable Materials. In Proceedings of the 2019 ACM
+      less Power Transfer. IEEE Transactions on Power Electronics 29, 8 (2014), 4403–4413.              International Symposium on Wearable Computers (London, United Kingdom)
+     https://doi.org/10.1109/TPEL.2013.2292596                                         (ISWC ’19). Association for Computing Machinery, New York, NY, USA, 306–311.
+[39] Jasmine Lu, Beza Desta, K. D. Wu, Romain Nith, Joyce E Passananti, and Pedro              https://doi.org/10.1145/3341163.3346938
+     Lopes. 2023. EcoEDA: Recycling E-Waste During Electronics Design. In Proceed­        [56] Guanyun Wang, Tingyu Cheng, Youngwook Do, Humphrey Yang, Ye Tao, Jianzhe
+      ings of the 36th Annual ACM Symposium on User Interface Software and Technology            Gu, Byoungkwon An, and Lining Yao. 2018. Printed Paper Actuator: A Low-Cost
+     (UIST ’23). Association for Computing Machinery, New York, NY, USA, Article             Reversible Actuation and Sensing Method for Shape Changing Interfaces. In
+      30, 14 pages.  https://doi.org/10.1145/3586183.3606745                                      Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems
+[40] Leah Maestri and Ron Wakkary. 2011. Understanding repair as a creative pro­            (Montreal QC, Canada) (CHI ’18). Association for Computing Machinery, New
+     cess of everyday design. In Proceedings of the 8th ACM Conference on Creativity             York, NY, USA, 1–12.  https://doi.org/10.1145/3173574.3174143
+    and Cognition (Atlanta, Georgia, USA) (C&C ’11). Association for Computing        [57] Hongmei Wang, Mei Han, Suwen Yang, Yanqing Chen, Qian Liu, and Shen Ke.
+     Machinery, New York, NY, USA, 81–90.  https://doi.org/10.1145/2069618.2069633             2011. Urinary heavy metal levels and relevant factors among people exposed
+[41] Ange A. Maurice, Khang Ngoc Dinh, Nicolas M. Charpentier, Andrea Brambilla,             to e-waste dismantling. Environment International 37, 1 (2011), 80–85.  https:
+    and Jean-Christophe P. Gabriel. 2021. Dismantling of Printed Circuit Boards              //doi.org/10.1016/j.envint.2010.07.005
+     Enabling Electronic Components Sorting and Their Subsequent Treatment Open        [58] Huaxin Wei, Jefrey C. F. Ho, Kenny K. N. Chow, Shunying An Blevis, and Eli
+    Improved Elemental Sustainability Opportunities. Sustainability 13, 18 (2021).               Blevis. 2019. Should Do, Can Do, Can Know: Sustainability and Other Refections
+     https://doi.org/10.3390/su131810357                                            on One Hundred and One Interaction Design Projects. In Proceedings of the
+[42] Gregory E. Moore, James D. Rosenthal, Joshua R. Smith, and Matthew S. Reynolds.               Fifth Workshop on Computing within Limits (Lappeenranta, Finland) (LIMITS ’19).
+     2022. Adaptive Wireless Power Transfer and Backscatter Communication for             Association for Computing Machinery, New York, NY, USA, Article 6, 18 pages.
+     Perpetual Operation of Wireless Brain–Computer Interfaces. Proc. IEEE 110, 1              https://doi.org/10.1145/3338103.3338109
+      (2022), 89–106. https://doi.org/10.1109/JPROC.2021.3130059                           [59] Shanel Wu and Laura Devendorf. 2020. Unfabricate: Designing Smart Textiles
+[43] Wenqing Ni, Yue Huang, Xiaoling Wang, Jingwen Zhang, and Kusheng Wu. 2014.              for Disassembly. In Proceedings of the 2020 CHI Conference on Human Factors in
+     Associations of neonatal lead, cadmium, chromium and nickel co-exposure with           Computing Systems (Honolulu, HI, USA) (CHI ’20). Association for Computing
+   DNA oxidative damage in an electronic waste recycling town. Science of The Total            Machinery, New York, NY, USA, 1–14.  https://doi.org/10.1145/3313831.3376227
+     Environment 472 (2014), 354–362.  https://doi.org/10.1016/j.scitotenv.2013.11.032        [60] Zeyu Yan, Tingyu Cheng, Jasmine Lu, Pedro Lopes, and Huaishu Peng. 2023.
+[44] Martin Nisser, Christina Chen Liao, Yuchen Chai, Aradhana Adhikari, Steve            Future Paradigms for Sustainable Making. In Adjunct Proceedings of the 36th
+     Hodges, and Stefanie Mueller. 2021. LaserFactory: A Laser Cutter-Based Elec­           Annual ACM Symposium on User Interface Software and Technology (UIST ’23
+     tromechanical Assembly and Fabrication Platform to Make Functional Devices &              Adjunct). Association for Computing Machinery, New York, NY, USA, Article
+     Robots. In Proceedings of the 2021 CHI Conference on Human Factors in Computing              109, 3 pages.  https://doi.org/10.1145/3586182.3617433
+     Systems (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New        [61] Zeyu Yan and Huaishu Peng. 2021. FabHydro: Printing Interactive Hydraulic
+     York, NY, USA, Article 663, 15 pages.  https://doi.org/10.1145/3411764.3445692             Devices with an Afordable SLA 3D Printer. In The 34th Annual ACM Sym­
+                                                                                  posium on User Interface Software and Technology (Virtual Event, USA) (UIST
+
+[page 17]
+SolderlessPCB: Reusing Electronic Components in PCB Prototyping through Detachable 3D Printed Housings               CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+      ’21). Association for Computing Machinery, New York, NY, USA, 298–311.            adfm.201301847
+     https://doi.org/10.1145/3472749.3474751                                               [64] Lu Zhan, Yongliang Zhang, Zahoor Ahmad, and Zhenming Xu. 2020. Novel
+[62] Zeyu Yan, Anup Sathya, Sahra Yusuf, Jyh-Ming Lien, and Huaishu Peng. 2022.            Recycle Technology for Recovering Gallium Arsenide from Scraped Integrated
+      Fibercuit: Prototyping High-Resolution Flexible and Kirigami Circuits with a               Circuits. ACS Sustainable Chemistry & Engineering 8, 7 (2020), 2874–2882.  https:
+     Fiber Laser Engraver. In Proceedings of the 35th Annual ACM Symposium on             //doi.org/10.1021/acssuschemeng.9b07006
+     User Interface Software and Technology (Bend, OR, USA) (UIST ’22). Association        [65] Junyi Zhu, Lotta-Gili Blumberg, Yunyi Zhu, Martin Nisser, Ethan Levi Carlson,
+     for Computing Machinery, New York, NY, USA, Article 12, 13 pages.  https:           Xin Wen, Kevin Shum, Jessica Ayeley Quaye, and Stefanie Mueller. 2020. Curve-
+     //doi.org/10.1145/3526113.3545652                                                       Boards: Integrating Breadboards into Physical Objects to Prototype Function in
+[63] Lan Yin, Huanyu Cheng, Shimin Mao, Richard Haasch, Yuhao Liu, Xu Xie, Suk-             the Context of Form. In Proceedings of the 2020 CHI Conference on Human Factors
+   Won Hwang, Harshvardhan Jain, Seung-Kyun Kang, Yewang Su, Rui Li, Yonggang              in Computing Systems (Honolulu, HI, USA) (CHI ’20). Association for Computing
+    Huang, and John A. Rogers. 2014. Dissolvable Metals for Transient Electronics.            Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/3313831.3376617
+    Advanced Functional Materials 24, 5 (2014), 645–658.  https://doi.org/10.1002/

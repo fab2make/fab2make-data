@@ -1,0 +1,860 @@
+[page 1]
+StructCode: Leveraging Fabrication Artifacts
+               to Store Data in Laser-Cut Objects
+
+       Mustafa Doga Dogan           Vivian Hsinyueh Chan               Richard Qi
+            doga@mit.edu                   vhchan@berkeley.edu                    rqi@mit.edu
+           MIT CSAIL                 University of California, Berkeley            MIT CSAIL
+          Cambridge, MA, USA                   Berkeley, CA, USA                 Cambridge, MA, USA
+
+           Grace Tang                     Thijs Roumen                  Stefanie Mueller
+            gtang@mit.edu                  thijs.roumen@cornell.edu              stefanie.mueller@mit.edu
+           MIT CSAIL                           Cornell Tech                    MIT CSAIL
+          Cambridge, MA, USA             New York, NY, USA                 Cambridge, MA, USA
+
+ABSTRACT
+We introduce StructCode, a technique to store machine-readable
+data in laser-cut objects using their fabrication artifacts. StructCode
+modifies the lengths of laser-cut finger joints and/or living hinges to
+represent bits of information without introducing additional parts
+or materials. We demonstrate StructCode through use cases for
+augmenting laser-cut objects with data such as labels, instructions,
+and narration. We present and evaluate a tag decoding pipeline that
+is robust to various backgrounds, viewing angles, and wood types.
+In our mechanical evaluation, we show that StructCodes preserve
+the structural integrity of laser-cut objects.
+
+CCS CONCEPTS
+• Human-centered computing →Human computer interaction
+(HCI).
+
+KEYWORDS
+unobtrusive tags; identification; data embedding; personal fabrica-
+tion; laser cutting; making.
+
+ACM Reference Format:
+Mustafa Doga Dogan, Vivian Hsinyueh Chan, Richard Qi, Grace Tang, Thijs
+Roumen, and Stefanie Mueller. 2023. StructCode: Leveraging Fabrication
+Artifacts to Store Data in Laser-Cut Objects. In Symposium on Computational
+Fabrication (SCF ’23), October 08–10, 2023, New York City, NY, USA. ACM,
+New York, NY, USA, 13 pages. https://doi.org/10.1145/3623263.3623353
+
+1  INTRODUCTION
+Attached to objects for identification, tags are an important part
+of our everyday lives and used for many applications in packag-
+ing [Wang et al. 2016], shipping [Schmitz et al. 2018], robotics [Zhao
+et al. 2009], and manufacturing [Rivers et al. 2012]. Tagging 3D
+objects without electronics [Yamaoka et al. 2019] usually involves
+sticking 1D barcodes and QR codes onto them [Holmquist 2006]
+or carving, printing, or engraving the code patterns directly onto
+
+This work is licensed under a Creative Commons Attribution-Share Alike             Figure 1: StructCode embeds data in the fabrication artifacts
+International 4.0 License.                                             of laser-cut objects, such as the patterns of (a) finger joints
+SCF ’23, October 08–10, 2023, New York City, NY, USA                       and (b) living hinges, to augment objects with data. Here, the
+© 2023 Copyright held by the owner/author(s).                         embedded StructCodes allow narration for a painting and
+ACM ISBN 979-8-4007-0319-5/23/10.                                        status updates for a potted plant, among others.
+https://doi.org/10.1145/3623263.3623353
+
+[page 2]
+SCF ’23, October 08–10, 2023, New York City, NY, USA                                                                                           Dogan, et al.
+
+their surfaces [Matusik and Konakovic Lukovic 2023; Ozdemir and
+Doubrovski 2023; Song et al. 2018]. Even though these approaches
+are relatively low-cost, the barcodes may take away the attention
+from the physical object itself due to its obtrusiveness, and are
+typically not as durable as other tags like RFID [McCathie 2004;
+Omron 2015].
+  To achieve unobtrusive passive tags that do not require object
+modification, researchers investigated ways to use the inherent     Figure 2: Approaches to tagging. (a) On the object’s surface
+characteristics of objects, which may manifest in the form of ei-     (Seedmarkers [Getschmann and Echtler 2021], ObjGen [Ma-
+ther naturally occurring or engineered features. As an example of      tusik and Konakovic Lukovic 2023]), (b) its interior (AirCode
+natural unobtrusive tags, SensiCut [Dogan et al. 2021] senses the      [Li et al. 2017], InfraStructs [Willis and Wilson 2013]), (c)
+micron-scale surface structure of materials using speckle sensing      leveraging existing joint patterns to embed data (StructCode).
+to identify the material’s type. Similarly, Verifiable Smart Packag-
+ing [Wang et al. 2016] uses radio-frequency signals that penetrate       laser-cut finger joints and living hinges, which are inherent artifacts
+through an object’s exterior to identify the object by its internal      of commonly laser-cut objects. The modified lengths represent
+structure. The second approach, engineered unobtrusive tags, of-      different bits while ensuring the codes are easy to capture with
+fers more flexibility to define how the tag should by embedded      a mobile camera. Because StructCodes are an inherent part of the
+with the object. For example, in agriculture, researchers developed       objects, they cannot be easily removed without causing damage to
+tamper-evident tags using biodegradable silk particles, allowing      the object. Compared to other unobtrusive tagging methods in HCI,
+for seed traceability and anti-counterfeiting [Sun et al. 2023]. In 3D     which use additional equipment such as infrared cameras [Dogan
+printing, G-ID [Dogan et al. 2020] uses the patterns that appear as       et al. 2022b; Willis and Wilson 2013], StructCode only requires a
+a byproduct of the slicing process as unobtrusive tags. However, it      conventional RGB camera for detection, and thus can be used on
+is only possible to embed an identifier, and not a custom array with       off-the-shelf mobile devices and headsets.
+multiple characters. Thus, users are unable to add data represented       While this paper demonstrates the idea of opportunistic data
+in character arrays.                                           embedding for the example of laser-cut objects, we discuss how it
+   In this paper, the question that prompted our research was: Can      can be generalized to other types of fabricated objects in the future
+we make use of existing fabrication artifacts of objects to store meta-      in Section 9. Our contributions can be listed as follows:
+data in them? Our goal is two-fold: (1) not introducing additional                                                           • An unobtrusive and integrated tagging method that embeds data
+materials, parts, or features to the object, but simply make use of its
+                                                                            in the existing fabrication artifacts of objects, as demonstrated for
+existing visual structures that arise as a byproduct of the fabrication
+                                                                               laser cutting, and only requires a standard camera for detection.
+process. (2) The added data should be decoded from regular camera
+                                                           • A tag decoding pipeline that is robust to various backgrounds,
+images so the meta-information can be easily used to augment the
+                                                                 viewing angles, and wood types.
+objects, e.g., in augmented reality (AR) applications.                                                           • A set of applications showing how this opportunistic embedding
+  Our proposed solution, StructCode, slightly varies fabrication
+                                                                can enrich tangible interactions with laser-cut objects.
+artifacts, i.e., the patterns resulting from joints, which does not                                                           • A mechanical evaluation illustrating that the addition of Struct-
+change the main object geometry, but can still be detected from
+                                                             Codes maintains the overall integrity of objects.
+camera images. Thus, StructCode does not add any new features
+to the object, but instead exploits the structures that are inevitable
+                                               2  RELATED WORKartifacts of the fabrication process. While this idea can be applied
+using many different manufacturing processes and materials that     Embedding metadata, hyperlinks, and related documentation within
+allow for the customization of individual tangibles (to embed indi-      the physical world can provide meaningful contextualization and
+vidual tags), for the scope of this project we focus on laser cutting.      allows for sharing of information [Ettehadi et al. 2021]. This has
+Laser cutting is particularly suitable because it allows the rapid     been explored for photographs [Tancik et al. 2020], font charac-
+fabrication of sturdy, functional, and large-scale objects [Baudisch       ters [Xiao et al. 2018], charts [Fu et al. 2021], documents [Dogan
+et al. 2019; Dogan et al. 2021]. These typically contain many vi-       et al. 2023b; Want et al. 1999], and textiles [Zhu et al. 2023]. In this
+sual artifacts across their surfaces due to their finger joints and       section, we review different types of tags for three-dimensional
+living hinges. StructCode subtly changes the widths of these ele-      physical objects specifically and categorize the approaches based
+ments to represent machine-readable information. The StructCodes     on where the tag is located on the object, how much data it can
+can be read as part of existing AR pipelines to augment the user’s       store, and how complex the associated fabrication and detection
+view with information relevant to the tangible objects that they are      processes are. Table 1 summarizes the capabilities of StructCodes
+interacting with.                                                        in the context of previous works.
+   Figure 1 shows how laser-cut objects use their existing joints
+to store meta-information, such as labels (e.g., used to retrieve     2.1  Tag Location: Inside, Surface, Structure
+watering updates for the plant), context (e.g., to access the digital      Researchers have investigated different locations on objects to em-
+model of the chair), disassembly instructions (e.g., to recycle the     bed tags [Baudisch and Mueller 2017]. One way to embed tags is
+bookshelf), and narration (e.g., explanatory video for the artwork     on the inside of objects (Figure 2b). For instance, AirCode [Li et al.
+on the wall). StructCode achieves this by modifying the lengths of      2017], InfraStructs [Willis and Wilson 2013], and InfoPrint [Jiang
+
+[page 3]
+StructCode: Leveraging Fabrication Artifacts to Store Data in Laser-Cut Objects                              SCF ’23, October 08–10, 2023, New York City, NY, USA
+
+    Table 1: Comparison of previous approaches, including (a) surface and (b) interior tag embedding, to (c) StructCodes.
+
+                                                                                                                                                                                 (a) surface +
+    location                 (a) surface                                                                  (b) interior                                                                                (c) structure
+                                                                                                                                                                        (b) interior
+                     LayerCode     LayerCode
+                                                  Seedmarkers   ObjGen       AirCode          InfraStructs     InfraredTags    G-ID            StructCodes
+                              (visual)          (NIR-based)
+    Fabrication                                   3D printing or
+                   3D printing     3D printing                         laser cutting   3D printing       3D printing     3D printing      3D printing        laser cutting
+   method                                                  laser cutting
+   No new feature       add differently  ✓              add visual blobs  engrave           insert air gaps       insert              insert tag of    ✓          ✓
+    additions necessary?   colored layers                                           visual barcodes                           air gaps            different material
+                                                                                                     object needs to be   support material   multi-material
+    Accessible and     ✓              needs modified  ✓         ✓                partitioned and      inside needs to    printing with    ✓          ✓
+    easy fabrication                   SLA printer
+                                                                                                  printed separately  be washed away  IR-PLA
+    Carries data?      ✓         ✓               used for      ✓         ✓          ✓          ✓                used for      ✓
+    (code capacity)                                      ID only                                                                          ID only
+    Multiple codes
+   on the same          1 tag per object  1 tag per object  ✓         ✓         ✓          ✓          ✓                1 tag per      ✓
+                                                                                                                                                                  object
+    object possible?
+   Can use existing                      needs to be read                                                     needs                              needs a light
+   RGB cameras on    ✓              under sunlight  ✓         ✓              needs a             Terahertz         needs             source in contact  ✓
+                                                                                                    projector                             IR camera
+    phones/headsets?                     with a NIR filter                                                       scanner                            with the object
+
+et al. 2021] embed markers by adding air gaps inside 3D printed       different copies of the same object by detecting which printing pa-
+objects. Another way is to embed tags on the surface of objects      rameters were used for each copy. Different printing parameters
+instead (Figure 2a). For instance, Seedmarkers [Getschmann and       result in different surface textures, which are detectable in camera
+Echtler 2021] are visual markers optimized for aesthetics that can      images. Similarly, Kubo et al. [Kubo et al. 2020] distinguish multiple
+be placed on the surface of either laser-cut or 3D printed objects.      copies printed with different infill structures by measuring their
+ObjGen [Matusik and Konakovic Lukovic 2023] engraves Data Ma-      vibration characteristics. However, while these methods can store
+trix cells on the object to store the vector file it originated from.       identifiers, they do not allow users to store information specifi-
+However, since multiple codes are needed, they typically occupy       cally defined by the user, such as custom texts or metadata, in the
+the whole object surface, resulting in an unnatural look. Tenmoku       tag. AnisoTag [Ma et al. 2023] increases the tags’ data capacity by
+et al. place small visual components (e.g., T-shaped or triangular) on      combining different print textures.
+objects to use them as visually elegant tracking markers for mixed       To store information, AirCode [Li et al. 2017], LayerCode [Maia
+reality, however, these markers do not carry any data [Tenmoku       et al. 2019], and InfraStructs [Willis and Wilson 2013] embed bar-
+et al. 2007], Acoustic barcodes [Harrison et al. 2012] are physical      codes and QR codes in the form of air gaps or lines ("physical bits")
+notches that can be etched on the object surface using a laser cutter      within the objects. Since such codes store arrays of characters or
+and that create unique, identifiable bursts of sound when swiped.       digits, they can be used to embed texts or metadata within the
+LayerCodes [Maia et al. 2019] are barcodes on the surface of 3D       object. StructCode similarly embeds information into the object but
+models printed from an infrared resin and then detected from smart-      accomplishes this by leveraging existing structures that are already
+phone camera images. SensiCut [Dogan et al. 2021] uses the natural      part of the object.
+surface microstructure of laser-cut materials as tags.
+   In contrast to these prior works that added tags either on the     2.3  Complexity of Tagging Approach:
+inside of objects or on their surface, StructCode leverages existing          Fabrication, Detection
+visual artifacts. To combine laser-cut 2D pieces into 3D assemblies,
+                                                          To embed unobtrusive tags that store information into objects, exist-laser-cut objects typically contain structural elements, such as joints
+                                                                     ing methods require specialized fabrication equipment or additionaland living hinges, which result in visible patterns on the object.
+                                                                    post-processing steps. For instance, LayerCodes [Maia et al. 2019]Several digital fabrication tools utilize these elements for a range
+                                                                     require a custom modification to a 3D printer and a special NIRof objectives: Bend-A-Rule, for instance, uses living hinge patterns
+                                                                              resin. AirCodes [Li et al. 2017] require that objects are printed inas a ruler to measure the curvature of 3D surfaces [Wei and Singh
+                                                        two parts and combined manually after washing away the sup-2017]. Other works modify the pattern of living hinges to adjust
+                                                                      port material. By contrast, our method leverages the standard lasertheir bending behavior [Barbara Ruschel Lorenzoni and Fabio Pinto
+                                                                       cutting process and requires no modification to the hardware andda Silva 2021; Jensen et al. 2017], FoolProofJoint modifies the widths
+                                                                          materials, nor does it require post-processing.of finger joints to counter-act manual assembly errors [Park and
+                                                                Another important consideration is the availability and complex-Baudisch 2022]. StructCode leverages these elements of laser-cut
+                                                                                  ity of the detection equipment. For example, InfraStructs [Willis andparts to embed information while maintaining the structural in-
+                                                            Wilson 2013] employs a large and costly terahertz scanner, whichtegrity of the object and minimizing aesthetic interference. As a
+                                                                                           is not readily available to consumers. AirCodes [Li et al. 2017] use aresult, it does not add any extra labels to objects but rather makes
+                                                             camera and projector setup that are calibrated to each other, whichuse of their existing visual shape (Figure 2c).
+                                                                    takes time to set up and image the tag. InfraredTags [Dogan et al.
+                                                                         2022b,c], which uses infrared-absorbing and -reflecting filaments
+2.2  Data Complexity: Identifiers, Information         to embed the tags, requires near-infrared (NIR) cameras for detec-
+A tag is a label that can be used either to identify items or to store in-       tion. BrightMarkers [Dogan et al. 2023a] uses NIR cameras to detect
+formation in the form of data. G-ID [Dogan et al. 2020] distinguishes     embedded infrared-fluorescent markers. InfoPrint [Jiang et al. 2021]
+
+[page 4]
+SCF ’23, October 08–10, 2023, New York City, NY, USA                                                                                           Dogan, et al.
+
+uses a thermal camera to capture patterns embedded into objects.
+AnisoTag [Ma et al. 2023] needs the object to be manually swiped
+using a collimated laser beam and photoresistors, making it difficult
+to integrate it with users’ existing devices. Our work only requires
+a conventional mobile phone camera to read the tags.
+
+3 EMBEDDING DATA IN STRUCTCODES
+In this section, we discuss how to physically embed the code into     Figure 3: General design of (a) finger joints and (b) living
+existing laser-cut structures and which encoding scheme we use      hinges. To embed bits, we resize both the fingers and gaps in
+for StructCodes. Our goal is to be able to store custom text (e.g.,     the finger joints, but only the links in the living hinges.
+sentences or website URLs).
+                                                           between the fingers or between the links. Below we outline how
+3.1  Identifying Features Suitable for               we embed the codes for each of the two structural element types.
+     StructCodes                                                                           Finger joints. To embed StructCodes into finger joints, we modify
+To better understand how to embed information in laser-cut ob-     both the widths of the individual fingers and the widths of the gaps
+jects’ artifacts, we surveyed what joints are used in their structure     between the fingers, as labeled in Figure 3a (i.e., 𝑑1,𝑑2,𝑑3, ...). We
+and which of these are suitable to be leveraged as a StructCode.      did not consider modifying the depth of the fingers because the
+We considered the top 100 laser cutting projects on the popular      depth has to be the same as the sheet thickness to ensure properly
+online repository Instructables1 and classified the identified joints       interlocking plates. To maintain the structural integrity of the joints,
+in objects. If an object contained more than one joint type, we took      modifications to the widths of the elements (i.e., fingers or gaps)
+into account all of them.                                            should be minimized to be as close to the original width as possible
+   In total, 58% of projects had at least one type of joint. We found      while being distinguishable by the camera and distributing evenly
+four main types of joints contained in the laser-cut objects: finger      over the plate length (see Section 6.1).
+joints (26%), mortise and tenon joints (16%), slot joints (8%), and
+                                                                       Living hinges. There are two ways to embed StructCodes intoliving hinges (8%). We count living hinges as a type of joint be-
+                                                                             living hinges, either by modifying the size of the individual links, thecause under joints, we consider any connection between two planes
+                                                                 widths of the hinge gaps (i.e., the vertical cuts between the links), orin the laser-cut model. These joint types can also be commonly
+                                                                 both as shown in Figure 3b. To ensure that the hinge can be bent intofound in the research community, e.g., finger joints in Enclosed [We-
+                                                                     the desired curved configuration after laser cutting, the links haveichel et al. 2013], CutCAD [Heller et al. 2018], and Fresh Press Mod-
+                                                                       to be vertically aligned. Therefore, we only modify the lengths ofeler [Chen and Sass 2016], slot joints in FlatFitFab [McCrae et al.
+                                                                     the links. Furthermore, since the links are typically shorter than the2014], SketchChair [Saul et al. 2010], and Planar Pieces [Schwartzburg
+                                                                       gaps, they are less prone to warping when comparing the lengthsand Pauly 2013].
+                                                                     against each other and thus more suitable for our purposes. This  Out of these four joint types, we identify finger joints and living
+                                                                                        is because the links are situated in a smaller local region, whichhinges as most suitable for illustrating the concept of StructCodes.
+                                                                  allows the projection to the image plane to maintain the ratio ofBoth contain repeating elements, i.e., finger joints have individual
+                                                                       distances [Maia et al. 2019]. To ensure the structural integrity, wefingers repeated along the edges of a plate and living hinges are
+                                                               chose lengths that are as close to the original as possible whilemade up of repeated individual lines. They are both on the outside
+                                                                 being distinguishable by the camera (see Section 6.2).surface of the object, i.e., visible to the camera. Living hinges form
+a well-defined shape that can be tightly enclosed by a bounding
+                                                         3.3  Encoding Schemerectangle. While finger joints can also be applied to non-rectangular
+parts, they are most common on rectangular shapes (73.1% of the      StructCode employs a base 3 (ternary) encoding scheme2, i.e., it
+joint projects had joints on rectangular plates). Both structures offer      uses the bits 0, 1, and 2. This is represented in the physical code
+large encoding capacity; particularly, living hinges have many line      as a narrower element ("0"), a medium element ("1"), and a wider
+cuts that could be used as bits.                                     element ("2"). Four elements, i.e., four bits, represent one character.
+                                                       The different combinations of element widths that make up the
+3.2  Structural Embedding of Data Bits                   four bits can generate up to 81 different variations, which allows to
+                                                        embed 81 different character types, including 62 alphanumeric char-
+As shown in Figure 3, the identified structures typically contain
+                                                                         acters and 18 special characters for strings that can include URLs.
+material interleaved with cuts, i.e., gaps. For instance, in finger
+                                                       The remaining bit combination is used as the start/end sequence,
+joints, the fingers are interleaved with cut outs that match the
+                                                           which is asymmetric ("0120"). This allows us to identify where the
+fingers of the neighboring plate, and in living hinges, the sheet is
+                                                                code starts and thus helps to find the location in the captured image
+cut at specific distances to make the material bendable.
+                                                          where we need to begin decoding. In addition, since the start/end
+  To encode a message, we can either vary the length of the mate-
+                                                              sequence contains the 0, 1, and 2 bits, it makes it easier for us to
+rial (fingers of joints or links of hinges) or the length of the gaps
+                                                                       detect the widths of the narrow, medium, and wide elements. We
+
+                                                                                          2In ternary logic, the digits are called trits (trinary digit). However, for familiarity, we
+1https://www.instructables.com/                                                      use the term bits in the paper although it is normally used for the binary system.
+
+[page 5]
+StructCode: Leveraging Fabrication Artifacts to Store Data in Laser-Cut Objects                              SCF ’23, October 08–10, 2023, New York City, NY, USA
+
+Figure 4: Workflow for encoding and decoding information. (a) After the tool highlights the compatible structures, the user
+selects the hinge and encodes "Red Oak". (b) They use the StructCode mobile application to decode the message.
+
+chose the base 3 encoding scheme rather than a base 2 scheme (only     4.1  User Interface for Embedding StructCodes
+0 and 1, such as in conventional barcodes) as it allows us to increase     Once the user has imported their kyub object into our tool, they click
+the amount of information we can embed in the same number of     on the Identify compatible structures button in the tool (Figure 4),
+elements. We did not go up to base 4 or higher in order not to     which marks the jointed plates and hinges that allow embedding
+sacrifice subtlety (Section 9). If a bit string is relatively short and       codes. In our walkthrough, the user is making a box and the Struct-
+the plate or hinge has a large area, our tool automatically repeats     Code tool shows that the two rectangular plates of the box and
+the string throughout the structure to achieve a more even look.       the one with the living hinge can be used to embed a code. It also
+                                                              reminds the designer to choose a structure that is facing towards
+   Finger joints. The bit sequence is encoded in a circular fashion
+                                                                   the user when they take a photo of it. Since the hinge pattern on
+beginning at one of the four corners of a rectangular plate so that it
+                                                                     the top part of the object is most visible, the designer chooses it for
+covers its whole perimeter. When investigating the average number
+                                                                    the StructCode.
+of joints used in rectangular plates on Instructables, we found that
+                                                          Once we select one of the structures, the tool shows how many
+the ones that have joints on all four sides had on average a total of
+                                                                      characters can be embedded in it based on its number of joints or
+50.3 fingers and gaps (std=33.6). By varying both the finger and the
+                                                                            lines in the hinge pattern, e.g., that the selected hinge can embed
+gap, this allows us to embed 7 characters with a base 2 scheme, or
+                                                       up to 15 characters in it. In this example, we want to embed a
+12 characters with a base 3 scheme, a capacity sufficient to store
+                                                                  StructCode that can later help us identify which material the object
+longer URLs using shortened URLs (similar to regular QR codes).
+                                                      was laser cut from, i.e., red oak plywood. We type in "Red Oak"
+For instance, t.ly/aNPf with 9 characters is the shorted version of a
+                                                          which is within our character limit (Figure 4a) and as a result, the
+39-character kyub link to a 3D model.
+                                                                            tool modifies the hinge cuts. After embedding this code, users have
+   Living hinges. A row of columns is encoded from left to right,      the option to also add more codes into the other structural elements
+                                                                       of the object. In our case, we do not need to embed additionaland an individual column goes top to bottom. As an example, in
+                                                                  messages, so we leave all other structural elements as they are.Figure 3b, the first column is read from top to bottom (𝑑1,1, 𝑑1,2,
+𝑑1,3), and then the second column is read (𝑑2,1, 𝑑2,2, ...). We found          Finally, the user exports the laser-cut design with the embedded
+                                                                   StructCodes as an SVG file and send it to the laser cutter’s software.that the average number of links in two-dimensional hinges from
+the Instructables dataset is 85.7 (std=43.1), excluding the hinges that      After fabrication, the user assembles the parts using the instructions
+                                                                   generated by kyub. Our tool preserves the plate numbers from kyubare completely circular and thus would not fit in a single camera
+                                                                        to facilitate the assembly process.frame. This allows for a data capacity of 21 characters using our
+base 3 scheme. Thus, we conclude that compared to finger joints,
+living hinges usually fit longer StructCodes because they have more
+repeating elements.
+
+4  END-TO-END WORKFLOW                        4.2  Mobile Interface for Reading StructCodes
+We next describe how a user can embed StructCodes into their laser     The StructCode mobile application is used for decoding data embed-
+cut object. Our workflow is designed to work with laser-cut objects      ded in objects. To do so, the user points their phone at the structure
+made in the 3D editor kyub [Baudisch et al. 2019] or 2D models (.svg)      as shown in Figure 4b. The mobile application automatically starts
+from other sources imported into kyub using assembler3 [Roumen      capturing images and processes them to decode the message. After
+et al. 2021]. Users import the project from kyub as a 2D file into     enough images are taken to ensure correct decoding, the app dis-
+our Web-based tool to embed StructCodes in it. After fabricating      plays the encoded message, i.e., in our case "Red Oak". The decoded
+the object in the laser cutter, the user can detect the code using our      information can be used to augment various mobile experiences,
+mobile application.                                           which are illustrated in Section 5.
+
+[page 6]
+SCF ’23, October 08–10, 2023, New York City, NY, USA                                                                                           Dogan, et al.
+
+Figure 5: (a) Document folders with encoded personal labels, which the user views in AR to retrieve the right one. (b, c) Status
+updates inform the user about when the plant needs watering.
+
+5  APPLICATIONS                                    5.2  Embedding Context: Resources and
+We demonstrate how StructCodes enriches object interactions with          Instructions
+data, including identifiers for labels, object context, such as instruc-     StructCodes allow embedding references to the object’s context,
+tions, as well as overlaid media, such as narration.                   such as accessing the digital model, on-demand renewal, and (dis)-
+                                                               assembly instructions.
+5.1  Embedding Identifiers for Static or Dynamic
+     Labels                                                          Accessing the digital model. As shown in Figure 6a, the laser-cut
+                                                                         chair contains a shortened link to its kyub page. Users who see the
+Users can add identifiers to objects which allow static or dynamic
+                                                                       chair and like the design can scan the StructCode to download its
+labels for the specific use cases of the objects.
+                                                                                         files online and make a copy for themselves.
+   Static labels. As shown in Figure 5a, a set of office folders contain
+                                                          On-demand renewal. As shown in Figure 6b, the user reorders
+various personal documents (e.g., personal finances or visa docu-
+                                                                  cookies by simply capturing its container, which has the reorder
+mentation) that the owner would rather not have visibly shown.
+                                                                            link encoded as a StructCode. This allows users to access and renew
+The user embeds a StructCode into the finger joints of the folder’s
+                                                                       supplies whenever needed.
+front plates. Thus, the information is only visible to the user in AR
+and otherwise the folder looks unlabeled. For the most sensitive                                                               Assembly / disassembly instructions. Furniture manufacturers
+tags, the mapping of code to label can be encrypted and available                                                              such as IKEA provide not only the assembly instructions for their
+to that user only.                                                                        products, but also the disassembly instructions to improve recycling
+                                                                         for better sustainability [Allen 2021]. However, users frequently  Dynamic labels. The embedded identifiers can be also used for
+                                                                 misplace instruction manuals over time. Similarly, for fabricateddynamic labels, i.e., status updates. In the example shown in Fig-
+                                                                           objects, users may struggle to locate the related instructions thature 5b, the designer is creating a plant pot that lets the user pull up
+                                                                            originally came with the digital file. As shown in Figure 7, the owneran online dashboard to keep track of the plant’s health (i.e., water-
+                                                                          retrieves the disassembly manual through the StructCode whening, trimming the branches, fertilizing). The pot has an identifier
+                                                                they need to discard of the piece, or transport and reconstruct itembedded into its living hinges as StructCodes. When the designer
+                                                                     elsewhere.leaves for vacation, they ask their friends to take care of the plants.
+                                                              While we showed the use case of StructCodes for linking disas-StructCode allows the friend to identify the plant and retrieve its
+                                                                 sembly instructions, our method can also be integrated into existingrecent status, e.g., that it needs to be watered today.
+
+Figure 6: Providing context. (a) The user can access the fabri-
+cation files of the furniture. (b) Running low on cookies, the
+                                                              Figure 7: Disassembly instructions are linked to the shelf in
+user adds a new batch to the online shopping cart through
+                                                                case the user needs to take it apart for recycling or transport.
+the embedded reorder link.
+
+[page 7]
+StructCode: Leveraging Fabrication Artifacts to Store Data in Laser-Cut Objects                              SCF ’23, October 08–10, 2023, New York City, NY, USA
+
+systems for helping users with the assembly of laser-cut objects [Ab-     6.1  Detection of Finger Joints
+dullah et al. 2021; Park and Baudisch 2022]. For instance, the part    We explain the steps to read the code from the raw image of the
+numbers could be embedded into individual plates so that our app       finger joints as shown in Figure 9a.
+guides the user to pick the right one in each step.
+                                                                                   Isolate the plate of interest. StructCode’s finger joint detection
+                                                                         pipeline starts by grouping the pixels using k-means based on each
+5.3  Embedding Overlaid Media
+                                                                            pixel’s HSV values. This creates multiple black and white masks
+StructCodes enable users to overlay objects with related media such                                                               such that a plate of interest is white in at least one of the masks. It
+as narrative videos or illustrations using AR.                                                                 runs this process for k=3, 6, 10. It creates a different mask for each
+                                                                                  k, k (i.e., a total of 3+6+10 masks). The algorithm then applies a
+   Narrative media. As shown in Figure 8a, StructCode links a video
+                                                                  morphological opening on each mask to disconnect the plates from
+of the original artist narrating their artwork. Using StructCode,
+                                                                     the background. It takes the larger rectangles found over all masks
+students quickly set up a temporary gallery by laser cutting wooden
+                                                                      (with a padding of 25% to account for any error margin) and applies
+frames for their own works. Visitors can use their phones to view
+                                                                 a 4-point perspective transformation to isolate the plate.
+the art in AR, which overlays the video on the related artwork. The
+app can tailor the content and duration to the individual viewer’s         Correct for perspective. The next step in the pipeline applies
+level of interest.                                                 Gaussian blur to reduce noise and use Otsu’s thresholding to turn
+                                                                   the gaps between fingers into contours. For each edge of a plate,
+                                                                                                   it samples points on the gaps’ contours, and draws a line of best
+                                                                                                   fit through the points closest to the center, rather than using the
+                                                                               details closer to the sides. This allows the the algorithm to segment
+                                                                     the interior plate even if the background has a similar color. It uses
+                                                                    these four fitted lines to find the bounding quadrilateral for the
+                                                                         plate interior. It then applies another perspective warp that maps
+                                                                   the four corners of the quadrilateral to an axis-aligned rectangle.
+Figure 8: Overlaying media. (a) In an exhibit, visitors use    And finally, it slightly extends the bounding rectangle to include
+an AR app to view narrative videos by the artists. (b) The      the fingers but exclude the background.
+crocodile has StructCodes that describe what part they are                                                                   Decode the message. The gaps of interest are the white rectangles
+located on, which is used for educational applications.
+                                                                       in the final image, and the width of the fingers can be calculated
+                                                         by the distance between consecutive gaps along each edge. The
+                                                                         pipeline then runs k-means with k=3 to classify the gap and finger
+   Illustrative sublabels. Individual parts of an object can have dif-      lengths as 0, 1, or 2 bits. It converts the entire ternary string into
+ferent functions. StructCodes are used to associate relevant infor-      characters by grouping bits into blocks of 4. To identify the correct
+mation with each part using illustrative sublabels. One example      reading direction irrespective of the plate orientation, the start/end
+of this is the educational toy model shown in Figure 8b that has      sequence, which has an asymmetric order (i.e., "0120", see Section 3)
+different sublabels embedded into different limbs of the crocodile.        is detected from one of the corners and used as an anchor.
+Thus, users access educational materials for each limb. This allows
+teachers to interactively introduce new concepts in classrooms. For     6.2  Detection of Living Hinges
+such use cases, we expect that users are made aware of the existence
+                                              We next explain the pipeline to detect living hinges, as demonstrated
+of StructCodes through the toy description or manual.
+                                                                         in Figure 9b.
+
+6  DETECTION OF STRUCTCODES                            Identify individual hinge gaps. The first step of the pipeline uses
+                                                                   adaptive thresholding to turn the image into black and white. A
+The image processing pipeline of StructCodes is implemented us-
+                                                                 morphological opening and closing are applied to eliminate small
+ing OpenCV [Bradski 2000]. As shown in Figure 9, StructCodes are
+                                                                           isolated patches of black pixel noise. Because the living hinge con-
+detected by locating the structure of interest, detecting the modifi-
+                                                                                    sists of many thin and long gaps (i.e., the cuts between links) that
+cations in it to extract the bits, and finally decoding the message.
+                                                                    are parallel and close together, the algorithm searches for thin
+  This section describes the decoding pipeline for finger joints
+                                                                     rectangles in the image. It measures each contour’s similarity to
+and living hinges, which use slightly different image processing
+                                                               a rectangle by comparing its enclosed area to the minimum-area
+techniques. If the user selects what type of feature to decode when
+                                                                      rectangle that contains it.
+launching the application, StructCodes can run the corresponding
+pipeline directly on the phone’s processor. However, running both        Group gaps to isolate the hinge. The next step groups rectangles
+pipelines at the same time requires higher processing power and is      based on proximity, as living hinges consist of many parallel nearby
+thus recommended to run on a server, which in our applications      gaps with similar dimensions and orientation. For this, it creates a
+takes less than a second. We implemented both standalone phone      graph with edges between similar rectangles and find the bounding
+detection for simpler applications and the server-based approach      boxes around the largest connected components. For each bounding
+for other use cases for which joints and hinges are expected to be      box, it applies a 4-point perspective transform and crop out the rest
+identified at the same time.                                         so that the hinge is axis-aligned and takes up the whole image.
+
+[page 8]
+SCF ’23, October 08–10, 2023, New York City, NY, USA                                                                                           Dogan, et al.
+
+                        Figure 9: Image processing steps for (a) finger joints and (b) living hinges.
+
+   Sort the gaps. This step removes noise due to the side joints via       joint plates of a fixed size (15cm x 10cm, from the folder application
+morphological opening, resizes the image to thicken the rectangular       in Section 5.1) with 6 different 𝛼values with increments of 5 (from
+gaps, and iterates through the gaps to assign them to rows and    𝛼= 75 to 𝛼= 100), which corresponds to a range of 1.5-2mm for Δ𝑑.
+columns by their coordinates.                                        Next, we captured the plate with a phone (12.2MP on Pixel 2) and
+                                                               downscaled the images to 2048x1536 for fast processing. To ensure
+  Decode the message. Since every row of gaps is determined, the      that at least two objects can be identified from a single image as
+final step calculates the position and lengths of the links (i.e., the     shown in the use cases, we held the camera far enough (45cm) so
+bits) by measuring the distances between the gaps within each       that at least three plates can fit into the frame.
+row. It scans the links from top to bottom, where it groups each      We then ran our image processing pipeline on the resulting
+link together with the previous link that has approximately equal      images and found that it was able to distinguish between bits with
+x-coordinate. StructCode runs k-means with k=3 to classify each   𝛼<= 80. Thus, with the given 𝛼, a 15x10 cm plate requires a
+link length as a 0, 1, or 2 bit. The entire ternary string is then      difference Δ𝑑= 1.88 mm, allowing up to 26 fingers, which can
+converted into characters by grouping bits into blocks of 4. The       store up to 14 characters. By contrast, a larger plate of 20x20 cm (60
+correct reading direction is determined by identifying the start/end       fingers) can store up to 31 characters but requires a larger difference
+sequence “0120”.                                   Δ𝑑= 2.5 mm since the camera has to be held further away.
+                                               We repeated this experiment for living hinges. We first cut mul-
+6.3  Evaluation of the Detection Pipelines                 tiple copies of a hinge (5cm x 3.7cm, the model from Section 4.1),
+                                                              with 6 different 𝛼values with increments of 5 (from 𝛼= 25 toWe evaluated what the smallest detectable length difference Δ𝑑is
+                                        𝛼= 50), which corresponds to a range of 1-2mm for Δ𝑑. We heldbetween individual bit categories (0, 1, or 2) when processing the
+                                                                    the camera at a distance far enough (20.7cm) so that at least threecamera images with our detection pipeline. If 0 is represented by
+distance 𝑑, then 1 is represented by 𝑑+ Δ𝑑, and 2 is represented       of these hinges can be detected from the captured shot.
+by 𝑑+ 2Δ𝑑. Our goal is to only use the smallest possible length       The processing pipeline managed to distinguish between bits
+                                                                with 𝛼<= 45. Thus, with the given 𝛼, a hinge of a size of 5 cm x 3.7difference Δ𝑑to maintain the mechanical integrity of the object.
+                                                cm requires a difference Δ𝑑= 1.11 mm, resulting in 72 hinge cuts  The smallest possible length difference Δ𝑑is related to the length
+                                                                          in the area, which can store up to 9 characters. In contrast, a largerof the captured joint plate 𝑤𝑝𝑙𝑎𝑡𝑒and the camera distance since
+                                                                  hinge of 10 cm x 7.4 cm (193 cuts) can store up to 36 characters butlarger plates require the the camera to be held further to capture
+                                                                       requires a larger difference Δ𝑑= 2.22 mm since the camera has toall features (joints or hinge links), which results in them appearing
+                                                              be held further away.smaller in the image. Further, in certain applications, the user may
+want to identify more than one object at the same time and hold the
+phone further away, thus differences may become even subtler. We        6.3.1  Evaluation of the viewing angle: Using the above results, we
+                                           𝑤𝑝𝑙𝑎𝑡𝑒
+formalize this relationship as Δ𝑑𝑚𝑖𝑛=   𝛼     , where𝛼is the camera      evaluated the maximum camera capture angle at which the message
+distance scaling factor and 𝑤𝑝𝑙𝑎𝑡𝑒is the longest plate dimension      can still be decoded relative to the plate normal. To do this, we fixed
+or the longest dimension in the bounding box around living hinge      the model with finger joints on a surface and rotated the camera
+regions.                                                      around the plate of interest until the code is no longer detectable,
+  To obtain a conservative bound for 𝛼, we conduct the following      while keeping track of the angle using a protractor attached onto
+test in our workshop (80-150 lux), which is in line with regular      the surface. We did this for three different codes (Figure 5) and three
+indoor lighting conditions [Observatory 2016]. We first cut multiple       different backgrounds (black, white, wood). The maximum viewing
+
+[page 9]
+StructCode: Leveraging Fabrication Artifacts to Store Data in Laser-Cut Objects                              SCF ’23, October 08–10, 2023, New York City, NY, USA
+
+angle was 25.28◦(std=2.81) across the nine resulting conditions.
+When repeated with the living hinge samples, we found that the
+maximum angle was 37.19◦(std=4.52) around the axis perpendicular
+to the hinge gaps (y-axis in Figure 9b), and 19.08◦(std=2.95) around
+the axis along the gaps (x-axis) across the nine conditions. The
+reason the second value is smaller is that due to the curvature, the
+outermost gaps become more easily occluded with deviations away
+from the center.
+
+                                                            Figure 11: Mechanical evaluation of StructCodes: (a) Com-6.3.2  Evaluation of hinge curvature. For reliable detection, we need
+                                                                pressive strength of finger joints and (b) bending of hinges.to ensure that different bits can be correctly distinguished even
+though their lengths may be distorted as a result of hinge curvature.
+For instance, the more curved an (outward) hinge is, the more likely
+                                               7 MECHANICAL EVALUATIONit is that a 0 bit at the center of the hinge appears longer than a 0 bit
+at the edge of the hinge. Figure 10a shows an exaggerated case of    When embedding StructCodes, the individual elements of mechan-
+this where the camera is very close the the hinge (4cm). As length is       ical structures are slightly modified, i.e., the width of the finger
+the differentiating factor between bits, this distortion creates a risk       joints and the distance between the living hinge cuts are adjusted
+of incorrect detection (i.e., mistaking a 0 bit for a 1 bit as a result of     by multiples of Δ𝑑. To evaluate how much this change affects the
+length distortion). Based on the pinhole camera model [Sturm 2014],     mechanical integrity, we conducted several tests with modified
+we formalize the condition to avoid this risk using the expression       finger joints and living hinges.
+            𝑑𝑖𝑠𝑡𝑒𝑑𝑔𝑒      iΔ𝑑> 𝑑 h                                           , where 𝑑𝑖𝑠𝑡𝑐𝑒𝑛𝑡𝑒𝑟is the camera distance         𝑑𝑖𝑠𝑡𝑐𝑒𝑛𝑡𝑒𝑟−1                                                         7.1  Compression Evaluation of Finger Joints
+from the bit at the center and 𝑑𝑖𝑠𝑡𝑒𝑑𝑔𝑒is the camera distance from
+                                                        To compare how the addition of StructCodes affects sturdiness,the bit at the edge. The difference between these distance values
+                                                  we compared the ultimate compressive strength of box structuresis proportional to the curvature. However, since the camera is
+                                                                      before and after embedding the code (i.e., unmodified vs. modified).sufficiently far from the object, we have 𝑑𝑖𝑠𝑡𝑐𝑒𝑛𝑡𝑒𝑟≈𝑑𝑖𝑠𝑡𝑒𝑑𝑔𝑒. Thus,
+in practice the right-hand term is smaller than the Δ𝑑values used.        Experiment setup. We evaluated two different box sizes because
+   For instance, for the typical viewing distance of the model eval-     each size results in a different resizing difference Δ𝑑based on the
+uated in Section 6.3, we need Δ𝑑> 2.1𝑚𝑚  21.3𝑐𝑚20.7𝑐𝑚−1 ≈0.06𝑚𝑚,     camera scaling factor 𝛼= 80 for finger joints as explained in Sec-
+which is satisfied since the Δ𝑑used is 1.11 mm. This gives enough       tion 6.3. The smaller box, which can carry up to 5 characters, had a
+legroom to ensure correct detection in various conditions, such       plate size of 5cm x 5cm and required a Δ𝑑of 0.625mm. The larger
+as different angles as mentioned in the earlier section. Another      box, which can carry up to 10 characters, had a plate size of 12cm
+example is conical hinges (Figure 10b), here the lines on which     x 12cm and required a Δ𝑑of 1.5mm. The dimensions for the large
+the hinge cuts lie have different angles. The legroom allows the     box were chosen since they represent the largest size that can fit
+detection of the correct measurements, however, the maximum      into the measurement machine. We laser cut 4 unmodified and
+viewing angles reported in Section 6.3.1 are reduced by the angle      4 modified boxes of each box size (total of 16 boxes) from 3mm
+difference between ®𝑣𝑐𝑒𝑛𝑡𝑒𝑟and ®𝑣𝑒𝑑𝑔𝑒on which the central and the      birch plywood sheets. The messages embedded in the modified
+edge cuts lie.                                                   boxes were produced using a random string generator. Similar to
+                                                                    the technical evaluation for kyub [Baudisch et al. 2019], we used a
+                                                 common low-cost material to obtain a conservative lower bound
+                                                                            for the sturdiness of the tested objects. All boxes were held together
+                                                                          solely press fitting their joints together, i.e., without glue.
+
+                                                                   Experiment procedure. We used an Instron universal testing ma-
+                                                                    chine (UTM) as shown in Figure 11a. We placed the modified boxes
+                                                              such that the side with the StructCode faced upward. The Instron
+                                                                    increased the compression force on the box and we measured the
+                                                                    ultimate compression strength to the point where the box failed
+                                                               under crush loading. The ultimate compression strength represents
+                                                                    the maximum stress the structure can sustain.
+
+                                                                                    Results. We found that the width modification of joints required
+                                                                        to embed StructCodes did not strongly affect the sturdiness when
+                                                          compared to the values reported in previous literature. In their
+Figure 10: Curvature of living hinges. (a) As bit lengths may                                                                                tests with kyub objects, Baudisch et al. [Baudisch et al. 2019] have
+be distorted due to curvature, StructCode encodes them with                                                                   reported that (unmodified) objects were still intact when they ex-
+sufficient tolerance to ensure correct detection. (b) Struct-                                                               ceeded the 500kg (4,903 N) value range of their measuring device.
+Codes can be encoded on various shapes, e.g., conical hinges.                                              We were able to confirm this as shown in Table 2. Both unmodified
+
+[page 10]
+SCF ’23, October 08–10, 2023, New York City, NY, USA                                                                                           Dogan, et al.
+
+Table 2: Average peak load comparison of the finger joints.          (i.e., a decrease only 2.8% after the insertion of the code). We believe
+                                                                                this should not affect the use of hinges as they are typically bent to                         Modified with
+           Unmodified                   Relative change           90◦for most objects (see Section 9).                         StructCode
+             15,939.7 N    13,630.6 N                             The above evaluation demonstrated that the addition of Struct-
+    5 cm                               Decrease by 14.5%
+              (std=621)       (std=641)                               Codes preserves the large compression strength of laser-cut objects
+             12,578.6 N    12,599.3 N                                 held together with joints and curvatures achieved via hinges. How-
+    12 cm                                 Increase by 0.16%              (std=2,020)      (std=1,760)                                      ever, more longitudinal tests might be needed to further examine
+                                                                   the joints’ usage in diverse applications where, for instance, the
+                                                                                 effect of shearing (i.e., when the direction of the force is parallel to
+and modified objects go well beyond the reported 4,903 N value.      the plane of the object) is more important than the effect of com-
+Even though the peak load the box can handle decreased on average       pression. Similarly, while the hinge applications presented were for
+by 14.5% for the 5cm box and increased on average by 0.16% for the       static objects, further analysis could be conducted to determine the
+12cm box after modifying the joints, the force that each of these      long-term impact of repeated bending on hinges with StructCodes.
+boxes can withstand is still larger than what is required of most
+objects used in daily life. The high standard deviation, specifically
+                                               8 SOFTWARE IMPLEMENTATION
+for the large boxes, is likely due to the fact that there is a large
+variation in the composition of plywood sheets even though they     Our software tool for embedding StructCodes is Web-based and
+all came from the same batch.                                       uses JavaScript as well as the Paper.js canvas library.
+
+7.2  Bending Evaluation of Living Hinges                  Extracting laser-cut plates from SVG. To extract the laser-cut
+                                                                         structures from the user’s kyub design file (.svg), our software first
+To evaluate if the introduction of StructCodes into living hinges
+                                                                      parses through its layers that contain the individual path segments
+changes their flexibility, we measured up to what angle the living
+                                                                         of the drawing. For each plate, our tool utilizes the annotations in
+hinge can bend before fracturing and compared the results for both
+                                                                     the kyub file to create a data structure instance that contains the ID
+modified and unmodified living hinges.
+                                                                         of the plate and the IDs of interlocking plates on the plate’s sides.
+   Experiment setup. Similar to the setup from Section 7.1, we cre-
+ated 4 pairs of hinges based on the camera scaling factor for living          Identifying structures in each plate. Once the plates are extracted
+hinges 𝛼= 45, which was explained in Section 6.3. We repeated      from the SVG file, the software interface identifies the finger joints
+this for hinges of two sizes: a smaller one that can carry 10 char-     and living hinges in each plate using our algorithm and adds the
+acters (4.7cm x 3.64cm, Δ𝑑= 1.04mm) and a larger one that can       line segments that represent them to the data structure. To identify
+carry 50 characters (12.2cm x 9.6cm, Δ𝑑= 2.71mm). We laser cut       joints, it detects parallel line segments whose endpoints match in
+the 4 unmodified and 4 modified hinges of each size (16 hinges in       either the x- or y-axis and stores these segments in an array inside
+total) from 3mm birch plywood sheets. The messages embedded in      the data structure. To identify hinges, it detects groups of adjacent
+the modified ones were produced using a random string generator.       parallel lines with tiny distances between them. For hinges, once
+While different hinge designs may exhibit different flexibility [Fen-      the last line is found, a bounding box is created to encompass all
+ner 2012], we use the default pattern generated by kyub as this is      segments within that hinge.
+the tool we used for fabricating our application samples.
+                                                                      Converting text into bit sequences. The user-inputted characters
+   Experiment procedure. To evaluate the bending angle, we bent      are transformed into 4-bit, base 3 sequences to form a bit string
+the living hinge pattern either up to 180◦(maximum) or up to the      according to a pre-defined dictionary.
+point where it started cracking, and then read the corresponding
+maximum angle from a protractor as shown in Figure 11b.               Modifying structures to embed bits. The fingers joints and living
+                                                                  hinges are then manipulated to encode the computed bit sequence
+   Results. For the larger hinge, we found that both the unmodified
+                                                                         in the following manner:and modified hinge were able to bend to 180◦(Table 3). Thus, the
+change did not impact the performance. This is likely because the         For finger joints, we first compute Δ𝑑𝑚𝑖𝑛based on the formula                                                                                                                          𝑤𝑝𝑙𝑎𝑡𝑒
+cut distance is not a main factor impacting the maximum hinge      described in Section 6.3 (Δ𝑑𝑚𝑖𝑛=   𝛼    ) for the selected plate.
+bend angle, which is rather directly linked to the the sheet thickness     While modifying the fingers and gaps of the joints, we readjust
+and the number of links in series [Fenner 2012]. For the smaller       their widths to ensure that the joints cover the whole side of the
+hinge, the unmodified hinge was also able to bend to the maximum       plate based on the computed Δ𝑑𝑚𝑖𝑛value as well as the number
+of 180◦, whereas the modified hinge was still able to bend to 175◦       of 0s, 1s, and 2s needed for the specific message. We modify the
+                                                               widths by shifting each parallel line from the line before it by the
+                                                                   required calculated difference, and this shifting continues along     Table 3: Average bend angle of the living hinges.
+                                                              each of the sides in a counter-clockwise manner until complete.
+                          Modified with                   When a side is done, the neighboring plate and its side are also
+            Unmodified                   Relative change
+                          StructCode                                  shifted with the corresponding bit subarray to ensure interlocking.
+    smaller  180◦          175◦(std=5)     Decrease by 2.8%             For living hinges, we similarly first compute Δ𝑑𝑚𝑖𝑛based on the
+    larger    180◦         180◦        No change                                                                  𝑤ℎ𝑖𝑛𝑔𝑒                                                               formula described in Section 6.3 (Δ𝑑𝑚𝑖𝑛=   𝛼    ) for the hinge
+
+[page 11]
+StructCode: Leveraging Fabrication Artifacts to Store Data in Laser-Cut Objects                              SCF ’23, October 08–10, 2023, New York City, NY, USA
+
+selected by the user, and use this value to find the lengths cor-      future, our detection algorithm could be further optimized to in-
+responding to the different bits. These length values are used to      crease recognition under tougher conditions by enhancing contrast
+modify the endpoints of the two adjacent line segments that repre-      using methods such as CLAHE [Yadav et al. 2014]. Future research
+sent a gap between hinge cuts.                             may also consider using specialized cameras [Dogan et al. 2022b]
+                                                                         for cases where fabrication artifacts like joints are intentionally
+9  DISCUSSION                                                                 occluded by the designer.
+In the next section, we discuss insights gained from our work,
+acknowledge its limitations, and propose future research.                 Extending StructCode to other types of shapes and objects. Our ini-
+                                                                                            tial survey showed that finger joints and living hinges are most suit-
+   Aesthetics vs. code capacity. Even though varying structural ele-                                                                        able for StructCodes. We therefore optimized our image processing
+ments keeps the surface and the main geometry of the object intact,                                                                         pipeline to detect these structures. However, the StructCode concept
+the varying patterns may come across as unfamiliar or less smooth                                                                                           is not limited to these. We plan to embed codes into more freeform
+to users that are used to the standard joint or hinge patterns. Thus,                                                               shapes in the future, such as joints placed along circular plates.
+similar to FoolProofJoint [Park and Baudisch 2022], which varies                                                                    Future work can investigate ways to embed StructCodes into joints
+the joints to facilitate assembly, the use of StructCodes comes at an                                                                used in other fabrication processes, e.g., stitching in Joinery [Zheng
+aesthetic cost based on the user’s familiarity and experience with                                                                             et al. 2017], 3D printing textiles in DefeXtiles [Forman et al. 2020]
+these patterns. StructCode aims to minimize this by choosing Δ𝑑                                                                     or joints in Hybrid Carpentry [Magrisso et al. 2018], and machining
+values as small as possible while also ensuring machine-readability.                                                                             traditional or modern woodworking joints in Tsugite [Larsson et al.
+Future work can explore how to optimize the look of joints for                                                                         2020], JigFab [Leen et al. 2019] and MatchSticks [Tian et al. 2018].
+being completely unnoticeable to humans by aiming to go under
+the Just Noticeable Difference, i.e., the minimum level a stimulus                                               10  CONCLUSION
+that needs to be changed for humans to perceive it [Hecht 1924].
+                                                                       In this paper, we presented StructCode, a technique to embed dataPsychologists show this difference is proportional to the original
+                                                                       into laser-cut fabrication artifacts. By modifying the patterns oflength [Boring 1942]. Therefore, distinguishing between two rect-
+                                                                          laser-cut joints while maintaining their functionality, StructCodeangles (e.g., joints) with different lengths is more difficult when
+their average length increases while the difference between them is      enables the embedding of data that can be decoded using a mo-
+                                                                              bile phone camera. We explained the encoding scheme used tokept constant [Wadhwa 2020].
+                                                        embed data into finger joints and living hinges. We then presented
+  The current version of StructCode uses a base 3 encoding scheme,
+                                                                a software tool for embedding codes into existing 3D models, and
+which allows us to embed a variety of characters sufficient to rep-
+                                                                a mobile application to decode them. Our applications illustrated
+resent, e.g., a URL. Other numeral systems (e.g., base 5) can embed
+                                                 how fabrication artifacts can be leveraged to augment laser-cut
+more characters with fewer bits, but they require more variation
+                                                                       objects with data such as labels, instructions, and narration. We
+in the joint lengths. Thus, the difference between individual joints
+                                                                  explained our image processing pipeline which extracts the data
+may be more visible and have a stronger impact on the object in-
+                                                             from camera images. Finally, we evaluated the mechanical integrity
+tegrity and look. A future version of StructCode can offer multiple
+                                                                         of the fabricated objects to ensure that they are stable after Struct-
+encoding schemes and allow users to decide on the best trade-off
+                                                            Codes are embedded, and discussed how StructCodes can be further
+between data capacity, subtlety, and mechanical performance.
+                                                                 developed to make them fully inconspicuous to humans and more
+   Error correction. Error correction codes (ECCs) such as Reed-      robust using error correction codes.
+Solomon [Reed and Solomon 1960] or Hamming code [Hamming        This work aims to bring us one step closer to the vision of em-
+1950] could be added to StructCodes to further increase detection      bedding data for augmented objects as an inherent part of the
+robustness. By adding redundancy, these may help detect and cor-      fabrication process [Dogan et al. 2022a].
+rect errors that may occur in particularly noisy or blurry images.
+However, this comes at the expense of reduced code capacity.     ACKNOWLEDGMENTS
+                                            We thank Kristen Palmer, Ishita Bhimavarapu, and Thelonious  The effect of post-hoc polishing. After laser cutting an object, some
+                                                          Cooper for their help with early prototyping and debugging. We
+users prefer smoothing the finger joints depending on intended use
+                                                                        also thank Ahmad Taka for his help on the videos, and Anna
+and time availability. However, sanding finger joints may impact
+                                                    Roumen for her encouragement and help with brainstorming.
+the size of the detected joints. We evaluated how much sanding
+our image processing pipeline can endure for different wood mate-
+rials, i.e., birch plywood, walnut, and medium-density fiberboard   REFERENCES
+(MDF). We cut the same sample with these materials and sanded      Muhammad Abdullah, Romeo Sommerfeld, Laurenz Seidel, Jonas Noack, Ran Zhang,
+                                                                                                 Thijs Roumen, and Patrick Baudisch. 2021. Roadkill: Nesting Laser-Cut Objects for
+them with sandpaper of grit sizes 1000, 600, 220, and 110 (fine to            Fast Assembly. In The 34th Annual ACM Symposium on User Interface Software and
+coarse), 30 passes for each. We could decode each sample before           Technology (UIST ’21). Association for Computing Machinery, New York, NY, USA,
+sanding. For birch plywood and walnut, we found that sanding with           972–984.  https://doi.org/10.1145/3472749.3474799
+                                                                                        Kelly Allen. 2021. IKEA Now Offers Disassembly Instructions to Make Your Moves
+grit size 1000 and 600 preserved decodability. For MDF, only grit         So Much Easier. House Beautiful (Feb. 2021).  https://www.housebeautiful.com/
+size 1000 preserved decodability. This is likely because plywood           lifestyle/a35615293/ikea-disassembly-instructions/
+                                                                                     Barbara Ruschel Lorenzoni and Fabio Pinto da Silva. 2021. Bending techniques for flat
+sheets consist of multiple stacks of veneers, one of which naturally            materials using cut patterns: a review. Global Journal of Engineering and Technology
+has a darker color that remains intact even after sanding. In the          Advances 7, 2 (May 2021), 091–102.  https://doi.org/10.30574/gjeta.2021.7.2.0070
+
+[page 12]
+SCF ’23, October 08–10, 2023, New York City, NY, USA                                                                                           Dogan, et al.
+
+Patrick Baudisch and Stefanie Mueller. 2017. Personal Fabrication. Foundations and         Selig Hecht. 1924. The Visual Discrimination Of Intensity and The Weber-Fechner
+   Trends® in Human–Computer Interaction 10, 3–4 (May 2017), 165–293.   https:         Law. Journal of General Physiology 7, 2 (Nov. 1924), 235–267.  https://doi.org/10.
+   //doi.org/10.1561/1100000055                                                                 1085/jgp.7.2.235
+Patrick Baudisch, Arthur Silber, Yannis Kommana, Milan Gruner, Ludwig Wall, Kevin        Florian Heller, Jan Thar, Dennis Lewandowski, Mirko Hartmann, Pierre Schoonbrood,
+   Reuss, Lukas Heilman, Robert Kovacs, Daniel Rechlitz, and Thijs Roumen. 2019.         Sophy Stönner, Simon Voelker, and Jan Borchers. 2018. CutCAD - An Open-source
+   Kyub: A 3D Editor for Modeling Sturdy Laser-Cut Objects. In Proceedings of the 2019          Tool to Design 3D Objects in 2D. In Proceedings of the 2018 Designing Interactive
+   CHI Conference on Human Factors in Computing Systems. ACM, Glasgow Scotland           Systems Conference (DIS ’18). Association for Computing Machinery, New York, NY,
+   Uk, 1–12.  https://doi.org/10.1145/3290605.3300796                                 USA, 1135–1139.  https://doi.org/10.1145/3196709.3196800
+E. G. Boring. 1942. Sensation and perception in the history of experimental psychology.       Lars Erik Holmquist. 2006.  Tagging the world.  Interactions 13, 4 (July 2006), 51.
+   Appleton-Century, Oxford, England. Pages: xv, 644.                                        https://doi.org/10.1145/1142169.1142201
+Gary Bradski. 2000. The OpenCV Library. Dr. Dobb’s Journal of Software Tools (2000).        Matilde Bisballe Jensen, Jørgen Blindheim, and Martin Steinert. 2017. Prototyping
+Lujie Chen and Lawrence Sass. 2016. Fresh Press Modeler: A generative system for          shape-changing interfaces - An evaluation of living hinges’ abilities to resemble
+   physically based low fidelity prototyping. Computers & Graphics 54 (Feb. 2016),           organic, shape-changing interfaces. In 21st International Conference on Engineering
+   157–165.  https://doi.org/10.1016/j.cag.2015.07.003                                       Design (ICED17).
+Mustafa Doga Dogan, Patrick Baudisch, Hrvoje Benko, Michael Nebeling, Huaishu       Weiwei Jiang, Chaofan Wang, Zhanna Sarsenbayeva, Andrew Irlitti, Jarrod Knibbe,
+   Peng, Valkyrie Savage, and Stefanie Mueller. 2022a. Fabricate It or Render It? Digital          Tilman Dingler, Jorge Goncalves, and Vassilis Kostakos. 2021. InfoPrint: Embedding
+   Fabrication vs. Virtual Reality for Creating Objects Instantly. In Extended Abstracts          Information into 3D Printed Objects.  https://doi.org/10.48550/arXiv.2112.00189
+   of the 2022 CHI Conference on Human Factors in Computing Systems. Association           arXiv:2112.00189 [cs].
+   for Computing Machinery, 5. https://doi.org/10.1145/3491101.3516510                 Yuki Kubo, Kana Eguchi, and Ryosuke Aoki. 2020. 3D-Printed Object Identification
+Mustafa Doga Dogan, Steven Vidal Acevedo Colon, Varnika Sinha, Kaan Akşit, and         Method using Inner Structure Patterns Configured by Slicer Software. In Extended
+   Stefanie Mueller. 2021. SensiCut: Material-Aware Laser Cutting Using Speckle           Abstracts of the 2020 CHI Conference on Human Factors in Computing Systems
+   Sensing and Deep Learning. In Proceedings of the 34th Annual ACM Symposium          (CHI EA ’20). Association for Computing Machinery, New York, NY, USA, 1–7.
+   on User Interface Software and Technology. ACM, Virtual Event USA, 15.  https:           https://doi.org/10.1145/3334480.3382847
+   //doi.org/10.1145/3472749.3474733                                                Maria Larsson, Hironori Yoshida, Nobuyuki Umetani, and Takeo Igarashi. 2020. Tsugite:
+Mustafa Doga Dogan, Faraz Faruqi, Andrew Day Churchill, Kenneth Friedman, Leon            Interactive Design and Fabrication of Wood Joints. In Proceedings of the 33rd Annual
+   Cheng, Sriram Subramanian, and Stefanie Mueller. 2020. G-ID: Identifying 3D       ACM Symposium on User Interface Software and Technology (UIST ’20). Association
+   Prints Using Slicing Parameters. In Proceedings of the 2020 CHI Conference on Human            for Computing Machinery, New York, NY, USA, 317–327.  https://doi.org/10.1145/
+   Factors in Computing Systems (CHI ’20). Association for Computing Machinery,          3379337.3415899
+  New York, NY, USA, 1–13.  https://doi.org/10.1145/3313831.3376202                Danny Leen, Tom Veuskens, Kris Luyten, and Raf Ramakers. 2019. JigFab: Compu-
+Mustafa Doga Dogan, Raul Garcia-Martin, Patrick William Haertel, Jamison John            tational Fabrication of Constraints to Facilitate Woodworking with Power Tools.
+   O’Keefe, Ahmad Taka, Akarsh Aurora, Raul Sanchez-Reillo, and Stefanie Mueller.           In Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems.
+   2023a. BrightMarker: 3D Printed Fluorescent Markers for Object Tracking. In 36th        ACM, Glasgow Scotland Uk, 1–12.  https://doi.org/10.1145/3290605.3300386
+   Annual ACM Symposium on User Interface Software and Technology (UIST ’23). ACM,       Dingzeyu Li, Avinash S Nair, Shree K Nayar, and Changxi Zheng. 2017. AirCode.
+   San Francisco, CA. https://doi.org/10.1145/3586183                                       Proceedings of the 30th Annual ACM Symposium on User Interface Software and
+Mustafa Doga Dogan, Alexa F. Siu, Jennifer Healey, Curtis Wigington, Chang Xiao,          Technology - UIST ’17 (2017). https://doi.org/10.1145/3126594.3126635
+   and Tong Sun. 2023b. StandARone: Infrared-Watermarked Documents as Portable       Zehua Ma, Hang Zhou, and Weiming Zhang. 2023. AnisoTag: 3D Printed Tag on
+   Containers of AR Interaction and Personalization. In Extended Abstracts of the 2023        2D Surface via Reflection Anisotropy. In Proceedings of the 2023 CHI Conference
+   CHI Conference on Human Factors in Computing Systems (CHI EA ’23). Association          on Human Factors in Computing Systems (CHI ’23). Association for Computing
+   for Computing Machinery, New York, NY, USA, 1–7.   https://doi.org/10.1145/          Machinery, New York, NY, USA, 1–15.  https://doi.org/10.1145/3544548.3581024
+   3544549.3585905                                                                     Shiran Magrisso, Moran Mizrahi, and Amit Zoran. 2018. Digital Joinery For Hybrid Car-
+Mustafa Doga Dogan, Ahmad Taka, Michael Lu, Yunyi Zhu, Akshat Kumar, Aakar            pentry. In Proceedings of the 2018 CHI Conference on Human Factors in Computing Sys-
+   Gupta, and Stefanie Mueller. 2022b. InfraredTags: Embedding Invisible AR Markers            tems. ACM, Montreal QC Canada, 1–11.  https://doi.org/10.1145/3173574.3173741
+   and Barcodes Using Low-Cost, Infrared-Based 3D Printing and Imaging Tools. In       Henrique Teles Maia, Dingzeyu Li, Yuan Yang, and Changxi Zheng. 2019. LayerCode:
+   Proceedings of the 2022 CHI Conference on Human Factors in Computing Systems.            optical barcodes for 3D printed shapes. ACM Transactions on Graphics 38, 4 (July
+   Association for Computing Machinery, New Orleans LA USA, 9.  https://doi.org/            2019), 112:1–112:14.  https://doi.org/10.1145/3306346.3322960
+   10.1145/3491102.3501951                                                Hanna Matusik and Mina Konakovic Lukovic. 2023. ObjGen: Constructing Objects
+Mustafa Doga Dogan, Veerapatr Yotamornsunthorn, Ahmad Taka, Yunyi Zhu, Aakar          with Digital Genetic Information. In Extended Abstracts of the 2023 CHI Conference
+   Gupta, and Stefanie Mueller. 2022c. Demonstrating InfraredTags: Decoding Invisible          on Human Factors in Computing Systems. ACM, Hamburg Germany, 1–8.  https:
+  3D Printed Tags with Convolutional Neural Networks. In Extended Abstracts of           //doi.org/10.1145/3544549.3585781
+   the 2022 CHI Conference on Human Factors in Computing Systems. Association for       Luke McCathie. 2004. The advantages and disadvantages of barcodes and radio frequency
+   Computing Machinery, 7. https://doi.org/10.1145/3491101.3519905                            identification in supply chain management. Honours Thesis. University of Wol-
+Omid Ettehadi, Fraser Anderson, Adam Tindale, and Sowmya Somanath. 2021. Docu-          longong, Wollongong, Australia. https://citeseerx.ist.psu.edu/viewdoc/download?
+   mented: Embedding Information onto and Retrieving Information from 3D Printed           doi=10.1.1.900.3771&rep=rep1&type=pdf
+   Objects. In Proceedings of the 2021 CHI Conference on Human Factors in Computing       James McCrae, Nobuyuki Umetani, and Karan Singh. 2014. FlatFitFab: interactive
+   Systems. ACM, Yokohama Japan, 1–11.  https://doi.org/10.1145/3411764.3445551           modeling with planar sections. In Proceedings of the 27th annual ACM symposium
+Patrick Fenner. 2012. Lattice Hinge Design Minimum Bend Radius. DefProc.  https:         on User interface software and technology. ACM, Honolulu Hawaii USA, 13–22.
+   //www.defproc.co.uk/analysis/lattice-hinge-design-minimum-bend-radius/                 https://doi.org/10.1145/2642918.2647388
+Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020. De-       National Optical Astronomy Observatory. 2016. Recommended Light Levels (Illumi-
+    feXtiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings of           nance) for Outdoor and Indoor Venues. Technical Report. Association of Universities
+   the 33rd Annual ACM Symposium on User Interface Software and Technology. ACM,            for Research in Astronomy.
+   Virtual Event USA, 1222–1233.  https://doi.org/10.1145/3379337.3415876             Omron. 2015. The Most Common Causes of Unreadable Barcodes. Technical Report.
+Jiayun Fu, Bin Zhu, Weiwei Cui, Song Ge, Yun Wang, Haidong Zhang, He Huang,           Association for Advancing Automation. https://www.automate.org/tech-papers/
+   Yuanyuan Tang, Dongmei Zhang, and Xiaojing Ma. 2021. Chartem: Reviving Chart          the-most-common-causes-of-unreadable-barcodes
+   Images with Data Embedding. IEEE Transactions on Visualization and Computer      Mehmet Ozdemir and Zjenja Doubrovski. 2023. Xpandables: Single-filament Multi-
+   Graphics 27, 02 (Feb. 2021), 337–346.  https://doi.org/10.1109/TVCG.2020.3030351           property 3D Printing by Programmable Foaming. In Extended Abstracts of the 2023
+   Publisher: IEEE Computer Society.                                              CHI Conference on Human Factors in Computing Systems (CHI EA ’23). Association
+Christopher Getschmann and Florian Echtler. 2021. Seedmarkers: Embeddable Markers            for Computing Machinery, New York, NY, USA, 1–7.   https://doi.org/10.1145/
+   for Physical Objects. In Proceedings of the Fifteenth International Conference on           3544549.3585731
+   Tangible, Embedded, and Embodied Interaction (TEI ’21). Association for Computing      Keunwoo Park and Patrick Baudisch. 2022. FoolProofJoint: Reducing Assembly Errors
+   Machinery, New York, NY, USA, 1–11.  https://doi.org/10.1145/3430524.3440645             of Laser Cut 3D Models by Means of Custom Joint Patterns. In Proceedings of the
+R. W. Hamming. 1950. Error detecting and error correcting codes. The Bell System           2022 CHI Conference on Human Factors in Computing Systems. ACM.
+   Technical Journal 29, 2 (1950), 147–160.  https://doi.org/10.1002/j.1538-7305.1950.             I. S. Reed and G. Solomon. 1960. Polynomial Codes Over Certain Finite Fields. J. Soc.
+   tb00463.x                                                                                        Indust. Appl. Math. 8, 2 (1960), 300–304. https://doi.org/10.1137/0108018 _eprint:
+Chris Harrison, Robert Xiao, and Scott Hudson. 2012. Acoustic barcodes: passive,           https://doi.org/10.1137/0108018.
+   durable and inexpensive notched identification tags. In Proceedings of the 25th       Alec Rivers, Ilan E. Moyer, and Frédo Durand. 2012. Position-correcting tools for
+   annual ACM symposium on User interface software and technology (UIST ’12).        2D digital fabrication. ACM Transactions on Graphics 31, 4 (July 2012), 88:1–88:7.
+   Association for Computing Machinery, New York, NY, USA, 563–568.   https:           https://doi.org/10.1145/2185520.2185584
+   //doi.org/10.1145/2380116.2380187
+
+[page 13]
+StructCode: Leveraging Fabrication Artifacts to Store Data in Laser-Cut Objects                              SCF ’23, October 08–10, 2023, New York City, NY, USA
+
+Thijs Roumen, Yannis Kommana, Ingo Apel, Conrad Lempert, Markus Brand, Erik           Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems.
+   Brendel, Laurenz Seidel, Lukas Rambold, Carl Goedecken, Pascal Crenzin, Ben           Association for Computing Machinery, New York, NY, USA, 1–14.  https://doi.org/
+   Hurdelhey, Muhammad Abdullah, and Patrick Baudisch. 2021. Assembler3: 3D           10.1145/3290605.3300858
+   Reconstruction of Laser-Cut Models. In Proceedings of the 2021 CHI Conference       Shengdong Zhao, Koichi Nakamura, Kentaro Ishii, and Takeo Igarashi. 2009. Magic
+   on Human Factors in Computing Systems (CHI ’21). Association for Computing            cards: a paper tag interface for implicit robot control. In Proceedings of the SIGCHI
+   Machinery, New York, NY, USA, 1–11.  https://doi.org/10.1145/3411764.3445453            Conference on Human Factors in Computing Systems. ACM, Boston MA USA, 173–
+Greg Saul, Manfred Lau, Jun Mitani, and Takeo Igarashi. 2010. SketchChair: an all-           182.  https://doi.org/10.1145/1518701.1518730
+   in-one chair design system for end users. In Proceedings of the fifth international       Clement Zheng, Ellen Yi-Luen Do, and Jim Budd. 2017.  Joinery: Parametric Joint
+   conference on Tangible, embedded, and embodied interaction. ACM, Funchal Portugal,          Generation for Laser Cut Assemblies. In Proceedings of the 2017 ACM SIGCHI
+   73–80.  https://doi.org/10.1145/1935701.1935717                                          Conference on Creativity and Cognition (C&amp;C ’17). Association for Computing
+Martin Schmitz, Martin Herbers, Niloofar Dezfuli, Sebastian Günther, and Max          Machinery, New York, NY, USA, 63–74.  https://doi.org/10.1145/3059454.3059459
+   Mühlhäuser. 2018. Off-Line Sensing: Memorizing Interactions in Passive 3D-Printed     Amy Zhu, Adriana Schulz, and Zachary Tatlock. 2023.  Exploring Self-Embedded
+   Objects. In Proceedings of the 2018 CHI Conference on Human Factors in Computing           Knitting Programs with Twine. In Proceedings of the 11th ACM SIGPLAN In-
+   Systems. ACM, Montreal QC Canada, 1–8.  https://doi.org/10.1145/3173574.3173756            ternational Workshop on Functional Art, Music, Modelling, and Design (FARM
+Yuliy Schwartzburg and Mark Pauly. 2013. Fabrication-aware Design with Intersecting            2023). Association for Computing Machinery, New York, NY, USA, 25–31.  https:
+   Planar Pieces. Computer Graphics Forum 32, 2pt3 (May 2013), 317–326.  https:           //doi.org/10.1145/3609023.3609805
+   //doi.org/10.1111/cgf.12051
+Chen Song, Zhengxiong Li, Wenyao Xu, Chi Zhou, Zhanpeng Jin, and Kui Ren. 2018.
+  My Smartphone Recognizes Genuine QR Codes!: Practical Unclonable QR Code via
+  3D Printing. Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous
+   Technologies 2, 2 (July 2018), 1–20.  https://doi.org/10.1145/3214286
+Peter Sturm. 2014. Pinhole Camera Model. In Computer Vision: A Reference Guide,
+   Katsushi Ikeuchi (Ed.). Springer US, Boston, MA, 610–613.  https://doi.org/10.1007/
+   978-0-387-31439-6_472
+Hui Sun, Saurav Maji, Anantha P. Chandrakasan, and Benedetto Marelli. 2023. Inte-
+   grating biopolymer design with physical unclonable functions for anticounterfeit-
+   ing and product traceability in agriculture. Science Advances 9, 12 (March 2023),
+   eadf1978.  https://doi.org/10.1126/sciadv.adf1978 Publisher: American Association
+   for the Advancement of Science.
+Matthew Tancik, Ben Mildenhall, and Ren Ng. 2020. StegaStamp: Invisible Hyperlinks
+   in Physical Photographs. In 2020 IEEE/CVF Conference on Computer Vision and
+   Pattern Recognition (CVPR). IEEE, Seattle, WA, USA, 2114–2123.  https://doi.org/10.
+   1109/CVPR42600.2020.00219
+Ryuhei Tenmoku, Yusuke Yoshida, Fumihisa Shibata, Asako Kimura, and Hideyuki
+   Tamura. 2007. Visually Elegant and Robust Semi-Fiducials for Geometric Registra-
+   tion in Mixed Reality. In 2007 6th IEEE and ACM International Symposium on Mixed
+   and Augmented Reality. IEEE, Nara, Japan, 1–2.  https://doi.org/10.1109/ISMAR.
+   2007.4538857
+Rundong Tian, Sarah Sterman, Ethan Chiou, Jeremy Warner, and Eric Paulos. 2018.
+   MatchSticks: Woodworking through Improvisational Digital Fabrication. In Pro-
+   ceedings of the 2018 CHI Conference on Human Factors in Computing Systems
+   (CHI ’18). Association for Computing Machinery, New York, NY, USA, 1–12.
+   https://doi.org/10.1145/3173574.3173723
+Dinkar Wadhwa. 2020. The Series of a Four-node Motif can Provide Sensitive Detection
+   over Arbitrary Range of Signal, thereby Explain Weber’s Law in Higher-Order Sensory
+   Processes, and Compute Logarithm. Technical Report. bioRxiv. 2020.04.08.032193
+   pages. https://doi.org/10.1101/2020.04.08.032193 Section: New Results Type: article.
+Ge Wang, Chen Qian, Jinsong Han, Wei Xi, Han Ding, Zhiping Jiang, and Jizhong
+   Zhao. 2016. Verifiable smart packaging with passive RFID. In Proceedings of the
+   2016 ACM International Joint Conference on Pervasive and Ubiquitous Computing.
+  ACM, Heidelberg Germany, 156–166.  https://doi.org/10.1145/2971648.2971692
+Roy Want, Kenneth P. Fishkin, Anuj Gujar, and Beverly L. Harrison. 1999. Bridging
+   physical and virtual worlds with electronic tags. In Proceedings of the SIGCHI
+   conference on Human factors in computing systems the CHI is the limit - CHI ’99.
+  ACM Press, Pittsburgh, Pennsylvania, United States, 370–377.  https://doi.org/10.
+   1145/302979.303111
+Mian Wei and Karan Singh. 2017. Bend-a-rule: a fabrication-based workflow for 3D
+   planar contour acquisition. In Proceedings of the 1st Annual ACM Symposium on
+   Computational Fabrication. ACM, Cambridge Massachusetts, 1–7.  https://doi.org/
+   10.1145/3083157.3083164
+Christian Weichel, Manfred Lau, and Hans Gellersen. 2013. Enclosed: a component-
+   centric interface for designing prototype enclosures. In Proceedings of the 7th
+   International Conference on Tangible, Embedded and Embodied Interaction - TEI ’13.
+  ACM Press, Barcelona, Spain, 215.  https://doi.org/10.1145/2460625.2460659
+Karl D D Willis and Andrew D Wilson. 2013. InfraStructs: fabricating information
+   inside physical objects for imaging in the terahertz region. ACM Trans. Graph. 32,
+   4 (July 2013), 1–10.  https://doi.org/10.1145/2461912.2461936 Place: New York, NY,
+  USA Publisher: Association for Computing Machinery.
+Chang Xiao, Cheng Zhang, and Changxi Zheng. 2018. FontCode: Embedding Informa-
+   tion in Text Documents Using Glyph Perturbation. ACM Transactions on Graphics
+   37, 2 (April 2018), 1–16.  https://doi.org/10.1145/3152823
+Garima Yadav, Saurabh Maheshwari, and Anjali Agarwal. 2014.  Contrast limited
+   adaptive histogram equalization based enhancement for real time video system.
+   In 2014 International Conference on Advances in Computing, Communications and
+   Informatics (ICACCI). 2392–2397. https://doi.org/10.1109/ICACCI.2014.6968381
+Junichi Yamaoka, Mustafa Doga Dogan, Katarina Bulovic, Kazuya Saito, Yoshihiro
+   Kawahara, Yasuaki Kakehi, and Stefanie Mueller. 2019.  FoldTronics: Creating
+  3D Objects with Integrated Electronics Using Foldable Honeycomb Structures. In

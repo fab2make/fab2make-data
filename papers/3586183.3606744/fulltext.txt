@@ -1,0 +1,748 @@
+[page 1]
+CubeSense++: Smart Environment Sensing with
+      Interaction-Powered Corner Reflector Mechanisms
+
+          Xiaoying Yang                  Jacob Sayono                 Yang Zhang
+   University of California, Los Angeles   University of California, Los Angeles   University of California, Los Angeles
+         Los Angeles, CA, USA                Los Angeles, CA, USA                Los Angeles, CA, USA
+          xiaoyingy@ucla.edu                jacobsayono@ucla.edu               yangzhang@ucla.edu
+
+          Figure 1: Refector mechanisms. Red: rotational motion. Green: translational motion. Blue: fow motion.
+
+ABSTRACT                                                        integration into smart environment entities such as speakers, light
+Smart environment sensing provides valuable contextual informa­      bulbs, thermostats, and autonomous vehicles. We presented the
+tion by detecting occurrences of events such as human activities      design space of 3D printed refectors and gear mechanisms, which
+and changes of object status, enabling computers to collect per­      are low-cost, durable, battery-free, and can retroft to a wide array
+sonal and environmental informatics to perform timely responses       of objects. These mechanisms convert the kinetic energy from user
+to user’s needs. Conventional approaches either rely on tags that re­      interactions into rotational motions of corner refectors which we
+quire batteries and frequent maintenance, or have limited detection      computationally designed with a genetic algorithm. We built an
+capabilities bounded by only a few coarsely predefned activities.     end-to-end radar detection pipeline to recognize fne-grained ac­
+In response, this paper explores corner refector mechanisms that       tivity information such as state, direction, rate, count, and usage
+encode user interactions with everyday objects into structured      based on the characteristics of radar responses. We conducted stud­
+responses to millimeter wave radar, which has the potential for       ies for multiple instrumented objects in both indoor and outdoor
+                                                                   environments, with promising results demonstrating the feasibility
+                                                                         of the proposed approach.
+
+This work is licensed under a Creative Commons Attribution-NonCommercial
+International 4.0 License.                            CCS CONCEPTS
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                          • Hardware → Sensors and actuators; Sensor applications
+©  2023       Copyright                 held by the owner/author(s).
+                                                    and deployments; • Human-centered computing → HumanACM     ISBN           979-8-4007-0132-0/23/10.
+https://doi.org/10.1145/3586183.3606744                               computer interaction (HCI).
+
+[page 2]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                          Xiaoying Yang, Jacob Sayono, and Yang Zhang
+
+KEYWORDS                                                    using 3D printed corner refector mechanisms to encode user inter­
+Smart Environment, Millimeter Wave Sensing, Digital Fabrication,      actions with everyday objects. These mechanisms do not rely on
+Interaction-Powered, Backscatters, Corner Refectors;                   electronics or batteries, and can retroft to a wide variety of every­
+                                                            day objects hitchhiking their inherent mechanical structures (e.g.,
+ACM Reference Format:                                                 gears, hinges, tracks). By decoding radar responses, fne-grained
+Xiaoying Yang, Jacob Sayono, and Yang Zhang. 2023. CubeSense++: Smart       activity characteristics such as state, direction, rate, and usage can
+Environment Sensing with Interaction-Powered Corner Refector Mecha­     be inferred. We investigated efective corner refector mechanism
+nisms. In The 36th Annual ACM Symposium on User Interface Software and      designs and developed the corresponding detection algorithm based
+Technology (UIST ’23), October 29–November 01, 2023, San Francisco, CA, USA.     on frst-principle signal analysis. We demonstrated our system with
+ACM, New York, NY, USA, 12 pages. https://doi.org/10.1145/3586183.3606744      15 everyday objects (Figure 1) in indoor and outdoor environments.
+
+1  INTRODUCTION                             2  RELATED WORK
+Detection of occurrences or changes in events, such as human activ­     2.1  Activity and Event Detection
+ities, object statuses, and environmental conditions, ofers powerful      Prior works detect occurrences of events that generate diferent
+insights about physical and social contexts, enabling computers in      types of signals, including visible light [33, 75], vibration [56, 78],
+the environment to respond or anticipate to users’ needs. Recog­     RF broadcasts [5, 37, 62], acoustic signals [1, 36], electromagnetic
+nizing these events has long been of great interest to researchers.      interference (EMI) [8, 22, 79] and air pressure [46, 65]. In terms of
+One straightforward approach is to equip sensors onto users or      sensor locations, researchers have developed wearable sensors to
+objects and examine unique signals resulted from activities of in­      detect human activities [9, 31, 52]. Commercially available wearable
+terest [4, 35, 36]. However, there exist challenges in massively de­      sensors have seen success in health and ftness applications (e.g.,
+ploying these sensors in the environment due to their reliance      smart ring [54]). Alternatively, sensors can be instrumented on
+on batteries which often necessitate frequent maintenance. Other      objects of interest such as doors, microwaves, faucets to monitor
+approaches include remote sensors that detect signals traveling       their status [34, 77, 78].
+through spaces, such as WiFi [40, 43, 57], sound [1], vibration [56],       These sensors are often powered by batteries, making their in­
+and light [17, 26] to infer event changes in the environment. How­      evitable maintenance a signifcant cost of deploying them in the
+ever, these approaches usually rely on complicated learning-based      long run. To eliminate the reliance on batteries, researchers turned
+inference techniques to leverage the implicit signal features, and      to develop self-powered sensors and systems that can harvest en­
+are only capable of detecting a coarsely predefned set of activi­     ergy from environments [20, 75, 77] or from people [11, 68] to
+ties, which limits their practicality due to the high diversity and      supply the power for sensing. Another approach to addressing
+granularity of activities in the environment.                      power issue is to design sensors that contains no electronics and
+   All of the above factors hinder the large-scale implementation      leverages material properties (i.e., type, geometry, motion pattern)
+of sensors for smart environment sensing, prompting this research       for passive sensing [27, 30, 41, 58], with which our research shares
+to explore alternative methods. Upon examining various activities      the same scope.
+and events in the environment, we observed that the occurrence
+of an activity usually involves physical movements of objects that
+users interact with. Prior research has been able to detect the pres­     2.2  RF Sensing in HCI
+ence of activities by the installation of tagging mechanisms that      Radio Frequency (RF) sensing has long been sought after, with a
+can be triggered by motions of objects. In a pioneering research,      majority of work focusing on the microwave range (e.g., WiFi, 2.4­
+Mechanobeat [58] frst introduced interaction-powered harmonic      5 GHz) [60, 74] and millimeter wave range (30-300 GHz) [42, 53, 62].
+oscillation tagging mechanisms to highlight the use of objects’ phys­     Operating at these special frequencies, RF signals enables high-
+ical movement for activity recognition. However, only presence of      fdelity sensing while preserving their innate advantages of being
+activities can be detected while fne-grained information such as      non-contact and not constrained by lighting conditions [76, 80].
+motion direction and speed is missing. This fne-grained informa­       RF sensing has been used in a wide array of applications includ­
+tion often constitutes an important contextual clue which is critical      ing communications [44, 48], user identifcation and localization
+for smart devices to make better inferences about their users and       [55]. Other sensing modalities of prior works center around human
+surrounding environments.                                                 activity recognition such as posture detection [32, 80], fall detection
+  We are inspired to expand the sensing capability by transform­       [63], vital signal [59, 70], eating behavior [66] and sleeping posture
+ing movements of objects into encoded RF responses, from which      monitoring [71]. RF signals has also been used for sensing environ­
+fne-grained information about users and environments can be      mental facets such as sound [45], humidity [12], temperature[7],
+extracted using a millimeter wave radar from centralized sensor      material [64, 72], and vibration [28].
+locations such as a smart light bulb on the ceiling or smart speakers       The recent development of compact and solid-state millimeter
+on a countertop. Millimeter wave radar, typically used in automo­     wave radars such as Google Soli [42] opens up opportunities to
+bile and security applications, has recently drawn the attention      enable interactive sensing such as hand gestures recognition [23],
+of researchers in HCI for its potential to be integrated into smart      tangible interaction sensing [21], and interactive controls [25, 69].
+devices such as speakers, light bulbs, and thermostats to localize     Our system builds upon this growing interest but difers by shifting
+users and enable gestural input [23, 42]. Specifcally, we explored        its focus from sensing human to sensing objects.
+
+[page 3]
+CubeSense++: Smart Environment Sensing with Interaction-Powered Corner Reflector Mechanisms         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+3  SENSING PRINCIPLE
+3.1 FMCW Radar
+Millimeter wave (mmWave) radar, has drawn attention from re­
+searchers in HCI due to its potential to enable a wide array of
+sensing modalities with a compact sensor form factor and limited
+privacy implications. At a frequency as high as 77 GHz, mmWave
+signals are less afected by interference from other sources such as
+Wi-Fi and Bluetooth signals, making it applicable for both indoor
+and outdoor environments. Radars can reveal rich information of
+targets including range and velocity, and those with beamforming
+capabilities can even sense multiple concurrent activities on targets
+scattered throughout the environment. Though radars are not as
+high-resolution as cameras, they can still yield sufcient informa­
+tion about targets such as shapes, deformation, posture changes for
+activity detection.
+                                                            Figure 2: A: Front view of a triangular corner refector. �  Radars that feature mmWave are usually modulated with Fre­
+                                                                             is the Azimuth angle. B: Side view of the refector. � is thequency Modulated Continuous Wave (FMCW) technology, which
+                                                             Elevation angle. C: Efective aperture area (highlighted inhas been documented in prior work [23, 42, 76] and will not be
+                                                              green) with an incident angle of � = 45◦ , � = 15◦ , 35◦ , 55◦ , 75◦ .detailed in this paper. In short, FMCW radar emits signals with
+linearly varying frequency, called chirps, and gets range and ve­
+locity of the target by measuring frequency and phase shift of the
+                                                                        Retro-refectors are a common type of RF refectors that refectrefected signals. This chirp mechanism allows the detection of tiny
+                                                      RF waves back to their source. Van Atta array is a common retro-displacement within a short duration (�� level), which is ideal for
+                                                                    refector that uses conductive antenna pairs with strategically de­sensing moving objects. Besides, the power of received signals in
+a radar system with transmission power �� , transmitter gain �� ,      signed lengths on planar surfaces to adjust the phase of incoming
+receiver gain �� and wavelength �, measured by Equation 1 [49],     RF signals [55]. Corner refectors, commonly made up of three
+depends on the distance � between radar and the target, specifcally      mutually perpendicular plates, are often used in radar systems for
+its radar cross section (RCS) � of the target and a loss factor �.          detection [13, 73] and calibration [19]. Incident waves undergo mul­
+                                                                                   tiple refections within the "corner" and eventually refected back to
+                                                                            their sources. Note that this redirection of waves can happen only
+                               �� �� �� �2�
+                         �� =                                        (1)    when incident waves land on certain areas of a corner refector,
+                         (4�)3�4�                           denoted by efective aperture area ��� � . The efective aperture
+                                                                    decides RCS, which describes the refectivity of a corner refector
+  Though the refectivity of a target (i.e., its RCS) is not the only     and is estimated by Equation 2, where � is wavelength and � is the
+factor that afect the magnitude of received signals, we found in      refection coefcient derived from Fresnel equation [15, 16, 50].
+practice that it is the dominant signal that explains the variance
+of received signals in the case of objects deployed in the environ­                        � = 4���2�� � /�2                         (2)
+ment. This is the main sensing principle we leverage in this paper –
+correlating the power of received signal with the RCS change of a
+                                                                      This equation shows three following factors that can change the
+target. Of note that the innate refectivity changes of objects due
+                                                             magnitude of RCS, which we considered in the design of refector
+to their movements in response to user interactions are modest,
+                                                         mechanisms that encode user interactions into RCS changes. We
+ambiguous, and heavily afected by variances in user motions, and
+                                                                        selected corner refectors to implement our refector mechanisms
+thus we designed refector mechanisms to encode these movements
+                                                                           for their following merits:
+to facilitate their detection.
+                                                                                     (1) They ofer a relatively large RCS compared to their size,
+                                                                    leading to a high Signal-to-Noise Ratio (SNR) and consequently
+3.2  RF Refector                                         improved detection capabilities.
+RF refectors are conventionally used to enhance RF refections.          (2) They provide wide-angle refection, making them suitable
+They have been used for communication [44], localization [55],      for applications involving moving objects or unpredictable radar
+redirection [48], along with many novel use cases in research (e.g.,      locations in the environment.
+CubeSense [69]). RF refectors can be as simple as a fat metal           (3) Their RCS can be described mathematically, enabling the com­
+sheet which appears as "a mirror" to incident waves. Leveraging      putational design of refectors through frst-principle approaches.
+the rapid development of wireless technologies such as Wi-Fi and           (4) Their simple structure and passive operation ensure durability,
+radar, recent research has innovated refectors with unique shapes,      afordability, and ease of manufacture.
+structures and materials that allow specifc control of signal propa­     Factor 1: Material Interface materials can afect magnitude of
+gation, such as metasurfaces [2, 48], 3D-fabricated refectors [67],      refected waves due to the diference in electrical properties, which
+frequency selective surface (FSS) refectors [29].                     can be measured in Equation 3 by the refection coefcient:
+
+[page 4]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                          Xiaoying Yang, Jacob Sayono, and Yang Zhang
+
+                                                   2
+                 −𝜀𝑟cos𝜃𝑖+ √︁𝜀𝑟−sin2 𝜃 𝑖
+            𝑅 =                                                  (3)
+                           𝜀𝑟 cos 𝜃𝑖+ √︁𝜀𝑟−sin 2 𝜃𝑖
+
+  where �� is the incident angle, and �� is the relative complex
+                                           �permittivity of a material given by �� = � ′ − �                                               2��                                  �with0      the real
+part associated with degree of polarization of a material and the
+imaginary part the dielectric loss, � is conductivity of the material,
+�0 is the vacuum permittivity, and � is the frequency of RF waves
+[16]. At radio frequencies, conductive materials such as metals ex-     Figure 3: Simulation results. A: Radiation pattern of a square
+hibit a dominant imaginary part in their relative permittivity �� due     corner refector (upper left: corner refector model). B: RCS
+to their high conductivity, which leads to higher refectivity of radio      of corner refector with diferent sizes (� = 35◦).
+waves [47]. Dielectric materials such as plastic, however, absorb
+radio waves due to lack of free electrons to radiate incoming signals
+as opposed to metals, and thus result in greater loss and smaller
+RCS [3]. In practice, we found that material is not an efective factor
+for tuning RCS because of the limited dynamic range resulted from
+common materials (e.g., plastic and metal).
+Factor 2: Orientation ��� � is orientation-dependent and can be
+calculated as intersection between the open aperture and an in-
+verted image aperture of corner refector using geometric optics
+model [15]. Figure 2 shows an example of aperture area varying as
+the angle of the incident RF signal changes. To verify RCS changes
+with orientation, we ran a simulation with CST studio [10]. Specif-     Figure 4: A: A pipe mechanism using magnetic coupling to
+cally, we modeled a square corner refector made of 5 cm perfect-     enable an external rotation driven by the internal fow. The
+electric-conductor (PEC) and swept both azimuth and elevation      other set of magnets (shown at bottom left) is attached to the
+around 0-90◦. Figure 3 A shows the simulated radiation pattern in     underside of the refector. B: Radar sensor setup.
+3D space. There are three side lobes besides the main lobe due to
+refection on the three unit plates when the incident waves land
+perpendicular to them. This is aligned with the signal pattern we      linkage gear mechanism. Depending on the direction of rotation,
+measured in the real world which we will discuss in Section 4.         the RF refection will manifest as distinct time sequences, which
+Factor 3: Geometry Geometry includes the shape as well as the     can be exploited by a detection algorithm to decode directional
+size of the unit plate on a corner refector. Common shapes of a unit      information
+plate include triangular, circular and square. With the same shape,
+RCS varies with the edge length �, which decides the size of the unit                                               4  IMPLEMENTATION
+plate and that of the overall corner refector. Prior work has also
+proven � ( � ) ∝ �at4   boresight [13–15]. To verify the correlation of     4.1  Overview
+RCS with �, we ran simulations for corner refectors of 1-5 cm (at      Before detailing our system, we discuss some design considera­
+an 1 cm interval) edge length, and plotted RCS along the azimuth       tions of refector mechanisms that should be taken into account for
+plane (with an Elevation angle of 35◦). The result is shown in Figure      achieving better sensing performance.
+3 B, indicating that RCS increases with � for most incident Azimuth           (1) The refector mechanisms should generate signals with suf­
+angles (i.e., 10 - 80◦).                                                fcient SNR to make it distinguishable in an environment, where
+   Furthermore, among these three factors (i.e., material, orienta-      stationary and dynamic objects (e.g., people and appliances in a
+tion, and geometry) on RCS of corner refectors, we utilized orien-     home environment; moving cars and pedestrians in a city environ­
+tation and geometry to induce RCS changes. Compared with these     ment) constantly exist in the background. Strong and distinctive
+two factors, changes of material induce a narrower dynamic range       signals bolster the system’s accuracy and reliability, ensuring its
+of RCS and therefore was skipped in the implementation of our      performance amid unpredictable background noise.
+refector mechanism. Our observation, as shown in Figure 3, un-          (2) The refector mechanisms should encode diferent object sta­
+veils that rotations of a single corner refector could induce RCS       tus (e.g., on/of, direction, magnitude) with diferent signal charac­
+changes from a static radar’s perspective. The rotation of one single        teristics (e.g., frequency, amplitude, phase). The diference between
+corner induces periodic peaks of RF refection which could reveal      these signal patterns should be distinct and easy to be recognized
+the status (i.e., on/of) and rate (i.e., speed and frequency) of activi-     by the radar receivers.
+ties. To encode richer information (e.g., direction), we concatenated           (3) The refector mechanisms should be easy to fabricate, versatile
+multiple corner refectors with diferent geometries along the pe-      to be instrumented on various host objects. They should be fexible
+riphery of a rotatory platform. The platform’s rotation is driven by     and low-cost to deploy, and ideally have compact form factors for
+the movements of objects powered by user interactions through a     minimum intrusiveness.
+
+[page 5]
+CubeSense++: Smart Environment Sensing with Interaction-Powered Corner Reflector Mechanisms         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+  Based on these considerations, we designed a series of electronic-
+free, 3D-printed refector mechanisms for everyday objects, which
+can communicate with an millimeter wave radar wirelessly with
+rich information of their host objects. Specifcally, to avoid interfer­
+ence of user movements, we encode speed of motions into frequency
+of signals, at a range much higher than human body movement
+(e.g., 1-3 steps/s while walking, running or jumping). Gear ratios
+were carefully selected in designing gear mechanisms that convert
+user interactions (i.e., object movements) into the rotation of our
+refector mechanisms.
+  To detect direction of movements, we encode the direction of
+the refector mechanism’s rotation into the slope polarity of the
+envelope signal containing the refection peaks induced by corner
+refectors. By changing the geometry of the corner refector facing
+toward the radar through the rotation of the refector mechanism, it
+exhibits a gradual increase or decrease of RCS depending on the ro­
+tation direction (i.e., clockwise vs. counter-clockwise). We adopted
+a computational design approach to fnalize the confgurations of
+the refector and proved its superiority against alternative designs.
+
+4.2  Refector Mechanism
+4.2.1  Motion Transformation. We found three common types of
+movements on objects deployed in the environment: translational
+(i.e., sliding contact), rotational (i.e., hinged contact), and fow (i.e.,
+fuid contact). These motions can be transformed by using mecha­
+nisms to achieve a desired rotational speed of the refector mecha­
+nism.
+  To ensure optimal signal quality, the rotating speed (or fre­
+quency) of our refector, denoted as ��� � ������ in revolutions per
+second (or Hz), must have a high value that gives its motion sig­
+nal a sufcient margin against signals induced by human body
+motion, denoted as �ℎ���� , and a maximum value that does not
+exceed ������ /2�, where ������ /2 is the Nyquist frequency of the
+maximum frame rate threshold of the radar ������ , and � is the
+number of refectors in the refector mechanism. This relationship
+is captured by Equation 4. Additionally, the refector must revolve     Figure 5: Geometry and signals of diferent refectors. The
+at least one complete turn at every trial of the activity so that the     weight and printing time are approximated based on the
+signal can exhibit a gradual change in RCS.                         printing parameters used with the Ultimaker S5 3D Printer
+                                                                       [51], including a layer height of 0.2 mm and 10 % infll. A:
+               �ℎ���� ≪ ��� � ������ < ������ /2�                (4)     Refector with cone-shaped shield. B: Hemisphere-shaped
+                                                             refector with four parallel pockets. C: Hemisphere-shaped
+                                                             refector with computationally designed pockets.
+
+  Thus, for short-stroke motions such as hinged objects, which
+typically operate at a quarter revolution (for opening or closing), we      has one end attached to the valve and the other end to the hose. We
+design a mechanism with a 1:16 gear ratio to simultaneously satisfy      used magnetic coupling to facilitate movement between the water
+both criteria. This allows the transformation of rotational motion     wheel driven by the internal water fow and the external fxture that
+to output a valid ��� � ������ by multiplying the interaction speed       rotates the refector without having gaps that often cause leakage
+by 16, ensuring a high enough frequency to be discriminated from       in our early iterations. The water wheel was 3D printed with PLA.
+human motion while allowing the refector mechanism to revolve    We found that the mechanism could achieve high radial movement
+4 times in a single operation. On the other hand, for long-stroke      with minimal resistance, further reducing the risk of leaks and
+motions such as sliding objects or continuous stroke motions such      increasing durability over time.
+as fuid fow, we design a mechanism with a 1:1 gear ratio, which
+                                                                                  4.2.3  Reflector Geometry Design. First, we ensured the visibilitywe found sufcient to yield high-SNR signals.
+                                                                         of refectors to radars at arbitrary deployment positions by having
+4.2.2  Magnetic Coupling. The mechanism for the fow motion of     an array of corner refectors on a hemisphere-shaped platform (i.e.,
+liquid running inside pipes requires a special design (Figure 4 A).     a hemisphere-shaped refector). Our refector was designed with
+For example, the mechanism instrumented on an outdoor faucet      a hemisphere shape without sharp edges to be less intrusive to
+
+[page 6]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                          Xiaoying Yang, Jacob Sayono, and Yang Zhang
+
+                                                          Each pocket is described by �� = (��, �� , �� ′) with two edge vec­
+                                                                         tors �®� and �®� ′ . Edge vectors point from centers �� to points on
+                                                                   the hemisphere periphery �� (Figure 6 A). Of note that ��+1 = �� ′ .
+                                                                For each incident wave �®� (�� ∈[0, 2�]), we calculate RCS of the
+                                                                    refector across 0 - 360◦ by Equation 5, where � (·) is the unit step
+                                                                      function neglecting pockets pointing away from the radar, ��� (·) is
+                                                                    derived from simulation in Section 3 and → is a vector projection.
+                                                                          Specifcally, RCS of a corner refector is symmetric along the bore-
+                                                                          sight (i.e., Azimuth angle = 45◦, Elevation angle = 35◦), so we only
+                                                                    consider the azimuth plane on the boresight. We further assumed
+                                                                          that only those pockets, whose two edge vectors each form an angle
+                                                             between 0 and 90◦ with the incident vector, are capable of inducing
+                                                                 a refection back to the radar.
+
+                                                                                 �
+                                                            ��� (®�� ) = ∑ � ( ®�� · �®� )� ( ®�� ′ · �®� )��� (�� , �®� → �� )       (5)
+                                                                                                 �=1
+
+Figure 6: A: Top view of the hemisphere-shaped refector,        Corner refectors, even a small one, can induce strong refection
+pocket arrangement and incident waves. B: Objective values       to the radar compared to environmental noise, resulting in a "peak"
+of 18 solutions. C: Top view of refector with radius=4.4, 4.0,      of radar response as it rotates. Pockets with diferent edge lengths
+3.6, 2.8, 2.6 cm for pocket 1 - 5. D: Simulated RCS (i.e., � ) of       yield diferent "peak" characteristics, which are what we leverage to
+the refector, peaks and the ftted model.                        encode information. This encoding mechanism is akin to amplitude
+                                                              modulation which has been widely used in communication. We
+                                                            defne a new term to describe the hemisphere-shaped refector that
+both users and environment, making it more practical in real-world
+                                                                has a pocket array:
+applications. The corner refectors on it ensure a wide range of
+workable incidence angles, allowing our refector mechanisms to
+                                                            � = ��� ( ®�� )                            (6)
+work with many radar locations (e.g., smart speakers, light bulbs).                                                        �1,�2,...,��
+   Second, we select the approach to change refectivity of the
+hemisphere-shaped refector as it rotates. One straightforward ap­                                               We defne peaks (��1, ��2, ...) induced when � rotates with cer­
+proach is using a shield with various sizes of vents in front of a                                                                            tain constraints (i.e., the length of the peak array should be greater
+corner refector to control the refection of incoming signals. Specif­                                                              than 3) and ft them with a linear regression model using coef­
+ically, we designed a cone-shaped shield with see-through vents                                                                        cients �, � and ftting error ����. Then we solve the following
+that can rotate with gears, and a stationary corner refector po­                                                                    constrained multi-objective optimization problem to fnd the opti­
+sitioned inside the shield (Figure 5 A). We eventually abandoned                                                           mal combination of pockets �� ,
+this design for its delicate mechanical components, making it more
+challenging to set up (i.e., printing time, material consumption, and
+installation); and comparatively lower SNRs than the rest of the                      argmin  �, −�, �����
+                                                                                                                                          �1,�2,...,��
+candidate designs.
+                                                                                          subject to  ���� ≤ �� ≤ �,
+  We found it more feasible to leverage orientation and geometry
+factors discussed in Section 3, by concatenating multiple corner                                0 ≤ ��+1 − ��,
+refectors on a rotatory platform to get expected RF refectivity                                  �
+                                ∑ 2��� ≤ 2��.pattern. In the following discussions, we use "pocket" to denote                                                                                               4
+a single corner refector on the hemisphere-shaped refector. Our                                        �=1
+frst prototype divided a hemisphere into four pockets with various
+sizes, and each with its edges parallel to those of its adjacent pocket       where ����� is the normalized ftting error, which we used to
+(Figure 5 B). However, we found that it often yielded many side       facilitate comparison between models. ���� is the radius of the
+spikes of RF refection, which we suspected were resulting from       smallest pocket bounded by environmental factors such as distance
+their unit plates when they were perpendicular to radar incident      to the radar and ambient noise to ensure certain SNR (Equation
+waves and from the margins between pockets. These side spikes        7). � is the radius of the hemisphere-shaped refector. Of note that
+pose challenges to our signal processing and information decoding    we assume that the hemisphere-shaped refector rotates starting
+algorithms and should be minimized, for which we decided to      with the largest pocket facing the radar, and thus � needs to be as
+conduct another round of iteration.                                   small as possible for yielding distinctive slope polarity, facilitating
+  We took a computational design approach for which we revised      the direction detection. In the opposite rotation direction, � will
+our design goal into: determining a concatenation of � pockets,      guarantee to be the largest, assuring that one solution is optimal
+with each pocket having an edge length of �� , to have a monotonic       for both directions. We also reward a large � which is equivalent
+RCS change across incident azimuth angles ranging from 0 to 360◦.      to a strong refection when the largest pocket is facing the radar,
+
+[page 7]
+CubeSense++: Smart Environment Sensing with Interaction-Powered Corner Reflector Mechanisms         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+                                                 we frst 3D-printed refector substrates out of PLA. To enhance
+                                                                            refectivity, we then attached a thin, conductive aluminum foil to
+                                                                   the pockets of the hemisphere-shaped refector. Our end result is
+                                                                        low-cost, durable, and fexible to be deployed in various sizes.
+
+                                                         4.3  Hardware
+                                                        Our sensing system is based on TI’s AWR1843 radar operating at 77­
+                                                                 81 GHz. The sensor has three transmitters and four receivers with a
+                                                                   120◦ and 30◦ feld of view in the Azimuth plane and Elevation plane
+                                                                          respectively. We confgured this radar to operate at a frame rate
+                                                                       of 500 by sequentially emitting 1 chirp per transmitter per frame.
+                                            We used this confguration to achieve a high frame rate of RCS
+                                                                  sensing while being insensitive to velocity (i.e., speeds of object
+                                                      movement and refector rotation) by not having multiple chirps
+                                                                 within a frame. This is because our sensing principle is based on
+                                                    RCS changes rather than movements which often constitute noise
+                                                                                                        (i.e., human motion) to our sensing. To ensure the separation of
+Figure 7: Refectors made of Aluminium, Steel, and PLA;      refector mechanisms (∼9 cm diameter) among objects, we used a
+their fabrication details; and their signals collected from a      chirp confguration of bandwidth = 1.8 GHz, chirp time = 60 ��, adc
+mmWave radar positioned at 2.6 m away.                       samples = 256, resulting in a maximum sensing range of 22 m and
+                                                               a range resolution of 9.7 cm. At this resolution, multiple objects
+facilitating the detection of activity presence. This optimization      could be easily separated so long as their refector mechanisms are
+problem is solved by a genetic search algorithm [6] in Matlab.          not sharing the same range-azimuth bin. Specifcally, we measured
+                                                                          that signals from a refector are attenuated by -20dB in a bounding
+                       (�� �)������ (4�)3�4�
+           ��� �� ∝ �� ∝                                         (7)     box (i.e., a potential location for another refector) if the bounding
+                                    �� �� �� �2                      box is placed 29 cm, 38 cm, 45 cm apart from the refector at 1 m,
+                                                              2 m and 3 m ranges. This measurement confrmed that our radar
+  We empirically choose � = 5, ���� = 1 ��, � = 4.4 �� for our      confguration is adequate for detecting multiple objects, since many
+refector design, and a step of 0.2 cm for the searching space of ��      household appliances (e.g., drawer, door) are spaced more than
+given our fabrication resolution. Figure 6 B shows objective func­     1 m apart. The complex (I/Q) data samples are streamed by the
+tion values at 18 diferent solutions. We selected one of the solutions    DCA1000EVM data capture module to a laptop over an Ethernet
+by manually examining their simulated RCS patterns and picked      cable for further processing.
+the radius set of 4.4, 4.0, 3.6, 2.8, 2.6 cm for our design (Figure 6
+C, D). This decision was based on design considerations such as     4.4  Software
+RCS pattern including the number and magnitude of spikes, peak
+                                                       The raw ADC data, stored as a stream of 256x8 matrices, is pro­
+characteristics as well as the space efciency of the pocket arrange­
+                                                                  cessed with FFT to obtain range-azimuth profles, allowing us to
+ment on the hemisphere. This computational design of refectors
+                                                                        locate refector mechanisms in the environment. We measure the
+strengthened their signal characteristic and facilitated their detec­
+                                                                  average received power within a region of interest (ROI) over time
+tion, for which we design a frst-principle-based algorithm, as we
+                                                          and obtain a time sequence, to which a sliding window with 512
+will discuss in Section 4.4.
+                                                    window length (WL) is applied to examine the signal character­
+4.2.4   Reflector Material Selection. According to the discussion in        istics and estimate the object status in real-time. Specifcally, we
+Section 3.2, metals generally create stronger refection than di­     used the following algorithm to determine the presence of an event,
+electric materials such as plastic, allowing more compact refector       direction, speed, angle, and uses of target objects, where �ℎ���ℎ��ℎ
+designs that can be used in productization. We reached out to man­     and �ℎ������ are threshold values determined by host object and
+ufacturers and made refectors out of aluminum alloy and steel        its environment, �� is minimum peak width used to eliminate
+with our computationally designed refector geometry. Figure 7      spikes of noise. All the above parameters as well as the ranges
+shows results indicating that metal-printed refectors induce strong     and angles of the refectors instrumented in the environment are
+refection (2 - 4 times stronger than that of PLA + aluminum foil)      obtained during system calibration. We developed Algorithm 1 for
+and exhibit more distinctive signal patterns. However, metal fabri­      the detection of the presence and other rich information of events.
+cation was time- and cost-intensive due to its limited accessibility       To demonstrate the efectiveness of our algorithm, we used data
+to the general public. This issue could become negligible once the       collected from one instrumented object (i.e., a CNC enclosure) as
+fabrication of these refectors transitions to a mass production scale.     an example. Figure 8 shows the raw signals from a single trial of
+In this research, we followed a fabrication approach found efective      opening and closing, from which we can see that the event occur­
+in a prior work [69] to implement our refector mechanisms, taking      rence can be segmented by applying thresholds to the frequency
+advantage of 3D printing as a rapid and cost-efective fabrication      spectrum. Figure 8 C and D show detailed characteristics of the
+approach to yield complex and customized shapes. Specifcally,      time series, wherein the envelopes of peaks from an opening trial
+
+[page 8]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                          Xiaoying Yang, Jacob Sayono, and Yang Zhang
+
+                                                        Algorithm 1 Event detection algorithm
+                                                                Input: signal sequence �1,�2, ..., ��
+                                                            Output: ��������, �����, �����, ���������
+                                                                                                               1: while �� received do
+                                                                                                               2:    ��� = ��� (�� ), apply a low pass flter on ���
+                                                                                                               3:   sum high frequency bins of ��� to obtain �ℎ�
+                                                                                                               4:    if �ℎ� ∈(�ℎ���ℎ��ℎ,�ℎ������ ) then
+                                                                                                               5:      presence = true -> presence
+                                                                                                               6:   end if
+                                                                                                               7:   ����� = � �������� (�� , �� )
+                                                                                                               8:    calculate derivative of �����, count number of positive de­
+                                                                                   rivative � ��� and negative derivative � ���
+                                                                                                               9: end while
+                                                                                                   10: obtain �� from all �� with �������� = ����
+                                                                                                   11: while �� exists, window size � �� do
+                                                                                                   12:   ������ = � �������� (�� , �� )
+                                                                                                   13:    calculate derivative ������� � �
+                                                                                                   14:    get ��� = ��� (��� (������� � � ))
+                                                                                                   15:    direction ∝ polarity of ������� � � (���) -> direction
+                                                                           max(� ���,� � ��)
+                                                                                                   16:   angle ∝    � ��       -> angle
+                                                                                                   17:   speed ∝ �ℎ� -> speed
+                                                                                                   18: end while
+
+Figure 8: A: Signals of a single trial of opening and closing
+the CNC enclosure. B is obtained by applying FFT to signals      backyard), as shown in Figure 10. Details of these mechanisms can
+within a window (size=512) that slides along the time axis      be found in Figure 1. Of note that we omitted the anemometer for
+and sums the high frequency components (> 50 Hz). C and D      the difculty of inducing its ground-truth signals in the study. At
+are signals from the two specifc regions of A, with orange      each location, the radar sensor was afxed at a certain location and
+crosshairs representing the detected peaks.                    went through a calibration process prior to the testing. This process
+                                                                  included adjusting orientation, selecting a region of interest, and
+                                                                          setting thresholds. Two experimenters conducted three rounds of
+feature a triangular wave pattern with a large peak followed by a       testing for each object at each location. Specifcally, one round of
+decreasing ramp while a closing trial shows an increasing ramp       testing started with a 10-minute data collection during which ob­
+followed by a sudden drop in signal magnitude. Furthermore, we       jects were idle and experimenters performed daily activities such as
+collected data for diferent interaction scenarios including opening      working, talking, eating, walking, and exercising. Then, an experi­
+the CNC enclosure door at angles of 45◦, 90◦, 135◦ and 180◦ as      menter performed 10 trials of operation on one object (i.e., one trial
+well as at low, medium and high speed respectively. The results are      includes one complete opening and one closing operation) with
+shown in Figure 9, indicating the feasibility of sensing these fne-      approximately 2 seconds interval, until all objects were tested. The
+grained information about activities with our encoding mechanism      environments were occupied and exposed to users and elements
+and detection algorithm.                                            expected to be seen in everyday settings (e.g., users walking in the
+                                                         maker space, windy weather in the backyard).
+5  EVALUATION                                   An example of signals from one round of testing (i.e., 10-minute
+We deployed 14 mechanisms in two indoor environments (i.e.,      data and 20 trials) for the storage container is shown in Figure
+maker space and ofce) and one outdoor environment (i.e., house       11. We found that signals resulting from refector mechanisms
+                                                                                                        (i.e., the thick oscillations in Figure 11 B and C) were much more
+                                                                              distinctive than idle signals (i.e., signals in between oscillations). We
+                                                                          also observed that activities involving RF refective materials, such
+                                                                       as opening or closing a laptop (spikes in Figure 11 A), had a higher
+                                                               chance of triggering false positive detection. This observation was
+                                                   common across all objects we tested in this study and validated the
+                                                                    efectiveness of our refector design.
+                                                         Our dataset consisted of 840 trials of operation, and the results
+                                                        showed a low false positive rate (only 5 times out of all the 10­
+                                                            minute idle data collection from the 14 mechanisms, counting 7
+Figure 9: Fine-grained information about activities including                                                               hours in total) and a true positive rate of 98.25% for use detection.
+direction (A), angle (B), and speed (C) can be detected.                                               On average, direction detection accuracy was 80.2%. The table at
+
+[page 9]
+CubeSense++: Smart Environment Sensing with Interaction-Powered Corner Reflector Mechanisms         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+Figure 10: Deployment details. Left: Floor plans of the three locations in the evaluation. Colored dots are objects instrumented
+with mechanisms as shown in Figure 1. The orange stars denote the radar sensor with the number indicating its height to the
+ground (in meters). Right: Detection accuracies. Note that the treadmill and faucet are unidirectional objects and were excluded
+from the evaluation of the direction detection.
+
+the right side of Figure 10 shows the detection accuracies for each      multiple objects in the environment as well as smaller refector
+object. We found a minimum impact from the variations in envi­     form factors. To mitigate this limitation, one possible solution is to
+ronments and object locations on the detection of object use. A      leverage refections of RF waves on everyday surfaces. This solution
+more signifcant impact was found on the detection of direction.      has shown promise in prior works demonstrating Non-line-of-sight
+As the distance between objects and the radar sensors increased,     (NLOS) radar sensing techniques [18, 24, 61].
+the direction detection accuracy decreased, for the lower SNR due         Currently, refectors are registered to locations (i.e., unique com­
+to the larger path loss of radar signals during the transmission.         binations of Range, Azimuth, and Elevation) of their host objects,
+                                                                    thus necessitating a manual calibration process. However, this cali­
+6  DISCUSSION                                                 bration is only required at the installation or when object location
+                                                                  changes, which is often infrequent for many objects (e.g., facets,One obvious limitation is the limited sensing capability on objects
+                                                                       doors, windows). The efort required for calibration is comparableout of radar’s line of sight. The penetration capability of RF waves
+                                                                       to setting up new IoT devices. Nonetheless, we recognize this asdecreases with their wavelength in the GHz frequency bands assum­
+                                                               a limitation of our current approach. Sensing movable objects ising a constant power. However, shorter waves enable sensing with
+                                                                 unachievable through this location-based identifcation. Lookinghigher spatial resolutions that allow better diferentiation between
+                                                                   ahead, hybrid sensing approaches (e.g., with RFID) and advanced
+                                                                        signal processing could potentially facilitate the identifcation of
+                                                                        objects and thus eliminate the need for calibration.
+                                                                Another challenge is the design of gear mechanisms that retroft
+                                                                         existing environments. Particularly for hinged objects, the axis of
+                                                                       rotation is difcult to locate. We expect sensor-aided approaches
+                                                                 using vision or IMU sensors on mobile devices to be possible, as
+                                                       shown in prior work [38, 39]. Additionally, the gear mechanisms are
+                                                                bulky in our current design, however, smaller gearboxes exist and
+                                                                 could be achieved with superior fabrication methods (e.g., metal
+                                                                           printing). A long-term solution to eliminate a user’s installation
+                                                                  efort and to minimize the refector form factor is to integrate the
+                                                                     refector mechanism into the manufacture of everyday objects, or
+                                                                        to be provided as accessories by the manufacturers as an optional
+                                                           enhancement (akin to the furniture wall straps).
+                                                          Though we did not demonstrate concurrent activity sensing, we
+                                                                 noted that activities that are sufciently separated should be able to
+                                                              be independently detected due to the minimal interference caused
+                                                            by overlapping of refection on the range-azimuth map. Nonetheless,
+                                                                       further research is necessary to extensively explore its feasibility.Figure 11: A round of testing for the storage container. Ten
+                                                                 Future work could utilize advanced beam-forming approaches tominutes of data collected when no objects were in use in an
+                                                                        distinguish signals from various sources in complex environmentsoccupied environment (A). One minute of 10 trials of opera-
+                                                                        that involve multi-path interference, as well as overcome securitytion in a quiet environment (B) and in a busy environment
+where people were walking around (C).
+
+[page 10]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                          Xiaoying Yang, Jacob Sayono, and Yang Zhang
+
+challenges including spoofng and MITM attacks, both of which        [12] Qinglang Dai, Yongzhi Huang, Lu Wang, Rukhsana Ruby, and Kaishun Wu.
+are limitations of our sensing approach.                                               2018. mm-humidity: Fine-grained humidity sensing with millimeter wave signals.
+                                                                                              In 2018 IEEE 24th International Conference on Parallel and Distributed Systems
+                                                                                           (ICPADS). IEEE, 204–211.
+7  CONCLUSION                                                              [13] Armin Walter Doerry. 2014. Refectors for SAR performance testing. Technical
+                                                                                               Report. Sandia National Lab.(SNL-NM), Albuquerque, NM (United States).
+We introduced a new method of utilizing mmWave radar for detect­        [14] Armin W Doerry and Billy C Brock. 2009. Radar cross section of triangular
+ing activities in user environments. Our approach enables various              trihedral refector with extended bottom plate. Sandia Report, Sandia National
+sensing modes that take advantage of low-cost refector mecha­            Laboratory (2009).
+                                                                                            [15] HD Eckhardt. 1971. Simple model of corner refector phenomena. Applied Optics
+nisms which are entirely passive to encode activities to charac­              10, 7 (1971), 1559–1566.
+teristic RF refections. With a careful computationally generated        [16] Fresnel equation. 2023.  https://en.wikipedia.org/wiki/Fresnel_equations Last
+                                                                                            accessed 20 March 2023.
+design, these refectors can facilitate a wide range of smart environ­        [17] Nathaniel Faulkner, Fakhrul Alam, Mathew Legg, and Serge Demidenko. 2019.
+ment applications that currently rely on more expensive and high-           Watchers on the wall: Passive visible light-based positioning and tracking with
+maintenance infrastructure. In addition to detecting the presence           embedded light-sensors on the wall. IEEE Transactions on Instrumentation and
+                                                                                   Measurement 69, 5 (2019), 2522–2532.
+of activities, our approach also detects the direction and speed/rate        [18] Chao Feng, Xinyi Li, Yangfan Zhang, Xiaojing Wang, Liqiong Chang, Fuwei
+of activities yielding richer contextual information. The study con­          Wang, Xinyu Zhang, and Xiaojiang Chen. 2021. RFlens: metasurface-enabled
+ducted at three diferent locations demonstrates the robustness of           beamforming for IoT communication and sensing. In Proceedings of the 27th
+                                                                                    Annual International Conference on Mobile Computing and Networking. 587–600.
+our approach with extremely low false positive rates across dis­        [19] A Laurence Gray, Paris W Vachon, Charles E Livingstone, and Tom I Lukowski.
+tances and angles. We envision our approach to be incorporated             1990.  Synthetic aperture radar calibration using reference refectors.  IEEE
+                                                                                                Transactions on Geoscience and Remote Sensing 28, 3 (1990), 374–383.
+into future IoT devices such as smart light bulbs, speakers, ther­        [20] Manoj Gulati, Farshid Salemi Parizi, Eric Whitmire, Sidhant Gupta, Shobha Sundar
+mostats, and service robots, to enhance their capacity to infer user           Ram, Amarjeet Singh, and Shwetak N. Patel. 2018. CapHarvester: A Stick-on
+context and thus improve their capability to serve.                               Capacitive Energy Harvester Using Stray Electric Field from AC Power Lines.
+                                                                                                       Proc. ACM Interact. Mob. Wearable Ubiquitous Technol. 2, 3, Article 110 (Sept.
+                                                                                                     2018), 20 pages.  https://doi.org/10.1145/3264920
+ACKNOWLEDGMENTS                                                   [21] Tamil Selvan Gunasekaran, Ryo Hajika, Yun Suen Pai, Eiji Hayashi, and Mark
+                                                                                                       Billinghurst. 2022. RaITIn: Radar-Based Identifcation for Tangible Interactions
+We thank Chris Harrison for his help with brainstorming. This            (CHI EA ’22). Association for Computing Machinery, New York, NY, USA, Article
+research was supported by the National Science Foundation (IIS­             445, 7 pages.  https://doi.org/10.1145/3491101.3519808
+2228982). We also thank Keysight for their generous donation.             [22] Sidhant Gupta, Matthew S. Reynolds, and Shwetak N. Patel. 2010. ElectriSense:
+                                                                                              Single-Point Sensing Using EMI for Electrical Event Detection and Classifca­
+                                                                                                tion in the Home. In Proceedings of the 12th ACM International Conference on
+REFERENCES                                                                     Ubiquitous Computing (Copenhagen, Denmark) (UbiComp ’10). Association for
+                                                                              Computing Machinery, New York, NY, USA, 139–148.  https://doi.org/10.1145/
+ [1] Rebecca Adaimi, Howard Yong, and Edison Thomaz. 2021. Ok Google, What Am
+                                                                                         1864349.1864375
+        I Doing? Acoustic Activity Recognition Bounded by Conversational Assistant
+                                                                                            [23]  Eiji Hayashi, Jaime Lien, Nicholas Gillian, Leonardo Giusti, Dave Weber, Jin
+      Interactions. Proc. ACM Interact. Mob. Wearable Ubiquitous Technol. 5, 1, Article
+                                                                                  Yamanaka, Lauren Bedal, and Ivan Poupyrev. 2021. RadarNet: Efcient Gesture
+     2 (mar 2021), 24 pages. https://doi.org/10.1145/3448090
+                                                                                          Recognition Technique Utilizing a Miniature Radar Sensor. In Proceedings of the
+ [2] VS Asadchy, Ana Díaz-Rubio, SN Tcvetkova, D-H Kwon, Amr Elsakka, Mohamed
+                                                                                            2021 CHI Conference on Human Factors in Computing Systems (Yokohama, Japan)
+     Albooyeh, and SA Tretyakov. 2017.  Flat engineered multichannel refectors.
+                                                                                      (CHI ’21). Association for Computing Machinery, New York, NY, USA, Article 5,
+      Physical Review X 7, 3 (2017), 031046.
+                                                                                      14 pages.  https://doi.org/10.1145/3411764.3445367
+ [3] Christian Buchberger, Florian Pfeifer, and Erwin Biebl. 2019. Dielectric corner
+                                                                                            [24] Jianghaomiao He, Shota Terashima, Hideyuki Yamada, and Shouhei Kidera. 2021.
+     refectors for mmWave applications. Advances in Radio Science 17 (2019), 197–203.
+                                                                                         Difraction signal-based human recognition in non-line-of-sight (NLOS) situa­
+ [4] Michael Buettner, Richa Prasad, Matthai Philipose, and David Wetherall. 2009.
+                                                                                                 tion for millimeter wave radar. IEEE Journal of Selected Topics in Applied Earth
+     Recognizing Daily Activities with RFID-Based Sensors. In Proceedings of the
+                                                                                              Observations and Remote Sensing 14 (2021), 4370–4380.
+     11th International Conference on Ubiquitous Computing (Orlando, Florida, USA)
+                                                                                            [25] Yuqian Hu, Beibei Wang, Chenshu Wu, and KJ Ray Liu. 2021. mmKey: Universal
+    (UbiComp ’09). Association for Computing Machinery, New York, NY, USA, 51–60.
+                                                                                                    Virtual Keyboard Using A Single Millimeter-Wave Radio. IEEE Internet of Things
+     https://doi.org/10.1145/1620545.1620553
+                                                                                             Journal 9, 1 (2021), 510–524.
+ [5] Michael Buettner, Richa Prasad, Matthai Philipose, and David Wetherall. 2009.
+                                                                                            [26] Mohamed Ibrahim, Viet Nguyen, Siddharth Rupavatharam, Minitha Jawahar,
+     Recognizing Daily Activities with RFID-Based Sensors. In Proceedings of the
+                                                                               Marco Gruteser, and Richard Howard. 2016. Visible Light Based Activity Sensing
+     11th International Conference on Ubiquitous Computing (Orlando, Florida, USA)
+                                                                                     Using Ceiling Photosensors. In Proceedings of the 3rd Workshop on Visible Light
+    (UbiComp ’09). Association for Computing Machinery, New York, NY, USA, 51–60.
+                                                                                  Communication Systems (New York City, New York) (VLCS ’16). Association for
+     https://doi.org/10.1145/1620545.1620553
+                                                                             Computing Machinery, New York, NY, USA, 43–48.  https://doi.org/10.1145/
+ [6] Yair Censor. 1977. Pareto optimality in multiobjective problems. Applied Mathe­
+                                                                                         2981548.2981554
+     matics and Optimization 4, 1 (1977), 41–59.
+                                                                                            [27] Vikram Iyer, Justin Chan, and Shyamnath Gollakota. 2017. 3D Printing Wireless
+ [7] Baicheng Chen, Huining Li, Zhengxiong Li, Xingyu Chen, Chenhan Xu, and
+                                                                                  Connected Objects. ACM Transactions on Graphics (TOG).
+    Wenyao Xu. 2020. ThermoWave: a new paradigm of wireless passive temperature
+                                                                                            [28] Chengkun Jiang, Junchen Guo, Yuan He, Meng Jin, Shuai Li, and Yunhao Liu.
+     monitoring via mmWave sensing. In Proceedings of the 26th Annual International
+                                                                                                 2020. mmVib: micrometer-level vibration measurement with mmwave radar. In
+     Conference on Mobile Computing and Networking. 1–14.
+                                                                                                  Proceedings of the 26th Annual International Conference on Mobile Computing and
+ [8] Ke-Yu Chen, Sidhant Gupta, Eric C. Larson, and Shwetak Patel. 2015. DOSE:
+                                                                                           Networking. 1–13.
+     Detecting user-driven operating states of electronic devices from a single sensing
+                                                                                            [29] Alejandro Jiménez-Sáez, Martin Schüßler, Mohammed El-Absi, Ali Alhaj Abbas,
+      point. In 2015 IEEE International Conference on Pervasive Computing and Commu­
+                                                                                       Klaus Solbach, Thomas Kaiser, and Rolf Jakoby. 2020. Frequency selective sur­
+      nications (PerCom). 46–54. https://doi.org/10.1109/PERCOM.2015.7146508
+                                                                                                face coded retrorefectors for chipless indoor localization tag landmarks. IEEE
+ [9] Gabe Cohn, Sidhant Gupta, Tien-Jui Lee, Dan Morris, Joshua R Smith, Matthew S
+                                                                                      Antennas and Wireless Propagation Letters 19, 5 (2020), 726–730.
+     Reynolds, Desney S Tan, and Shwetak N Patel. 2012. An ultra-low-power human
+                                                                                            [30] Haojian Jin, Jingxian Wang, Zhijian Yang, Swarun Kumar, and Jason Hong. 2018.
+    body motion sensor using static electric feld sensing. In Proceedings of the 2012
+                                                                                    Wish: Towards a wireless shape-aware world using passive rfds. In Proceedings
+   ACM conference on ubiquitous computing. 99–102.
+                                                                                                          of the 16th Annual International Conference on Mobile Systems, Applications, and
+[10] Software Information. CST. CST n.d.. CST STUDIO SUITE. 2023.  https://www.
+                                                                                                            Services. 428–441.
+     3ds.com/products-services/simulia/products/cst-studio-suit Last accessed 20
+                                                                                            [31] Haruka Kamachi, Tahera Hossain, Fuyuka Tokuyama, Anna Yokokubo, and Guil­
+    March 2023.
+                                                                                 laume Lopez. 2021. Prediction of Eating Activity Using Smartwatch. In Adjunct
+[11] Alexander Curtiss, Blaine Rothrock, Abu Bakar, Nivedita Arora, Jason Huang,
+                                                                                                  Proceedings of the 2021 ACM International Joint Conference on Pervasive and Ubiq­
+     Zachary Englhardt, Aaron-Patrick Empedrado, Chixiang Wang, Saad Ahmed,
+                                                                                                   uitous Computing and Proceedings of the 2021 ACM International Symposium on
+    Yang Zhang, et al. 2021. FaceBit: Smart face masks platform. Proceedings of the
+   ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies 5, 4 (2021),            Wearable Computers (Virtual, USA) (UbiComp ’21). Association for Computing Ma­
+     1–44.                                                                                        chinery, New York, NY, USA, 304–309.  https://doi.org/10.1145/3460418.3479348
+
+[page 11]
+CubeSense++: Smart Environment Sensing with Interaction-Powered Corner Reflector Mechanisms         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+[32] Hao Kong, Xiangyu Xu, Jiadi Yu, Qilin Chen, Chenguang Ma, Yingying Chen,        [53] Akash Deep Singh, Sandeep Singh Sandha, Luis Garcia, and Mani Srivastava.
+     Yi-Chao Chen, and Linghe Kong. 2022. m3track: mmwave-based multi-user 3d             2019. RadHAR: Human Activity Recognition from Point Clouds Generated
+     posture tracking. In Proceedings of the 20th Annual International Conference on            through a Millimeter-Wave Radar. In Proceedings of the 3rd ACM Workshop on
+     Mobile Systems, Applications and Services. 491–503.                                        Millimeter-Wave Networks and Sensing Systems (Los Cabos, Mexico) (mmNets’19).
+[33] Daniel Konings, Nathaniel Faulkner, Fakhrul Alam, Edmund M-K Lai, and Serge             Association for Computing Machinery, New York, NY, USA, 51–56.  https://doi.
+    Demidenko. 2019. FieldLight: Device-free indoor human localization using pas­             org/10.1145/3349624.3356768
+      sive visible light positioning and artifcial potential felds. IEEE Sensors Journal        [54] Oura smart ring. 2023.  https://ouraring.com/ Last accessed 20 March 2023.
+      20, 2 (2019), 1054–1066.                                                                [55] Elahe Soltanaghaei, Akarsh Prabhakara, Artur Balanuta, Matthew Anderson,
+[34] Stacey Kuznetsov and Eric Paulos. 2010. UpStream: motivating water conserva­            Jan M. Rabaey, Swarun Kumar, and Anthony Rowe. 2021. Millimetro: MmWave
+     tion with low-cost water fow sensing and persuasive displays. In Proceedings of             Retro-Refective Tags for Accurate, Long Range Localization. In Proceedings of
+     the SIGCHI Conference on Human Factors in Computing Systems. 1851–1860.                 the 27th Annual International Conference on Mobile Computing and Networking
+[35] Gierad Laput and Chris Harrison. 2019. Sensing Fine-Grained Hand Activity with          (New Orleans, Louisiana) (MobiCom ’21). Association for Computing Machinery,
+     Smartwatches. In Proceedings of the 2019 CHI Conference on Human Factors in         New York, NY, USA, 69–82.  https://doi.org/10.1145/3447993.3448627
+     Computing Systems (Glasgow, Scotland Uk) (CHI ’19). Association for Computing        [56] Wei Sun, Tuochao Chen, Jiayi Zheng, Zhenyu Lei, Lucy Wang, Benjamin Steeper,
+     Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/3290605.3300568           Peng He, Matthew Dressa, Feng Tian, and Cheng Zhang. 2020.  VibroSense:
+[36] Gierad Laput, Robert Xiao, and Chris Harrison. 2016. ViBand: High-Fidelity Bio-            Recognizing Home Activities by Deep Learning Subtle Vibrations on an Inte­
+     Acoustic Sensing Using Commodity Smartwatch Accelerometers. In Proceedings               rior Surface of a House from a Single Point Using Laser Doppler Vibrometry.
+      of the 29th Annual Symposium on User Interface Software and Technology (Tokyo,               Proc. ACM Interact. Mob. Wearable Ubiquitous Technol. 4, 3, Article 96 (sep 2020),
+     Japan) (UIST ’16). Association for Computing Machinery, New York, NY, USA,            28 pages. https://doi.org/10.1145/3411828
+     321–333.  https://doi.org/10.1145/2984511.2984582                                     [57] Sheng Tan, Linghan Zhang, Zi Wang, and Jie Yang. 2019. MultiTrack: Multi-user
+[37] Hanchuan Li, Can Ye, and Alanson P. Sample. 2015. IDSense: A Human Object             tracking and activity recognition using commodity WiFi. In Proceedings of the
+     Interaction Detection System Based on Passive UHF RFID. In Proceedings of the             2019 CHI Conference on Human Factors in Computing Systems. 1–12.
+     33rd Annual ACM Conference on Human Factors in Computing Systems (Seoul,        [58] Md Farhan Tasnim Oshim, Julian Killingback, Dave Follette, Huaishu Peng, and
+     Republic of Korea) (CHI ’15). Association for Computing Machinery, New York,            Tauhidur Rahman. 2020. MechanoBeat: Monitoring Interactions with Everyday
+     NY, USA, 2555–2564.  https://doi.org/10.1145/2702123.2702178                            Objects using 3D Printed Harmonic Oscillators and Ultra-Wideband Radar. In
+[38] Jiahao Li, Jeeeun Kim, and Xiang’Anthony’ Chen. 2019. Robiot: A design tool             Proceedings of the 33rd Annual ACM Symposium on User Interface Software and
+      for actuating everyday objects with automatically generated 3D printable mech­             Technology. 430–444.
+     anisms. In Proceedings of the 32nd Annual ACM Symposium on User Interface        [59] Fengyu Wang, Xiaolu Zeng, Chenshu Wu, Beibei Wang, and KJ Ray Liu. 2021.
+     Software and Technology. 673–685.                                     mmHRV: Contactless heart rate variability monitoring using millimeter-wave
+[39] Jiahao Li, Alexis Samoylov, Jeeeun Kim, and Xiang’Anthony’ Chen. 2022. Roman:              radio. IEEE Internet of Things Journal 8, 22 (2021), 16623–16636.
+    Making Everyday Objects Robotically Manipulable with 3D-Printable Add-on        [60] Hao Wang, Daqing Zhang, Yasha Wang, Junyi Ma, Yuxiang Wang, and Shengjie Li.
+    Mechanisms. In Proceedings of the 2022 CHI Conference on Human Factors in              2016. RT-Fall: A real-time and contactless fall detection system with commodity
+    Computing Systems. 1–17.                                                       WiFi devices. IEEE Transactions on Mobile Computing 16, 2 (2016), 511–526.
+[40] Shengjie Li, Xiang Li, Qin Lv, Guiyu Tian, and Daqing Zhang. 2018.  WiFit:        [61] Ruiyu Wang, Paulo Valente Klaine, Oluwakayode Onireti, Yao Sun, Muham­
+     Ubiquitous bodyweight exercise monitoring with commodity wi-f devices.         mad Ali Imran, and Lei Zhang. 2021. Deep learning enabled beam tracking for
+     In 2018 IEEE SmartWorld, Ubiquitous Intelligence & Computing, Advanced             non-line of sight millimeter wave communications. IEEE Open Journal of the
+   & Trusted Computing,  Scalable Computing & Communications, Cloud &            Communications Society 2 (2021), 1710–1720.
+     Big Data Computing, Internet of People and Smart City Innovation (Smart-        [62] Yuheng Wang, Haipeng Liu, Kening Cui, Anfu Zhou, Wensheng Li, and Huadong
+    World/SCALCOM/UIC/ATC/CBDCom/IOP/SCI). IEEE, 530–537.                         Ma. 2021. m-activity: Accurate and real-time human activity recognition via
+[41] Zhengxiong Li, Baicheng Chen, Zhuolin Yang, Huining Li, Chenhan Xu, Xingyu             millimeter wave radar. In ICASSP 2021-2021 IEEE International Conference on
+     Chen, Kun Wang, and Wenyao Xu. 2019. Ferrotag: A paper-based mmwave­              Acoustics, Speech and Signal Processing (ICASSP). IEEE, 8298–8302.
+     scannable tagging infrastructure. In Proceedings of the 17th Conference on Embed­        [63] Yuxi Wang, Kaishun Wu, and Lionel M Ni. 2016. Wifall: Device-free fall detection
+     ded Networked Sensor Systems. 324–337.                                           by wireless networks. IEEE Transactions on Mobile Computing 16, 2 (2016), 581–
+[42] Jaime Lien, Nicholas Gillian, M. Emre Karagozler, Patrick Amihood, Carsten              594.
+     Schwesig, Erik Olson, Hakim Raja, and Ivan Poupyrev. 2016. Soli: Ubiquitous        [64] Chenshu Wu, Feng Zhang, Beibei Wang, and KJ Ray Liu. 2020. msense: Towards
+     Gesture Sensing with Millimeter Wave Radar. ACM Trans. Graph. 35, 4, Article            mobile material sensing with a single millimeter-wave radio. Proceedings of the
+     142 (jul 2016), 19 pages.  https://doi.org/10.1145/2897824.2925953                ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies 4, 3 (2020),
+[43] Francesca Meneghello, Domenico Garlisi, Nicolò Dal Fabbro, Ilenia Tinnirello,             1–20.
+     and Michele Rossi. 2022. SHARP: Environment and Person Independent Activity        [65] Muchen Wu, Parth H. Pathak, and Prasant Mohapatra. 2015. Monitoring Building
+     Recognition with Commodity IEEE 802.11 Access Points. IEEE Transactions on           Door Events Using Barometer Sensor in Smartphones. In Proceedings of the
+     Mobile Computing (2022).                                                               2015 ACM International Joint Conference on Pervasive and Ubiquitous Computing
+[44] John Nolan, Kun Qian, and Xinyu Zhang. 2021. RoS: passive smart surface for             (Osaka, Japan) (UbiComp ’15). Association for Computing Machinery, New York,
+     roadside-to-vehicle communication. In Proceedings of the 2021 ACM SIGCOMM           NY, USA, 319–323.  https://doi.org/10.1145/2750858.2804257
+     2021 Conference. 165–178.                                                              [66] Yucheng Xie, Ruizhe Jiang, Xiaonan Guo, Yan Wang, Jerry Cheng, and Yingying
+[45] Muhammed Zahid Ozturk, Chenshu Wu, Beibei Wang, and KJ Liu. 2021. Radiomic:           Chen. 2022. mmEat: Millimeter wave-enabled environment-invariant eating
+    Sound sensing via mmwave signals. arXiv preprint arXiv:2108.03164 (2021).                behavior monitoring. Smart Health 23 (2022), 100236.  https://doi.org/10.1016/j.
+[46] Shwetak N Patel, Matthew S Reynolds, and Gregory D Abowd. 2008. Detecting             smhl.2021.100236
+    human movement by diferential air pressure sensing in HVAC system duct­        [67] Xi Xiong, Justin Chan, Ethan Yu, Nisha Kumari, Ardalan Amiri Sani, Changxi
+     work: An exploration in infrastructure mediated sensing. In Pervasive Computing:            Zheng, and Xia Zhou. 2017. Customizing Indoor Wireless Coverage via 3D­
+     6th International Conference, Pervasive 2008 Sydney, Australia, May 19-22, 2008             Fabricated Refectors. In Proceedings of the 4th ACM International Conference on
+     Proceedings 6. Springer, 1–18.                                                           Systems for Energy-Efcient Built Environments (Delft, Netherlands) (BuildSys ’17).
+[47] Relative permittivity. 2023.  https://en.wikipedia.org/wiki/Relative_permittivity             Association for Computing Machinery, New York, NY, USA, Article 8, 10 pages.
+     Last accessed 27 July 2023.                                                                 https://doi.org/10.1145/3137133.3137148
+[48] Kun Qian, Lulu Yao, Xinyu Zhang, and Tse Nga Ng. 2022.  MilliMirror: 3D        [68] Xiaoying Yang, Jacob Sayono, Jess Xu, Jiahao Nick Li, Josiah Hester, and Yang
+     Printed Refecting Surface for Millimeter-Wave Coverage Expansion (MobiCom            Zhang. 2022. MiniKers: Interaction-Powered Smart Environment Automation.
+      ’22). Association for Computing Machinery, New York, NY, USA, 15–28.  https:               Proc. ACM Interact. Mob. Wearable Ubiquitous Technol. 6, 3, Article 149 (sep 2022),
+     //doi.org/10.1145/3495243.3517024                                                    22 pages. https://doi.org/10.1145/3550287
+[49] Radar quation. 2023.  https://www.radartutorial.eu/01.basics/The%20Radar%        [69] Xiaoying Yang and Yang Zhang. 2021. CubeSense: Wireless, Battery-Free Inter­
+     20Range%20Equation.en.html Last accessed 20 March 2023.                                    activity through Low-Cost Corner Refector Mechanisms. In Extended Abstracts
+[50] Corner refector. 2023.  https://www.radartutorial.eu/17.bauteile/bt47.en.html               of the 2021 CHI Conference on Human Factors in Computing Systems (Yokohama,
+     Last accessed 24 July 2023.                                                               Japan) (CHI EA ’21). Association for Computing Machinery, New York, NY, USA,
+[51] Ultimaker S5. 2023.  https://ultimaker.com/3d-printers/s-series/ultimaker-s5/              Article 386, 6 pages.  https://doi.org/10.1145/3411763.3451599
+     Last accessed 20 July 2023.                                                            [70] Zhicheng Yang, Parth H Pathak, Yunze Zeng, Xixi Liran, and Prasant Mohapatra.
+[52] Farhad Shahmohammadi, Anahita Hosseini, Christine E King, and Majid Sar­             2016. Monitoring vital signs using millimeter wave. In Proceedings of the 17th ACM
+     rafzadeh. 2017. Smartwatch based activity recognition using active learning.              international symposium on mobile ad hoc networking and computing. 211–220.
+     In 2017 IEEE/ACM International Conference on Connected Health: Applications,        [71] Zhicheng Yang, Parth H Pathak, Yunze Zeng, Xixi Liran, and Prasant Mohapatra.
+     Systems and Engineering Technologies (CHASE). IEEE, 321–329.                              2017. Vital sign and sleep monitoring using millimeter wave. ACM Transactions
+                                                                                   on Sensor Networks (TOSN) 13, 2 (2017), 1–32.
+
+[page 12]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                          Xiaoying Yang, Jacob Sayono, and Yang Zhang
+
+[72] Hui-Shyong Yeo, Gergely Flamich, Patrick Schrempf, David Harris-Birtill, and              https://doi.org/10.1145/3550320
+    Aaron Quigley. 2016. Radarcat: Radar categorization for input & interaction.        [77] Yang Zhang, Yasha Iravantchi, Haojian Jin, Swarun Kumar, and Chris Harrison.
+     In Proceedings of the 29th Annual Symposium on User Interface Software and             2019. Sozu: Self-Powered Radio Tags for Building-Scale Activity Sensing. In
+     Technology. 833–841.                                                                     Proceedings of the 32nd Annual ACM Symposium on User Interface Software and
+[73] AI Zakharov, LN Zakharova, and MG Krasnogorskii. 2018. Monitoring landslide             Technology (New Orleans, LA, USA) (UIST ’19). Association for Computing Ma­
+      activity by radar interferometry using trihedral corner refectors.  Izvestiya,              chinery, New York, NY, USA, 973–985.  https://doi.org/10.1145/3332165.3347952
+     Atmospheric and Oceanic Physics 54 (2018), 1110–1120.                                 [78] Yang Zhang, Gierad Laput, and Chris Harrison. 2018. Vibrosight: Long-Range
+[74] Youwei Zeng, Dan Wu, Jie Xiong, Enze Yi, Ruiyang Gao, and Daqing Zhang. 2019.            Vibrometry for Smart Environment Sensing (UIST ’18). Association for Comput­
+     FarSense: Pushing the range limit of WiFi-based respiration sensing with CSI             ing Machinery, New York, NY, USA, 225–236.  https://doi.org/10.1145/3242587.
+      ratio of two antennas. Proceedings of the ACM on Interactive, Mobile, Wearable            3242608
+    and Ubiquitous Technologies 3, 3 (2019), 1–26.                                          [79] Yang Zhang, Chouchang (Jack) Yang, Scott E. Hudson, Chris Harrison, and
+[75] Dingtian Zhang, Jung Wook Park, Yang Zhang, Yuhui Zhao, Yiyang Wang, Yunzhi           Alanson Sample. 2018.  Wall++: Room-Scale Interactive and Context-Aware
+      Li, Tanvi Bhagwat, Wen-Fang Chou, Xiaojia Jia, Bernard Kippelen, et al. 2020.             Sensing. In Proceedings of the 2018 CHI Conference on Human Factors in Computing
+     OptoSense: Towards ubiquitous self-powered ambient light sensing surfaces. Pro­             Systems (Montreal QC, Canada) (CHI ’18). Association for Computing Machinery,
+     ceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies         New York, NY, USA, 1–15.  https://doi.org/10.1145/3173574.3173847
+      4, 3 (2020), 1–27.                                                                       [80] Mingmin Zhao, Tianhong Li, Mohammad Abu Alsheikh, Yonglong Tian, Hang
+[76]  Jia Zhang, Yinian Zhou, Rui Xi, Shuai Li, Junchen Guo, and Yuan He. 2022.            Zhao, Antonio Torralba, and Dina Katabi. 2018.  Through-wall human pose
+    AmbiEar: MmWave Based Voice Recognition in NLoS Scenarios.  Proc. ACM             estimation using radio signals. In Proceedings of the IEEE Conference on Computer
+      Interact. Mob. Wearable Ubiquitous Technol. 6, 3, Article 151 (sep 2022), 25 pages.             Vision and Pattern Recognition. 7356–7365.

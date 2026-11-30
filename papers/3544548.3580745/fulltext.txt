@@ -1,0 +1,1011 @@
+[page 1]
+CoilCAM: Enabling Parametric Design for Clay 3D Printing
+  Through an Action-Oriented Toolpath Programming System
+
+    Samuelle Bourgault           Pilar Wiley             Avi Farber             Jennifer Jacobs
+     University of California          Pilar Wiley Studio           Avi Farber Studio         University of California
+      Santa Barbara, USA          Los Angeles, USA                Taos, USA              Santa Barbara, USA
+
+Figure 1: CoilCAM enables the design of 3D printed clay artifacts through concise, mathematically defned toolpath operations.
+Here we show a functional tea set created with the system. A) Schematic of the toolpath operations required to create the teapot
+with CoilCAM. We use a Boolean union operator to combine the body and the spout and two Boolean diference operators to
+generate the handle. B) Tea set with 3D printed planter demonstrating CoilCAM’s ability to create surface texture.
+
+ABSTRACT                              CCS CONCEPTS
+Clay 3D printing provides the benefts of digital fabrication automa-       • Human-centered computing → Interactive systems and tools.
+tion and reconfgurability through a method that evokes manual
+clay coiling. Existing design technologies for clay 3D printing re-   KEYWORDS
+fect the general 3D printing workfow in which solid forms are       Digital Fabrication; Computer-Aided Machining; Clay 3D Printing;
+designed in CAD and then converted into a toolpath. In contrast,      Artist Residency
+in hand-coiling, form is determined by the actions taken by the
+                                           ACM Reference Format:artist’s hands through space in response to the material. We theo-
+                                                                       Samuelle Bourgault, Pilar Wiley, Avi Farber, and Jennifer Jacobs. 2023.
+rized that an action-oriented approach for clay 3D printing could
+                                                                CoilCAM: Enabling Parametric Design for Clay 3D Printing Through an
+allow creators to design digital fabrication toolpaths that refect clay                                                                           Action-Oriented Toolpath Programming System. In Proceedings of the 2023
+material properties. We present CoilCAM, a domain-specifc CAM      CHI Conference on Human Factors in Computing Systems (CHI ’23), April
+programming system that supports the integrated generation of       23–28, 2023, Hamburg, Germany. ACM, New York, NY, USA, 16 pages. https:
+parametric forms and surface textures through mathematically de-       //doi.org/10.1145/3544548.3580745
+fned toolpath operations. We developed CoilCAM in collaboration
+with ceramics professionals and evaluated CoilCAM’s relevance    1  INTRODUCTION
+to manual ceramics by reinterpreting hand-made ceramic vessels.
+                                                       The 4,000-year-old practice of clay coiling, wherein craftspeople
+This process revealed the importance of iterative variation and
+                                                                         build vessels layer by layer with hand-rolled coils [11], exemplifes
+embodied experience in action-oriented workfows.
+                                                  many key qualities of manual craft. Hand-coiling involves a non-
+                                                              hylomorphic workfow [27] where form is the result of a dialogue
+                                                             between the craftsperson’s hands and the material. In this process,
+                                                                   design and fabrication tasks happen simultaneously. Each manual
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                          operation impacts the fnal outcome and the artifact qualities are
+                                                                        in fux and at risk throughout production [40]. The integration of
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                 design and fabrication in coiling is powerful because this process
+© 2023 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9421-5/23/04.                                        allows the craftsperson to experience material forces and modify
+https://doi.org/10.1145/3544548.3580745                                           their design in response.
+
+[page 2]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                           Bourgault, et al.
+
+   Despite its ancient origins, hand-coiling is also aligned with      as a collaboration between two HCI researchers and two profes-
+emerging digital methods of clay fabrication. Similar to coiling, clay       sional ceramic craftspeople. We structured our collaboration within
+3D printers fabricate 3D structures by extruding coils of clay, which      a 10-week residency that followed a Research through Design (RtD)
+are vertically layered and compacted in succession [50]. Clay 3D      approach. We evaluated CoilCAM by reinterpreting three pieces
+printing can extend clay production through the precision, repeata-      originally created by hand by our craft collaborators. Our research
+bility, and programmable nature of computer-numerical-control      builds on a growing body of work exploring the benefts of CAM-
+(CNC) fabrication. Using clay 3D printers, craftspeople can manufac-     based design for additive thermoplastic fabrication [21, 39, 43, 45].
+ture physical forms that are, in part, defned by a digital model [34].      Unlike prior work, we contribute a clay-specifc CAM-based design
+While clay 3D printers use similar materials and concepts as hand-     system and evaluate our approach with respect to techniques and
+coiling, they require fundamentally diferent tools. Clay 3D printing     outcomes in manual ceramics craft.
+often involves a workfow that is similar to other forms of digital      We make the following contributions:
+fabrication wherein craftspeople develop a geometry in computer-                                                                                       (1) A clay 3D printing design space conceptualized by creating
+aided design (CAD) software and convert the geometry into ma-                                                               and analyzing a series of design samples (Section 4.1). Our
+chine instructions using computer-aided manufacturing (CAM)                                                                          design space highlights the form and textural opportunities
+software [47].                                                                              of action-oriented workfows for clay 3D printing through
+   Circumventing CAD and designing exclusively in CAM ofers                                                                             four aesthetic qualities: generative, biomimetic, architectural,
+unique opportunities for clay 3D printing. In a CAM-based design                                                                and organic.
+workfow, the designer defnes the artifact geometry by specifying                                                                                       (2) A clay 3D printing design system (CoilCAM) developed through
+toolpath operations to be executed by the CNC machine rather                                                                an integrated examination of two action-oriented domains:
+than by automatically slicing a solid digital model. CAM-based                                                                          hand-coiling and CAM-based design. Through CoilCAM,
+design requires extensive knowledge of the relationship between                                                       we demonstrate one implementation for action-oriented ab-
+the machine and the material but afords a greater range of material                                                                                   stractions that are compatible with existing clay 3D printers
+expressiveness [37] by allowing the craftsperson to specify fabri-                                                                                (Section 4.3) and provide examples of action-oriented design
+cation behaviors that take advantage of material properties [39].                                                                             patterns for clay 3D printing (Section 4.4).
+These opportunities are particularly salient for the intersection of                                                                                       (3) A set of design implications for future action-oriented fabri-
+manual clay craft and digital fabrication. Ceramic craftspeople have                                                                             cation technologies. We examine the implications of action-
+extensive material knowledge and clay supports many diferent                                                                           oriented CAM-based technologies by using CoilCAM to a)
+surface qualities and forms depending on how it is worked. To take                                                                                fabricate novel functional ceramic vessels and b) reinter-
+advantage of the versatility of clay, some clay 3D printing practi-                                                                              pret ceramic pieces made through manual coiling and slab-
+tioners use general-purpose programming tools to develop custom                                                                                building. This process demonstrates the importance of sys-
+CAM-based design workfows [5, 17, 46].                                                                            tematic and emergent variations in the design and fabrication
+  We observed parallels between CAM-based design and hand-                                                                              of ceramic pieces, the necessity and pleasure of embodied
+coiling techniques. In both cases, form emerges from the interaction                                                                            experiences, and the potential of human-machine collabo-
+between each action enacted by the craftsperson or machine and the                                                                              ration in clay 3D printing (Section 6). We also discuss how
+material response. We introduce the term action-oriented to char-                                                                           specifc CoilCAM programming features can support aspects
+acterize manual and machine fabrication workfows in which form                                                                               of manual and digital action-oriented workfows.
+is conceived of through iterative manual or machine actions. We
+contrast action-oriented workfows with artifact-oriented work-                                               2 BACKGROUND
+fows, in which generalizable fabrication operations are applied to
+                                                        Our work builds on prior research in craft theory and CAM-baseda material-agnostic designśfor example using a general-purpose
+                                                                   design workfows.slicing algorithm to create toolpaths from a solid CAD model. Our
+defnition of action-oriented workfows builds on existing models
+of human-machine collaborationśnamely Devendorf and Rosner’s     2.1  Craft-Inspired Research
+model of łcoproductionsž [14] and Andersen et al.’s concept of    We informed our clay 3D printing design space by drawing from
+łdigital craft-machine-shipž [1]; however, our focus is to categorize       craft material theory. Pye characterized craft as a technique where
+incremental actions that occur between material, manual or ma-      the resulting qualities depend łon the judgment, dexterity, and carež
+chine agents in the fabrication process, which, in turn, can directly       of the craftsperson [40] and the risk inherent to the process. Ingold
+inform new fabrication system abstractions.                         argued that craft emerges from the dialogue between the hands of
+  We theorized that an action-oriented clay 3D printing system      the maker and the material [27]. Bennett described how materials
+could enable craftspeople to design and fabricate both forms and      are alive, vibrant, and capable of agency within human-designed
+surface textures while harnessing the material-specifc properties      systems and institutions [4]. HCI researchers have examined the
+of clay. To explore this theory, we developed CoilCAM, a domain-      intersection of technology and craft from the perspective of hy-
+specifc visual programming system that supports CAM-based design      brid [14, 53] and post-digital practices [7] and discussed tensions
+for clay 3D printing. CoilCAM includes a set of CAM abstractionsś     and similarities between these domains. We conceptualized the
+toolpath generator, mathematical shaping functions, and Boolean     model of action-oriented workfows at the intersection of multiple
+operatorsśthat support the design of 3D-printed ceramics by au-     contemporary discussions on collaborative making between hu-
+thoring 3D printing machine toolpaths. We developed CoilCAM     man, machine, material, and environmental agents. Devendorf and
+
+[page 3]
+CoilCAM: Enabling Parametric Design for Clay 3D Printing Through an Action-Oriented Toolpath Programming System      CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+Rosner proposed łcraft coproductionsž as a model of collaboration       that supports CAM-based design to enable integrated control over
+that challenges dualism between digital and manual workfows [14].     an object’s form and texture by using the material qualities of clay.
+Andersen et al. used the term łdigital craft-machine-shipž to de-       CoilCAM was prototyped using the Grasshopper programming
+scribe how humans, machines, and materials are entangled during      language [10]. Unlike Grasshopper, which ofers components for
+fabrication, resulting in artifacts that can only be defned through      creating and modifying solid and mesh geometry, we contribute
+the act of making [1]. In contrast to these illuminating and over-     a set of primitives for toolpath specifcation and output URScript
+arching theoretical models of collaborative fabrication, we use the      or GCode. Other researchers have built on Grasshopper to support
+term łaction-orientedž to describe incremental actions and feed-      the generation of CNC toolpaths. Most relevant to our work is
+back between human, material, and machine agents in a fabrication      Hoover’s Xylinius libraryśa grasshopper plugin that translates
+process, which, in turn, can directly inform new fabrication system     CAD-designed geometries into GCode [25]. We bypass CAD and
+abstractions. By developing a functional action-oriented program-      present a concise set of abstractions for clay fabrication.
+ming language, we investigate the decisions a craftsperson makes
+in response to specifc machine behaviors.
+  Other researchers have used manual craft as an inspiration to
+develop systems for integrating digital and manual materials and
+methods. Magrisso et al. designed 3D printable joinery that extends     2.3  3D Printing Clay and Ceramics Research
+traditional carpentry [32], Jacobs et al. expanded manual drawing     CAM-based design for additive fabrication has primarily focused on
+through a domain-specifc programming language [28] and Deven-      thermoplastic printing. We seek to extend these approaches to clay.
+dorf et al. developed a portable 3D-printing system that broadened      Clay 3D printing was frst introduced in 2009 by the Unfold Design
+the materials used in digital fabrication and the craftsperson’s role      Studio [48]. The process enables practitioners to create distinctive
+in the process [15]. Researchers have investigated ways to lower     and unique vessels [12]. Clay 3D printing is used by many contem-
+barriers to programming through craft-oriented computational fab-      porary artists and designers. Keep combines CAD-based design and
+rication [29] or sought to reduce the need for manual craft skills      the Cura slicer software to create intricate generative forms [31],
+by developing smart assistive tools [19, 42, 56]. Devendorf et al.     Herpt designs delicate vessels with complex textures [49], Brady
+demonstrated the benefts of informing engineering projects with     makes speculative sculptures examining tensions between Indige-
+technical craft knowledge through a collaborative residency [13].     nous craft and space colonialism [5], and Tihanyi uses material-
+With this work, we take inspiration from Devendorf’s approach      specifc techniques to fabricate textile-like ceramic objects [46].
+and use a residency model for our system development.               Foran and Suon create intricate 3D-printed pottery homegoods [20],
+  Our work intersects with interactive fabrication: the process of al-      Czibesz creates self-intersecting looping vessels [9], and Doyle and
+lowing makers to defne an artifact’s design as it is being fabricated.      the Computation+Construction Lab develop 3D-printed ceramic
+Researchers in this feld have investigated the opportunities of real-       tiles for architectural structures [17]. Out of these nine prolifc
+time control in digital fabrication systems [38, 51]. Prior interactive       practitioners, we found that at least six (Brady, Tihanyi, Foran,
+fabrication works have primarily focused on the development of      Suon, Czibesz, and Doyle) rely extensively on creating works by
+novel machines or the modifcation of CNC machine operation. By     programming toolpaths in CAM using general-purpose program-
+contrast, we focus on defning non-interactive machine behaviors     ming languages, and one (Keep) designs and builds 3D printing
+through a novel set of CAM primitives.                              hardware. These practitioners show how computer programming,
+                                                          and CAM-based programming in particular, are already common
+                                                                       in clay 3D printing craft. Their work demonstrates how clay 3D
+                                                                        printing has the potential to blur the boundaries between craft and
+2.2 CAM Approaches to Design Processes              engineering. With CoilCAM, we seek to explore CAM-based design
+Historically, digital fabrication workfows began with the design of       for clay 3D printing by building from manual ceramics.
+3D models in CAD, which were translated into machine instructions          Digital fabrication technologies for ceramics have only recently
+using CAM software. These instructions were then executed by a     been explored by HCI researchers. Researchers have investigated
+CNC machine [22]. The CAD design workfow is still in use today      clay 3D printing for data visualization [12], laser-induced surface
+and is well-suited to the accurate and repeatable production of      decoration [16], software for slab-building pottery [26], and digital
+objects; however, it also restricts creators to a linear fabrication       fabrication for ceramic object restoration [55]. We took inspiration
+workfow and limits material engagement [34].                     from HCI digital fabrication clay research to develop a cohesive clay
+  An alternative is to use CAM software to specify the design of    3D printing system that supports a diversity of styles and vessel
+a fabricated object by describing machine toolpaths. CAM-based      geometries. Architecture research in clay 3D printing has focused
+design for 3D printing has been applied to food [52], self-shaping      primarily on developing construction materials and methods includ-
+devices [44], and textile structures [6, 21]. CAM-based design work-      ing bricks [8], tiles [41], and houses [2]. We focus on functional craft
+fows support outputs that would be extremely difcult or tedious       objects. Companies that manufacture commercial clay 3D printers
+to design in CADśfor example forms that require non-planar tool-     have developed custom software to use in combination with their
+paths, unsupported overhangs, and low-level extrusion features.      tools [18, 33]. These software tools use a CAD-based approach to
+Moving away from traditional layer-by-layer 3D printing, researchers    modeling and focus on generating cylindrical forms whereas our
+have developed methods to generate 3D toolpaths [24] and control      system supports the design of non-cylindrical geometries and does
+thermoplastic 3D printing parameters [43]. We contribute a system      not limit craftspeople to predefned forms and textures.
+
+[page 4]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                           Bourgault, et al.
+
+3 METHODOLOGY                                                     initial system components for CoilCAM primarily by synthesizing
+We developed the CoilCAM system as part of a craft research resi-      the opportunities revealed by our design space analysis (Phase 1)
+dency aimed at informing the design of new computational fabri-     and coiling workshop (Phase 2). In Phase 5 (Week 4-9), we en-
+cation technologies through collaboration with craft experts. We      gineered the frst version of the CoilCAM system and fabricated
+invited two professional ceramic artists, Pilar Wiley and Avi Farber,     sample artifacts as we iterated on the system functionality. These
+to collaborate in our research lab at the University of California       artifacts served as a preliminary evaluation of the system. During
+Santa Barbara for three months. In this paper, we focus on the activ-       this period, we met weekly to discuss opportunities and challenges
+ities during the residency that led to the development of CoilCAM.      of the approach, analyze sample artifacts, and refne our goals. In
+We used a collaborative process where we combined systems design     Phase 6 (Week 9-10), we conducted a collaborative evaluation of
+and prototyping with the production of fnished ceramic artifacts     CoilCAM by attempting to reproduce key design features of three
+by professional craftspeople. Our design, engineering, and evalu-      artworks made by Pilar and Avi using our system. We describe our
+ation methods build on practices from participatory design [35],      evaluation methods in detail in Section 5. Following the recreation
+research through design [54], and coproduction [14], in that we       process, we conducted a two-hour discussion between all four au-
+used a collaborative design practice as the primary mode of inquiry      thors about the resulting artifacts. We discussed Pilar and Avi’s
+to illuminate and challenge boundaries between the multifaceted     manual workfows for specifc pieces and the diferences and simi-
+domains of manual craft and digital fabrication.                            larities between these processes and the CoilCAM workfow. We
+                                                                   recorded and transcribed our discussion and analyzed the transcrip-
+3.1  Collaborators                                               tion to conceptualize themes on alignments and tensions between
+                                                                       action-oriented digital and manual workfows.
+Each author brought diferent skills and values to the process and
+contributed equally through diferent modalities to the design of
+                                                         3.3  Limitationsthe system. Sam is a Ph.D. student, new media artist, and HCI re-
+searcher who works on designing systems for art and fabrication     The primary limitations of our work relate to our collaborative
+applications. Pilar is a Los Angeles-based ceramic artist and an      methodology, the general limitations of clay 3D printing in com-
+expert in manual coiling. She creates functional and sculptural clay      parison to manual craft, and the challenges of visual programming.
+objects including vases, planters, and lighting pieces. Avi is a New
+                                                                                  3.3.1  Collaborative Design and Evaluation. We used a collabora-Mexico-based ceramic artist who combines throwing, slab-building,
+                                                                            tive process between craftspeople and HCI researchers for ourand 3D printing techniques to create functional and sculptural ob-
+                                                                    design and evaluation, all of whom are co-authors of this paper. Wejects including cups, bowls, and fasks. He specializes in wood fring.
+                                                               chose co-authorship because it accurately refects the design andBoth Pilar and Avi derive the entirety of their income from ceramics
+                                                                    engineering contributions of our ceramic collaborators. Evaluatingand were excited about the creative and commercial opportunities
+                                                    CoilCAM with external participants would likely yield insightsof ceramic computational design and digital fabrication. Jennifer
+                                                                about the versatility and usability of CoilCAM for a broader rangeis a professor whose lab focuses on HCI research for digital fab-
+                                                                       of practitioners. Our collaborative approach provided critical op-rication and creativity support. Unlike user studies with external
+                                                                       portunities not possible in a short-term study. Our methodologyparticipants, we used a collaborative process for both design and
+                                                                          builds on prior work [13]. The 10-week residency enabled Sam andevaluation and we reinterpreted manual artifacts created by Pilar
+                                                                       Jennifer to learn elements of ceramics production from Pilar andand Avi in our evaluation.
+                                                                        Avi, which were critical to engineering features in CoilCAM. Our
+                                                                        regular group fabrication sessions provided insights into what man-
+3.2  Research Phases
+                                                                        ual ceramic craftspeople fnd exciting when using clay 3D printers
+Our research process was structured across six phases. In Phase 1,     and allowed us to collaborate on fnished pieces. Finally, ceramics
+Sam and Jennifer conducted an exploration of the clay 3D printing      production involves many time-consuming steps from construction,
+design space to familiarize themselves with the process and pre-      drying, fnishing, bisque-fring, glazing, and glaze-fring and it can
+pare for collaboration with Avi and Pilar. This exploration included      take up to three weeks to complete a single piece depending on
+making the six design samples detailed in Section 4.1. In Phase 2       scale. The residency provided the necessary time and expertise to
+(Week 1), the entire team met and Sam and Jennifer conducted inter-     produce multiple iterations of fnished pieces with our system.
+views with Pilar and Avi on their creative processes and attitudes
+towards technology. These interviews helped orient the subsequent       3.3.2  Reproducing Manual Ceramics Through 3D Printing. Coil-
+phases and enabled the team to envision possible applications and    CAM cannot recreate many forms of production found in manual
+projects that intersected with Pilar and Avi’s interests. In Phase 3      ceramics. This is a limitation not only of our system but also of clay
+(Week 1-2), the team began hands-on collaborative explorations     3D printing technology in general, which cannot perform the same
+and knowledge sharing. This phase was organized around a series      range of operations that are possible through manual fabrication.
+of workshops on manual ceramics and computational design and      Because we used CoilCAM with existing 3D printing hardware, we
+fabrication, led by each member of the team. Pilar’s hand-coiling     knew we would be unable to exactly reproduce the manually fabri-
+demonstration and workshop were most salient to CoilCAM be-      cated pieces of our co-authors. We therefore deliberately chose to
+cause they highlighted the similarities between CAM-based design       reinterpret their works by recreating key design features. It is pos-
+for clay 3D printing and coiling and led us to formalize our concept       sible for a skilled manual ceramicist to further modify a 3D-printed
+of an action-oriented workfow. In Phase 4 (Week 3), we outlined the      form to almost perfectly match a manual vesselśPilar achieved this
+
+[page 5]
+CoilCAM: Enabling Parametric Design for Clay 3D Printing Through an Action-Oriented Toolpath Programming System      CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+during the residency. Our research provides further insights into
+the overall limitations of clay 3D printing technology in comparison
+to the expressiveness of skilled manual production.
+
+3.3.3  Visual Programming Language. In CoilCAM, we use a visual
+programming language to specify toolpaths. Visual programming
+languages can overcome some of the challenges of textual program-
+ming but they still require creators to conceptualize designs through
+mathematical abstractions [36]. We selected a visual programming
+representation for CoilCAM because it aligned with existing pro-
+gramming practices in clay 3D printing. CoilCAM improves on
+general-purpose visual languages by contributing a smaller set of
+domain-specifc abstractions while supporting a greater variety of
+outcomes than existing parametric clay design systems.
+
+4  SYSTEM
+CoilCAM is a visual programming system that enables the creation      Figure 2: Design space for CAM-based clay 3D printing with
+of mathematically defned toolpaths to create 3D-printed ceramics.     four aesthetic qualities: generative, biomimetic, architec-
+In this section, we frst describe the clay 3D printing design space      tural, and organic. We organized six design samples across
+we identifed through our RtD process and the specifc design goals     two dimensions: 1) engagement required by the craftsperson
+for CoilCAM within this space. We follow with a description of the      prior to and during fabrication and 2) alignment with the
+CoilCAM system primitives and example applications.             machine toolpath. A) Vase printed on an uneven surface. B)
+                                               Cup printed with increasing layer height. C) Flower printed
+                                                  on a spherical surface. D) Pot with pocket features. E) Two4.1  Design Space
+                                                               rotating towers merging into one. F) Hand-coiled artifact
+During Phase 1 of this work, we explored the range of clay material                                                            using 3D-printed coils. The design for F was improvised and
+opportunities for 3D printing. We focused on CAM-based design                                                               therefore doesn’t have a toolpath representation.
+rather than CAD-based design and slicing to examine the design
+opportunities of diferent clay toolpaths. We looked at ways to
+use gravity and viscosity as shaping mechanisms. We produced
+six design samples showcasing a range of forms and textures. We
+used these samples to conceptualize a CAM-based clay 3D printing      surface resulting in an asymmetric print. This required manual in-
+design space, which we used to develop design goals for our system.      tervention to support the machine’s actions. We manually adjusted
+To structure the design space, we analyzed our samples across      the drooping flaments in real time as the printer extruded them
+two dimensions: 1) the form of design engagement required to      to enable the printer to recover from perturbations and maintain
+produce each printed artifact ranging from łprior to fabricationž      a cohesive form. Design sample 2B was created by increasing the
+to łduring fabricationž and 2) the alignment of the outcome with       print’s layer height progressively to prompt the viscous behavior
+the machine toolpath spanning from łunalignedž to łalignedž. By       of clay. Rather than model the geometric structure of the print, we
+unaligned we mean a form that was not explicitly represented by      used the toolpath to describe a machine behavior aimed at exploring
+the digital toolpath but dictated by the clay material behaviors in      diferent material properties as the layer height grew. As a result,
+response to the fabrication environment. Figure 2 illustrates this      the fnal print deviates signifcantly from the toolpath geometry.
+design space and our six design samples. The two dimensions of       Biomimetic: Design samples 2C and D contained repetitive
+our design space revealed the range of ceramic aesthetics that can      structures and material variations that resemble organized yet di-
+emerge through varying forms of machine, manual, and material      verse patterns found in nature. We, therefore, categorized these
+interactions. In the remainder of this section, we describe the design      samples as biomimetic. The design for these samples took place both
+space in detail through four distinct aesthetic qualities within this      prior to and during the fabrication process. The resulting pieces
+space: generative, biomimetic, architectural, and organic. We sought       partially align with the toolpath but also refect some qualities of
+to create a system that could support this aesthetic range.              material behavior. We printed design sample 2C on a spherical jig
+  Generative: We described the aesthetic of our design samples 2A     and programmed the printer head to go back and forth from the
+and B as generative because they displayed emerging patterns sim-      center of the jig to the peripheral. This produced structures that
+ilar to the outcomes of digital generative algorithms. In both cases,     were shaped by the spherical support and twisted due to the ef-
+the primary design features were produced during the fabrication       fects of gravity and clay viscosity. Similarly, we relied on gravity
+process and the physical geometry deviated substantially from the       to deform unsupported portions of alternating gear-shaped layers
+machine toolpath as illustrated on the right-hand side of Figure 2.      to create the three-dimensional pods on design sample 2D. These
+The fnal geometry was the result of a combination of initial tool-     examples show how designing a toolpath with the environmental
+paths, material viscosity, and material response to gravity. Design      context in mind enables the creation of forms with repeating yet
+sample 2A was printed with a symmetrical toolpath on an uneven       irregular structures that create variations from a precise toolpath.
+
+[page 6]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                           Bourgault, et al.
+
+Figure 3: CoilCAM workfow in Grasshopper to make Figure 6B. A) The toolpath unit generator with a linked set of function
+operators acting on the scale shaping parameter and creating a gradient on the sinusoidal amplitude. B) The toolpath represen-
+tation of that workfow.
+
+   Architectural: In design sample 2E, the layers of the toolpath       1) Enabling the design and fabrication of forms and textures through
+are fully supported throughout the print resulting in a solid struc-      toolpath specifcation: Craftspeople should be able to create a wide
+ture. We characterized this result as architectural for its structural      range of clay 3D-printed objects with diferent forms and surface
+features. We created this sample by combining two rotating tow-      textures by specifying machine toolpaths.
+ers at the top using Boolean operations on their toolpaths and by       2) Supporting the expressive material properties of clay: Craftspeo-
+controlling the stops and restarts of the motor in order to achieve      ple should be able to design artifacts that leverage their material
+non-continuous prints. All design actions occurred in the software     knowledge and create geometries that exhibit material behaviors.
+prior to the print. The result is aligned with the specifed toolpath.
+  Organic: For design sample 2F, we sought to explore manual       Our goals target design actions that occur prior to machine fab-
+control of the toolpath. We shaped the form by hand as the printer       rication. Elements of our design space encompass human-machine
+extruded a coil. The irregularities in the layer height gave rise to an      interaction similar to interactive fabrication (Section 2); however,
+irregular organic aesthetic. The design of the piece was improvised    we sought to support expressive methods for defning toolpaths
+during the fabrication process and the layers, though irregular,      rather than real-time digital fabrication control. As a result, our
+were aligned to the path taken by the hand. The piece’s irregularity     system targets CAM-based design methods to support outcomes
+refects Sam and Jennifer’s level of manual dexterity and skill.           that are dictated by a combination of human intent, machine action,
+                                                           and clay material behaviors.
+  We further explored manual skills in clay production during
+Phase 3 of our residency when Pilar guided a workshop on hand-     4.3  System Description
+coiling. Manual coiling involves hand-rolling coils of clay, winding                                            We developed CoilCAM as a visual programming system using
+them into an initial base, and then successively layering coils to                                                           Python Script components in the visual language Grasshopper.1
+create a 3D volume. Pilar observed that clay 3D-printed vessels are                                                         Programming in CoilCAM is centered around the use of toolpath
+efectively coil pots. Both clay 3D printers and coil potters build                                                                      primitives that can be modifed with mathematical operators. By
+forms by positioning a cylinder of clay along a path. Each step                                                            combining diferent operators in diferent ways, the craftsperson
+with the hand-made or extruded coil iteratively shapes the fnal                                                               can generate a wide variety of complex toolpaths. These toolpaths
+geometry. Expert coil potters use the material feedback to guide                                                                       are then sent to a clay 3D printer to be executed. We selected Python
+their coilingśdetermining if the piece can support additional weight                                                           and Grasshopper as our development platforms because this com-
+or where to add or remove clay to maintain consistent thickness                                                                     bination enabled us to iterate quickly on the system functionality
+and integrity. Coil potters are able to manipulate the coil through                                                                          in response to ideas that emerged during the residency. Our system
+twisting and packing in a manner not possible with 3D printing end                                                                        primitives are language-agnostic and could be implemented using
+efectors. Furthermore, while the design and fabrication process                                                                   other programming frameworks. Figure 3 shows an implemented
+happens simultaneously in hand-coiling, 3D printers use predefned                                                    CoilCAM program we used to produce the vessel in Figure 6B.
+forms and therefore separate the design and fabrication tasks. We                                                                     In the remainder of the paper, for clarity, we represent CoilCAM
+did not seek to reproduce the hand-coiling workfow with CoilCAM.                                                            programs as a series of diagrams with color-coded nodes that cor-
+Instead, we sought to build a CAM-based toolpath representation                                                              respond to our custom grasshopper components. The toolpaths
+with parameters that aligned with properties we manually con-                                                                generated by CoilCAM are compatible with any clay 3D printer.
+trolled in hand-coiling.                                                        The majority of the artifacts in this paper were printed with a Lu-
+                                                     tum extruder2 attached to a UR10e Robot arm. We translated our
+4.2  System Goals
+We analyzed our design space of clay 3D printing (Phase 1) and       1To download a functioning version of CoilCAM, visit http://coilcam.com
+Pilar’s hand-coiling workshop (Phase 3) to defne two design goals.        2https://vormvrij.nl/blog/the-lutum-eco-extruder-fro-clay-printing/
+
+[page 7]
+CoilCAM: Enabling Parametric Design for Clay 3D Printing Through an Action-Oriented Toolpath Programming System      CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+toolpath commands in UR Code using the Machina framework3.      rotating individual layers in succession. As illustrated in Figure 4,
+We also used our system with the 3D Potterbot 10 PRO4 to make      the craftsperson can use shaping parameters to modify the radial
+larger artifacts. Some of the ceramic pieces shown in the following     geometry of a layer, scale up successive layers to create a fared
+fgures have been decorated with glazes, underglazes, wood-fring,      opening, shift layers through translation to create a tilting form, or
+and pit-fring. These decorations are not a feature of CoilCAM but       iteratively rotate each layer to create a twisted form.
+show how artwork made with our system can be decorated using
+                                                                                  4.3.2  Function Operators. When the craftsperson creates a newsimilar techniques to hand-made artwork. In the remainder of this
+                                                                      toolpath generator, the toolpath generator initialization parameterssection, we describe the diferent components of the system and
+                                                                     are assigned a default constant value and the shaping parametersthe design patterns we used to generate forms and surface textures.
+                                                                       are assigned a default array of values. The craftsperson can modify
+                                                                    the initialization parameters’ values with a slider to set a diferent
+                                                                       constant. The shaping parameters can be modifed in an iterative
+                                                                    fashion by setting their input to a function operator: a component
+                                                                         that returns a series of values corresponding to a predefned math-
+                                                                    ematical function. As shown in Figure 5, the system contains fve
+                                                                    function operators: linear, sinusoidal, square wave, staircase, and
+                                                                     exponential. Function operators can be mapped as input to any
+                                                                      toolpath unit generator shaping parameter. Alternatively, they can
+                                                             be chained in sequence to modify the output of a prior function
+                                                                          operator. Each function operator can be used in two diferent modes
+                                                                          that determine its behavior when connected to another component:
+                                                           an additive mode which increments the previous input values and
+                                                                a multiplicative mode which multiplies the previous input values.
+                                              We represent schematically the operation mode using + and × over
+                                                                    the connections between function operators.
+Figure 4: The toolpath unit generator and its initialization
+and shaping parameters. The default generator consists of a
+series of two-dimensional layers comprised of a set of points
+in a circular path. The generator is initialized with a position,
+a radius, a layer height, a number of layers, and a number
+of points in a layer. The generator contains four shaping
+parameters: radius, scale, translate and rotate. By connecting
+functions into the shaping parameters, the craftsperson can
+respectively create non-circular layers, scale up layers to
+create fared openings, translate layers to generate shifted
+forms, and rotate layers to make twisting forms.
+
+4.3.1  Toolpath Unit Generator. Programming in CoilCAM is struc-
+tured around procedural transformations of a cylindrical toolpath     Figure 5: The system has two types of operators: function
+represented by the toolpath unit generator component. The default     and Boolean operators. Function operators are used to defne
+toolpath unit generator, represented as a green module in Figure 4,     the toolpath unit generator’s shaping parameters. Boolean
+generates a 2D circular toolpath on the xy-plane comprised of a      operators are used to merge or subtract toolpath unit gener-
+series of points along a circle. This circular toolpath is repeated      ators.
+to produce a three-dimensional toolpath as a series of layers with
+increasing height along the z-axis. The toolpath unit generator
+                                                         The modularity of function operators enables the craftsperson
+contains fve initialization parametersśposition, initial radius, layer
+                                                                       to develop a variety of forms and textures by chaining function
+height, layer count, and number of points along the layer (not
+                                                                    operators together in diferent sequences. For instance, Figure 6A
+represented on the toolpath unit generator module but listed in
+                                                           shows how we can create a linear gradient on the sinusoidal radius
+Figure 4)śand four shaping parametersśradius, scale, translate, and
+                                                                  shaping parameter by linking a sinusoidal function operator with a
+rotate (represented as input on the toolpath unit generator on Fig-
+                                                                           linear function operator in multiplicative mode. Any combination
+ure 4). The radius shaping parameter controls the shape of each
+                                                                          of operators can be applied to any shaping parameter. This structure
+layer by specifying the polar coordinate of each point along the
+                                                                 supports the reuse of chained operations and the rapid iteration
+toolpath of that layer. The scale, translate and rotate shaping pa-
+                                                              through toolpath variations. Figure 6B illustrates how the same
+rameters shape the toolpath by respectively scaling, translating, or
+                                                                   function operators produce diferent results when applied to the
+3https://github.com/RobotExMachina                                           scale shaping parameter instead of the radius shaping parameter
+4https://3dpotter.com/printers/potterbot-10-pro                                presented in Figure 6A.
+
+[page 8]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                           Bourgault, et al.
+
+                                                            To enable diferent degrees of union between toolpath unit gen-
+                                                                           erators, we added an input to the Boolean union operator that
+                                                                     specifes the fllet radius at the toolpath intersections. When speci-
+                                                                    fying a non-zero fllet radius, the positions of the points on each
+                                                                          resulting layer are adjusted to account for the fllet, and additional
+                                                                      points are added to defne the fllet’s shape. Figure 9 demonstrates
+                                                                     four versions of the same design using varying fllet radii ranging
+                                                           from 0 mm to 100 mm. These prints show the variation we can
+                                                                    obtain by modifying one value on the Boolean union operator.
+
+Figure 6: Gradient efect applied by chaining function opera-
+tors. A frst sinusoidal function operator defnes the inward
+shape on the scale shaping parameter of both pieces. A sec-
+ond sinusoidal function operator is multiplied with a linear
+function operator to generate a linear gradient over the si-
+nusoidal amplitude, which modulates A) the radius and B)
+the scale of the object.
+
+4.3.3  Boolean Operators. Existing CAD tools for clay 3D print-
+ing are largely limited to the design and fabrication of cylindrical
+geometries. To support non-cylindrical forms, CoilCAM includes
+union and diference Boolean operators. As illustrated in Figure 5,
+Boolean operators accept two toolpath unit generators as input and
+perform either a union or diference operation between each tool-
+path of the frst input and each corresponding toolpath of the second
+input. Each Boolean operator outputs a toolpath with properties
+that correspond to the Boolean operation. Figure 7 and Figure 8
+show the process of using Boolean union and Boolean diference op-
+erators in CoilCAM and the resulting artifacts. The Boolean union
+operator enables the creation of forms that combine with each other
+at diferent layers of the print while the diference operator allows
+                                                            Figure 8: Boolean diference operator in CoilCAM. A) Twothe generation of nesting forms.
+                                                              toolpath unit generators are shaped using a sinusoidal oper-
+                                                               ator on the scale shaping parameter and combined using a
+                                                       Boolean diference operator. B) This approach creates com-
+                                                        plementary vessels that can ft in one another.
+
+                                                                Boolean operators in CoilCAM build on the use of CAD-based
+                                                                Boolean functions in solid modeling; however, rather than calculate
+                                                                   the Boolean of two solid 3D models, we calculate a series of 2D
+                                                             Boolean intersections between diferent toolpath layers. This ap-
+                                                                proach ensures that we retain a viable toolpath from each Boolean
+                                                                    operation without relying on a slicing workfow. Furthermore, our
+                                                               approach circumvents the technical modeling requirements associ-
+                                                                    ated with 3D solid Booleans in CAD software.5
+
+                                                                                     4.3.4  Control of the Extruder’s Motor. To achieve efects analogous
+                                                                      to the retract functionality in FDM 3D printing, we developed a
+                                                                      strategy to control the LUTUM stepper motor by stopping and
+Figure 7: Boolean union operator in CoilCAM. A) Two tool-      restarting it at specifc points along a toolpath. We use a short
+path unit generators are created by applying a linear function     Python script in Grasshopper to send on/of information to the
+operator to their radius and a sinusoidal function operator to     motor driver via serial communication. This functionality ofers
+their translate shaping parameter. A linear function operator     two benefts for clay 3D printing. First, it provides another mech-
+of 0 amplitude and 180◦ ofset is applied to the rotation of     anism for creating surface texture as illustrated in Figure 10. In
+the second generator to align the seam inward of the vessel.       this case, the Python script generates a series of on/of information
+B) The two generators are then combined using a Boolean
+                                                                                      5For examples, see łKnown Rhino limitations of Booleansž at https://wiki.mcneel.com/
+union operator to produce a two-headed wavy structure.            rhino/booleanfaq.
+
+[page 9]
+CoilCAM: Enabling Parametric Design for Clay 3D Printing Through an Action-Oriented Toolpath Programming System      CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+                                                         4.4  Design Patterns For Surface Texture and
+                                                 Form-Shaping
+                                                       The set of 3D-printed examples presented in this section shows
+                                                  how the mathematical abstractions available in CoilCAM support
+                                                                            1) surface texture and 2) form-making in line with our second de-
+                                                                    sign goal. By developing these examples we found that specifc
+                                                               combinations of linked function operators could support one or
+                                                                   the other of these two aesthetic aspects. We defned these combi-
+                                                                   nations as design patterns [23]. We observed that using discrete
+                                                                      function operators like square wave and staircase are better aligned
+                                                                with ceramic surface texture generation while continuous function
+                                                                      operators like linear and sinusoidal are better aligned with ceramic
+                                                            form creation. We describe these patterns in detail in this section.
+
+                                                                                    4.4.1  Surface Texture Through Radius, Scale, and Rotation. In Coil-
+                                                  CAM, the radius shaping parameter acts on the points contained in
+                                                              each layer of the toolpath unit generator. Modifying this shaping
+                                                              parameter enables the creation of surface texture by producing
+                                                                              artifacts along the vessel surface. Surface artifacts can emerge in
+                                                              polymer-based 3D printing techniques; however, designers often
+                                                                seek to avoid or reduce them. In clay 3D printing these artifacts
+                                                                     are a primary design afordance. Figure 11 shows a series of cups
+Figure 9: Boolean union operator used with a variable fllet      with varying surface textures created through iterating protrusions
+radius. Two toolpath unit generators are shaped using the      across each layer of the print. The protrusions are the result of the
+linear function operator on the scale shaping parameter and      extruder rapidly moving out and then back across a circular layer.
+then joined together using a Boolean union operator with a    We use this sequence of cups to demonstrate the iterative process
+variable fllet radius of A) 0 mm, B) 5 mm, C) 20 mm, and D)      used to defne increasingly complex surface textures. We start with
+100 mm. A higher radius, like in D, generates a more gradual      a simple cup with no surface texture (Figure 11A). The craftsperson
+union between the toolpath unit generators.                    can quickly create a toolpath that produces surface protrusions
+                                                          by using the square wave function operator as input to the radius
+                                                                shaping parameter on a toolpath unit generator (Figure 11B). The
+                                                                      craftsperson can alter the phase of the surface texture across a set
+independently from the CoilCAM pipeline. Second, motor control                                                                          of layers by using a staircase function as input to the rotate shaping
+allows the printing of non-continuous toolpaths on the same layer      parameter. This increases the ofset of the rotation for each set
+to produce forms that branch and merge as presented in Figures 7      of layers, resulting in a rotated texture (Figure 11C). Finally, the
+and 12. In this second case, the Python script receives on/of in-      craftsperson can modulate the amplitude of the surface protrusions
+formation generated by the Boolean union operator. The Boolean     by connecting the square wave function operator to a sinusoidal
+union operator provides a list of points at which the motor needs      function operator in multiplicative mode on the radius shaping
+to stop to produce a non-continuous extrusion within one layer.                                                                     parameter. This produces a texture gradient across each individual
+                                                                         layer (Figure 11D). Because we use a staircase function operator as
+                                                                    input to the rotate shaping parameter, the texture gradient rotates
+                                                             around the object.
+
+                                                                                   4.4.2  Variation of Form Through Iterative Scaling and Translation.
+                                                                    Layer-by-layer clay 3D printing necessitates that neighboring lay-
+                                                                        ers overlap each other at least partially to ensure the integrity of
+                                                                     the structure. To create change in form while preserving overlap be-
+                                                            tween subsequent layers, we modify the scale, translate, and rotate
+                                                                 shaping parameters of the toolpath unit generator with continuous
+                                                                       functions that evolve gradually such as polynomial, sinusoidal, and
+Figure 10: Surface textures generated by starting and stop-
+                                                                       exponential. Figure 12 shows how combining continuous function
+ping the LUTUM motor at specifc points along the toolpaths.
+                                                                      operators with Boolean operators enables the creation of two twist-
+This functionality enables us to create varying patterns such
+                                                                    ing columns that merge at the top. We used a linear function oper-
+as A) a wave motif and B) a staircase motif.
+                                                                        ator to make each column’s radius decrease gradually with height
+                                                          and a sinusoidal function operator to defne a gradual translation
+                                                                          of each column around a circle. We used a linear function operator
+
+[page 10]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                           Bourgault, et al.
+
+Figure 11: Design pattern for creating surface texture. A) We create a basic cup shape with a linear function operator connected
+to the scale shaping parameter of the toolpath unit generator. B) To create surface protrusions, we use a square wave function
+operator with a duty cycle of 25% on the radius shaping parameter. C) We add a staircase function operator on the rotate shaping
+parameter to create a rotational pattern across layers. D) We connect the square wave function operator to a sinusoidal function
+operator in multiplicative mode on the radius shaping parameter to generate a radial texture gradient on each individual layer.
+
+as input to the rotate parameter of both generators to ensure that
+the seams are always facing the interior of the structure.
+
+4.5  Crafting Functional Objects: Teapot and Set
+As a preliminary evaluation of the expressiveness of CoilCAM, we
+applied the system to the creation of a teapot and a tea set. We
+selected the tea set as a test case because of the range of challenges
+it presents from both computational and craft perspectives. The
+teapot has a history as a test case model in computer graphics
+research due to its relatively complex and varied geometry. We
+sought to understand the degree to which CoilCAM could support
+the creation of toolpaths that produce these complex features (lid,
+handle, spout) in a format feasible for clay 3D printing. In ceramics
+craft, the tea set is recognized as a piece that requires craftsmanship
+(functional use, comfort, and stylistic consistency), while also ofer-
+ing the potential for individual creative expression. We sought to     Figure 12: Design pattern used for form generation. A) Us-
+explore CoilCAM’s ability to produce a set of well-made functional     ing a linear function operator on the scale and the rotate
+ceramic artifacts. We also like tea.                               shaping parameter and a sinusoidal function operator on the
+                                                                    translate shaping parameter enable us to join with a Boolean
+4.5.1  Teapot: Collaging Toolpaths Using Boolean Union Operators.
+                                                       union operator B) two twisting columns into a single one.
+With our frst example, we explored the possibility of collaging tool-
+paths using Boolean union operators. Figure 13 was created using
+three toolpath unit generators for the body, spout, and handle. The
+                                                                unsupported to take advantage of the drooping quality of clay with
+body consisted of a 70-layer cylindrical structure with a narrowing
+                                                                            gravity. In the resulting print, the layers of the handle sag as they
+opening created by a linear function operator mapped to the scale
+                                                                      stack on top of each other, resulting in a curved, layered structure
+shaping parameter. The spout used a similar approach, however,
+                                                                (fgure 13C). For the lid, we printed a 3-layer base structure with
+we also used a linear function operator mapped to the translate
+                                                                   the same radius as the fnal layer on the teapot’s body and added
+shaping parameter to create an angle. The output of the spout and
+                                                                     four inset layers that would ft into the teapot opening taking into
+body toolpath unit generators were merged with a Boolean union
+                                                               account the thickness of the walls. We printed the lid’s handle
+operator. We created a rectangular form for the handle through a
+                                                                       separately and assembled both parts together manually.
+toolpath unit generator with a default layer structure consisting
+of 4 points and 8 layers and an uneven radius on the x and y axis        4.5.2  Tea Set: Using Boolean Diference Operations to Create Match-
+(fgure 13B). We deliberately designed the handle toolpath to be       ing and Functional Artifacts. With this second example, we sought
+
+[page 11]
+CoilCAM: Enabling Parametric Design for Clay 3D Printing Through an Action-Oriented Toolpath Programming System      CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+                                                                       non-cylindrical forms, as well as textures, through the same set of
+                                                                 reconfgurable abstractions.
+
+                                               5  EVALUATION
+                                                        To evaluate our system, we recreated signature artworks made
+                                                         by Avi and Pilar and used these artifacts as a foundation for a
+                                                                      discussion between the authors of this paper on the design oppor-
+                                                                           tunities of clay 3D printing. CoilCAM is not intended to replace
+                                                          manual ceramic practices. Instead, the objective of our evaluation
+                                                        was to understand the alignments and limitations of our system in
+                                                              comparison to manual craft by using it to reinterpret key features
+                                                                       of hand-made clay objects. We selected three pieces to reinter-
+                                                                             pret: 1) Avi’s slab-built fask (Figure 14C), 2) Pilar’s two-headed
+                                                                     hand-coiled vessel (Figure 15C), and 3) Pilar’s hand-coiled pot with
+                                                                hand-painted underglaze patterns (Figure 16C). We informed our
+                                                                         recreation strategies in CoilCAM by engaging in hands-on tutorials
+                                                          on slab building and coiling led by Avi and Pilar respectively during
+                                                              Phase 3 of our collaborative process.
+
+                                                         5.1  Remaking Avi’s Hand-Built Flask Through
+Figure 13: First teapot demonstration. A) The diagram to         the Assemblage of 3D-Printed Parts
+create the teapot using CoilCAM. We are using a Boolean     To make his fasks by hand (Figure 14C), Avi draws a template on
+union operation to combine the body and the spout and a      paper to defne the body and cuts that shape twice in a slab of clay.
+second union to join the handle to the rest. B) The toolpath    He allows the slabs to frm up before assembling the two sides of
+representation of the teapot in Grasshopper/Rhino. C) The      the fask together. He uses the body of the fask as a template to
+fnal printed outcome exhibiting the drooping handle.            cut out the bottom of the fask in another slab which he adds to the
+                                                                  body. He then throws several spouts on the wheel and compares
+                                                              each to the shape of the fask, selecting for the best aesthetic ft.
+to design a tea set comprising a teapot and four diferent matching     He then takes a ball of clay the size of a grape and rolls it between
+cups (Figure 1). For the body of the teapot, we set the number of       his palms to make an elongated shape. Using his thumb and index
+points in each layer to three to obtain a triangle shape, the layer      fnger, he pulls the piece of clay into a tapered handle that he adds
+height to 1.2 mm, and the number of layers to 94 for a total height       to the fask.
+before bisque of 11.28 cm. We used two linear function operators      We approached recreating Avi’s hand-built fask by 3D printing
+as input to the scale and the translate shaping parameters to shape         it in three parts. While it was possible to design and print the piece
+the teapot opening inward and to set the side with the spout per-      in one go, our approach provided the opportunity to test the manual
+pendicular to the bottom of the pot. For the spout, we used a linear      assembly of 3D-printed CoilCAM parts. To make the three-part
+function operator on the scale shaping parameter to make it smaller      fask in CoilCAM, we designed each component separately using a
+at the top and a combination of linear and sinusoidal function oper-      sinusoidal function operator on the scale shaping parameter of each
+ators on the translate shaping parameter to make its curve moves      toolpath unit generator. As shown in Figure 14, each component is
+away from the body. We used a linear function operator to rotate     defned by a sub-portion of a sine wave and the body uses a diferent
+the seam of the spout inward. We used the same operators for the      operator on the x and y axis to generate a form that is wider than
+spout to create the indented handles but applied a Boolean difer-      deep. Once we had the three components we hand-scored them with
+ence operator between the body of the teapot and these handles to      a needle probe and assembled them. Our resulting fask resembles
+create cavities for grabbing the side of the pot. To generate the cups,      the structure of Avi’s hand-built piece, with diferent proportions
+we used the same function operators as those used for the spout     and less geometric irregularity. The addition of manual assembly
+but varied the parameters to produce a larger diameter. We added      allowed us to preserve key design features like the seam between
+handles to the cups using the same strategy as the handles on the      the spout and the body.
+teapot’s body. Figure 1 shows the fnal artifacts in use and the full       The assembly strategy to recreate Avi’s fask demonstrates how
+sequence of operations used to generate the teapot in CoilCAM.     CoilCAM can be used for modular design in scenarios where parts
+The resulting set is functionalśthe vessels are watertight and the      of a larger piece need to be printed separately due to geometric
+pot is capable of pouring. Moreover, the set presents parametric      complexity or size limitations of the printer build envelope.
+variationsśeach cup has a unique geometry. Our design workfow
+shows how similar aesthetic features can transfer easily to the cups     5.2  Remaking Pilar’s Two-Headed Vessel
+and pot through the reuse of function operator design patterns.     To make her two-headed vessels (Figure 15C), Pilar uses a hand-
+CoilCAM provides an advantage to existing CAD-based tools for       coiling technique. She rolls a series of thumb-thick coils of clay and,
+clay 3D printing by enabling the specifcation of cylindrical and       starting at the base, winds them in a spiral into a round vessel. After
+
+[page 12]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                           Bourgault, et al.
+
+                                                          Our reinterpretation of Pilar’s two-headed vessel presents a simi-
+                                                                                   lar shape to the original. However, making the saddle point between
+                                                                   the two heads necessitated adding a little bit of extra material by
+                                                         hand and the resulting print lacks the smooth saddle of Pilar’s
+                                                          hand-made form.
+
+Figure 14: Avi’s fask reinterpretation workfow. We designed
+three constitutive parts of the fask–the spout, the body, and
+the handle–separately and assembled them by hand. A) Coil-
+CAM workfow to recreate Avi’s fask. We highlight in red
+the sections of the sinusoidal function operators that we used
+to recreate each component of the fask. B) The 3D-printed
+fask after assembly. C) Avi’s original hand-built fask.
+
+the base takes form, she continues coiling the shape on a banding                                                            Figure 15: Pilar’s two-headed vessel reinterpretation work-
+wheel which enables her to rotate the form as she layers the coils. To                                                      fow. A) CoilCAM workfow to recreate the vessel. The body
+create a robust piece, Pilar twists the coil as she layers it. When she                                                     and the two heads were made using three diferent toolpath
+completes the body of the vessel, she creates a saddle-like structure                                                             unit generators. B) The 3D-printed vessel. C) The original
+to divide the opening into two. She then begins coiling each head.                                                                  vessel by Pilar.
+She uses a tensioned fabric loop to support the curvature at the
+bottom of the vessel and a sponge or balloon to support the saddle
+point while the vessel is drying.
+                                                         5.3  Using 3D Printing to Extend 2D  With CoilCAM, we designed the vessel using three toolpathsś
+the base and two headsśwhich were printed in one go (Figure 15A).       Hand-Drawn Motifs Into 3D Reliefs
+We created the base with two toolpath unit generators united by a      In this third example, we examined how CoilCAM could reinterpret
+Boolean union operator with a smooth fllet. These two shapes are     manual surface ornamentation as physical texture. Pilar decorates
+defned by a sinusoidal function operator mapped to the toolpath’s      her work with intricate patterns that she paints on with engobe and
+scale shaping parameter and the translation parameter so that the      underglaze (Figure 16C). When she makes these patterns, she uses a
+openings are ofset away from the center. The two heads are shaped      decorating disk and a quilting ruler to defne a radial grid. Using the
+with a linear function operator on the scale and the translation and       grid, she adjusts the banana pattern according to the curve of her
+are adjusted to produce a continuous profle curve with the base.      pot so that the forms increase in size as the pot diameter increases.
+During fabrication, the base was printed frst and then each head       To explore a variation of Pilar’s patterns, we used CoilCAM
+was printed consecutively on top of the base. We hand-smoothed      to create a round pot with a three-dimensional surface texture.
+the resulting form in a manner similar to the technique Pilar uses     As illustrated in Figure 16A, Sam wrote a simple program with
+to smooth her coiled vessels. The fnal print is shown in Figure 15B.     our system and implemented a new direct manipulation feature for
+
+[page 13]
+CoilCAM: Enabling Parametric Design for Clay 3D Printing Through an Action-Oriented Toolpath Programming System      CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+defning the profle curve of the pots. Pilar used this feature to defne     6.1  Using Action-Oriented Systems to Integrate
+the fnal form. Our program used a square wave function operator         Systematic and Emergent Variations
+on the radius and the scale shaping parameter of the toolpath
+                                                    CoilCAM targets our frst design goal by providing craftspeople
+unit generator to create radial extrusions and spacing between the
+                                                              with a new way to describe form and texture using machine tool-
+extruded layers. During one of our collaborative sessions using
+                                                                  paths while also enabling them to reuse and iterate on parametric
+this program, Sam and Pilar observed similarities between a test
+                                                                      functional abstractions. CoilCAM supports an action-oriented de-
+texture and Pilar’s banana motif. As seen in Figure 15B, the two
+                                                                    sign workfow because it enables craftspeople to incrementally
+overlapping threads of clay extruding away from the surface create
+                                                                      adjust each step of a toolpath to produce diferent outcomes. We
+the characteristic curve of the bananas. We built on this to create a
+                                                            found that this level of control over rapid iterations was particu-
+series of textured banana pots, that Pilar decorated with underglaze.
+                                                                             larly powerful to establish and refne a form. For Avi, having the
+  The use of CoilCAM to reinterpret 2D ornamentation into 3D
+                                                                            possibility to use łsimple operationsž and łget so many diferent
+textures suggests a broader opportunity to employ toolpath-based
+                                                                 shapesž was appealing as it could łdrastically change the feel of
+design to create fgurative patterns.
+                                                                   the pot.ž He was particularly excited about how mathematically
+                                                            defned variations could simplify the hand-building workfow when
+                                                         making a spout. łNot knowing the proportion until [he] make[s]
+                                                                        [these spouts]ž made the manual process difcult whereas CoilCAM
+                                                                 enabled the proportions to be łdialed in.ž
+                                                         Our evaluation with CoilCAM also demonstrated a key distinc-
+                                                                       tion between action-oriented methods that rely on machine exe-
+                                                                    cution versus manual execution. When Avi adjusts the curve of a
+                                                                  spout on the wheel, he described how the process is łway fasterž in
+                                                              comparison to adjusting a curve in the software and waiting for it
+                                                                        to print because he can modify the curve continuously ł150 times
+                                                               a minutež by adjusting his hand on the material. CoilCAM does
+                                                                not support rapid manual adjustments, however, the system did
+                                                                support some forms of direct physical interaction as discussed in
+                                                                     Section 6.3. We believe that CoilCAM may ofer a fruitful starting
+                                                                    point for developing future systems that integrate toolpath explo-
+                                                                         ration prior to fabrication with interactive adjustments of a subset
+                                                                          of toolpath parameters during fabrication. Such an approach could
+                                                            combine the benefts of pre-fabrication CAM and CNC adjustment
+Figure 16: The three-dimensional reinterpretation of Pilar’s
+                                                                  during fabrication and enable the making of parametric variations
+banana underglaze pattern. A) CoilCAM workfow used to
+                                                                without returning to the computer.
+reinterpret the banana motif. We implemented an additional
+                                                               Both Pilar and Avi also enjoyed how CoilCAM supported mate-
+direct manipulation component to defne the profle curve of
+                                                                                        rial agency. Pilar appreciates the emergent quality of hand-making
+the pot. We used a square wave function operator to create
+                                                     when sometimes a pot łturn[s] into another potž during fabrication.
+the bump on the radius shaping parameter. B) The 3D-printed
+                                                           She described how the generativity of hand-coiling was aligned
+artifact. C) Pilar’s original pot with the banana decoration.
+                                                               with the generative process she used in CoilCAM to create the 3D
+                                                             banana pattern (Figure 16B). Rather than explicitly plan for the pat-
+                                                                               tern, her experimentation with the 3D printer and prior experience
+6  DISCUSSION                                            with manual surface ornamentation led her to develop the pattern.
+                                                                          In both skilled hand-building and CAM-based design workfows,
+To analyze our evaluation (Section 5) and identify opportunities
+                                                                    the distinguishing characteristics of a piece arise from integrating
+for future development, we conducted a two-hour conversation
+                                                                      systematic and emergent variations. In CoilCAM, a craftsperson can
+between the authors of this paper (Phase 6). We drew from the
+                                                             engage in emergent practice through iterative adjustments of the
+specifc afordances of CoilCAM to probe more general alignments
+                                                                    toolpath parameters as for Avi’s fask. They can also use toolpath
+and tensions between action-oriented digital workfows for clay 3D
+                                                                    specifcations as a space to explore the emergent material quali-
+printing and manual clay workfows. We extracted two themes from
+                                                                                   ties of the clay. Our experiences suggest that CoilCAM provides a
+this discussion: 1) the importance of rapid variations for defning
+                                                                   space for novel material aesthetics while maintaining a conceptual
+forms and textures and 2) the necessity and pleasure of embodied
+                                                                         link to the emergent qualities of skilled manual ceramics. We ar-
+experience in making clay objects. Expanding on these themes, we
+                                                            gue that regardless of where or when design action occurs, future
+present an example in which human-machine collaboration enabled
+                                                                      action-oriented systems should preserve the opportunity for both
+the manual modifcation of 3D-printed coils of clay during the
+                                                                    systematic and emergent design actions.
+fabrication of the handle of our frst teapot. We conclude this section
+by highlighting how CoilCAM’s design features can support aspects
+of action-oriented workfows and point to new opportunities for
+future CAM-based design systems.
+
+[page 14]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                           Bourgault, et al.
+
+6.2  Embodied Experience: a Pleasure and a         when Pilar and Avi repeatedly demonstrated the opportunities of
+     Necessity                                              doing so.
+                                                                          In the following section, we describe how CoilCAM can provide
+In many manual action-oriented workfows, the direct connection
+                                                                  a level of direct physical interaction for craftspeople by supporting
+between a craftsperson’s body and the material is both a critical
+                                                          human-machine collaboration and can present additional opportu-
+source of design information and an enjoyable process. Pilar and Avi
+                                                                               nities for action-oriented interactive fabrication systems.
+described the importance of physically interacting with 3D-printed
+or hand-made objects to evaluate the aesthetic of the form. Avi
+                                                         6.3  Human-Machine Collaboration for Material
+stated that łbecause it’s hard for [him] to nail the exact proportions
+when [he is] looking at the little spout on the wheel,ž he makes         Expressiveness
+multiple spouts and tries them directly on the body of his fask to     As previously stated, we did not design CoilCAM as an interactive
+see łif they ft the feel that [he is] going for [in] the piece.ž For both       fabrication system. In practice, however, we found that the combi-
+3D printing in general and CoilCAM in particular, the visualization      nation of CoilCAM toolpathing and clay 3D printing created op-
+on the screen was not sufcient to evaluate the aesthetic of an       portunities for direct physical manipulation during the fabrication
+object. Avi and Pilar needed to see and interact with the material      process. For example, when printing our frst teapot, we explored
+version. Physical interaction also helped them determine the next     manual intervention on a pre-programmed toolpath (Section 4.5.1).
+fabrication step. Pilar, for instance, touches the clay to evaluate    We planned for a gravity-shaped handle where the craftsperson
+its łstate of drynessž and might łgive it a minute to frm up before      could manually intervene in shaping the fnal curvature of the han-
+[she] continue[s]ž building her vessels. Because CAM-based design       dle (Figure 17C) using tools (Figure 17A) or hands (Figure 17B) to
+allows craftspeople to describe artifacts as a series of operations,      provide diferent forms of support as the machine printed each
+rather than a fnished artifact, we see the opportunity to extend sys-       layer. The handle integrates the precision and automation of the
+tems like CoilCAM to support these forms of material assessment     machine and the fexibility of the craftsperson’s hand in enabling
+and adjustment in future systems. Existing clay 3D printing con-      material expressiveness. Depending on the skill of the craftsper-
+trol interfaces support GCode-level adjustments during fabrication,      son, they can manually alter the toolpath at each layer in a precise
+like modifying global travel speed or the extrusion rate. Because      manner. This process demonstrates how combining human and
+CoilCAM contains toolpath parameters, artists could iteratively     machine action-oriented workfows during digital fabrication can
+adjust higher-level toolpath properties like the degree of material      enable craftspeople to create unique forms that diverge from the
+overhang or the toolpath step-over in response to manual material      toolpath. Furthermore, it demonstrates how this integration pre-
+feedback.                                                            serves the opportunity for skilled manual adjustment as the piece
+  Both Pilar and Avi engage in multi-step embodied workfows        is constructed.
+meaning that they use a wide range of manual techniques when
+making a pot. Pilar uses a complex set of steps to position her hand-
+drawn banana pattern (Figure 16C) and Avi uses three diferent
+hand-building techniques to fabricate a fask. When evaluating the
+3D-printed fask made with CoilCAM, they were both excited about
+the opportunities to assemble 3D-printed parts together by hand. Pi-
+lar remarked that by manually forming the printed handle, łyou can
+engage with the [3D-printed] lines in this really cool way and really
+us[e] the best of this material in the process.ž We did not design     Figure 17: Human-machine collaboration. The teapot is de-
+CoilCAM specifcally to support manual assembly, however, the     signed with a gravity-shaped handle. The craftsperson uses
+evaluation revealed how rapid iteration through machine-printed     A) a tool and B) a fnger to support the handle and create an
+parts could support this strategy.                              opening as shown in C.
+  At the start of the paper, we defned action-oriented workfows
+as encompassing both manual craft operations and CAM-based de-
+                                             We believe that future digital fabrication systems could better
+sign practices. Both practices require material knowledge, however,
+                                                                       integrate skilled human actions and precise machine actions to
+for the latter, it is possible to engage in action-oriented design with-
+                                                                   express the aesthetic qualities of a material like clay. As a start-
+out working the material manually. Given the critical information
+                                                                   ing point to consider pathways for human-machine collaboration
+expert craftspeople receive when touching clay, and the visceral
+                                                                       in clay 3D printing, we identifed diferent tasks taken by each
+pleasure of clay manipulation for non-experts and experts alike,
+                                                                agent during our fabrication process and listed them in Table 1.
+we argue that action-oriented system developers who are designing
+                                                                     Extrapolating from these tasks, future clay 3D printing workfows
+tools specifcally for clay 3D printing should look for opportunities
+                                                            might enable a skilled craftsperson to make modifcations to a
+to preserve manual material engagement. We believe collabora-
+                                                                           print during fabrication by interweaving external elements (decora-
+tion with manual practitioners is a valuable method in this pursuit.
+                                                                                 tions, handles, hooks, etc.) into the extruded clay. Alternatively, the
+While manual manipulation of 3D-printed clay forms feels some-
+                                                                       craftsperson could work to support the machine action by manually
+what obvious in hindsight, Sam and Jennifer’s awareness of the vast
+                                                                adding supportive jigs for particularly ambitious prints.
+potential of manually smoothing, assembling, repairing, and deco-
+                                                               While action-oriented systems don’t necessarily require human
+rating 3D-printed greenware only emerged during the residency
+                                                                       intervention during machine fabrication, we found that embracing
+
+[page 15]
+CoilCAM: Enabling Parametric Design for Clay 3D Printing Through an Action-Oriented Toolpath Programming System      CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+Table 1: Human and Printer Tasks Involved in Clay 3D Print-      professional manufacturing applications of this technology. To pur-
+ing Using CoilCAM.                                            sue this direction, our model of action-oriented workfows can
+                                                                   serve as a useful example in emphasizing system representations
+  Human                                       Printer                                   that reveal the design actions of humans and machines and create
+  Support or make clay support in real-time.    Provide coils of clay.
+  Smooth seams.                              Press coils of clay so they fuse to one another.        opportunities for fruitful interactions between the two.
+  Defne and send toolpath to the printer.      Execute toolpath commands.
+  Help coils of clay stick to the bed.           Ensure precision in positioning and
+                                                     repeatability.                    7  CONCLUSION
+  Clean the printed piece by removing
+  unwanted parts in real-time or after                                      Through a collaborative approach between HCI researchers and pro-
+   fabrication.
+  Add parts to the print (e.g. base or handle)                                            fessional craftspeople, we combined craft and computational knowl-
+   or assemble parts together.                                              edge to create CoilCAM, a domain-specifc system for clay 3D print-
+                                                                  ing supporting toolpath specifcation using visual programming.
+                                                      CoilCAM supports elements of manual and digital action-oriented
+                                                       workfows by leveraging machine precision and automation while
+a collaborative approach can enable novel material opportunities                                                                 maintaining space for skilled and fexible manual fabrication. We
+by taking advantage of both machine precision and manual skill.                                                                used CoilCAM to design novel functional craft objects and recreate
+                                                          manual craft artifacts created by our craft collaborators. Through
+6.4  Future Development of Systems for                                                                    the analysis of these pieces and an evaluative discussion, we high-
+     Action-Oriented Workfows                             lighted the afordances of action-oriented workfows for generating
+To connect our discussion to the CoilCAM programming language,     forms and textures, the necessity of rapid variations and embodied
+we highlight the key takeaways from the prior discussion and      experience in ceramic making, and the opportunities of working at
+describe their relation to the design features available in CoilCAM.      the toolpath level for human-machine interaction.
+We follow with a discussion on the implications of action-oriented
+technologies for existing models of digital fabrication research.    ACKNOWLEDGMENTS
+  CoilCAM’s existing feature set supported action-oriented pro-
+                                             We are grateful for the help of our fellow Expressive Computation
+duction in the following ways:
+                                                            Lab members at UCSB, especially Ph.D. Candidate Mert Toka; and
+    (1) CoilCAM’s parametrizable visual programming nodes      the Clay Studio in Santa Barbara. We also appreciate the support
+      enabled craftspeople to work through systematic and emer-      of our collaborators in the Hand and Machine Lab, Tim Castillo,
+     gent variations which support the exploration of design     Manuel Montoya, and Ted Jojola at UNM. Finally, we wish to thank
+      and material qualities in similar ways to manual fabrication.                                                                Laura Devendorf, Shelby Doyle, and Sarah Rosalena Brady for guid-
+    (2) CoilCAM’s continuous and discrete function operators      ance in our residency structure. This research was funded in part
+      enabled the design of both form and surface texture that                                                         by the NSF IIS Future of Work at the Human-Technology Fron-
+      support material expressiveness.                                  tier Program (Award: 2026286) and the NSF IIS Human-Centered
+    (3) CoilCAM’s representation of machine actions enabled     Computing Program (Award: 2007094).
+       craftspeople to plan for manual modifcations such as part
+      assembly of 3D-printed clay artifacts.
+                                      REFERENCES    (4) The low-level control CoilCAM provided over toolpath
+                                                                                                  [1] Kristina Andersen, Ron Wakkary, Laura Devendorf, and Alex McLean. 2019.
+      operations enabled skilled craftspeople to plan for collabo-              Digital crafts-machine-ship: creative collaborations with machines. Interactions
+      rative opportunities with the 3D printer and clay during               27, 1 (Dec. 2019), 30ś35.  https://doi.org/10.1145/3373644
+       fabrication.                                                                          [2] Mario Cucinella Architects. 2021. TECLA house.  https://www.mcarchitects.it/
+                                                                                                     project/tecla-2
+  These design features demonstrate how CAM-based design strate-         [3] Patrick Baudisch and Stephanie Mueller. 2017. Personal Fabrication. Now Pub-
+gies can support aspects of both manual and digital action-oriented                lishers.  https://books.google.com/books?id=3UL_vQEACAAJ
+                                                                                                  [4] Jane Bennett. 2010. Vibrant Matter: A Political Ecology of Things. Duke University
+workfows. More broadly, the results of our work provide support              Press.
+for viewing digital fabrication workfows as a form of craftsman-         [5] Sarah Rosalena Brady. 2020. transposing a form.  https://www.sarahrosalena.
+ship [30] and show how skilled manual production and digital            com/transposing-a-form                                                                                                  [6] Leah Buechley and Franklin Pezutti-Dyer. 2022.  Extruder Turtle.    https://
+fabrication are complementary rather than opposing factors [14].              handandmachine.org/index.php/2020/10/23/extruder-turtle/
+  CoilCAM directly contradicts the personal digital fabrication          [7] Amy Cheatle and Steven J. Jackson. 2015. Digital Entanglements: Craft, Computa-
+                                                                                                    tion and Collaboration in Fine Art Furniture Production. In Proceedings of the 18th
+model that situates digital fabrication users as consumers and cir-        ACM Conference on Computer Supported Cooperative Work & Social Computing.
+cumvents skill development [3]. Instead, CoilCAM advocates for          ACM, Vancouver BC Canada, 958ś968.  https://doi.org/10.1145/2675133.2675291
+software systems to encompass expert domain knowledge. While          [8] Paulo J.S. Cruz, Ulrich Knaack, Bruno Figueiredo, and Dennis de Witte. 2017. Ce-
+                                                                                        ramic 3D printingśThe future of brick architecture. In Proceedings of IASS Annual
+we are also motivated by the goal of supporting new entrants, our            Symposia, Vol. 2017. International Association for Shell and Spatial Structures
+research demonstrates the fundamental limits of reproducing tacit              (IASS), 1ś10.
+knowledge and design action exclusively through fabrication soft-         [9] Bryan Czibesz. 2022. Bryan Czibesz Curves Stacks Pottery Collection.  https:
+                                                                                             //bryanczibesz.com/
+ware. Rather than solely focusing on a consumer-oriented model        [10] Scott Davidson. 2007. Grasshopper. http://www.grasshopper3d.com.
+to grow fabrication applications, we argue that the feld of skilled        [11] Department of Asian Art. 2002. Jomon Culture (ca. 10,500śca. 300 B.C.).  https:
+                                                                                   //www.metmuseum.org/toah/hd/jomo/hd_jomo.htm
+manual-digital fabrication is a critical focal point for future HCI        [12] Audrey Desjardins and Timea Tihanyi. 2019. ListeningCups: A Case of Data
+fabrication systems research, especially as we seek to expand the               Tactility and Data Stories. In Proceedings of the 2019 on Designing Interactive
+
+[page 16]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                           Bourgault, et al.
+
+     Systems Conference (DIS ’19). Association for Computing Machinery, New York,             https://doi.org/10.1016/S1045-926X(05)80036-9
+     NY, USA, 147ś160.  https://doi.org/10.1145/3322276.3323694                           [37] David F. Noble. 1984. Forces of production: a social history of industrial automation
+[13] Laura Devendorf, Katya Arquilla, Sandra Wirtanen, Allison Anderson, and Steven               (1st ed.). Knopf, New York.
+      Frost. 2020. Craftspeople as Technical Collaborators: Lessons Learned through        [38] Huaishu Peng, Rundong Wu, Steve Marschner, and François Guimbretière.
+    an Experimental Weaving Residency. In Proceedings of the 2020 CHI Conference             2016.  On-The-Fly Print: Incremental Printing While Modelling. In Proceed-
+     on Human Factors in Computing Systems (CHI ’20). Association for Computing              ings of the 2016 CHI Conference on Human Factors in Computing Systems (CHI
+     Machinery, New York, NY, USA, 1ś13.  https://doi.org/10.1145/3313831.3376820                ’16). Association for Computing Machinery, New York, NY, USA, 887ś896.
+[14] Laura Devendorf and Daniela K. Rosner. 2017. Beyond Hybrids: Metaphors and              https://doi.org/10.1145/2858036.2858106
+     Margins in Design. In Proceedings of the 2017 Conference on Designing Interactive        [39] Franklin Pezutti-Dyer and Leah Buechley. 2022. Extruder-Turtle: A Library for
+     Systems (DIS ’17). Association for Computing Machinery, New York, NY, USA,         3D Printing Delicate, Textured, and Flexible Objects. In Sixteenth International
+     995ś1000.  https://doi.org/10.1145/3064663.3064705                                        Conference on Tangible, Embedded, and Embodied Interaction (TEI ’22). Association
+[15] Laura Devendorf and Kimiko Ryokai. 2015. Being the Machine: Reconfguring              for Computing Machinery, New York, NY, USA, 1ś9.  https://doi.org/10.1145/
+    Agency and Control in Hybrid Fabrication. In Proceedings of the 33rd Annual             3490149.3501312
+   ACM Conference on Human Factors in Computing Systems - CHI ’15. ACM Press,        [40] David Pye. 1971. The nature and art of workmanship. London, Studio Vista; New
+     Seoul, Republic of Korea, 2477ś2486.  https://doi.org/10.1145/2702123.2702547              York, Van Nostrand Reinhold.  http://archive.org/details/natureartofwor00pyed
+[16] Nir Dick, Naama Glauber, Adi Yehezkeli, Moran Mizrahi, Shani Reches, Maiayn        [41] Ronald Rael and Virginia San Fratello. 2017. Clay Bodies: Crafting the Future
+     Ben-Yona, Anna Carmi, and Amit Zoran. 2018. Design with Minimal Intervention:           with 3D Printing. Architectural Design 87, 6 (2017), 92ś97.  https://doi.org/10.
+    Drawing with Light and Cracks. In Proceedings of the 2018 Designing Interactive             1002/ad.2243 arXiv:https://onlinelibrary.wiley.com/doi/pdf/10.1002/ad.2243
+     Systems Conference (DIS ’18). Association for Computing Machinery, New York,        [42] Roy Shilkrot, Pattie Maes, Joseph A. Paradiso, and Amit Zoran. 2015. Augmented
+     NY, USA, 1107ś1120.  https://doi.org/10.1145/3196709.3196814                           Airbrush for Computer Aided Painting (CAP). ACM Transactions on Graphics 34,
+[17] Shelby Doyle, Erin Hunt, and Kelly Devitt. 2018. WAFT.   https://ccl.design.            2 (March 2015), 19:1ś19:11.  https://doi.org/10.1145/2699649
+     iastate.edu/2018/11/04/waft/                                                           [43] Blair Subbaraman and Nadya Peek. 2022. p5.fab: Direct Control of Digital Fabri-
+[18] Emerging Objects. 2020. POTTERWARE.  https://www.potterware.com/                    cation Machines from a Creative Coding Environment. In Designing Interactive
+[19] Matthew Flagg and James M. Rehg. 2006. Projector-guided painting. In Proceed-            Systems Conference (DIS ’22). Association for Computing Machinery, New York,
+      ings of the 19th annual ACM symposium on User interface software and technology           NY, USA, 1148ś1161.  https://doi.org/10.1145/3532106.3533496
+     (UIST ’06). Association for Computing Machinery, New York, NY, USA, 235ś244.        [44] Yasaman Tahouni, Tifany Cheng, Dylan Wood, Renate Sachse, Rebecca Thierer,
+     https://doi.org/10.1145/1166253.1166290                                           Manfred Bischof, and Achim Menges. 2020. Self-shaping Curved Folding: A
+[20] Jacob Foran and Phirak Suon. 2022. ForanSuon Porcelain Collection.   https:            4D-printing method for fabrication of self-folding curved crease structures. In
+     //www.foransuon.com/porcelain-collection                                       Symposium on Computational Fabrication (SCF ’20). Association for Computing
+[21] Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020.            Machinery, New York, NY, USA, 1ś11.  https://doi.org/10.1145/3424630.3425416
+      DefeXtiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings        [45] Haruki Takahashi, Parinya Punpongsanon, and Jeeeun Kim. 2020. Programmable
+      of the 33rd Annual ACM Symposium on User Interface Software and Technology.             Filament: Printed Filaments for Multi-material 3D Printing. In Proceedings of the
+     Association for Computing Machinery, New York, NY, USA, 1222ś1233.  https:             33rd Annual ACM Symposium on User Interface Software and Technology. ACM,
+     //doi.org/10.1145/3379337.3415876                                                           Virtual Event USA, 1209ś1221.  https://doi.org/10.1145/3379337.3415863
+[22] Frikk Fossdal, Rogardt Heldal, and Nadya Peek. 2021. Interactive Digital Fabrica-        [46] Timea Tihanyi. 2020. Textile Traditions.  https://www.timeatihanyi.com/textile-
+     tion Machine Control Directly Within a CAD Environment. In Symposium on              traditions
+     Computational Fabrication (SCF ’21). Association for Computing Machinery, New        [47] Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek. 2021. Tools, Tricks,
+     York, NY, USA, 1ś15.  https://doi.org/10.1145/3485114.3485120                         and Hacks: Exploring Novel Digital Fabrication Workfows on #PlotterTwitter. In
+[23] Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides. 1994. Design             Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+      Patterns: Elements of Reusable Object-Oriented Software. Pearson Education.               (CHI ’21). Association for Computing Machinery, New York, NY, USA, 1ś15.
+[24] Kathleen Hajash, Bjorn Sparrman, Christophe Guberan, Jared Laucks, and Skylar              https://doi.org/10.1145/3411764.3445653
+      Tibbits. 2017.  Large-Scale Rapid Liquid Printing. 3D Printing and Additive        [48] Unfold Design Studio. 2009. Ceramic 3d Printing. http://unfold.be/pages/ceramic-
+     Manufacturing 4, 3 (Sept. 2017), 123ś132.  https://doi.org/10.1089/3dp.2017.0037             3d-printing.html
+[25] Ryan Hoover. 2016. Xylinius.  http://www.ryanhoover.org/rd/xylinus.php             [49] Olivier van Herpt. 2022. Olivier van Herpt.  https://oliviervanherpt.com
+[26] Melody Horn, Amy Traylor, and Leah Buechley. 2022. Slabforge: Design Software        [50] Claire Warnier, Dries Verbruggen, Sven Ehmann, and Robert Klanten. 2014.
+     for Slab-Based Ceramics. In Proceedings of the 2022 CHI Conference on Human              Printing Things: Visions and Essentials for 3D Printing. Prestel Pub.
+      Factors in Computing Systems (CHI ’22). Association for Computing Machinery,        [51] Karl D.D. Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin, and Mark D. Gross. 2010.
+    New York, NY, USA, 1ś12.  https://doi.org/10.1145/3491102.3517663                         Interactive fabrication: new interfaces for digital fabrication. In Proceedings of
+[27] Tim Ingold. 2010. The Textility of Making.  https://doi.org/10.1093/cje/bep042               the ffth international conference on Tangible, embedded, and embodied interaction
+[28] Jennifer Jacobs, Joel Brandt, Radomír Mech, and Mitchel Resnick. 2018. Extending             (TEI ’11). Association for Computing Machinery, New York, NY, USA, 69ś72.
+    Manual Drawing Practices with Artist-Centric Programming Tools. In Proceedings              https://doi.org/10.1145/1935701.1935716
+      of the 2018 CHI Conference on Human Factors in Computing Systems (Montreal        [52] Humphrey Yang, Danli Luo, Kuanren Qian, and Lining Yao. 2021. Freeform
+    QC, Canada) (CHI ’18). Association for Computing Machinery, New York, NY,             Fabrication of Fluidic Edible Materials. In Proceedings of the 2021 CHI Conference
+    USA, 1ś13.  https://doi.org/10.1145/3173574.3174164                                  on Human Factors in Computing Systems (CHI ’21). Association for Computing
+[29] Jennifer Jacobs and Leah Buechley. 2013. Codeable objects: computational design            Machinery, New York, NY, USA, 1ś10.  https://doi.org/10.1145/3411764.3445097
+    and digital fabrication for novice programmers. In Proceedings of the SIGCHI        [53] Clement Zheng and Michael Nitsche. 2017. Combining Practices in Craft and
+     Conference on Human Factors in Computing Systems (CHI ’13). Association for             Design. In Proceedings of the Eleventh International Conference on Tangible, Em-
+    Computing Machinery, New York, NY, USA, 1589ś1598.  https://doi.org/10.1145/             bedded, and Embodied Interaction (TEI ’17). Association for Computing Machinery,
+     2470654.2466211                                                  New York, NY, USA, 331ś340.  https://doi.org/10.1145/3024969.3024973
+[30] Jennifer Jacobs, David Mellis, Amit Zoran, Cesar Torres, Joel Brandt, and        [54] John Zimmerman, Erik Stolterman, and Jodi Forlizzi. 2010. An analysis and
+     Theresa Jean Tanenbaum. 2016.  Digital Craftsmanship: HCI Takes on Tech-              critique of Research through Design: towards a formalization of a research ap-
+     nology as an Expressive Medium. In Proceedings of the 2016 ACM Conference             proach. In Proceedings of the 8th ACM Conference on Designing Interactive Systems
+    Companion Publication on Designing Interactive Systems. ACM, Brisbane QLD             (DIS ’10). Association for Computing Machinery, New York, NY, USA, 310ś319.
+      Australia, 57ś60.  https://doi.org/10.1145/2908805.2913018                                  https://doi.org/10.1145/1858171.1858228
+[31] Jonathan Keep. 2022. Jonathan Keep. Home Page.  http://www.keep-art.co.uk/         [55] Amit Zoran and Leah Buechley. 2013. Hybrid Reassemblage: An Exploration of
+[32] Shiran Magrisso, Moran Mizrahi, and Amit Zoran. 2018.  Digital Joinery For              Craft, Digital Fabrication and Artifact Uniqueness. Leonardo 46, 1 (Feb. 2013),
+     Hybrid Carpentry. In Proceedings of the 2018 CHI Conference on Human Factors in             4ś10.  https://doi.org/10.1162/LEON_a_00477
+     Computing Systems. ACM, Montreal QC Canada, 1ś11.  https://doi.org/10.1145/        [56] Amit Zoran, Roy Shilkrot, Suranga Nanyakkara, and Joseph Paradiso. 2014. The
+     3173574.3173741                                                                 Hybrid Artisans: A Case Study in Smart Tools. ACM Transactions on Computer-
+[33] MicroPlus Technologies, Inc. 2022. Clayon.  https://www.clayontec.com/en/            Human Interaction 21, 3 (June 2014), 15:1ś15:29.  https://doi.org/10.1145/2617570
+[34] Ashish Mohite, Mariia Kochneva, and Toni Kotnik. 2018. Material Agency in
+   CAM of Undesignable Textural Efects - The study of correlation between material
+      properties and textural formation engendered by experimentation with G-code of
+    3D printer.  https://aaltodoc.aalto.f:443/handle/123456789/34987
+[35] Michael Muller and Allison Druin. 2002. Participatory Design: The Third Space
+     in HCI. Handbook of HCI (Jan. 2002).
+[36] Brad A. Myers. 1990. Taxonomies of visual programming and program visual-
+      ization. Journal of Visual Languages & Computing 1, 1 (March 1990), 97ś123.

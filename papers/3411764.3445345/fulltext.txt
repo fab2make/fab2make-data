@@ -1,0 +1,749 @@
+[page 1]
+Fabricaide: Fabrication-Aware Design for 2D Cuting Machines
+
+                Ticha Sethapakdi                              Daniel Anderson
+                          ticha@mit.edu                                              dlanders@cs.cmu.edu
+                  MIT CSAIL                                    Carnegie Mellon University
+                     Cambridge, USA                                            Pittsburgh, USA
+
+            Adrian Reginald Chua Sy                              Stefanie Mueller
+                       adrianrsy@gmail.com                                        stefanie.mueller@mit.edu
+                  MIT CSAIL                                  MIT CSAIL
+                    Cambridge, USA                                      Cambridge, USA
+
+                                           b  automatic part placement
+
+   a  fabrication-aware design process
+                                                      c  insuﬃcient material warnings                           d  compatible with 2D and 3D design workﬂows
+
+Figure 1: (a) Fabricaide enables a fabrication-aware design process for machine-cut objects by preparing them for fabrication
+while they are being designed. (b) As the user develops their design, Fabricaide decides good placements of parts onto the user’s
+available materials, (c) provides warnings if the user does not have enough material for a design, and makes suggestions for
+how the user can resolve insufcient material cases. (d) Fabricaide extends existing design tools and can be used in both 2D
+and 3D workfows.
+
+ABSTRACT                              CCS CONCEPTS
+Designers of machine-cut objects must often consider whether and        • Human-centered computing → Interactive systems and tools;
+how their design can be fabricated with their available materials.
+In contrast to tools that support preparing fnished designs for   KEYWORDS
+fabrication, we investigate shortening the feedback loop between                                                                   personal fabrication, laser cutting
+design creation and fabrication preparation. To this end, we present
+Fabricaide, a fabrication-aware tool that interleaves the processes    ACM Reference Format:
+of creating and preparing designs for fabrication. By providing       Ticha Sethapakdi, Daniel Anderson, Adrian Reginald Chua Sy, and Stefanie
+                                                                             Mueller. 2021. Fabricaide: Fabrication-Aware Design for 2D Cutting Ma­live feedback on how parts should be placed onto material sheets,
+                                                                                chines. In CHI Conference on Human Factors in Computing Systems (CHI
+analyzing how much material is consumed, and alerting users when
+                                                                                                    ’21), May 8–13, 2021, Yokohama, Japan. ACM, New York, NY, USA, 12 pages.
+designs are infeasible, Fabricaide enables users to proactively tailor                                                                  https://doi.org/10.1145/3411764.3445345
+their design to their available material. Fabricaide achieves this
+with a custom packing algorithm that arranges parts onto material
+sheets at interactive speeds. Our qualitative user study shows how    1  INTRODUCTION
+Fabricaide can support diferent workfows, encourage material-     Compared to other digital fabrication processes, laser cutters, die
+conscious design practices, and provide insights on how to further       cutters, and similar machines have a low barrier to entry: designs
+improve similar interfaces in the future.                           can be created using simple 2D graphics software, many cutting
+                                                                     materials can be readily obtained from local craft stores, and the
+Permission to make digital or hard copies of part or all of this work for personal or      fabrication process has fast turnaround times that allow for trial
+classroom use is granted without fee provided that copies are not made or distributed     and error [5]. While designs are fabricated from fat sheets of mate­
+Thisfor proftworkoriscommerciallicensed underadvantagea Creativeand thatCommonscopies bearAttributionthis noticeInternationaland the full citation
+4.0on theLicense.frst page. Copyrights for third-party components of this work must be honored.        rial, parts can also be assembled into 3D structures, enabling laser
+For all other uses, contact the owner/author(s).                                     cutters to be used for a variety of applications. Although laser cut­
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                          ters used to be exclusive to industrial or academic settings, recent
+© 2021 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-8096-6/21/05.                                     developments such as the Glowforge and the Dremel LC40 Laser
+https://doi.org/10.1145/3411764.3445345                          Engraver have brought laser cutters to the home.
+
+[page 2]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                             Ticha Sethapakdi, Daniel Anderson, Adrian Reginald Chua Sy, and Stefanie Mueller
+
+  However, laser cutters – and cutting machines as a whole – are     • the design of a tool that facilitates this workfow, enabled by
+not without their shortcomings. As a subtractive manufacturing         features including virtual material sheet tracking, multi-material
+process, they can produce signifcant amounts of leftover material        sheet assignment, automated part placement, and material uti­
+which might never be used and go to waste. Given this, an important         lization analysis,
+consideration users have is how to make the best use of the material     • an algorithm for packing parts onto material sheets with pre­
+sheets they have available. This is often tackled at the time of         existing holes at interactive speeds, allowing the design tool to
+fabrication: for example, once users are fnished with their digital        continuously provide information on material availability and
+design, they may try to arrange the parts so that it maximizes          utilization,
+their space efciency on the sheet. The task becomes particularly     • a qualitative user study that demonstrates how knowing about
+challenging when the sheets contain existing holes, which is a        material constraints during the design phase afects the user’s
+frequent occurrence in shared makerspaces and FabLabs [26]. Such        design process.
+sheets make it difcult for users to estimate how much material
+                                                         The aims of this work are thus twofold: our technical contributions
+is still available and determine whether designs are feasible to
+                                                       show how to engineer interactive tools that can make use of knowl­
+fabricate. This is further complicated if the user wishes to create
+                                                             edge of existing materials, and our evaluation provides insights
+a multi-material design, which involves decomposing the design
+                                                                        into how these tools can support users’ design processes, thereby
+in their head into multiple pieces and then planning the layout
+                                                                     contributing knowledge on how to improve interfaces for similar
+of parts on multiple sheets simultaneously. Users would typically
+                                                                         fabrication workfows. Broadly, Fabricaide contributes to the goal
+have to undergo a manual process which involves determining the
+                                                                         of making digital fabrication tools more intelligent, allowing them
+locations of any holes in the sheet and adjusting the position of
+                                                                        to act as intelligent shop assistants that can support users in their
+parts in their design accordingly, or tightly packing their design
+                                                                   design work [31].
+into a rectangle and trying to place it on an empty space in the
+sheet [25].
+   In recent years, several research projects have investigated how    2  MOTIVATION
+to help users organize fnished designs onto their existing materials.     Recent exploratory work has delved into the needs and desires
+Tools, such as VisiCut [23] and PacCam [26], for instance, pro­      of professionals who regularly use cutting machines. Yildirim et
+vide interfaces that help users with positioning their designs onto        al. [31] conducted workshops and interviews with professional
+material sheets once they are ready to fabricate them. While such in­      users of digital fabrication tools and discovered that participants
+terfaces aid users in planning their design at the time of fabrication,      desired better tools for keeping track of resources, actively pre­
+tools that do so during the design phase itself are under-explored.      venting errors, and automating mundane tasks, particularly when
+   In this paper, we present Fabricaide1, a system that uses its      there is a chance for human error. To further refne our understand­
+knowledge of the user’s available material sheets to interleave the      ing of users’ needs with respect to managing materials and how
+design creation and fabrication preparation processes. Fabricaide       this may afect their process for creating machine-cut designs, we
+acts as an interface that augments existing design tools, and is com­     performed formative interviews with six designers who had used
+patible with both 2D and 3D workfows (Fig. 1). As users create      cutting machines for a diverse range of applications (school work,
+their design, the tool optimizes the placement of parts onto exist­      professional work, hobby projects, research). We focused on topics
+ing sheets and provides warnings if there is insufcient material      such as whether/how the designer considers their available material
+with suggestions for material substitutes. By giving users feedback      while they are creating a design, whether they plan around leftover
+about the feasibility of their design as it is being created, Fabricaide      material while designing, and in what circumstances they would
+allows them to design in the context of available materials. This      choose to alter their design if they did not have sufcient material
+benefts not only experienced designers, but also novices who are       to fabricate it.
+more prone to making mistakes that may be hard to detect in a         Designers frequently use leftover material for their work, partic­
+normal design environment.                                              ularly when they have to incur material costs themselves, although
+  Packing parts at design time requires a 2D part placement al­     doing so comes with its own set of challenges. P2 noted how us­
+gorithm that accounts for existing holes and works at interactive      ing leftover material is good to do but can be “such a pain”, as it is
+speeds. We provide such an algorithm2 and, in our technical eval­     more prone to errors. They recounted the occasions where they had
+uation, show that it is faster than existing open-source tools for     wasted material by accidentally cutting into existing holes, which
+2D packing while still producing comparable-quality solutions. We     made them more hesitant to use leftover material for larger scale
+demonstrate the utility of Fabricaide in a qualitative user study in     work or when it is not obvious how the design should ft. To avoid
+which participants used the tool for one week. In summary, with      the issue of cutting into existing holes, the designers would often
+this work we contribute:                                       measure the positions of holes on their sheets and draw them as
+• a workfow that shortens the feedback loop between design cre­      rectangles that need to be avoided in their design tool. P4 expressed
+                                                                       that this process “is a real pain”, and P6 said they could spend up  ation and fabrication preparation for machine-cut objects by
+                                                                         to an hour fguring out how parts should be arranged. This demon­  integrating material availability and fabrication preparation into
+  the design phase,                                                         strates the importance of having tool assistance for such tasks that
+                                                                      require careful planning and precision.
+1code available at https://github.com/tichaesque/Fabricaide             The option to utilize scrap material rather than always purchas­
+2code available at https://github.com/DanielLiamAnderson/Packaide       ing new sheets is important, since, as some designers noted, buying
+
+[page 3]
+Fabricaide: Fabrication-Aware Design for 2D Cuting Machines                                                   CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+new sheets is not always an option. P3 commented that leftover ma­     with preparing those designs for fabrication, and arranging parts
+terial is particularly useful when material is hard to fnd or simply      of a 2D design onto a sheet.
+inaccessible due to working outside of normal store hours. Addi­
+tionally, geographic constraints may make obtaining additional                                                         3.1  Design: Creating Geometries
+material challenging or impossible. Cost and convenience was also
+                                                        To support users in creating the geometry of laser-cut designs,a concern; P2 stated that they would have to think hard before
+                                                                       researchers have investigated a variety of methods, including struc­having to buy expensive materials or order them through someone
+                                                                       turing freehand drawings for functional laser-cut designs (Sketch Itelse, while P4 generally did not like buying material as it would
+                                                     Make It [18]) or using code as input to generate a laser-cuttable ob­require foresight and planning. An interesting consideration was
+                                                                                  ject (Codeable Objects [16]). Since laser cutters are limited to cuttinghaving one-of-a-kind material sheets that cannot be bought. For
+                                                  2D shapes, several research projects investigated how to supportexample, P3 said they once laser cut designs out of material sheets
+                                                                    users with designing 3D objects from 2D parts. SketchChair [27]they made themselves using thin slabs of plaster.
+                                                          and Platener [8], for instance, allow users to create freeform 3D   Current workfows cause designers to rely on arranging parts of
+                                                                     designs and then convert them into 2D pieces that can be assembled.their design onto material sheets at the very end, when they are
+                                                               Other approaches restrict the user to modeling with 2D pieces (Flat-ready to fabricate it. Some designers suggested that the reason why
+                                                              Fab [21], LaserStacker [29]) or voxels (Kyub [6]), which allows forthey do not consider how designs will be prepared for fabrication
+                                                        more accurate 2D conversions. Finally, tools such as CutCAD [15]in advance is because doing so manually while designing is confus­
+                                                           and Joinery [32] generate joints based on the thickness of the ma­ing and difcult. For example, P5’s justifcation was that it would
+                                                                                        terial, which facilitates the design of connected parts.require them to think about the specifc placement and rotation of
+                                                          The goal of our work is diferent as we do not focus on helpingparts: factors that often difer between the imagined design and
+                                                                    users create specifc types of geometries, but rather help usersthe prepared design to be cut out by the cutting machine. This
+                                                                ensure that those geometries can be fabricated as they are beingsuggests that tools could support users on their imagined design,
+                                                                           created. Thus, our work is complementary with the work mentionedwhile automatically optimizing it for fabrication.
+                                                                    above.  While there are tools that support preparing designs for fabri­
+cation after the design is complete, the above discussion suggests
+that packing earlier could be benefcial, particularly when material     3.2  Fabrication: Preparing Designs for Cutting
+is scarce and there are many used sheets with existing holes. De­                                                                      Several research projects have explored how to help users prepare
+signers had several diferent strategies for managing situations in                                                                 fnished designs for cutting. To aid users with placing their designs
+which they were short on material. When purchasing additional                                                               onto material sheets, many projects suggested the use of an over­
+material is not a viable solution, designers must modify their design                                                           head camera: VisiCut [23] and PacCam [26] display the camera
+in some way. Designers’ modifcation strategies ranged from simple                                                           image in the regular laser cutting software, users then align their
+options, such as switching to a diferent material with more space                                                              drawing on the camera image. VAL [30] and ProjecTables [25] take
+or downsizing parts, to more complex ones which involve changing                                                                            this a step further by using an overhead projector to project the
+the geometry of the design. For instance, P4 would choose to make                                                                  output onto the sheet before cutting. These tools allow users to bet­
+some parts thinner, while P3 and P6 might split large pieces in half                                                                                ter understand the scale and placement of their drawing on a sheet.
+and add joints to join them after fabrication. If the additional mod­                                                     Koo et al. [19] incorporate the notion of fabrication constraints
+ifcations were still not sufcient to make the design feasible for                                                                       to minimize wastage for furniture design. Given a design, their
+fabrication, designers may have to undergo a long trial-and-error                                                                   software suggests modifcations that preserve the structural prop­
+process, potentially wasting signifcant time trying to prepare an                                                                                erties of the furniture but require less material wastage to produce.
+infeasible design. Some modifcations, such as downsizing a part,                                                                       JigFab [20] supports users in fabricating constructions with power
+might require further cascading modifcations to make other parts                                                                          tools by computationally generating the physical constraints that
+compatible, which could invalidate previous preparation eforts.                                                                 guide the movement of those tools. It additionally allows the user
+  An important takeaway from these interviews is that designing                                                                       to provide the size and quantity of the material they wish to use
+for fabrication is often an iterative, rather than linear, process. This                                                          and alerts them if their design cannot be made with the available
+motivates a need to develop tools that can account for fabrication                                                                          materials.
+constraints while designing to shorten the feedback loop between                                                          As the methods above help users with placement after they have
+design creation and fabrication preparation. Such a system requires                                                                 fnished their design, they come at the expense of users not knowing
+a balance of careful engineering (i.e., fast algorithms that give users                                                              whether their design can be fabricated with the available materials
+feedback quickly enough to not hinder the design iteration process)                                                                             until after they are ready to prepare it for fabrication. Without the
+and design (i.e., an interface that clearly conveys the necessary                                                                        foresight for how their design can ft onto their material sheets,
+information).                                                                      designers have to go through a trial-and-error process of adjusting
+                                                           and checking the parts of their design until it is feasible.
+
+3  RELATED WORK                                   3.3  Packing: Arranging Parts of a 2D Design
+Research related to our work falls under three categories: assisting      Producing overlap-free arrangements of 2D geometries is broadly
+the user with the design of machine-cut objects, assisting the user     known as the 2D packing problem,the nesting problem, the irregular
+
+[page 4]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                             Ticha Sethapakdi, Daniel Anderson, Adrian Reginald Chua Sy, and Stefanie Mueller
+
+cutting stock problem, or the pattern marking problem, depending      design tools and workfows by integrating it with a CAD tool for
+on the feld, and has a range of applications in diferent domains      producing 3D laser-cuttable objects (FlatFab [21]).
+that use cutting machines.
+  A number of algorithms for packing polygons (see e.g. [1, 7, 22])              a  totalutilizationmaterial
+involve a concept called the no ft polygon (NFP) [2], a useful tool for
+detecting overlap and producing candidate placement locations for
+sets of polygons. Packing non-convex polygons is much harder than
+                                                                                    b  packing previews
+packing convex polygons, and early solutions were only capable of
+handing few polygons at a time. Fischetti and Luzzi [13] improved
+an early approach proposed by Daniels and Milenkovic [12] based
+on Mixed-integer Programming. Work by Burke and Kendall [10,                                                                                                           c  material utilization
+11] uses metaheuristic algorithms and an approximate NFP to give                  per sheet
+one of the frst highly practical solutions to the problem, on which            d  sheet thumbnails                           +1 more
+                                                                                                                                                                                                                                                                                                                                          i  material palette
+some popular open-source software projects, such as Deepnest [24],
+are based.                                                                                e  # of failed placements
+  The above algorithms are not designed for situations where the                     f  material substitutes
+target sheets contain holes or defects that must be avoided. Early
+work by Heistermann and Lengaeur [14] approaches this in the
+context of leather manufacturing. Babu and Babu [3] give a heuristic        g  successful placements
+algorithm for 2D packing that can also handle defects. Baldacci et
+al. [4] further explore this problem and develop a layered algorithm
+that uses heuristics to distribute parts onto multiple sheets, and a        h  database and export
+guided local search based on Lagrangian relaxation to optimize the
+placement of parts onto an assigned sheet.
+                                                                Figure 2: The components of the Fabricaide interface.
+  These algorithms tend to be targeted towards industrial manufac­
+turing settings which prioritize material-saving over interactivity,
+so none of them attempt to achieve interactive speeds. For an inter­
+                                                         4.2  Drawing Parts and Assigning Materialsactive design tool, our main goal is to achieve interactive speeds to
+provide the user with continuous feedback, with material-savings      Parts can be made using any of the drawing tools in Illustrator,
+being a secondary goal.                                           provided that they produce a closed path. To enable the tool to
+                                                                    assign parts of multi-material designs to material sheets, users
+                                                                      specify the material for a part with Fabricaide’s material palette
+4 CORE SYSTEM FEATURES                                    (Fig. 2i), which is a collection of Illustrator swatches. Each swatch
+In traditional machine-cutting workfows, the machine is naïve as it      has a unique name and color that identifes a material with a specifc
+does not have any knowledge about how much material is available      type (e.g., wood or plastic), color, and thickness. To assign materials
+or how much material the current design requires. Since it is missing       to parts of their design, users assign a swatch to the “fll” attribute
+both pieces of information, it cannot determine if a design can      before or after the part is drawn.
+be fabricated with the available resources. In contrast, Fabricaide
+maintains information about the available space on each material     4.3  Live Packing Previews
+sheet as well as the geometries of the user’s design. Fabricaide uses      Fabricaide uses live packing previews to show users how the parts
+this information, combined with its automated part placement, to      are placed (Fig. 2b). When the user creates their frst part with
+decide whether a design is feasible before users proceed to fabricate      a particular material assignment, Fabricaide tries to fnd a good
+it. The workfow enabled by Fabricaide is an iterative process that      placement for it on a sheet corresponding to its material, optionally
+cycles between creating parts, assigning materials, and checking      considering rotations of the part. If Fabricaide places it successfully,
+packing previews.                                                  the resulting placement is shown on its respective material sheet
+                                                           and displayed to the user. The packing preview renders the design
+                                                                      parts in full opacity, the sheet in partial opacity, and the holes of
+4.1  Compatible with Existing Design Tools            the sheet in dark gray. When additional new parts for a particular
+The Fabricaide interface (Fig. 2) is a stand-alone application that      material are added to the design, or an existing part is modifed,
+augments existing design tools and can be used with a variety of      Fabricaide re-optimizes a new packing layout for all parts corre­
+design workfows. All that is required is that the design tool exports      sponding to that material. Fabricaide only re-generates packing
+the designs as 2D vector outlines. The export can either be done      confgurations for materials that have been afected; in other words,
+by the user manually, or, if the tool supports it, the design can be      changing the parts for one material does not afect the packing
+automatically exported either periodically or whenever a design      confgurations for other materials. If there are more sheets for that
+part is added or modifed. As part of our main walkthrough, we      material that can be used, Fabricaide additionally shows the user
+demonstrate Fabricaide’s use with Adobe Illustrator, a 2D vector     up to two sheet thumbnails (Fig. 2d) as well as the number of sheets
+drawing tool. We later show how Fabricaide can be applied to other      remaining.
+
+[page 5]
+Fabricaide: Fabrication-Aware Design for 2D Cuting Machines                                                   CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+4.4  Material Warnings and Substitutes                  unless the user decides to modify or add parts to that material, at
+If Fabricaide fnds that none of the sheets belonging to the assigned     which point it must be repacked to ensure that the design is still
+material have enough space for all the parts, the panel will alert the       feasible.
+user with a material warning. The user is shown a preview of the
+parts that were successfully placed in their design (Fig. 2g) as well                   3mm-pink-acrylic                                               3mm-pink-acrylic
+as the quantity of parts that could not be placed (Fig. 2e). When
+short on material, users may decide to resize their design or reassign
+materials based on either aesthetic or functional reasons, e.g., same
+color or same thickness. In addition to checking the database for
+alternative materials, the user can try the material substitutes sug­       a   selecting a sheet to edit          b  editing the packing
+gested by the warning (Fig. 2f), which shows up to two same-color
+substitutes and up to two same-thickness substitutes.
+                                                             Figure 3: (a) Manually editing packing confgurations for a
+4.5  Creating Fabrication-ready Files                     set of gears. (b) The user modifes the packing so that similar
+                                                              gears are grouped together.
+When users are fnished with their design, Fabricaide provides the
+option to export the placements as PDFs ready to be cut. Fabricaide
+adds the cutouts as holes to the corresponding virtual sheets stored
+in the material database.                               6 THE MATERIAL DATABASE
+                                                                       Several of Fabricaide’s functions are enabled by having information
+5 ADVANCED FEATURES                           on material sheets and their already-existing cut-outs available.
+Fabricaide also ofers advanced features that further aid users with     To accomplish this, Fabricaide maintains a material database that
+planning, giving them control over the packing confgurations, and       stores the current states of all material sheets. The material database
+minimize the chances of error during fabrication.                       stores metadata about each material type (dimensions, thickness,
+                                                                                color, name), and for each material type, the existing holes of each
+5.1  Material Utilization                                        available sheet. Each material type is also associated with a unique
+                                                               hexadecimal color code, which is used to assign parts of a designWhile packing previews provide users with information about how
+                                                                        to particular materials via the swatch library.the space on a material sheet is being used, users may want to
+                                                                        Fabricaide has a material database viewer which allows userscompare how much space is remaining across diferent materials
+                                                                       to view all available material sheets in the database (Fig. 4). Theand their sheets. To facilitate this, Fabricaide ofers the notion of
+                                                                    database viewer enables users to inform their design based on whatmaterial utilization to approximate how much usable space there is
+                                                                                           is available or help them decide whether they should order materialson a material sheet. Simply computing the total area remaining on
+                                                             ahead of time if they see that they are low.the sheet would not sufce because the arrangement of the pieces
+misses how usable the remaining space actually is. Material utiliza­
+tion therefore also accounts for the tightness of the packing, since
+a sheet with parts tightly packed together leaves more available
+space for future parts than one with parts that are spread out.
+  During the design process, Fabricaide continuously analyzes the
+material utilization of the current placements of the parts of the
+design. Fabricaide conveys material utilization to the user in the
+form of material utilization bars that approximate the percentage
+of remaining usable material per material type (Fig. 2a), as well as
+per individual sheet (Fig. 2c). A more flled bar indicates that the
+sheet has a greater amount of usable space.
+
+5.2  Editing Packing Confgurations
+In our observations of laser cutter users, we noticed that they some­
+                                                             Figure 4: The material database viewer, showing the avail­
+times choose to arrange parts to help keep track of them at the
+                                                               able sheets for 2mm black acrylic and 2mm green acrylic.
+time of fabrication. For instance, this approach can be useful when
+they are cutting many parts that looked similar with small distinc­
+tions, as is typical for mechanical parts such as gears with diferent
+numbers of teeth. To enable this, Fabricaide gives users the option     6.1  Adding Sheets to the Database
+to manually edit the packing for a sheet (Fig. 3a). This opens the     The frst time Fabricaide is launched, the material database is empty
+sheet with its holes in Illustrator, allowing the user to tweak the po­     and only contains the metadata for the supported material types.
+sitioning of the parts (Fig. 3b). As the user is tweaking the packing      Users can add blank sheets or virtual copies of existing (used) sheets
+confguration, the UI updates itself to show the material utilization      to the database through the database viewer. Once the user takes
+of the user’s packing. The user’s packing confguration is locked      a photo of their sheet on a contrasting background (Fig. 5a), they
+
+[page 6]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                             Ticha Sethapakdi, Daniel Anderson, Adrian Reginald Chua Sy, and Stefanie Mueller
+
+                                                                                                                                                            Adding 2mm white acrylic.                    2mm-white-ACRYLIC
+                                                                                                                                                                                                              Click on a point in the material sheet.
+
+  a  capturing the sheet          b  selecting the material in the database viewer          c  registering the sheet      d  using the new sheet in Fabricaide
+
+                          Figure 5: The workfow for adding a sheet to the Fabricaide database.
+
+can add it to the database by uploading it to Fabricaide (Fig. 5b)       result is a set of SVG images, each containing the contours of the
+then selecting a point on the photo that identifes the material sheet      parts assigned to a particular material.
+(Fig. 5c). Fabricaide then creates a virtual representation by extract­
+ing the outlines of any holes using image processing techniques.     7.3  Optimizing Placement on Material Sheets
+Once the sheet is added, users can use it for their designs (Fig. 5d).                                                        Once the design is split into its constituent materials, our system’s
+                                                                    goal is to place (and optionally rotate) each part to make efcient
+6.2  Virtually Tracking Cutouts                         use of material. We implemented a custom 2D packing algorithm
+Every time a design is exported for fabrication, Fabricaide updates     which is based on the no ft polygon (NFP) approach [10] with
+the material database with holes corresponding to the cutouts of the     custom heuristics, and additional performance optimizations. The
+newly cut parts. Tracking material usage digitally has the beneft      performance-critical part of the algorithm is implemented in C++.
+that it does not require additional hardware, such as a camera, and    We use the CGAL [28] library for computational geometry primi­
+does not require calibration. In addition, it is more accurate since       tives. Pre- and postprocessing is implemented in Python. The pre­
+the outlines do not have to be extracted from a photo. If a sheet is      processing is responsible for discretizing SVG elements into poly­
+modifed outside the Fabricaide environment, rendering the virtual      gons, and applying dilation to ensure that the polygons are never
+copy out of date, users can take a photo of the updated sheet to      under-approximated and to account for laser cutter tolerance.
+re-add it to the database and generate a new virtual representation.       At a high level, our algorithm is similar to the classic frst-ft
+                                                                  decreasing heuristic for bin packing [17]. Given a set of parts to
+7  IMPLEMENTATION                                          place, the algorithm greedily places each one in decreasing order
+                                                                         of size (biggest to smallest by the area of their bounding box) onto
+The Fabricaide interface is implemented in Processing, and is de­
+                                                                     the frst sheet on which it fts, using NFPs to fnd feasible candidate
+signed to be run in parallel with existing design tools. For Adobe
+                                                                            locations, and a heuristic quality score to select the best candidate
+Illustrator compatibility, we used Illustrator scripting to periodi­
+                                                                          location. Given a set of placed polygons P and holes H, our main
+cally export the current document as an SVG fle so that it can be
+                                                                          heuristic is to minimize
+continuously analyzed. The background data processing of the ex­
+ported document is implemented in Python, and is responsible for                 Area(BBox(P)) + Area(BBox(P ∪ H)),
+preprocessing the design fle, sending it to the packing algorithm,
+and then generating the resulting images that are displayed to the     where BBox computes the bounding box of the given set of poly­
+user.                                                                 gons. The contribution of Area(BBox(P)) encourages new parts to
+                                                               be placed tightly together, and the contribution of Area(BBox(P ∪
+7.1  Enabling Compatibility with Design Tools     H )) encourages parts to be placed tightly around existing holes. The
+                                                               advantage of this heuristic score is that it can be computed incre­
+To make Fabricaide compatible with other design tools, only minor
+                                                                   mentally in constant time per vertex as more parts are placed. This
+modifcations need to be made to both sides. A prerequisite is that
+                                                        makes it preferable to using a metric such as the material utiliza­
+the design tool must support exporting designs as 2D vector fles
+                                                                         tion score, which would be signifcantly more complex to compute
+that can be read by standard cutting machines (e.g., PDF and SVG
+                                                                         incrementally. To break ties in the case of multiple equal scores, the
+formats). Fabricaide can then perform the necessary transforma­
+                                                                  algorithm selects the placement location (x,y) that minimizes the
+tions to the input for packing. For software to support multimaterial
+                                                                   value of x + y. This has the efect of tightening the packing in the
+sheet assignment, there must be an option to change the appearance
+                                                                   presence of non-convex parts that have large bounding boxes with
+of the parts (e.g. via a fll color), however, this is optional.
+                                                                                 lots of empty space inside them. If the user enables rotations, they
+                                                               can specify a parameter k such that the algorithm tries k uniformly
+7.2  Splitting into Constituent Materials               spaced rotations between 0◦ and 360◦ and selects the best one
+Fabricaide frst splits a design into its individual materials by an­      (based on the heuristic score). This has the advantage of allowing
+alyzing the fll attribute of the parts in the exported SVG fle and      the user to preserve the grain direction of the material by setting
+checking which material it maps to in the database. If a part has     k = 1. If k = 1, then the only rotation considered is a 180◦ spin,
+a fll that is not mapped to a specifc material, it is ignored. The     which preserves the angle of the geometry with the grain.
+
+[page 7]
+Fabricaide: Fabrication-Aware Design for 2D Cuting Machines                                                   CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+  We improve the performance of the algorithm by caching the       to determine the region of the photo that corresponds to the sheet.
+computations of NFPs, not just within a run, as has been done before         It then crops the photo to the bounds of this region, and uses the
+by Burke and Kendall [10], but across separate runs of the algorithm.     contour fnding method implemented in OpenCV [9] to fnd the
+Since subsequent runs of the algorithm will likely be ran on designs       holes. It then discards all contours that are too small and hence
+that have only changed by a small amount, most of the same parts      are likely due to noise, and smooths the extracted contours using
+will be present. For instance, given a design consisting of n parts,      spline interpolation. The resulting contours are then saved as SVGs
+such that only one part difers from the previous design, the number      to the database.
+of required NFP computations drops from n2  to just n − 1. Since
+the NFP computation is the most expensive part of the algorithm,
+this caching eliminates a large amount of redundant computation.    8  QUALITATIVE USER STUDY
+Further details on the packing algorithm and its implementation    We were interested in seeing how the workfow enabled by our sys­
+are available as supplemental material.                          tem can support users’ design processes. In particular, we wanted
+                                                                       to understand: which system features users prioritize as they are
+7.4  Calculating Material Utilization                      designing, why they prioritize those features, and how their priori­
+Since many 2D cutting workfows involve cutting parts from long        ties might change over time. To this end, we ran a qualitative user
+rolls of fxed-height material, a common metric of material utiliza­     study with designers, in which they used Fabricaide with Adobe
+tion that has been used is the width of the section of sheet that       Illustrator over the period of one week.
+contains the placed parts, i.e. the length of sheet that must be rolled
+of the roll. This favors tight packings over ones with parts spread
+                                                         8.1  Participant Informationfar out. This, however, does not give sensible values if we consider
+fxed-width material sheets with arbitrary existing holes, since the    We recruited six designers (6 female, mean age 22.7) over email.
+holes themselves may be spread out, and it is usually preferable      Participants had an average of 3.8 years of experience with laser
+to place new parts close to the existing holes, as this leaves more      cutting and were compensated at a rate of $20 USD per hour (for
+usable space left on the sheet.                                up to 14 hours) for taking part in the study. All participants had
+  To address the above limitation, we designed the following met­    Mac computers from 2013 or newer with Adobe Illustrator 2020.
+ric of material utilization: we consider every hole and newly placed
+part on the sheet, dilate them by some fxed amount, and com­
+                                                         8.2  Material Databasepute the area of the union of the resulting shapes. A smaller value
+indicates better material utilization. This metric has the efect of      All participants were given a material database which contained
+penalizing parts that are placed far away from others (Fig. 6a),     a starter set of material sheets, spread across 4 diferent material
+and rewarding tighter packings, since the dilated areas will overlap      types (Fig. 7). These material types were chosen to provide visual
+(Fig. 6b). The dilation is set to a default of 20 points or approximately       variability and sufcient substitutes for each material type. Each
+7mm to accommodate for the recommended minimum amount of      material type contains 4-14 sheets. For realism, each material sheet
+spacing between parts to be laser cut (2mm) and the recommended       in the database had some number of holes with shapes taken from
+minimum width of a part that can be cut (typically between 2mm       laser-cut designs on Thingiverse, with varying levels of complexity.
+to 5mm depending on material thickness).                          Holes were positioned on the sheets manually to simulate a situa­
+                                                                        tion in which sheets had previously been cut without Fabricaide.
+  material sheet   dilated shapes        material sheet    dilated shapes
+
+                                                         8.3  User Study Procedure
+                                             We asked participants to install the Fabricaide software onto their
+                                                             computers and provided them with a reference guide for the tool.
+                                                          To simplify the installation, we avoided the need for users to install
+ a  36.1% of material remaining     b  49.7% of material remaining        library dependencies by containerizing the back-end code using
+                                                                   Docker. At the start of the study, we met with participants individ­
+Figure 6: Using dilations to calculate material utilization. (a)      ually to ensure that the tool was correctly installed. Throughout
+shows the efect of a poor packing confguration on the uti­      the study, we also provided them with technical support as needed.
+lization bar for a material sheet while (b) shows the efect of         Participants were given one week to complete a set of multi-
+a good packing confguration. As can be seen, a smaller area      material designs using Fabricaide. We asked them to complete at
+after dilation indicates a better packing.                              least 4 designs to ensure that the tool was used regularly. Partic­
+                                                                      ipants were asked to save any designs they made and export the
+                                                                 packing confgurations as they completed them. They also had the
+7.5  Material Tracking: Extracting Contours                                                                 option to toggle the visibility of all the UI elements in Fabricaide
+    from Photos                                                       (Fig. 2), except for the material warnings. To get a sense of when
+To extract the existing holes in a sheet from a photo the user took,      participants might prioritize continuous packing, we additionally
+Fabricaide frst asks the user to select a point in the photo contain­     gave them the option to disable live packing and only refresh on
+ing the sheet, and uses a food-fll (adaptive thresholding) algorithm     demand.
+
+[page 8]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                             Ticha Sethapakdi, Daniel Anderson, Adrian Reginald Chua Sy, and Stefanie Mueller
+
+        a  1.5mm hard felt                    b 2mm foam                     c  0.2mm cardstock        d  0.1mm letter paper
+
+  Figure 7: The material database used in the user study. The holes were taken from various designs found on Thingiverse.
+
+8.4  Data Collection                              who use subtractive approaches may be better of packing their
+Prior to the study, participants flled out an entrance survey which      shapes closer to the beginning rather than at the end.
+asked about their laser cutting experience. During the study, partici­        Conversely, designers who frequently had to add shapes in their
+pants maintained a daily log of their experiences. Check-in meetings      design process checked Fabricaide more regularly than those who
+were conducted every second day to discuss what participants had      used mostly subtractive approaches. P1’s process involved creating
+reported in their daily log and review any new designs. At the end     an initial sketch on paper and drawing over it in Illustrator. She
+of the study, participants flled out an exit survey which asked them      checked Fabricaide whenever she would fnish a component in her
+when and how they used various features and the ways in which      design to confrm that it had no issues and that there was enough
+those features afected their design process. We concluded with a       material.
+wrap-up meeting to refect on their experiences.                                                           Users became more careful as they designed. Fabricaide en­
+                                                              couraged participants to take pauses in their design process. P6
+8.5  Results                                          commented that the packing previews “made [her] more careful
+Five out of six participants completed at least 4 multi-material     when [she] was designing” and encouraged her to take a more de­
+designs and spent an average of 12 hours designing (i.e., planning       liberate approach to drawing. Seeing existing holes in the packing
+and making their designs). P5 left the study after completing 2      previews made P2 approach her designs as if the materials were
+designs and spending 6 hours designing.                             being shared with other users, which made her more conscientious
+                                                                about the materials she was using as she did not want to use them
+8.6  User Study Findings                                                all up herself. Since laser cutters and similar fabrication machines
+                                                                    are often in shared spaces like workshops, users try to be consci­To recap, the goal of the study was to understand how Fabricaide
+                                                                      entious of the resources they are using. Showing how the materialcould support users in their design process and when users might
+                                                                    sheets are being consumed while designing, as well as updatingprioritize certain features. In this section, we discuss our fndings
+                                                                     the database when designs are exported, further reinforces the factfrom the feedback from our check-in meetings and responses to
+                                                                        that the designs the user creates has consequences on the limitedthe exit survey.
+                                                                       materials they have.
+Fabricaide supported diferent drawing workflows. While         Participants who used shapes that were large relative to their
+the drawing approaches varied between the participants, they      material sheet were especially keen to check the previews. P4, for
+broadly fell into two groups: those who took a largely additive       instance, said that she had to check the packing previews many
+approach to drawing and those who took a largely subtractive ap­      times with her birdhouse design (Fig. 8a) due to its large size. She
+proach. Subtractive approaches involve creating initial shapes and       additionally remarked that “It was good to know how much space
+refning them by removing portions of geometry, while additive         I had left as I designed though, so I wouldn’t make a huge compli­
+approaches involve progressively creating shapes and extending      cated thing and realize at the end it wouldn’t ft.” P5 stated that
+existing ones.                                                    while she felt that the packing previews did not afect what she
+  Whether the designer took an additive or subtractive approach     wanted to design, she kept track of them regularly to ensure that
+to drawing afected when they would pay attention to Fabricaide.      the design could be packed efciently and confrm that she had
+P2, who took a largely subtractive approach, noted that Fabricaide     enough material.
+was most relevant to her at the beginning, when she would “make      When participants were either making small designs relative to
+an initial shape that will be the approximate size of [her] fnal       their material sheet or making fner adjustments to their designs,
+design”, since afterwards her time was spent on “detail work that      they found it less necessary to check Fabricaide frequently since
+does not afect the overall size of [her] design”. P4 similarly stated      those cases had little efect on packing feasibility. Similarly, partici­
+that because she starts with large shapes before cutting out holes      pants also did not need Fabricaide for validation when they were
+or notches, she tended to pay more attention to Fabricaide near the     making reference lines or shapes that were not part of the design
+beginning. This suggests that the attention given to Fabricaide is        itself. To focus more on their design task, participants sometimes
+front-loaded for subtractive approaches, as subtracting material will       disabled continuous packing and only repacked as needed. P1 liked
+only improve the feasibility of ftting the design onto sheets. Since       to keep Fabricaide paused until she was done with sections of her de­
+their entire design depends on the initial shapes created, designers       sign, since her process involved frequently refning existing shapes.
+
+[page 9]
+Fabricaide: Fabrication-Aware Design for 2D Cuting Machines                                                   CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+  a  a birdhouse by P4                       b  a complex design by P1
+
+                            Figure 8: Selected designs and their packings from the user study.
+
+P3 paused Fabricaide to prevent it from updating while she was      keep track of how many copies of their design could be fabricated.
+still drafting her design. P2 commented that she liked being able to     To aid in this process, we implemented a copies feature that allows
+pause Fabricaide, though it came with the trade-of of needing to      the user to specify how many copies of their design they wish to
+remember to refresh.                                                    fabricate (Fig. 9b). As this was a use case that was mentioned in
+                                                                     the study, we additionally provide the option to pack the maximum
+Material warnings prevented shortages. The insufcient ma­
+                                                      number of copies for a design, which is calculated via a binary
+terial warnings helped participants avoid making designs that could
+                                                                   search and displayed to the user.
+not be fabricated with available materials because when the warn­
+ings occurred, participants did not leave them unresolved. Partic­     Displaying additional sheets needed. Since some designers said
+ipants addressed warnings either by scaling down the design or      they would prefer to buy new sheets if they ran out of material, we
+switching out materials; the choice depended on the design itself      implemented a feature to capture these use cases (Fig. 9c). Material
+and the amount of fexibility the designer had. Those who needed      warnings were modifed to state how many additional blank sheets
+their parts to have specifc measurements tended to switch materi­      are needed to accommodate a design that is short on certain mate­
+als rather than adjust the size of their parts. For example, when P4        rials. If prices are known, this can be further modifed to show the
+encountered warnings as she was designing the birdhouse, which       cost of additional material – which may incentivize designers to be
+had press ft joints, she originally planned to make everything out     more conservative with how much material they use.
+of the same colored material but found out that she did not have
+enough. She resolved the warnings by opting for a multicolored
+                                                         8.8  Discussion
+design instead (while maintaining the thicknesses).
+   P1, P2, and P3 commented that another use case for Fabricaide’s    We discuss how the feedback we received can be used to improve
+material warnings would be to quickly check how many copies       similar design tools for fabrication, which incorporate information
+of a design can ft onto diferent materials. P2 recalled a time in     on material constraints.
+the past when she had to make a design that required many parts
+                                            Know when to show updates to the user. A key quality for in­
+and had to spend a decent amount of time trying to manually
+                                                                         terfaces that provide continuous feedback to the user is knowing
+calculate how many would ft on her sheet. She said that with the
+                                                   when updates should be made and displayed. Displaying updates
+current Fabricaide system, this is easy to achieve by just copying
+                                                                      constantly is helpful for ensuring that users have up-to-date infor­
+and pasting the shapes on her document until a warning occurs.
+                                                                 mation, but comes at the expense of wasting computation power
+This could be made even easier by integrating it as a feature into
+                                                                   or becoming a distraction. As seen in the user study, whether the
+the tool, so that the system would place multiple copies of each
+                                                            UI should continuously provide feedback to the user depends on
+part and provide users with feedback as they are designing.
+                                                         where they are in their design process. In an ideal scenario, the
+                                                                        interface would update more frequently when users are making8.7  Post-study Refnements
+                                                                      signifcant changes to their design than when making fner adjust­
+Following the study, we incorporated several features into Fabricaide                                                                  ments. The simplest way to address this is to give users the option
+that were requested by multiple users to demonstrate that our sys­                                                                         to toggle between continuous and manual updates, but it may also
+tem has the capabilities to support them.                                                               be benefcial to enable the system to infer when updates should be
+Using a 3D editor. When we learned that some designers pre­     made. One option would be to automatically pause updates when
+ferred to use CAD software to create 3D designs, we wanted to      the user is making many changes over a short period of time and
+ensure that Fabricaide could indeed support that workfow. Because     resume once the user is idle.
+Fabricaide is a stand-alone application, rather than an add-on to
+                                                          Provide warnings at appropriate times. It is important that
+an existing program, it can work alongside any software that can
+                                                                    users are aware of any issues (e.g. material shortages) in their
+export vector fles used by a cutting machine. To demonstrate this,
+                                                                 design in a timely manner so they can address them right away.
+we added compatibility with FlatFab (Fig. 9a), a design tool for
+                                                                      Similar to the previous point of knowing when to update, future
+creating 3D structures from 2D planar sections.
+                                                                 systems can be expanded to know when warnings need to be made.
+Making multiple copies of designs. Several designers from the     Care must be taken to not show warnings earlier than needed to
+study felt like they could use Fabricaide’s fast automatic packing to      avoid distracting the user or providing false positives.
+
+[page 10]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                             Ticha Sethapakdi, Daniel Anderson, Adrian Reginald Chua Sy, and Stefanie Mueller
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      > 3mm-blue-acrylic
+
+                                                                                                                                                                                               2
+
+                                                                            2
+
+ a  using Fabricaide with a 3D editor         b  making multiple copies of designs            c   calculating additional sheets needed
+
+                           Figure 9: Refnements made to Fabricaide following the user study.
+
+Encourage users to be less wasteful. Tools that incorporate in­      allows us to evaluate how much cross-run caching improves per­
+formation about available materials have the opportunity to en­     formance, and observe the scaling of the algorithm with respect
+courage users to be more mindful of their making practices. As      to the number of parts to be placed. Rotations of parts were not
+observed in the study, one designer believed that she was sharing      considered, since they just increase the runtime linearly and hence
+materials with others, which afected the way she approached her      can be factored in if desired.
+designs. Encouraging more material-conscious design practices has
+not only fnancial benefts (e.g., users save money on purchasing     9.3  Evaluation of Runtime
+new material by reusing existing ones), but environmental and                                                         The results of our experiment are shown in Fig. 10. For each number
+social benefts as well (e.g., materials that can be used for essential                                                                          of parts placed, we report the average runtime over the 10 sets. The
+purposes can be depleted more slowly).                                                                       scaling of the runtime appears approximately quadratic; packing
+                                                                  twice as many parts takes roughly four times as long. This is con­
+9  EVALUATION OF PACKING ALGORITHM                                                                gruent with the theoretical complexity of the algorithm, which,
+The goal of Fabricaide’s part placement algorithm is to be fast      assuming parts have a constant number of vertices, is quadratic in
+enough to not be a hindrance to interaction without overly sac­      the number of parts.
+rifcing the quality of the solutions. In this section, we present a         Enabling cross-run caching results in a 1.8–2x observed speedup
+quantitative evaluation of the performance of our implementation     on our benchmark data. We note, though, that this number is depen­
+to demonstrate its suitability to this task.                             dent on the complexity (number of vertices, non-convexity, etc.) of
+                                                                     the parts. To observe this fact, we repeated the experiment but used
+9.1  Benchmark Dataset                                 10 times the dilation and discretization tolerance, which resulted
+To ensure that our benchmarks were conducted with respect to      in the dataset having an average of just 6 vertices per polygon,
+geometries typical of laser-cut designs, we created a dataset consist­     35% of which were non-convex. In this setting, caching produced
+ing of parts drawn from the designs of our user study participants,     a speedup of around 1.5x. This shows that caching is useful, and
+which, in total, contained 246 parts. To build our dataset, we created      even more so as the designs become more complex.
+10 sets of 100 parts each, which were randomly sampled from the      We observe that our algorithm can handle 100 parts in just a
+parts of the users’ designs. The parts, when discretized with a toler­     few seconds with caching enabled, which is far more parts than in
+ance of 2.5pts (0.035 inches) and dilated by 5pts (0.07 inches), have     any individual participant’s design, which had an average of 9. The
+an average of 27 vertices. 54% of them are non-convex, and 13% con­      largest had 74 parts, but spread over 11 materials, which are packed
+tain composite holes. The target sheets are blank sheets that are suf­      separately (Fig. 8b). This demonstrates that our system is capable
+fciently large so as to not constrain the solution (i.e. they are larger       of packing at interactive speeds for typical laser-cut designs using
+than the bounding box of any possible confguration of the parts).     modest personal computing hardware.
+                                                             Note that we do not consider benchmarking on sheets with
+9.2  Benchmark Setup                                        holes because the performance of the algorithm on such instances
+                                                                                        is comparable if not faster than an instance with an equivalentWe ran our experiments on a budget personal desktop computer
+                                                       number of polygons on a blank sheet, since candidate placementsequipped with an AMD Ryzen 5 2600X processor and 16GB of DDR4
+                                                            do not have to be generated for holes. For example, the time requiredmain memory. For each of the 10 sets of parts in our dataset, we
+                                                                       to pack 50 parts onto a sheet with 50 holes will be faster than thefrst measured the performance of the algorithm without cross-run
+                                                                  time to pack 100 parts onto a blank sheet. Our experiment thereforecaching. We measured the time taken to pack only one part (repre­
+                                                                    provides an upper bound of the running time for such instances.senting the frst step in the design process), then pack two parts, and
+so on (representing an extension of the design over the entire de­
+sign process). We then repeated this experiment but with cross-run     9.4  Evaluation of Solution Quality
+caching enabled. This evaluation simulates the typical application     To ensure that our algorithm has not sacrifced solution quality
+of the algorithm during the design process, and simultaneously      to achieve its speeds, we compared the runtime and quality to
+
+[page 11]
+Fabricaide: Fabrication-Aware Design for 2D Cuting Machines                                                   CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+                                                              without cache             overhead camera during fabrication can also safeguard against user
+          7        avg # of parts      max # of parts                              errors by validating sheets before they are cut. As built-in overhead
+          6         per user design     per user design                          cameras are making their way into industrial and personal cutting
+                                                             machines (e.g. the Glowforge), a future version of our system can
+          5
+                                                                    take this added capability into account.                        (seconds)                                                      with cache
+          4                                                      Another limitation is that the system relies on the user to main­
+           time          3                                                                tain an up-to-date library of materials. Since Fabricaide updates the
+                                                                   database with the planned cutouts each time designs are exported,          2                   running                                                                projects that are designed but not executed would render the data­
+          1                                                       base invalid. A more practical approach might be to maintain a
+          0                                                                                list of pending jobs and only update the database for the jobs that
+            0      20      40      60      80     100                users mark as complete. To better automate this process, a possible
+                                                                  extension would be to connect Fabricaide to the cutting machine
+                       number of parts placed                            interface to track when a particular design was executed.
+
+Figure 10: Average running times of the packing routine for
+                                               11  CONCLUSIONS AND FUTURE WORK
+various numbers of parts to place.
+                                                                        In this work, we investigated shortening the feedback loop between
+                                                                    design creation and fabrication preparation for machine-cut objects.
+Deepnest [24], a state-of-the-art open-source nesting tool. Deepnest    We presented Fabricaide, a tool that supports users in designing
+uses a metaheuristic search, i.e., it can run for an arbitrarily long      machine-cut objects by interleaving the processes of creating and
+time searching for better quality solutions. We therefore performed      preparing them for fabrication. In our qualitative user study, we
+two comparisons. For each set of parts in our dataset, we measured     saw how Fabricaide supported users and played a role in their
+the time taken for Deepnest to produce its frst feasible solution, and      design process, and used their feedback to provide insights on how
+we recorded the best solution obtained after running it for 5 minutes.      to further improve interfaces for similar fabrication workfows.
+Deepnest was confgured with equivalent parameter settings (curve     Our technical evaluation demonstrated that Fabricaide can handle
+tolerance, dilation, etc.) to ours to ensure consistency. To compare       typical user designs at interactive speeds on modest hardware.
+solution quality, we measure the area of the bounding box of the       Our user study fndings open up several directions for future
+placed parts, which is a fair comparison since this value is used      research. As touched upon, users can be more conservative with
+by both our and Deepnest’s objective functions. Deepnest found       their materials if they believe that they are being shared with oth­
+solutions for nine of our ten input sets, but, likely due to a bug, was       ers. Possible extensions of Fabricaide include supporting multiple
+unable to solve the remaining one. We therefore consider only the      concurrent users and investigating how this can encourage consci­
+nine input sets that were solved in our comparison.                    entiousness or enable collaborative fabrication workfows. It would
+  On average, Deepnest found its frst feasible solution after 31.3       also be interesting to consider how Fabricaide can intelligently use
+seconds, which is 4.3x longer than our algorithm without any cross-      material information during the design process – such as preserv­
+run caching at 7.3 seconds. The average quality of the frst solution      ing the grain direction of textured materials, suggesting material
+was also 8% worse than that of our algorithm. The best solutions       substitutes that consider physical (not solely visual) properties, or
+found by Deepnest after 5 minutes were, on average, just 3% better     warning users about making cuts that are incompatible with the
+than Fabricaide’s.                                                     material type.
+                                                               While Fabricaide was built to be used at design time, an avenue
+10  LIMITATIONS                                                 for future work is how such a tool could assist users at fabrication
+                                                                  time as well, especially if it can safeguard against fabrication errors.
+One limitation of our prototype system is the robustness of the vir­
+                                                                  For example, a future version of the system can allow users to verify
+tual material capture method. Since the metadata of each material
+                                                                          that they are using the correct material sheet by uploading a photo
+type includes the size of the material sheets, sheets which have
+                                                          and checking that it matches the assigned sheet in their exported
+had large pieces removed from the edges (and whose bounding box
+                                                                                 fle. This process can be more automated with an overhead camera,
+therefore no longer matches the material dimensions) cannot accu­
+                                                                      as mentioned before.
+rately be captured by taking a photo unless the user provides the
+                                                                                   Finally, while Fabricaide was built to work with 2D cutting ma­
+sheet’s dimensions. Additionally, using a food-fll based method
+                                                                         chines, future research can explore how the principles behind our
+for discriminating the sheet and the background renders it unsuit­
+                                                                  techniques could be applied to 3D subtractive manufacturing pro­
+able for patterned sheets. Lastly, the photo-based material capture
+                                                                            cesses, such as CNC milling.
+method requires the user to accurately take a top-down shot of the
+sheet. Although many of these issues can be alleviated by adding
+more sophisticated computer vision methods, related work on ma­   ACKNOWLEDGMENTS
+terial capture has taken advantage of an overhead camera in the    We thank the designers who participated in our formative inter­
+cutting machine to address these problems [26]. This removes the      views and user study. We also thank Karan Singh and James McCrae
+need for the user to worry about scale and perspective, and for them       for the FlatFab models, as well as Patrick Baudisch, Steve Hodges,
+to assist in discriminating the sheet from the background. Using an     and James McCann for their valuable feedback. This material is
+
+[page 12]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                             Ticha Sethapakdi, Daniel Anderson, Adrian Reginald Chua Sy, and Stefanie Mueller
+
+based upon work supported by the National Science Foundation        [16] Jennifer Jacobs and Leah Buechley. 2013. Codeable Objects: Computational
+under Grant No. 1716413.                                                         Design and Digital Fabrication for Novice Programmers. In ACM CHI Conference
+                                                                                   on Human Factors in Computing Systems (CHI). 1589–1598.
+                                                                                            [17] David S Johnson. 1973. Near-optimal bin packing algorithms. Ph.D. Dissertation.
+REFERENCES                                                                   Massachusetts Institute of Technology.
+ [1] Michael Adamowicz and Antonio Albano. 1976. Nesting two-dimensional shapes        [18] Gabe Johnson, Mark Gross, Ellen Yi-Luen Do, and Jason Hong. 2012. Sketch It,
+     in rectangular modules. Computer-Aided Design 8, 1 (1976), 27–33.                   Make It: Sketching Precise Drawings for Laser Cutting. In ACM CHI Conference
+ [2] Richard Carl Art Jr. 1966. An approach to the two dimensional irregular cutting            on Human Factors in Computing Systems (CHI). 1079–1082.
+      stock problem. Ph.D. Dissertation. Massachusetts Institute of Technology.              [19] Bongjin Koo, Jean Hergel, Sylvain Lefebvre, and Niloy J Mitra. 2016. Towards
+ [3] A Ramesh Babu and N Ramesh Babu. 2001. A generic approach for nesting of            zero-waste furniture design. IEEE Transactions on Visualization and Computer
+    2-D parts in 2-D sheets using genetic and heuristic algorithms. Computer-Aided             Graphics 23, 12 (2016), 2627–2640.
+     Design 33, 12 (2001), 879–891.                                                          [20] Danny Leen, Tom Veuskens, Kris Luyten, and Raf Ramakers. 2019. JigFab: Com­
+ [4] Roberto Baldacci, Marco A Boschetti, Maurizio Ganovelli, and Vittorio Maniezzo.             putational Fabrication of Constraints to Facilitate Woodworking with Power
+     2014. Algorithms for nesting with defects. Discrete Applied Mathematics 163              Tools. In ACM CHI Conference on Human Factors in Computing Systems (CHI)
+      (2014), 17–33.                                                                        (Glasgow, Scotland Uk) (CHI ’19). Association for Computing Machinery, New
+ [5] Patrick Baudisch and Stefanie Mueller. 2017. Personal Fabrication. Foundations             York, NY, USA, 1–12. https://doi.org/10.1145/3290605.3300386
+    and Trends in Human-Computer Interaction 10, 3-4 (2017), 165–293.  https:        [21] James McCrae, Nobuyuki Umetani, and Karan Singh. 2014. FlatFitFab: Interactive
+    //doi.org/10.1561/1100000055                                             Modeling with Planar Sections. In ACM User Interface Software and Technology
+ [6] Patrick Baudisch, Arthur Silber, Yannis Kommana, Milan Gruner, Ludwig Wall,           Symposium (UIST). 13–22.
+     Kevin Reuss, Lukas Heilman, Robert Kovacs, Daniel Rechlitz, and Thijs Roumen.        [22] José Fernando C Oliveira and José A Soeiro Ferreira. 1993. Algorithms for nesting
+     2019. Kyub: A 3D Editor for Modeling Sturdy Laser-Cut Objects. In ACM CHI             problems. In Applied Simulated Annealing. Springer, 255–273.
+                                                                                            [23] Thomas Oster. 2011.  Visicut: An application genre for lasercutting in personal     Conference on Human Factors in Computing Systems (CHI). 1–12.
+ [7]  Julia A Bennell, Kathryn A Dowsland, and William B Dowsland. 2001. The               fabrication. Bachelor’s Thesis. RWTH Aachen Univ.
+      irregular cutting-stock problem—a new procedure for deriving the no-ft polygon.        [24] Jack Qiao. 2020. Deepnest - open source nesting software. https://deepnest.
+     Computers & Operations Research 28, 3 (2001), 271–287.                                io/.
+ [8] Dustin Beyer, Serafma Gurevich, Stefanie Mueller, Hsiang-Ting Chen, and Patrick        [25] Troels A Rasmussen and Timothy Merritt. 2018. ProjecTables: Augmented CNC
+     Baudisch. 2015. Platener: Low-Fidelity Fabrication of 3D Objects by Substituting              tools for sustainable creative practices. International Journal of Architectural
+    3D Print with Laser-Cut Plates. In ACM CHI Conference on Human Factors in           Computing 16, 3 (2018), 227–242.                                                                                            [26] Daniel Saakes, Thomas Cambazard, Jun Mitani, and Takeo Igarashi. 2013. Pac-
+    Computing Systems (CHI). 1799–1806.                                                                   CAM: Material Capture and Interactive 2D Packing for Efcient Material Usage
+ [9] Gary Bradski et al. 2000. The OpenCV library. Dr. Dobb’s Journal of Software                                                                             on CNC Cutting Machines. In ACM User Interface Software and Technology Sym­
+      Tools (2000).                                                                                    posium (UIST). 441–446.
+[10] Edmund Burke and Graham Kendall. 2002. A New Approach to Packing Non-                                                                                            [27] Greg Saul, Manfred Lau, Jun Mitani, and Takeo Igarashi. 2011. SketchChair: An
+    Convex Polygons Using the No Fit Polygon and Meta-Heuristic and Evolutionary                                                                                                All-in-one Chair Design System for End Users. In ACM International Conference
+     Algorithms. In Adaptive Computing in Design and Manufacture.                                                                                   on Tangible, Embedded and Embodied Interaction (TEI). 73–80.
+[11] Edmund K Burke, Robert SR Hellier, Graham Kendall, and Glenn Whitwell. 2007.                                                                                            [28] The CGAL Project. 2020. CGAL User and Reference Manual (5.0.2 ed.). CGAL Edi­
+    Complete and robust no-ft polygon generation for the irregular stock cutting                                                                                                                torial Board. https://doc.cgal.org/5.0.2/Manual/packages.html
+     problem. European Journal of Operational Research 179, 1 (2007), 27–49.                                                                                            [29] Udayan Umapathi, Hsiang-Ting Chen, Stefanie Mueller, Ludwig Wall, Anna
+[12] Karen Mcintosh Daniels and Victor J Milenkovic. 1995. Containment algorithms
+                                                                                                         Seufert, and Patrick Baudisch. 2015. LaserStacker: Fabricating 3D Objects by Laser
+      for nonconvex polygons with applications to layout. Ph.D. Dissertation. Harvard
+                                                                                            Cutting and Welding. In ACM User Interface Software and Technology Symposium
+     University.
+                                                                                                     (UIST).
+[13] Matteo Fischetti and Ivan Luzzi. 2009. Mixed-integer programming models for                                                                                            [30] K. Winge, R. Haugaard, and T. Merritt. 2014. VAL: Visually Augmented Laser
+     nesting problems. Journal of Heuristics 15, 3 (2009), 201–226.                                                                                               cutting to enhance and support creativity. In IEEE International Symposium on
+[14] Joerg Heistermann and Thomas Lengauer. 1995. The nesting problem in the
+                                                                                   Mixed and Augmented Reality - Media, Art, Social Science, Humanities and Design
+     leather manufacturing industry.  Annals of Operations Research 57, 1 (1995),                                                                                 (ISMAR-MASH’D). 31–34.
+     147–173.                                                                                            [31] Nur Yildirim, James McCann, and John Zimmerman. 2020. Digital Fabrication
+[15] Florian Heller, Jan Thar, Dennis Lewandowski, Mirko Hartmann, Pierre                                                                                         Tools at Work: Probing Professionals’ Current Needs and Desired Futures. In
+     Schoonbrood, Sophy Stönner, Simon Voelker, and Jan Borchers. 2018. CutCAD ­
+                                                           ACM CHI Conference on Human Factors in Computing Systems (CHI). 1–13.
+    An Open-source Tool to Design 3D Objects in 2D. In Designing Interactive Systems
+                                                                                            [32] Clement Zheng, Ellen Yi-Luen Do, and Jim Budd. 2017. Joinery: Parametric Joint
+      (DIS). 1135–1139.                                                                                       Generation for Laser Cut Assemblies. In ACM SIGCHI Conference on Creativity
+                                                                                 and Cognition (C&C).

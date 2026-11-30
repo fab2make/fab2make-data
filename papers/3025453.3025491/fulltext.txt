@@ -1,0 +1,747 @@
+[page 1]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+ Cardboard Machine Kit: Modules for the Rapid Prototyping
+               of Rapid Prototyping Machines
+
+      Nadya Peek         James Coleman           Ilan Moyer           Neil Gershenfeld
+   MIT Center for Bits        A. Zahner Co.         Shaper Tools Inc.     MIT Center for Bits
+       and Atoms        jcoleman@azahner.com   ilan@shapertools.com        and Atoms
+      peek@mit.edu                                                      ng@cba.mit.edu
+
+ABSTRACT
+Digital fabrication machines (such as laser cutters or 3D print-
+ers) can be instructed to produce any part geometry within their
+application space. However, machines’ application spaces are
+not easily modiﬁed or extended. How can we enable the pro-
+duction of application-speciﬁc computer-controlled machines
+by machine building novices? How can we facilitate rapid
+prototyping of rapid prototyping tools? We propose a novel set
+of modules, the Cardboard Machine Kit, for the construction
+of digital fabrication machines. These open-source modules
+are implemented using cardboard frames, stepper motors, and
+networked electronics controlled through a Python library. We
+evaluated the kit both through machine building workshops
+and by studying the usage of the kit in the wild. In the wild
+we observed more than 500 novice machine builders who
+built 125 different machines for 15 different application types.
+We argue that this breadth demonstrates the efﬁcacy of this
+modular approach. Finally we discuss the limitations of the
+Cardboard Machine Kit and discuss how it could inform future
+machine building infrastructure.
+
+ACM Classiﬁcation Keywords
+J.6 Computer-aided manufacturing (CAM): Computer-
+Aided Engineering; H.5.2 Prototyping: User Interfaces;
+H.5.2 User-centered Design: User Interfaces
+
+Author Keywords
+Digital fabrication; Machine Building; CNC; CAD/CAM;
+Cardboard; Prototyping
+
+INTRODUCTION
+Digital fabrication machines are taking a central place in HCI
+research and discourse on making [11]. Digital fabrication
+machines intended for personal use such as desktop 3D print-
+ers, sub-100W laser cutters, or desktop CNC milling machines
+are becoming more accessible through decreasing cost and
+increasing usability. The machines allow unlimited variation
+on part geometry within their application space; as long as it
+
+This work is licensed under a Creative Commons
+Attribution International 4.0 License.                                     Figure 1. Machines built in the wild using the Cardboard Machine Kit:                                              A 4-axis hot wire cutter by Fablab Monterey, an omelette ketchupping
+                                                                 machine by Fablab Kitakagaya, a lathe by OpenDot, and a 3D scanner
+                                                                by Fablab Pueblo. Schematics of motion modules shown on the right.
+
+ CHI 2017, May 6-11, 2017, Denver, CO, USA.
+ACM ISBN 978-1-4503-4655-9/17/05.
+ http://dx.doi.org/10.1145/3025453.3025491
+
+                                                3657
+
+[page 2]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+ﬁts within the work envelope, any line can be cut on on a laser
+cutter or any 3D geometry printed on a 3D printer.
+
+However, these machines are not easily modiﬁed. It is non-
+trivial to extend their work envelopes or change their end
+effectors. A machine often needs to be replaced entirely to ex-
+tend its work area. Robotic arms have interchangeable heads,
+but have limited work envelopes (especially with respect to
+their size), comparatively low precision, complicated program-
+ming workﬂows. Adding closed-loop control to a machine
+or another axis to the motion platform entails remaking their
+control electronics.
+
+The motion systems of different digital fabrication machines
+are similar. End effectors need to move in XYZ-space, and
+commonly do that with 3, 4, or 5-axis control. Depending on
+the application of the machine, the hardware can be optimised
+for speed, stiffness, and size. For example, a laser cutter needs
+to have optics that move fast, but they encounter no cutting
+force. In contrast, a milling machine used for titanium does
+not need to move quickly, but needs to be able to apply a lot
+of force on the workpiece. Different motors and drive trains
+might be chosen accordingly. Binding a machine to a speciﬁc
+application space makes it easier for the machine designer to
+optimise the machine for that work ﬂow. These optimisations
+are important design decisions for work horse machines that
+are expected to be producing parts in high volume.
+                                                                        Figure 2. Conﬁgurations of primitive modules into machines. Clockwise
+However, personal digital fabrication does not need high vol-     from the top left, we have a machine with three degrees of freedom (two
+ume production. Personal fabrication is instead focused on       linear and one rotary), four degrees of freedom, two degrees of freedom,                                                              and three degrees of freedom with one redundant axis.
+providing high precision tools to a very diverse set of users.
+These diverse users want to produce a correspondingly diverse
+set of products. The choices traditionally made in digital fab-
+rication machine design are based on assumptions of high    We conducted a series of workshops with university students,
+volume production by expert users. The resulting machines      researchers, and servicepeople using the Cardboard Machine
+not well suited for possible diversity of personal fabrication.      Kit. During these workshops we evaluated both the efﬁcacy
+They are not easily extensible or modiﬁable. How can we      of its design and of the design of its documentation, updating
+avoid the limitations of past designs in future machines? How     both accordingly. We then conducted a distributed build cycle,
+can we create machines that represent the diversity of their     where participants in fab labs and makerspaces built machines
+users? Can machine design be done by people who are not      using the Cardboard Machine Kit. Some machines are shown
+experts in machine design, but are experts in their application      in Figure 1 and more are shown in the section ‘In the Wild’.
+space (the machines’ users themselves)?                                                         During the workshops we found that the Cardboard Machine
+We present modular machine building infrastructure in the      Kit enabled people with a maker background to build novel
+form of the Cardboard Machine Kit. This infrastructure is     machines for digital fabrication in a few days. Beyond our
+meant to enable the production of digital fabrication machines      expectations, we also found that people with no background
+that mirror the diversity of the goods produced on digital      in making or engineering were able to use the kit to produce
+fabrication machines.                                      machines along a similar timeline. Our original expectation
+                                                     was that a modular approach to machine building would allow
+The Cardboard Machine Kit contains a novel set of primitive                                                                 users with some familiarity (such as engineering undergradu-
+modules for machine construction. A schematic representa-                                                                       ates) to make machines. However, we observed a much more
+tion of primitive motion modules is depicted in Figure 2. This                                                                 diverse and less expert group of users make machines from
+set includes open-source designs for stackable single degree-                                                                  the kit in the wild.
+of-freedom motion platforms (both linear and rotary), novel
+networked control electronics, and novel software for interfac-     This work contributes a novel technical system for machine
+ing with the machines. The modularity of these components      building. This system employs modularity in motion design
+both in the motion platform and the control system enables     and networks in control system design which are key insights
+users to design machines in a way that parallels current soft-      that together form a novel approach to machine building. We
+ware design practices.  Harnessing modularity in machine      describe the workﬂow for the system in a walk through and
+design is one of the key insights of this paper.                     describe the system’s implementation. Observing the system’s
+                                                           use in workshops and in the wild, we learn more about the
+                                                              beneﬁts and limitations of a modular machine building system.
+
+                                                3658
+
+[page 3]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+Finally we discuss how the insights from deploying the kit can
+inform future work in machine design.
+
+RELATED WORK
+Digital fabrication and maker culture have been increasingly
+popular topics of study in the past decade. New materials
+for digital fabrication and methods for digital fabrication are
+regularly published [9, 25, 6, 21]. HCI research has employed
+digital fabrication for making speciﬁc kinds of products [24,
+14, 20, 5, 7]. How DIY and maker culture is informed by and
+informs ‘professional’ technology is studied in detail [3, 1].
+The research presented here draws from these ﬁndings, using
+insights from research on maker culture to imagine alternative
+and inclusive infrastructures for digital fabrication.
+
+The research presented here draws from the research done on      Figure 3. An excerpt of the Cardboard Machine Kit step-by-step assem-
+early internet infrastructure, especially End-to-end Arguments       bly instructions, as linked to from http://mtm.cba.mit.edu.
+in System Design [19], which argues for applications to be
+implemented at the end points of networks.
+                                                                    required. Some instantiations of motion using primitive mod-
+Little Bits present a modular approach for hardware construc-      ules are shown in Figure 2. Let’s imagine the machine builder
+tion [2] similar to the Lectron Set Braun released as an ed-      selects two redundant Y modules, a bridging X module, and
+ucational tool in the 1970s. We similarly use a modular      ﬁnally a Z module to bridge both. For reference, this same
+construction-set approach, but for machine design instead      selection was made by the designers of the machine in Figure
+of electronics.                                                        7.
+
+Mellis et al. use the term ‘untoolkit’ to refer to an extensible    By default, the linear motion module has 30 cm of travel.
+framework for prototyping electronics [12]. Their approach     To customise the length of the module, the machine builder
+to accessibility and breaking through the conﬁnes of the ‘kit’     speciﬁes a different length in the parametric design ﬁle that
+has inﬂuenced this work. Jacobs and Zoran study the use of      generates the module’s laser cutting ﬁles1. There the machine
+digital fabrication tools in diverse populations [8]; we draw      builder can also customise the material thickness (by default
+from their insights into accessibility of digital fabrication as       this the thickness of the commonly available tri-fold presen-
+well.                                                                tation board cardboard), and the module’s width. Example
+                                                               output for sending to the laser cutter is shown in Figure 4.
+The unconventional digital fabrication tools FreeD and Shaper
+Tools’ Origin allow a digital model and its physical prototype
+to constantly reconﬁgure each other [26, 16]. The implica-
+tions for bidirectional design integration are also explored by
+ReForm [23]. We consider these unconventional workﬂows
+while drawing up the required capabilities of our machine
+building infrastructure.
+
+CARDBOARD MACHINE KIT
+We present a set of primitive modules for machine building.
+All of the designs in this section including mechanical designs,
+fabrication settings, board design, ﬁrmware, and software are
+open-source and freely available at http://mtm.cba.mit.edu.      Figure 4. Laser cutting ﬁles for the cardboard stages as output from the
+An excerpt of their documentation is shown in Figure 3.            parametric design ﬁle, where red is set to score and blue is set to cut
+                                                                         through. The face up and face down is relevant in case the cardboard
+                                                                      has a ‘good’ side.
+Walk through
+A machine builder seeking to prototype a machine ﬁrst may                                                   The machine builder then laser cuts the designs from the ma-
+consider the selection of the end effector to be employed. We                                                                              terial they have selected. We encourage the use of cardboard
+are not including the design of end effectors in this paper,                                                                     in the documentation, as it is inexpensive, robust, and easy to
+although it is an active research topic [22]. For example, the                                                       modify in case of initial design ﬂaws. However, the design
+machine builder may want a kind of pen holder to make a                                                                    also accommodates other more permanent materials. The laser
+drawing machine.                                                                 cut material is folded and glued into the frame and stage of
+Next the machine builder might consider the work envelope      the motion module. Additional hardware such as the motor,
+required for their machine. In the case of a drawing machine,      the guide shafts, and the bearings are assembled at this point.
+perhaps 30 × 30 cm is a good XY size, and for pen up and                                                           1The size of the resulting ﬁle might be larger than the laser cutter
+down 10 cm is sufﬁcient. Then the user needs to determine      the machine builder has access to. For this case, we have included
+how to use the primitive motion modules to create the motion      designs for dovetailing parts together.
+
+                                                 3659
+
+[page 4]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+After building the individual stages, they are assembled into     Implementation Details
+the desired machine conﬁguration. This can be done using     The Cardboard Machine kit comprises software, ﬁrmware,
+the pre-made press-ﬁt connection points, by building custom     board designs, mechanical designs, and a bill of materials that
+connectors, or by simply gluing the cardboard stages together.    we will provide more detail on in this section. The decisions
+                                                  made for this implementation were informed by some overar-
+Then the machine designer can connect the kit’s networked
+                                                              ching design principles. We prefer modularity over monolithic
+control node circuit boards to each motor. The nodes are
+                                                               implementations, because we believe it enables reusability and
+then wired together and to the machine builders’s computer.
+                                                               prevents system-wide failures. We prefer end-to-end design
+Extra nodes can be added to the network at any time, should
+                                                                      principles, because we believe efforts made in infrastructural
+the machine builder ﬁnd the need for another axis, sensor, or
+                                                         developments can and should be enjoyed by diverse applica-
+control point. A overview of such a network using the boards
+                                                                      tions on that infrastructure. Finally, we believe in open design
+we implemented is shown in Figure 5. This network of control
+                                                       and reusability, because that makes it easier for the next ma-
+nodes can be addressed from a Python software library on
+                                                             chine builder to develop their custom version. In service of
+the machine builder’s computer. Several default kinematic
+                                                                 the last design principle, we provided all designs with open
+conﬁgurations are included with the library, or the machine
+                                                                    licenses and by making a concerted effort to ensure the mate-
+builder can specify their own conﬁguration. In this case, the
+                                                                               rials required were readily available to others, for example by
+machine builder needs to specify [X, Y1, Y2, Z] nodes in a
+                                                            choosing common components that are available off-the-shelf.
+direct drive conﬁguration to accommodate their redundant Y
+axis.                                                        Table 1 has contains the bill of materials for a single stage,
+                                                                including the control electronics.
+
+                                                       Item                           qty   cost (USD)
+                                                                      Tri-fold Poster Cardboard          1         4.16
+                                                      Nylon bearing, ﬂanged, 3/8" ID    4         2.93
+                                                                 1/2" OD
+                                                     Aluminium tube, 3/8" OD           4’         9.26
+                                                              Stepper motor N17 w/30cm lead-    1        27.45
+                                                           screw and nut
+                                       M3 fasteners 12mm               3           .30
+                                       M3 fasteners 8mm                4           .40
+                                       M3 locknuts                     3           .30
+                                                              PyGestalt stepper motor control    1        15.20
+                                                            board
+                                                                      total                                      60.00
+                                                                            Table 1. Bill of materials for a cardboard linear stage module.
+Figure 5. A network of PyGestalt control nodes that make up the electri-
+cal controls for a machine (in this case, a 3-axis 3D printer).             The frames for the motion modules are made out of cardboard
+                                                                      in our base design. The cut ﬁles for the cardboard can be gen-
+                                                                   erated using a parametric design ﬁle we made in Grasshopper
+                                                       and Rhino. The machine builder speciﬁes the dimensions ofTo conﬁgure the software control with the individual nodes,
+                                                                   the material and the dimensions of the desired motion module,the control library prompts the machine builder to identify
+                                                        and the Grasshopper program generates a cut ﬁle accordingly.
+each control node (e.g. Y1) they have speciﬁed by pressing its
+                                           An example of a cut ﬁle is shown in Figure 4. Our refer-included button in order. A light ﬂashes on the control board
+                                                         ence motion stages are speciﬁcally made with Pacon brand
+to acknowledge that an ID has been assigned. Once the library
+                                                                             tri-fold presentation cardboard, which comes in many different
+is conﬁgured to communicate with the machine, the machine
+                                                                     colours. We chose to use cardboard in our base design because
+builder can send the machine moves such as [0,0,1] (pen up)
+                                                                                                it is the ultimate mutable material for prototyping—it is veryor [24, 12, 0] (move to (24, 12)) or [0,0,0] (move home). The
+                                                             easy to glue onto, to cut and change, or to recycle. Cardboardmachine builder can send other commands as well, such as
+                                                                                  is a democratic material; its wide availability translates to widespeed changes, or an instruction to change the current limit
+                                                                       participation. Cardboard is not as stiff or strong as e.g. metal,
+setting.
+                                                                 but it is much cheaper and lighter. Laminating several layers of
+The machine building exercise in this walk through can easily     cardboard such as in our design improves the stiffness, making
+be accomplished in a few hours. If the machine builder needs         it comparable to a frame of made of T-slot assembled acrylic
+different application-speciﬁc items such as a complex end      or plywood of 1/8" thick such as is used in the Fab@Home
+effector, a new type of control board (e.g. for adding a sensor),      [10]. Aluminium extrusion such as the 80/20 framing system
+custom kinematics (e.g. for a delta bot), or custom actions (e.g.    would be at least ten times higher in cost and would require
+for reading the added sensor), then this will extend the amount     machine builders to use tools such as chop saws or drill presses
+of time required. These parts can be developed in parallel with      to get material to size. We would argue that those kinds of
+the ﬁrst machine prototype though, allowing for concurrent      tools are more difﬁcult and dangerous for a user to use, and
+testing of subsystems as is the norm in software development.      that user error has much more serious consequences for the
+
+                                                3660
+
+[page 5]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+resulting machine parts. Using a laser cutter outsources the     Example code for setting up the virtualMachine using H-
+required precision in cuts to the machine instead of the user,     bot kinematics with MXL pulleys for XY and a leadscrew
+making it easier to reliably produce useful parts.                 with 8mm of travel per rotation for Z below:
+
+The cardboard motion platform on the linear stage modules      def initKinematics(self):
+has four nubs in the style of Legos on the moving platform.             # drive components of h-bot.
+These nubs match to hole patterns on the edges and middle              # Inputs are A/B stepper motors,
+of the frame. This way, one stage can easily be attached to              # outputs are X/Y in machine coordinates.
+                                                                            self.aMotor = elements.elementChain.forward(
+the moving platform of another stage. This is to facilitate                                                                                [elements.microstep.forward(4),
+assembling the stages into different machine conﬁgurations.                     elements.stepper.forward(1.8),
+However, machine builders can also assemble the stages using                      elements.pulley.forward(2.03),
+many other methods such as glue, fasteners, or by replacing                      elements.invert.forward(False)])
+the moving platforms in the stages with parts that integrate
+                                                                            self.bMotor = elements.elementChain.forward(
+into the next stage.                                                              [elements.microstep.forward(4),
+                                                                                elements.stepper.forward(1.8),
+The drive train is a 4-start 2mm pitch NEMA 17 stepper motor                                                                                elements.pulley.forward(2.03),
+with aluminium guide rails sitting on nylon bushings. The                      elements.invert.forward(False)])
+4-start lead screw enables fast travel (8mm/revolution) while
+still using the force of a lead screw. We had a run of custom              self.zAxis = elements.elementChain.forward(
+motors with matching wear-compensating lead screw nuts                      [elements.microstep.forward(4),
+                                                                                elements.stepper.forward(1.8),
+made for the workshops, but identical motors are available                      elements.leadscrew.forward(8),
+off the shelf. The standard design accommodates 30cm of                      elements.invert.forward(True)])
+travel for the stage, but the parametric design can be modiﬁed
+to accommodate an arbitrary length of leadscrew. The motor              xyKinematics = kinematics.hbot()
+                                                                        zKinematics = kinematics.direct(1)
+and leadscrew are clearly overkill for the frame (the motor has                                                                        compoundKinematics = kinematics.compound(
+enough force to easily rip the cardboard frame apart), but were                                      [xyKinematics, zKinematics])
+chosen to minimise number of parts on the bill of materials,             self.stageKinematics = compoundKinematics
+as well as to provide reusable hardware for future machine
+design iterations.                                         Using this virtualMachine object the user can send XYZ
+                                                               coordinates in millimeters without being concerned with the
+The networked control nodes use the fabnet extended RS-485
+                                                                     particular implementation of the physical machine (which
+protocol for communication as described in [13]. The step-
+                                                                   pulleys, what lead screw pitch, etc.) or the machine needing
+per motor boards we designed for the Cardboard Machine
+                                                                    to move both the A and B motors to move in X or Y. This
+Kit contain an AVR Atmega328 microcontroller and an an
+                                                               introduces a layer of modularity that enables the reuse of
+Allegro A4983 stepper motor driver for receiving packets and
+                                                                   toolpaths in machines with different machine implementations.
+controlling the motors. They furthermore contain indicator
+                                    A very simple example script for moving a machine able
+lights, a potentiometer for setting the current limiting to the
+                                                          around is shown below:
+motors, and a differential bus transceiver chip for commu-
+nication (a 75176AD). The ﬁrmware is written in C. The      import virtualMachine
+Cardboard Machine Kit stepper motor boards are the black
+boards shown in Figure 5. Their designs and ﬁrmware are      if __name__ == ’__main__’:
+available at http://github.com/imoyer/086-005.                            # The persistence file retains which node has been
+                                                                        # assigned which ID
+For controlling the machines, we present the PyGestalt library              myMachine = virtualMachine(persistenceFile="mm.vmp")
+for machine control. PyGestalt is open source and available on-
+                                                                        # This is for how fast we will move in mm/s
+line at http://github.com/nadya/pygestalt. PyGestalt allows              myMachine.abzNode.setVelocityRequest(6)
+us to create virtual machines for controlling the physical ma-
+chines with. For example, if we have an XY stage that moves              # Some random moves to test with
+with one motor controlling the X and a separate motor control-             moves = [[15,0,0],[15,15,0],[15,15,15],
+                                                                                [0,15,15],[0,0,15],[0,0,0]]
+ling the Y, the virtual machine will assign X motion packets to
+the X controller node and Y motion packets to the Y controller              # Move!
+node.  If we have an XY stage that moves with some form              for move in moves:
+of parallel kinematics (where both motors are used in both X                      myMachine.move(move)
+and Y positioning), then the appropriate components of the
+moves will be calculated by the virtual machine and assigned     The virtualMachine  could be  the one implemented
+to the A node and B node. Conveniently this means that if     above, or one with completely different paramaters. The
+we create an application, such as a program that generates     virtualMachine furthermore has a set of standard functions
+coordinates to send to a machine, we can still apply that to     implemented such as move or setCurrent. More functions
+several different machines as long as we swap out the virtual     can be added by the user as required.
+machine controller. The mechanical implementation details                                                   The Cardboard Machine kit comprises software, ﬁrmware,
+are separated from the user interface.                                                            board designs, mechanical designs, and a bill of materials that
+
+                                                3661
+
+[page 6]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+were described in this section. The approach of this implemen-
+tation is to create base infrastructure for machine building that
+can be augmented by the machine builders themselves.
+
+Limitations
+There are clear mechanical drawbacks to using modular stages
+that couple and decouple as machine tools. Such an assembly
+of parts will never be as stiff as a custom-built monolithic
+machine, even if they are made of materials that are more
+stiff than cardboard. Stiffness is required in machine tools to
+withstand cutting force with minimal deﬂection and vibration
+at the tool tip. Connections between parts might be particularly
+susceptible to vibration or introduce backlash. Using single-
+degree-of freedom modules furthermore implies the use of
+serial kinematics, meaning that stages are stacked on top of
+each other. This means that the X axis needs to carry the
+weight of the Y axis on top of whatever machining forces the             Figure 6. Workshop participants building machine parts.
+machine might encounter. This has implications for the rate
+at which the machine can accelerate and also how slop in the
+                                                         During those workshops, students came to a one-hour lecture,system might compound.
+                                                          one-hour of lab demonstration, and had eight hours of lab
+There are also limitations to using a networked approach for      access to work on their machines. Some images from this
+the control system. The bandwidth of the network becomes     workshop are shown in Figure 6. Workshop 3 was held at
+the limiting factor for communication with the machine. In our     a computer graphics conference in one four-hour slot for 30
+case, this is limited by RS-485, which within the machine com-      participants [15]. For Workshop 3 we pre-cut cardboard to
+municates at 35Mbit/s. If acceleration and deceleration curves     assemble linear stages of a default length due to both time
+need to be used at high resolution, this could become a prob-      limitations and lack of laser cutter.  Finally, we taught in
+lem. For small-format milling, laser cutting, or 3D printing     Workshop 4 a series of four one and a half day workshops on
+though, 35Mbit/s is sufﬁcient bandwidth to have comparable     a military base with servicepeople (20 students).
+performance to conventional machine tools.
+                                                          For all four workshops, students were provided with the full
+By making machines out of modular mechanical and control       bill of materials listed in Table 1. For Workshops 1, 2, and 4,
+parts, we introduce more versatility through reconﬁguration,      the students additionally had access to a full digital fabrication
+more robustness by making broken parts easy to swap out,       facility.
+and lower cost by reducing the design cost of each individual
+machine. These beneﬁts come at the expense of not achieving
+the same optimal designs as purpose-built machines.
+
+A similar discussion was held during during the introduction
+of packet switching networks, which served as the foundation
+of later protocols like TCP/IP. Some people argued that packet
+switching was a less optimal way to transmit data than dedi-
+cating entire connections between nodes to individual commu-
+nications, as in the telephone networks of the time [17]. Later,
+TCP/IP was developed to create an “effective technique for
+multiplexed utilization of existing interconnected networks"
+[4]. TCP/IP, built on top of packet switching networks, en-
+abled distributed heterogeneous networking at enormous scale.
+A fundamental technology change gave rise to the proliferation
+of many different networks across the globe.
+
+We hope that modular infrastructure for machine building,
+of which we present a very simple example, will grow in its
+robustness and sophistication as it is demonstrated to be hold
+value over conventional machine building approaches.
+                                                                        Figure 7. A real mechanical Turk–a chess playing table.  For this
+                                                                      machine, the designers interfaced the machine with an existing chess-
+WORKSHOPS                                                                          playing library, so that a player could play chess against a computer in
+Using the Cardboard Machine Kit described in the previous       physical space.
+section, we ran four formal workshops. Workshops 1 and 2
+were held in a university with a mix of undergraduate and      In Workshops 1 and 2, the participants collaborated in teams
+graduate students of all majors (60 students per workshop).     of 10-15. Figure 7 shows a chess playing machine made in the
+
+                                                3662
+
+[page 7]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+ﬁrst workshop. The chess machine was one of four machines      decorating cakes". Another machine built in the same work-
+produced. It includes a chessboard and app for playing chess     shop decorated cakes by extruding frosting, which was called
+on the table remotely. The end effector in this case is a magnet      “additively decorating cakes". To be able to make this subtrac-
+which can move the pieces around on the table. To achieve this,      tive decoration machine, the students needed to augment the
+the students split into groups concerned with app development,      existing machine control library with delta bot kinematics, as
+UI, table design, controls, chess piece design, and mechanical     well as design custom delta bot hardware. Despite the rela-
+implementation. The end effector development quickly started      tive sophistication of their software programming, they did
+working on the possibilities of magnetic interference between      not see any need to replace the simple cardboard implementa-
+pieces, especially when moving the knight. Despite the ﬁ-      tion of the modules. This shows how the kit supports system
+nal motion system not being ready, the sub team was able to      integration between complex and simple components.
+test with a minimally viable prototype of the machine. Being
+                                     A hot wire cutter made by the computer graphics researchersable to use a minimally viable prototype like this greatly con-
+                                                who participated in Workshop 3 is shown in Figure 9. As with
+tributed to the subteams getting everything working together,
+                                                                   the example machine from Workshop 2, the participants were
+despite leaving only a few hours for system integration before
+                                                                     skilled in software engineering but not in fabrication. Theirtheir ﬁnal presentation.
+                                                       machine due to being constructed with only three degrees of
+                                                       freedom had limitations for what kind of geometries could
+                                                        be cut. The participants wrote a software module to create
+                                                               designs that ﬁt the machine’s geometry constraints within the
+                                                        conﬁnes of the three hour workshop.
+
+Figure 8. A machine built that uses delta bot kinematics for mov-
+ing around a tongue-shaped end-effector for “subtractively decorating      Figure 10. This is a pen plotter that uses two stages for the Y-axis. That
+cakes".                                                            redundancy eliminates the need to cantilever the X-axis. The 2 stages
+                                                                                for the Y can be tied together in the VM, so they always move in unison.
+                                                                       This machine was one of four constructed in Workshop 4.
+
+Figure 9. A 3-axis hot wire cutter for cutting foam. Many hot wire
+cutters were produced, including 4- and 5-axis ones such as the ﬁrst ma-
+chine in Figure 1. Hot wire cutters are a very easy way to rapidly proto-
+type complex shapes out of foam, which perhaps explains their popular-
+ity.
+
+                                                                        Figure 11. In the spirit of rapid prototyping of rapid prototyping ma-
+Figure 8 shows a artiﬁcial tongue controlled by a machine       chines, these users ﬁrst built a pen plotter such as the one in Figure 10,
+built delta bot kinematics built by a group participating in      but then quickly decided they actually wanted to build a foam milling
+Workshop 2. The purpose of this machine was “subtractively      machine, and make a few quick modiﬁcations accordingly.
+
+                                                3663
+
+[page 8]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+Figures 10 and 11 are from the ﬁnal workshop which was      labs throughout the world. More than 10 other maker spaces
+conducted with active military servicepeople. This workshop     sourced parts for the Cardboard Machine Kit independently.
+was part of a four part introduction to digital fabrication, where
+the ﬁrst two classes taught the use of CAD and laser cutters.
+Many of the participants did not have college degrees. The
+workshop was 9 hours long, split over two days. For this
+workshop, the participants ﬁrst constructed a pen plotter with
+the modules. After the reference machine, the participants
+could customise or redesign the machine.
+
+Figure 11 shows the machine modiﬁcation that was made by
+one of the groups in Workshop 4. Despite their limited fab-
+rication skills and the time limitation, they decided to turn
+their pen plotter machine into a milling machine. After attach-
+ing the Dremel as a milling spindle, they observed that the
+machine was now subjected to higher force as the Dremel en-
+countered foam. Whereas with the pen they had only attached
+the X stage with a single cardboard tab, they now modiﬁed
+the structure of the machine to give better load transfer and
+stability. This kind of modiﬁcation demonstrates experiential
+learning by the workshop participants. The participants of
+Workshop 4 self-reported that the machine building exercise
+was “a life-changing experience". Despite their occupations
+as tradespeople who service massive ships, vehicles, and other
+military infrastructure, they reported that based on their ex-
+perience building machines from scratch, they now had “new
+superpowers, or the ability to understand and make any kind
+of machine".
+
+IN THE WILD
+
+                                                                        Figure 13. Many machines dealt with some aspect of food preparation.
+                                                                  For example, clockwise from top left: a ketchup printer from Fablab
+                                                                      Kitakagaya; a pancake printer from CITC Fablab Alaska; a pizza cutter
+                                                                from Fablab Barcelona; a vegetable peeler from Fablab Sendai; a cookie
+                                                                                  froster from AS220; a chocolate printer from Fablab Trivandrum; a
+                                                                            vegetable cutter from Fablab Hamamatsu.
+
+                                                       These machine builders were participating in a one semester
+                                                                    distributed course on digital fabrication. As one of the two
+                                                  week assignments of the course, they were tasked with pro-
+                                                          ducing a machine. In the course they had previously learned
+                                                           about digital fabrication including laser cutting, electronics
+                                                                     fabrication, programming, and 3D printing. However, there
+                                                                   are no prerequisites for the course, and many participants were
+                                                           complete engineering novices. The participants had access to
+                                                                  the online documentation of the kit as well as a video lecture
+                                                     by the authors. They furthermore had access to the tools ofFigure 12. Different types of drawing machines produced. Clockwise
+from top left, there is one made with two modules at Fablab Montreal;       their respective maker spaces, including a local resident expert
+a Mandala Machine one made with one linear and one rotary module at     maker. The results presented are from two separate cohorts of
+Fablab Reykjavik, one made with a pen hanging from pulleys at Fablab      the course.
+HRW, and one made with three modules made of plywood at Fablab
+Tainan.                                                           In total, 125 machines were produced over a two week period.
+                                                             Figures 12, 13, 14, and 15 show some of the machines that
+The Cardboard Machine Kit was also made available to ma-     were constructed. These machines included food preparation
+chine builders who did not participate in the formal work-     machines, music playing machines, and CNC hot wire cutters.
+shops the authors taught in person above. The kit’s full bill     The documentation pages the students are required to produce
+of materials as described in Table 1 (with the exception of      in the class were used to tally the machines into categories.
+the cardboard) was sent to 64 separate maker spaces and fab     These categories are shown in in Table 2.
+
+                                                3664
+
+[page 9]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+Figure 14. Odd machines produced included a machine that injects      Figure 15. This application-speciﬁc milling machine is designed to cut
+coloured liquid into bubble wrap bubbles to make a kind of dot-matrix    PVC tubing for joining at different angles.  It is a clear example of an
+printer by Fablab Torino (top); sand gardening machines by Opendot       application that requires computer control (for cutting precise curves)
+Milan and the LCCC Fablab (middle); and music making machines by      but does not require high throughput or need to withstand high cutting
+the Oulu and LCCC Fablabs (bottom).                                           forces. Despite being made of cardboard, it is more than stiff enough
+                                                                                 to handle the cutting force from the spindle end effector. Made by Fa-
+                                                           bLab Tecsup students Fabio Ibarra, Gabriela Mojoli, Jesús Valencia,
+                                                                        Roosvelth Cántaro, and Jorge Valcárcel.
+Less than a quarter of the machines produced were made as
+general purpose digital fabrication machines such as a laser
+cutter, 3D printer, or mill. Many more application-speciﬁc     encouraged subsystem iteration and assist with later system
+machines were built, such as the tube cutting machine shown      integration.
+in Figure 15, or a machine for producing shredded daikon
+                                             Many of the students using the kit contributed componentsradish, or a machine for moving a laser pointer in a random
+                                                                   the machine building infrastructure as well as their own appli-fashion to keep a cat amused.
+                                                                    cation. For example, to create the tendon-based whiteboard
+None of the participating students were unable to get some-     drawing robot shown at the bottom right of Figure 12, stu-
+thing to work. However, not all the students were able to      dents Christoph Niess and Daniel Brun need to augment the
+achieve all of the ambitions they had for their machine projects.     PyGestalt library with the kinematics of their system. Their
+For example, the tortilla maker shown in Figure 13 had a     system is non-linear, which means that their transforms could
+beautiful machine frame that involved signiﬁcant design and      not be described in matrix form. Their contribution to the
+fabrication work, but a control system didn’t yet make the best      control library is technically non-trivial2.
+looking tortillas. When we developed the Cardboard Machine
+                                                              Outside of the context of the distributed course, other machineKit, we speciﬁcally had in mind the trouble which might arise
+                                                                  builders have also been using the Cardboard Machine Kitwhen a user is unable to build a machine due to a lack of a
+                                                                    to produce machines. The Cardboard Machine Kit has alsoparticular subset of skills needed. The tortilla machine makers
+                                                        been adopted into the curricula in design schools and makerobviously have the CAD and fabrication skills required for
+                                                             spaces [18]. We will not include an analysis of these othermachine building, but did need the electronics and software
+                                                        machines in this paper, but we estimate that there are manyframework in the kit to get started on controlling their machine.
+                                                    more machines out there.The daikon radish peeling machine’s builders went through
+several spirals of development for each separate subsystem:
+their ﬁrst peeling end effector did not work, requiring design    CONTRIBUTIONS
+iterations. Their ﬁrst user interface was simply a command   A key contribution of the Cardboard Machine Kit is demon-
+line prompt, but later they built an app so they could control      strating the beneﬁts of a modular machine building approach.
+the machine from a smartphone. Their ﬁrst mechanical design      2Niess and Brun documented  their work  at http://archive.
+was cardboard, later replaced by a colourful 3D printed de-     fabacademy.org/archives/2016/fablabhrw/, accessed September
+sign. We observed clearly how the kit’s modular components      2016.
+
+                                                3665
+
+[page 10]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+ Type of machine               Nr observed           Modularity and end-to-end design principles were imple-
+ Plotters/drawing/painting machines            25          mented in two main ways. One was modularity between
+ Hot wire cutting machines                    8            hardware, software, and control electronics. Using one type of
+ 3D Scanners or Animation Machines            4            material for the frame did not preclude using particular type
+ Laser cutters                               4            of control electronics, and using a particular user interface
+ Mills or lathes                             12            did not preclude using a particular kinematic implementation.
+ 3D printers                                2           Another was modularity within the mechanical, electronic,
+ Biology lab equipment                       7          and software implementations—at any point a user can add
+ Robotic arms and 5+ DoF machines            5           a motor, a stage, or a control node. This made it easy for the
+ Music making machines                      6           machine builders add functionality on the ﬂy.
+ Arcade game machines                       5
+ Food preparation                           18        We believe that successful modular machine building infras-
+ Agricultural or solar machines                 5             tructure (of which we consider the Cardboard Machine Kit
+ Sand gardening machines                     2           a small sample) has important implications for the ﬁeld of
+  Interactive displays                         12              digital fabrication. Novel machines and workﬂows that test
+ Other machines                            10         new applications can be constructed using these modular in-
+ Total                                   125              frastructures. But even more strongly, this modular approach
+Table 2. Machine types that were made as part of the Fab Academy       is fundamentally different from past conventions of machine
+machine building projects.                                             building.
+
+                                            FUTURE WORK
+                                                    The Cardboard Machine Kit introduces modularity and recon-
+By implementing motion module primitives, networked con-
+                                                                 ﬁgurability into maker-oriented digital fabrication machines.
+trol nodes, and software to control both, we reduced the com-
+                                    A key insight is the separation of machine building infras-
+plexity of producing a digital fabrication machine.
+                                                                    tructure (here the parts available in the Cardboard Machine
+A key insight gleaned from this modular approach is that the      Kit) and machine building applications (here represented by
+infrastructure of a machine and the application of a machine    how many machine builders used the kit with custom end
+can be separated. Networked controls or motion primitives       effectors). However, while the Cardboard Machine Kit demon-
+provide machine building infrastructure, whereas particular      strates the efﬁcacy of a modular machine building approach,
+laser cutters or milling machines are speciﬁc applications.           is only one small step towards producing modular machine
+                                                                building infrastructure for all automation applications. To be
+By running both formal workshops and observing the Card-                                                                able to accommodate machines with more extreme demands,
+board Machine Kit in the wild, we were able to conﬁrm that                                                                            this kind of infrastructure needs to have modules that can work
+this modular approach reduces the complexity of building a                                                          under high loads and with high bandwidth. Future work will
+machine for novice and more experienced machine builders.                                                          need focus on building these kinds of infrastructures for large-
+                                                                format, industrial, or other yet unanticipated applications.
+
+DISCUSSION                                            CONCLUSION
+While we were able to conﬁrm our hypothesis that a modular                                         We presented the Cardboard Machine Kit, an open and exten-
+approach to machine building would enable a more diverse                                                                      sible toolkit for machine building. The Cardboard Machine
+group of users to build machines, we were blown away but how                                                               Kit introduces inexpensive and easily modiﬁable modules for
+many working machines were produced of so many different                                                                prototyping digital fabrication machines. Unlike conventional
+types. This is in strong contrast to our observations of users                                                      machine building methods, this approach encourages rapid
+building 3D printers from open source designs.                                                               prototyping of machines and rapid machine design iterations.
+We were very surprised at how novice machine builders were     The kit has successfully been deployed by novice users to
+comfortable building and controlling machines which would      build machines, both in workshop settings and in the wild.
+conventionally be considered complex, such as machines with
+more than ﬁve degrees of freedom, or machines with vision-   ACKNOWLEDGEMENTS
+based closed loop control. Users could add complexity only    We would like to thank all the people who enthusiastically par-
+in one part of the system without affecting other parts of the      ticipated in our machine building excitement. We thank How
+system, enabling them to develop strong contributions to the      to Make (Almost) Anything students and workshop partici-
+system within a single area of expertise (such as adding a new      pants. We thank all the Fablabs who participated, especially
+kinematic model, or creating a complex mechanical design).      the Reykjavík Fablab and Bas Withagen, the AS220 Fablab
+                                                         and Shawn Wallace, and the Fablab Barcelona and Ferdi Meier.
+Many of the machines that were produced were somewhat
+                                          We would also like to thank Fab Academy staff Sherry Lassiter,
+frivolous, such as the zen sand gardening machines. But if it                                                   Tomas Diez, Luciana Asinari, and Jean-Luc Pierite.
+is easy enough to build a machine for a frivolous purpose, it is
+easy to produce machines for other purposes as well. Perhaps    Many thanks to Rob Miller, Jennifer Jacobs, Leilani Battle,
+the sand gardeners did not think their application was frivolous     Hunter Lang, and Nick Hynes for their help with framing and
+at all.                                                           presenting our work in this paper.
+
+                                                3666
+
+[page 11]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+REFERENCES                                             Computing Systems (CHI EA ’13). ACM, New York, NY,
+ 1. Morgan G. Ames, Jeffrey Bardzell, Shaowen Bardzell,         USA, 3307–3310. DOI:
+    Silvia Lindtner, David A. Mellis, and Daniela K. Rosner.         http://dx.doi.org/10.1145/2468356.2479673
+    2014. Making Cultures: Empowerment, Participation,
+                                                                12. David A. Mellis, Sam Jacoby, Leah Buechley, Hannah
+    and Democracy - or Not?. In CHI ’14 Extended Abstracts
+                                                                  Perner-Wilson, and Jie Qi. 2013b. Microcontrollers As
+   on Human Factors in Computing Systems (CHI EA ’14).
+                                                                      Material: Crafting Circuits with Paper, Conductive Ink,
+   ACM, New York, NY, USA, 1087–1092. DOI:
+                                                                     Electronic Components, and an "Untoolkit". In
+    http://dx.doi.org/10.1145/2559206.2579405
+                                                               Proceedings of the 7th International Conference on
+ 2. Ayah Bdeir. 2009. Electronics As Material: LittleBits. In          Tangible, Embedded and Embodied Interaction (TEI ’13).
+    Proceedings of the 3rd International Conference on          ACM, New York, NY, USA, 83–90. DOI:
+    Tangible and Embedded Interaction (TEI ’09). ACM,             http://dx.doi.org/10.1145/2460625.2460638
+   New York, NY, USA, 397–400. DOI:                                                                13. Ilan Moyer. 2013. A Gestalt Framework for Virtual
+    http://dx.doi.org/10.1145/1517664.1517743
+                                                         Machine Control of Automated Tools. Master’s thesis.
+ 3. Leah Buechley, Daniela K. Rosner, Eric Paulos, and            MIT, Cambridge.
+   Amanda Williams. 2009. DIY for CHI: Methods,                                                                14. Stefanie Mueller, Sangha Im, Seraﬁma Gurevich,
+    Communities, and Values of Reuse and Customization. In                                                               Alexander Teibrich, Lisa Pﬁsterer, François Guimbretière,
+   CHI ’09 Extended Abstracts on Human Factors in                                                           and Patrick Baudisch. 2014. WirePrint: 3D Printed
+   Computing Systems (CHI EA ’09). ACM, New York, NY,                                                                Previews for Fast Prototyping. In Proceedings of the 27th
+   USA, 4823–4826. DOI:                                                           Annual ACM Symposium on User Interface Software and
+    http://dx.doi.org/10.1145/1520340.1520750
+                                                               Technology (UIST ’14). ACM, New York, NY, USA,
+ 4. David Clark. 1988. The design philosophy of the DARPA         273–280. DOI:
+    Internet protocols. ACM SIGCOMM Computer                   http://dx.doi.org/10.1145/2642918.2647359
+   Communication Review 18, 4 (1988), 106–114.                                                                15. Nadya Peek and James Coleman. 2015. Design Machines.
+ 5. Wei Gao, Yunbo Zhang, Diogo C Nazzetta, Karthik               In SIGGRAPH 2015: Studio (SIGGRAPH ’15). ACM,
+    Ramani, and Raymond J Cipra. 2015. RevoMaker:           New York, NY, USA, Article 2, 1 pages. DOI:
+    Enabling Multi-directional and Functionally-embedded           http://dx.doi.org/10.1145/2785585.2792578
+   3D printing using a Rotational Cuboidal Platform. In                                                                16. Alec Rivers, Ilan E. Moyer, and Frédo Durand. 2012.
+    Proceedings of the 28th Annual ACM Symposium on User                                                                       Position-correcting Tools for 2D Digital Fabrication.
+    Interface Software & Technology. ACM, 437–446.                                          ACM Trans. Graph. 31, 4, Article 88 (July 2012), 7 pages.
+                                                                  DOI:http://dx.doi.org/10.1145/2185520.2185584 6. F. Gramazio and M. Kohler. 2014. Made by Robots:
+    Challenging Architecture at a Larger Scale. Wiley.            17. Lawrence G. Roberts. 1978. The evolution of packet
+    https://books.google.com/books?id=YUyPAwAAQBAJ                  switching. Proc. IEEE 66, 11 (1978), 1307–1313.
+ 7. Scott E Hudson. 2014. Printing teddy bears: a technique      18. Daniel Saakes. 2016. KAIST Cardboard Stage Metric.
+    for 3D printing of soft interactive objects. In Proceedings          https://github.com/daan/cardboard-stage-metric.
+    of the SIGCHI Conference on Human Factors in                  (2016).
+   Computing Systems. ACM, 459–468.
+                                                                19. Jerome H. Saltzer, David P. Reed, and David D. Clark.
+ 8. Jennifer Jacobs and Amit Zoran. 2015. Hybrid Practice in         1984. End-to-end arguments in system design. ACM
+    the Kalahari: Design Collaboration Through Digital              Transactions on Computer Systems (TOCS) 2, 4 (1984),
+    Tools and Hunter-Gatherer Craft. In Proceedings of the          277–288.
+    33rd Annual ACM Conference on Human Factors in
+                                                                20. Valkyrie Savage, Andrew Head, Björn Hartmann, Dan B.   Computing Systems (CHI ’15). ACM, New York, NY,
+                                                         Goldman, Gautham Mysore, and Wilmot Li. 2015.   USA, 619–628. DOI:
+    http://dx.doi.org/10.1145/2702123.2702362                     Lamello: Passive Acoustic Sensing for Tangible Input
+                                                           Components. In Proceedings of the 33rd Annual ACM
+ 9. J. A. Lewis. 2006. Direct Ink Writing of 3D Functional          Conference on Human Factors in Computing Systems
+    Materials. Advanced Functional Materials 16, 17 (2006),        (CHI ’15). ACM, New York, NY, USA, 1277–1280. DOI:
+    2193–2204. DOI:                                               http://dx.doi.org/10.1145/2702123.2702207
+    http://dx.doi.org/10.1002/adfm.200600434
+                                                                21. Skylar Tibbits. 2014. 4D Printing: Multi-Material Shape
+10. Evan Malone and Hod Lipson. 2007. Fab@Home: the           Change. Architectural Design 84, 1 (2014), 116–121.
+    personal desktop fabricator kit. Rapid Prototyping                DOI:http://dx.doi.org/10.1002/ad.1710
+    Journal 13, 4 (2007), 245–255.
+                                                                22. Guanyun Wang, Lining Yao, Wen Wang, Jifei Ou,
+11. David Mellis, Sean Follmer, Björn Hartmann, Leah             Chin-Yi Cheng, and Hiroshi Ishii. 2016. xPrint: A
+    Buechley, and Mark D. Gross. 2013a. FAB at CHI:              Modularized Liquid Printer for Smart Materials
+    Digital Fabrication Tools, Design, and Community. In            Deposition. In Proceedings of the 2016 CHI Conference
+   CHI ’13 Extended Abstracts on Human Factors in              on Human Factors in Computing Systems (CHI ’16).
+
+                                                3667
+
+[page 12]
+Fabrication and DIY                                             CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+   ACM, New York, NY, USA, 5743–5752. DOI:               25. Willie Wu, Adam DeConinck, and Jennifer A. Lewis.
+    http://dx.doi.org/10.1145/2858036.2858281                     2011. Omnidirectional Printing of 3D Microvascular
+                                                              Networks. Advanced Materials 23, 24 (2011),
+23. Christian Weichel, John Hardy, Jason Alexander, and
+                                                       H178–H183. DOI:
+   Hans Gellersen. 2015. ReForm: integrating physical and
+                                                                    http://dx.doi.org/10.1002/adma.201004625
+     digital design through bidirectional fabrication. In
+    Proceedings of the 28th Annual ACM Symposium on User      26. Amit Zoran and Joseph A. Paradiso. 2013. FreeD: A
+    Interface Software & Technology. ACM, 93–102.               Freehand Digital Sculpting Tool. In Proceedings of the
+                                                    SIGCHI Conference on Human Factors in Computing
+24. Karl Willis, Eric Brockmeyer, Scott Hudson, and Ivan
+                                                               Systems (CHI ’13). ACM, New York, NY, USA,
+    Poupyrev. 2012. Printed Optics: 3D Printing of
+                                                            2613–2616. DOI:
+   Embedded Optical Elements for Interactive Devices. In
+                                                                    http://dx.doi.org/10.1145/2470654.2481361
+    Proceedings of the 25th Annual ACM Symposium on User
+    Interface Software and Technology (UIST ’12). ACM,
+   New York, NY, USA, 589–598. DOI:
+    http://dx.doi.org/10.1145/2380116.2380190
+
+                                                3668

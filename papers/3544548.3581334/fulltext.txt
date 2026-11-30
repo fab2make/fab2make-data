@@ -1,0 +1,928 @@
+[page 1]
+Imprimer: Computational Notebooks for CNC Milling
+
+        Jasper Tran O’Leary            Gabrielle Benabdallah             Nadya Peek
+       jaspero@cs.washington.edu              gabben@uw.edu                   nadya@uw.edu
+         University of Washington              University of Washington              University of Washington
+          Seattle, Washington, USA                Seattle, Washington, USA                Seattle, Washington, USA
+
+Figure 1: Imprimer Overview. Left: a computational notebook documents a process for setting up and controlling a Shopbot
+CNC mill. Middle: by writing code, makers create real-time interactive visualizations and inputs to explore machine and control
+settings. Right: projecting augmented reality previews onto the Shopbot enables testing and refinement of existing cuts.
+
+ABSTRACT                              CCS CONCEPTS
+Digital fabrication in industrial contexts involves standardized pro-       • Human-centered computing →Interactive systems and
+cedures that prioritize precision and repeatability. However, fabrica-      tools; • Applied computing →Computer-aided manufactur-
+tion machines are now available for practitioners who focus instead      ing; • Software and its engineering →Domain specific lan-
+on experimentation. In this paper, we reframe hobbyist CNC milling      guages.
+as writing literate programs which interleave documentation, in-
+teractive graphics, and source code for machine control. To test   KEYWORDS
+this approach, we present Imprimer, a machine infrastructure for a    CNC milling, computational notebooks, exploratory digital fabrica-
+CNC mill and an associated library for a computational notebook.      tion
+Imprimer lets makers learn experimentally, prototype new inter-
+                                           ACM Reference Format:
+actions for making, and understand physical processes by writing
+                                                                              Jasper Tran O’Leary, Gabrielle Benabdallah, and Nadya Peek. 2023. Im-
+and debugging code. We demonstrate three experimental milling                                                                            primer: Computational Notebooks for CNC Milling. In Proceedings of the
+workflows as computational notebooks, conduct a user study with                                                                         2023 CHI Conference on Human Factors in Computing Systems (CHI ’23),
+practitioners with a range of backgrounds, and discuss literate        April 23–28, 2023, Hamburg, Germany. ACM, New York, NY, USA, 15 pages.
+programming as a future vision for digital fabrication altogether.        https://doi.org/10.1145/3544548.3581334
+
+Permission to make digital or hard copies of part or all of this work for personal or    1  INTRODUCTION
+classroom use is granted without fee provided that copies are not made or distributed
+for profit or commercial advantage and that copies bear this notice and the full citation      “[The] learner always gets the experience of interactively controlling
+on the first page. Copyrights for third-party components of this work must be honored.
+For all other uses, contact the owner/author(s).                                    the lower-level details, understanding them, developing trust in them,
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                        before handing offthat control to an abstraction and moving to a
+© 2023 Copyright held by the owner/author(s).                                                                            higher level of control.”
+ACM ISBN 978-1-4503-9421-5/23/04.
+https://doi.org/10.1145/3544548.3581334                                   — Bret Victor, Learnable Programming [65]
+
+[page 2]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                Tran O’Leary et al.
+
+Figure 2: Snippets from the D1: QuickDraw Notebook. Left: the notebook is divided up into separate parts (top), for example, a
+step for calculating feed and speed values based on the user’s tooling and material setup (bottom). Middle: the user can sketch a
+geometry freehand, by defining control points, or by importing geometry (top) and then visualize the toolpath in-situ using the
+AR overlay. Right: users can experiment with the cutting depth of the toolpath (top) and dispatch the job to obtain a quickly
+milled prototype (bottom).
+
+   In the last few decades, digital fabrication tools that previously       While her small local business is thriving, Talia is often frus-
+existed only in professional machine shops have become increas-      trated with the process of developing new products and designs
+ingly available to a wider and more varied group of makers [3, 19].      because of the labor- and resource-intensive nature of experiment-
+As computer systems moved out of the work place to become in-      ing with new designs. For example, one of her best-selling pieces
+creasingly prevalent in domestic, educational, ludic, and aesthetic        is a mug with a gradient glaze and pronounced ridges generated
+contexts [6], so did digital fabrication systems reach new sites and       algorithmically. Talia has spent much time sketching and creating
+groups, creating new priorities and challenges for digital fabrication      other patterns in CAD and testing them on a mill, but every time
+research. In particular, subtractive manufacturing machines such      she wants to adjust her toolpath or tweak an aspect of the design,
+as CNC (computer numerically controlled) mills—as opposed to      she either has to regenerate an entire G-code file in CAM or go
+additive manufacturing machines like 3D printers—present addi-     back to the model in CAD and go through the CAD-CAM-CNC
+tional barriers to makers without experience in traditional machine      pipeline again. It is also difficult for Talia to document and share
+shops, such as safety and tool knowledge. Yet, the existence of dig-     her process with other fabricators at her business because they
+ital fabrication systems outside of exclusively industrial contexts      frequently invent new techniques or improvement to algorithms
+indicate a new opportunity: to rethink digital fabrication systems in     which require documentation to be constantly rewritten.
+the light of new priorities, namely expressivity and customization         In this example, we highlight that the software tools used for
+rather than replication and mass production. Artists, designers, en-    CNC milling are locked into a rigid interaction paradigm that fo-
+trepreneurs, hobbyists, and other makers prioritize the exploration      cuses on faithful replication, rather than exploration. Even though
+of new physical forms, the development of original workflows, and    CNC mills have now become accessible in non-professional spaces
+the production of bespoke or customized artifacts, rather than the      (such as fab labs, makerspaces, professional studios and homes),
+high volume reproduction of a single geometry [26, 64, 73].            the software tools to control them are still built after the model of
+  We consider the example of a fictional user, Talia. Talia is an       this replication-based interaction.
+artist and product designer who makes ceramic home decorations      We argue that conventional and hobbyist CAM software tends
+and objects: drinkware, candle holders, plant pots and accessories.      to discourage makers from “straying from the path” or exploring
+The designs are unique and rely on custom molds that Talia makes     new designs, as in Talia’s example, because they based in a para-
+herself with a CNC mill. She generates the mold designs in CAD     digm of fabrication as executing programs. In these tools, machining
+software and then creates toolpaths using a CAM tool, which she      operations are packaged into programs which are relatively easy
+then sends to her studio CNC mill. She uses the milled positives to       for makers to execute, but sacrifice the low-level machine control
+create plaster molds which she uses to create the ceramic pieces.      needed to pioneer novel techniques with machines and materials.
+
+[page 3]
+Imprimer                                                                                       CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+Low-level machine control allows makers to quickly dispatch com-     towards a different interaction paradigm which lets makers dis-
+mands to the machine, verify operations in real time, and adjust      cover machine behavior and possibilities gradually, and over time
+their designs accordingly. As such, it supports improvisational and     implement their own functionalities by writing code.
+exploratory fabrication processes. However, writing machine code       To guide the development of this paradigm, we developed three
+for direct control of mills and lathes is largely restricted to specific      demonstration notebooks that represent exploratory workflows:
+scenarios in professional machine shops [10, 54]. It is difficult to     D1: QuickDraw, AR-assisted sketch-based milling (subsection 5.1),
+abstract to more complex interactions; its low-level nature also     D2: FunctionTile, surface milling by sampling mathematical func-
+obscures readability and portability for those besides the author.      tions of two variables (subsection 5.2), and D3: MiniShelf, para-
+Moreover, programs written in machine code (e.g., G-code) afford      metric generation of bookshelves (subsection 5.3), alongside two
+very little documentation and explanation which becomes crucial       tutorial notebooks that introduce Imprimer’s connection and ma-
+for less experienced makers.                                                  terial setup functionalities. We conducted an in-shop user study
+   Altogether, it is difficult to interact with CNC milling machines      with participants holding a range of backgrounds in CNC milling
+in an exploratory way. We define exploratory fabrication as focus-     and computational notebook programming (Section 6). From these
+ing on discovering new material behaviors and developing novel      demonstrations and evaluations, we discuss the challenges, rewards,
+workflows rather than the faithful translation of digital models. To     and future possibilities of literate programming as an interaction
+achieve exploratory fabrication with CNC mills, makers require     model for CNC milling.
+control software that allows for low-level machine control that
+can be quickly iterated on, is richly documented, preserves safety
+checks, and discourages risky operations.                    2  END-TO-END EXAMPLE
+  How can we better support exploratory fabrication with CNC     To provide a concrete example of using Imprimer, we consider an
+milling machines? To address this question, we argue for a vision      improvisational milling workflow with Talia, who wants to explore
+that treats fabrication as writing programs—not just executing them.      different patterns for ceramic molds. She intends to mill shallow
+The knowledge required for writing programs for fabrication needs      surfaces with various patterns and cast these test pieces in plaster
+to be properly scaffolded. To extend direct machine programming      to assess which would work best for cups. This process, which
+in a supported way, we turn towards literate programming where     would traditionally take place over several CAD and CAM tools, all
+programs are human-readable documents that interleave prose,     happens within a single notebook, enabling rich exploration and
+graphics, and source code [32].                                      quick iteration.
+  Computational notebooks, a common example of literate pro-       Step 1: Connection. To begin, Talia connects all the differ-
+gramming, aid with digital-only programming problems in data      ent parts of the system—the Observable notebook, the augmented
+science, machine learning, and related domains [30, 48]. We argue       reality overlay and the ShopBot CNC milling machine—over the
+that a literate programming paradigm, if modified properly, could      provided WebSocket. She sends a test command to the ShopBot,
+catalyze exploratory fabrication for CNC milling by allowing mak-      “MX,5”, to make sure the notebook effectively communicates with
+ers to quickly send commands to the machine, adjust and fine tune      the milling machine. The ShopBot moves accordingly and the con-
+their design iteratively, and acquire the necessary programming      nection is successful.
+and manufacturing knowledge to develop their own workflows.        Step 2: Material setup. Once Talia has established a connection,
+Further, literate programming could democratize exploratory fab-     she goes through a series of steps to prepare the machine and the
+rication by letting users replicate existing workflows simply by      material for milling: she measures her material (in this case, insu-
+reading and deploying code from a computational notebook.            lating foam, a cheap and forgiving material for pattern exploration)
+  To test this hypothesis, we present Imprimer, a machine infras-     and fixes it to the machine bed using screws and clamps. Given the
+tructure for structured, direct control of a CNC mill from a compu-      thickness of the piece of foam she uses (2 inches), she chooses a
+tational notebook—in our case, the Shopbot CNC router [53] and      long square 1/8th inch end mill and installs it. Finally, she zeroes her
+the Observable computational notebook [47]. In Imprimer, makers      axes and moves back to the Observable notebook to start designing
+can prototype new fabrication workflows by writing and modifying      her toolpaths.
+code. Our library provides custom visualizations both in the note-       Step 3: Overlay calibration. Next, using the AR overlay note-
+book and projected onto the machine in-situ. Makers document     book (subsubsection 5.1.1), she runs through the overlay’s cali-
+their making process by interleaving text and visual documentation.      bration procedure to match the projected toolpath to where the
+Imprimer blends traditionally separate parts of the fabrication pro-     machine will actually move. Her material already has some test
+cess into a single, live environment where makers can make changes       cuts made in it, but using the AR overlay she is able to position the
+to code, visualize the results, and deploy cutting jobs immediately      toolpaths into the spaces on the stock with material remaining.
+to the machine. Makers can also view or hide the underlying code        Steps 4 and 5: Designing toolpaths and milling. After this,
+for each cell; by hiding all code, makers use the notebook as they       Talia uses code from the D2: FunctionTile notebook which lets her
+would with any other graphical user interface or tutorial document.      create 3D surface milling patterns using mathematical functions
+  We stress that Imprimer is the beginning of a new paradigm:      of two variables. She decides to explore three in particular: sinc,
+sharing ideas about ways to fabricate, not just running code to fab-      sine/cosine, and the Goldstein-Price functions. With the notebook,
+ricate. Thus, it does not yet cover all the functionalities currently      she designs her patterns by designing her toolpaths and iteratively
+available in conventional CNC software tools. Rather, it is a step      explores the effect of various machining parameters on her design,
+                                                             such as the maximum cutting depth, the stepover, the frequency
+
+[page 4]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                Tran O’Leary et al.
+
+Figure 3: Snippets from the D2: FunctionTile Notebook. Left: users choose a mathematical function of two variables and use
+graphical elements to experiment with function parameters and see the toolpath visualization update in real time. Middle:
+to ensure feasible milling, users define variables to offset and clip the function within a desirable bounds as described in a
+hand-drawn diagram. Right: users specify tooling parameters to calculate feeds and speeds (top) before dispatching the job to
+the CNC mill (bottom).
+
+of the patterns, the feeds and speeds, among others. With each       Finally, users of all backgrounds can benefit from Imprimer’s free
+new swatch, she tweaks a few parameters by making simple edits     and open source nature, whereas common CAM software can cost
+to the code in the respective cells that calculate these parameters.     up to thousands of dollars per year.
+She documents each variation both in prose and in a dictionary of
+parameter values in a notebook code cell. Within two hours, she     2.2  Sustainability
+has created over 20 swatches with three different functions that      Exploratory fabrication unavoidably involves creating many itera-
+she is ready to cast to create her test pieces. Once she is done, she       tions of an artifact. Such iteration can be wasteful, especially when
+adds notes and comments in the notebook for future reference, and      running the machine would consume a larger amount of material
+to eventually share the notebook with her community.               than strictly needed to test concerns such as tolerances or experi-
+                                                              menting with feeds and speeds. Through Imprimer, users can write
+                                                             code and documentation to explicitly produce less wasteful test2.1  Target Audience: Novices and Experts Alike
+                                                                     pieces through code; the advantage is that test pieces can evolve
+Generalizing from Talia’s case, Imprimer is a paradigm shift to-                                                                   alongside code that produces the final artifact. In addition, by en-
+wards using code, visualization, and documentation to pioneer and                                                                       abling visual debugging, custom visualizations can help reduce the
+share knowledge about exploratory fabrication workflows. Users of                                                        amount of iterations that require machine time at all.
+varying skills in both programming and in CNC milling can engage
+with Imprimer. Because Observable notebooks can operate with    3  RELATED WORK
+the code completely hidden, those without programming experi-
+                                                              Imprimer expands on a body of work on programming in fabrication
+ence can still use the notebooks with full functionality apart from
+                                                              emerging in academic and hobbyist settings. Imprimer fosters direct
+code-level customization. In parallel, while there are increasingly
+                                                          machine control and lets makers develop their own interactions
+sophisticated tools for learning programming, there are relatively
+                                                                       in a supported way via literate programming. In this section, we
+few innovations in digital fabrication education. Programmers who
+                                                                 review contributions in digital fabrication research that propose dy-
+lack CNC milling experience can follow Imprimer notebooks that
+                                                            namic interaction paradigms alongside research on computational
+explain the process where documentation is interleaved with the
+                                                               notebooks for data science applications.
+controls; this contrasts with conventional CAD/CAM tools where
+documentation is separate.
+                                                         3.1  Conventional CAM in Maker Settings and  On the other hand, users who are experienced in both program-
+ming and CNC milling can remix notebook code and develop en-         the Alternative
+tirely new functionality. Unlike conventional CAD/CAM tools, the      Traditional CAD and CAM tools proliferate in makerspaces within
+source code that drives an interaction can be readily tailored, from      academic and hobbyist contexts. For CNC milling, popular CAD-
+simple customization of toolpath algorithms, to custom forks of    CAM software choices include Autodesk Fusion 360 [4] and Solid-
+notebooks, to entirely new notebooks representing new workflows     works [11]. While these tools have features that make them more
+[45]. Imprimer’s library and direct machine communication helps       readily usable by makers, they operate under a CAD-to-CAM par-
+experienced developers focus on and test their high level goals.     adigm which treats CAM as a translation step of digital designs,
+
+[page 5]
+Imprimer                                                                                       CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+Figure 4: Fabricated Tiles Modeled with the D2: FunctionTile Notebook. Left: a block of molds generated from several mathe-
+matical functions of two variables (sinc, sine/cosine, Goldstein-Price) milled in insulation foam. Right: the corresponding tiles
+cast in plaster.
+
+rather than as a space for creative decisions. This presents a large       [33]. In both these cases, the designers needed better control over
+barrier to exploratory fabrication and to newer makers in general,      the generation of toolpaths in order to realize their design intent.
+as suggested by Hudson et al. [24]. This is especially true for CNC     They developed their own approach and tool, whereas a system like
+milling, which requires extensive knowledge of materials, tooling,     Imprimer would have enabled them to directly author the toolpaths
+and toolpathing to use CAM software at all.                          while retaining generative capabilities and enabling documentation.
+  Our goal is to facilitate the use of CNC as a medium for creative        Given that Imprimer builds on existing practice, we would expect
+exploration, besides its current use as a tool for translating digital      machinists to appreciate Imprimer’s functionality because it would
+designs to physical form. In a study of makers’ current desires for      allow them to still directly visualize and use G-code with the added
+fabrication tools, Yildirim et al. [71] reported that “participants       benefit of interleaved documentation and the ability to use condi-
+envisioned future [tools] that could improve their current work-      tionals and definite functions to encapsulate common user-defined
+flow by leveraging new machine capabilities. They desired systems      behaviors. Because it tends to focus on high-level usability, research
+that have personal and collective awareness for additional support       at the intersection of fabrication and HCI has seldom approached
+throughout the whole process.” We can draw inspiration from key      low-level authoring of machine instructions. With Imprimer, we are
+tenets of Bret Victor’s notion of learnable programming [65] to      extending machinist and inventive practices of low-level machine
+imagine learnable fabrication: explaining in context, following the      control in a supported way so that it can benefit both experienced
+[program’s] flow, seeing the state, creating by reacting, and creating     and non-professional makers.
+by abstracting. Rather than constrain makers into using abstrac-
+tions developed for industrial contexts, we seek to give makers
+                                                         3.2  Interaction Techniques for Digitalcontrol over low-level movements along with the means to build
+and document their own abstractions.                             Fabrication and CNC Milling
+                                                                        Prior research in HCI has explored new paradigms for controlling
+3.1.1  Existing Practice for Directly Writing Machine Instructions.       digital fabrication machines. During machine operation, interac-
+In the case of exploratory fabrication, directly writing machine       tive fabrication [69] and continuous fabrication [43] creatively map
+instructions is constrained by the lack of tools that support this       real-time input to machine output. Kim et al. [28] presented compo-
+practice and is therefore limited to ad hoc solutions. For instance,       sitional fabrication, which enables interactions for tuning. Hybrid
+Desjardins and Tihanyi [13] wrote G-code in an Excel sheet to       [74, 75] and lucid [59, 60] fabrication also provide meaningful aug-
+create the ceramic cups toolpaths, which the authors then copy-     mented feedback and user control. While all of these techniques
+pasted in a text editor to be sent to the Potterbot7 ceramic 3D      promise increased human agency during a machine-centric pro-
+printer. In the case of CNC milling, we can look at the example of       cess, they all focus on human input during machine operation. In
+the AESTUS vases by ODK.design, which feature milled grooves       contrast, other parts of the fabrication process, namely, material
+made by a robotic arm that the designer Oliver David Krieg created      choice, machine tooling, visualization, and responding to errors,
+by developing custom CAM software to generate the toolpaths      are less explicitly explored by these paradigms. Imprimer’s goal
+
+[page 6]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                Tran O’Leary et al.
+
+is to support the inherent iterative process of making: fabricating     3.3  Literate Programming, Computational
+an object, examining it for issues, and tracing results back to the         Notebooks, and the Physical-Digital Divide
+control system. We argue the easiest way to do this is not to hide,
+                                                          To our knowledge, Imprimer is the first to control CNC mills through
+but rather to expose machine control code in a structured way,
+                                                                 computational notebooks, which are typically used for drastically
+empowering makers to steer the process.
+                                                                           different applications like data science. Compared to the myriad
+   In particular, compared to interactive systems for 3D printing
+                                                                       of existing programming techniques for digital fabrication that
+and laser cutting, relatively few systems examine CNC milling. Li
+                                                 we have reviewed above, why might computational notebooks be
+et al. [37] built a system that provided immediate engraving from
+                                                                uniquely suited for exploratory CNC milling—and for machine
+drawings. Tian et al. [61] used a GUI and specialized CNC for im-
+                                                                     control more broadly? Our key insight is that makers can best
+provisational carving of joinery, while Larsson et al. [34] provided a
+                                                               understand machine behavior by writing code, prose, and visual-
+pipeline to explore and fabricate a large space of voxel-based joints.
+                                                                          izations in tandem. Literate programming, as proposed by Donald
+Follmer et al. [16] and Weichel et al. [67] used 2D/3D scanning and
+                                                        Knuth [32], puts forth a vision where source code can be flexibly
+milling to prototype copy-and-paste interaction and bidirectional
+                                                                   rearranged to complement documentation in natural language, and,
+fabrication, respectively. Teibrich et al. [58] and Mueller et al. [42]
+                                                         more recently, with graphics, visualizations, and other multimedia.
+used milling to selectively destroy parts or all of existing objects.
+                                             We argue that computational notebooks offer a medium to quickly
+Saakes et al. [52] optimized placement of new cuts given existing
+                                                                      explore not only datasets, but also physical machine behaviors and
+stock material and Müller et al. [44] used computer vision to help
+                                                                         interaction techniques.
+makers take in-situ measurements. As a whole, these systems deal
+                                                                                   Yet, even within data science, computational notebooks are still
+with singular fabrication pipelines or parts of the process; they
+                                                                     evolving programming environments. Chattopadhyay et al. [9] dis-
+focus less on making decisions about machine and material setup
+                                                                   cuss the limitations of computational notebooks by identifying
+or toolpath generation. In contrast, Imprimer’s goal is to open the
+                                                                  nine pain points data scientists face when using popular computa-
+space of interactions while not unduly abstracting away intercon-
+                                                                            tional notebooks [31]. Among these pain points is “Reproduce and
+nected machine factors.
+                                                                          Reuse,” where the authors discuss the challenges data scientists run
+  Beyond new interaction paradigms for live machine control,
+                                                                       into when trying to reproduce or adapt existing notebooks. Rule
+many researchers have explored novel ways of programming ma-
+                                                                               et al. [51] analyzed 1 million notebooks on Github and found that a
+chines. Many systems (e.g. LabView [5] and Pure Data [49]) have
+                                                                     quarter contained no explanation, revealing a tension between ex-
+leveraged dataflow programming to control machines. In particu-
+                                                                        ploration and explanation. In response to this Head and colleagues
+lar, Grasshopper for Rhinoceros [50] has enabled control for new
+                                                                proposed systems to organize existing notebooks into “cleaned up”
+fabrication applications like bioprinting [66] and 4D printing [57].
+                                                                                slices of analysis [22] or flexibly organized tutorials [23]. The Ob-
+Notably, Fossdal et al. [17] extended Grasshopper to provide real-
+                                                                      servable notebook in particular addresses some of these problems
+time control of machine from a CAD environment, eliding con-
+                                                           by providing a live, topological runtime environment that permits
+ventional distinctions between CAD and CAM. Other work has
+                                                               notebook cells to be arranged in any order [7]. We argue that these
+explored computer-mediated improvisational making with quilting
+                                                                 techniques for organizing notebook code could also help makers
+[35], weaving [1], and multi-machine fabrication [21]. Li et al. [36]
+                                                                experiment and iterate quickly on novel milling workflows.
+and Yu and McCann [72] provided tools for mapping output back
+                                                                  Other research on computational notebooks in HCI has examined
+to relevant parts of the program in digital drawing and knitting,
+                                                       more powerful interaction techniques. Kery et al. [27] and Wu
+respectively. Lin and colleagues explored languages for PCB design
+                                                                            et al. [70] developed direct manipulation techniques to generate
+that negotiate trade-offs between high level goals and low-level
+                                                             code by manipulating visualizations. Weinman et al. introduced
+circuitry [39, 40] while Tran O’Leary et al. [63] modeled machines
+                                                                     forking and backtracking to let notebook users explore alternative
+and machine interaction in a unified grammar.
+                                                                 approaches [68] and Drosos et al. have presented a Jupyter notebook
+  Of particular note are tools that have made low-level G-code
+                                                                     extension that supports data wrangling [14]. DeLine et al. developed
+programming more accessible beyond a machine terminal. Subbara-
+                                                                        Glinda, a domain-specific language for data science workflows that
+man and Peek [55] presented p5.fab, a creative coding environment
+                                                                 supports live programming with interactive results [12]. Overall,
+with a Javascript wrapper of G-code that facilitates experimentation
+                                                                      these works have explored and addressed issues with notebooks for
+with machine parameters. Relatedly, Gleadall [20] built a system
+                                                                     data science; in contrast, Imprimer extends notebook programming
+for fine-grain authoring and previewing low-level primitives and
+                                                                        to the physical application of CNC milling.
+G-code in Excel. Imprimer is similar to these works in that it pro-
+vides unconstrained means of generating low-level G-code versus
+conventional CAM, but seeks to do so in a supported way through
+                                               4  INTEGRATING MACHINES ANDthe rich documentation afforded by literate programming. This
+documented programming approach is particularly well suited to     COMPUTATIONAL NOTEBOOKS
+CNC milling, as it requires more precision and domain knowledge     To provide the foundation for Imprimer, we built a network infras-
+than additive manufacturing techniques.                                tructure to afford direct control of a CNC mill from a computational
+                                                             notebook environment. To support the creation of workflows, we
+                                                                       contribute a library of functions for a live computational notebook
+                                                                       that facilitate: connecting to and controlling the mill, navigating
+                                                                       tooling options, visualizing geometries and toolpaths, and more.
+
+[page 7]
+Imprimer                                                                                       CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+Figure 5: Milling Subsets of the Goldstein-Price Function in the D2: FunctionTile notebook. 1) Top-down view of a surface
+rendering of nine subsets surrounding the global minimum of the Goldstein-Price function. 2) An isomorphic view of the same
+rendering. 3) Toolpath rendering of the single subset containing the global minimum (center of the nine), currently infeasible
+to mill due to the toolpath lying almost entirely above the material. 4) After interactively processing the toolpath by dividing
+the function output, adding a vertical offset, and clamping the function to a desired bounds, the toolpath becomes feasible to
+mill into a mold.
+
+4.1  Machine Network Infrastructure                 which is publicly available. In particular, we built the Shopbot
+To support this workflow, Imprimer comprises a web server that co-      terminal and server to facilitate direct interaction between multiple
+ordinates communication between desktop application that relays      notebooks and with the machine. We installed the terminal on the
+information to a full size Shopbot PRSalpha with a 96x60" cutting     computer connected to the Shopbot and deployed the server code
+bed1 and a projector-based augmented reality interface called the      in the cloud. This direct notebook-to-machine job dispatch is not
+AR overlay. The Shopbot accepts both its native SBP instruction      a typical functionality for the Shopbot, which requires exporting
+set alongside the more commonplace G-code. Figure 6 illustrates     and importing files, even though similar functionality exists off-
+the relationship between the user’s current notebook (“authoring       the-shelf for hobbyist 3D printers [15].
+notebook”), the server, and a desktop computer that communicates
+over a wired connection to the Shopbot (“Shopbot terminal”). As is     4.2  Implementation in Observable Notebooks
+done in our tutorial notebook on connecting to the machine, we
+                                                        To control Imprimer’s machine infrastructure, we implemented a
+can generate Figure 6 representing the network architecture using
+                                                                          library for Observable, a browser-based computational notebook
+the code that follows the figure.
+                                                                 popular for data science applications. Observable runs a modified
+                                                                   version of Javascript, letting it interoperate with many existing
+                                                                        technologies. The notebook differs from other computational note-
+                                                            books like Jupyter Notebook (Python) or RMarkdown (R) in that
+                                                               code cells run in topological order, meaning that cells are automati-
+                                                                             cally recomputed whenever any cells they depend on (parent cells)
+                                                                       are themselves recomputed. This produces a live programming [56]
+                                                              environment where changes in one cell propagate throughout the
+                                                                 notebook; graphical input, visualizations, and underlying data are
+  dot `digraph "networkGraph" {                             always up-to-date, affording quick and interactive iteration. This
+      server [color=${connectedNodes.server                 contrasts with other notebooks whose code is run in a linear or-
+           ? "black" : "gray"}, shape=box]                  der or must be manually re-run; rather, live topological allows us
+      // More styling info omitted                            to arrange code in the best order for fabrication workflows and
+                                                               teaching—a key tenet of literate programming [32].
+      "authoring notebook" -> server
+      server -> "overlay notebook"
+                                                                                  4.2.1  Live Cells and Cell Names. All parts of an Observable note-      "Shopbot terminal" -> server
+      // ...                                             book are contained in cells which written Markdown, HTML, or
+  }                                                                         Javascript. For example, we represent the following cell that com-
+                                                                    putes a value and associates it with the cell name stepdownPercent,
+                                                                      representing the proportion of the end mill’s diameter that the mill
+Figure 6: Visualizing the status of the machine-notebook      advances downward per cutting pass.
+network. connectedNodes is a mutable cell that is updated
+with packets from the server whenever a client connects or
+disconnects, recoloring the diagram appropriately
+                                                            stepdownPercent = 0.5
+
+                                                          stepdownPercent = 0.5
+  To connect the notebooks, we implemented the network using
+a WebSocket interface building on the code used by Li et al. [37],
+1The Shopbot’s default unit of length is inches rather than meters.                             Figure 7: Declaring a cell variable.
+
+[page 8]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                Tran O’Leary et al.
+
+  Whenever the the cell stepdownPercent is recomputed, for ex-    5  DEMONSTRATIONS
+ample, if the maker enters a new percentage, the notebook recom-     To explore the versatility of Imprimer, we implemented three demon-
+putes following cell which calculates the number of cutting passes       stration notebooks: sketch-based milling with augmented reality
+required to cut through through the material.                         (D1: QuickDraw), surface milling molds by sampling functions of
+                                                          two variables (D2: FunctionTile), and a parametric shelf generator
+ numPasses = 6                                                with associated debugging tools (D3: MiniShelf).
+
+  numPasses = {
+      let stepdown = stepdownPercent *                   5.1  QuickDraw: Sketch-Based Milling with
+          installedEndMill.diameter;                   Augmented Reality
+      return Math.ceil(thickness / stepdown);
+                                                                  Following the thread of work on direct drawing with CNC machines  }
+                                                                    introduced by Li et al. [38], we built QuickDraw, a notebook that lets
+                                                                       users quickly sketch geometries to engrave or cut through, visualize
+Figure 8: A child cell reactively computes results when a      the resulting toolpaths in-situ on the physical material using an
+parent is recomputed. installedEndMill and thickness are     augmented reality overlay, make adjustments, and directly mill the
+themselves cell values defined elsewhere in the notebook.        job from the notebook. The goal of QuickDraw is for users to quickly
+                                                                 prototype low-fidelity versions of more complicated form they
+                                                              might want to test later, or test out the effects of different end mills
+   Cells can also be Markdown or HTML, so notebooks contain     on material finish. Assuming the machine’s tooling and material are
+diagrams, videos, and prose that instruct the maker about various       set up correctly, and that the AR overlay has been calibrated, users
+considerations while programming for CNC machines, as shown      can walk up to the notebook with no prior design file, sketch a quick
+in Figure 2, Figure 3, and Figure 11.                                 concept as in Figure 2, and mill it out completely in around ten
+                                                                    minutes. Once satisfied, users can also import and process existing4.2.2  HTML Templating and Views. Cells can also return HTML
+                                                    2D geometries, create 3D toolpaths while experimenting with scalethat is generated by Javascript, affording custom visualizations
+                                                          and cutting depth, and check the toolpaths using the AR overlay.called views. A view has two parts: the view itself, which is typically
+                                                       They can then move into other notebooks to work at a higheran interactive DOM element; and the value, which is any JavaScript
+                                                                                       fidelity. We defer importing 3D geometries for future work.value. For example, consider the following view.
+
+                                                                                   5.1.1  Augmented Reality Previews. We sought to extend frequent
+                                                                          visualization of data beyond the notebook environment into phys-
+                                                                                 ical space. To this end, we installed a projector above the bed of
+                                                                    the Shopbot that projects toolpath visualizations directly onto the
+  viewof thickness = Inputs.range ([0.0625 , 2], {         machine’s bed. This provides an AR overlay which can project 2D
+    label: "Enter Material Thickness (in)",               views onto the material in-situ; users must flatten 3D views into 2D
+    step: 0.0001                                                 before rendering the with the overlay by calculating a 2D projec-
+  })
+                                                                        tion or “slice” onto a desired cutting plane. The visualizations are
+                                                                  rendered by a separate notebook which is connected to the network
+                                                           and listens for updates from the authoring notebook, for example,   Figure 9: A slider view for setting material thickness.
+                                                          any changes in the toolpath’s instructions or in machine parame-
+                                                                             ters that affect the toolpath. We include a calibration routine that
+  The result of the right-hand side of the cell evaluates to DOM      the maker performs when setting up their stock material to ensure
+element which is rendered above the cell. But, by using the viewof      that the visualized path matches the end mill’s physical location
+keyword, the value of thickness is instead the current value of      as proposed by Tran O’Leary et al. [62]. This routine involves the
+the DOM element—the value currently selected in the slider: 0.731.     maker dragging four projected points to match the ground truth
+Views can be arbitrarily complex because their appearance and      corners of their stock material; the notebook then computes a ho-
+interactivity can be programmed in HTML and/or Javascript. Im-     mography from the mapping of points and uses the homography to
+primer builds extensively on this functionality to provide intuitive      transform all elements of the visualization to match the toolpath’s
+interfaces for different stages of CNC control.                          true physical location.
+
+4.2.3  Bringing Machine State into the Notebooks. Imprimer’s li-
+                                                         5.2  FunctionTile: Surface Milling Tile Molds bybrary provides a streamlined interface to synchronize notebook
+state with physical machine state. We configure the Shopbot termi-        Sampling Functions of Two Variables
+nal to periodically emit packets containing the Shopbot’s current     One of Imprimer’s strengths is that notebook authors can combine
+state to the authoring notebook through the server. For example,      in a single, documented programming environment parts of a fabri-
+whenever the end mill changes position, the Shopbot terminal de-      cation pipeline that would otherwise be split across applications. In
+tects this change and sends the new position in a packet to the       this demonstration, we created a means of surface milling molds for
+server. On the notebook end, we keep track of the machine state       plaster tiles based on forms derived from mathematical functions.
+for library functions to query.                                   D2: FunctionTile includes a visualization for both the surface of a
+
+[page 9]
+Imprimer                                                                                       CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+function of two variables alongside a derived toolpath that can be       5.2.1  Translating Abstract Concepts into Millable Forms. Among
+dispatched to a CNC mill (Figure 3). For example, we implemented      the three example functions, the Goldstein-Price function proved
+the two-variable unnormalized sinc function                            especially challenging to translate into something that could be
+                                                                        physically milled. This is largely because the function was designed
+                        sin(𝑓· √︁𝑥2 + 𝑦2)                             to test optimization algorithms and has volatile behavior spanning
+             𝑧=                                                                        several orders of magnitude around its global minimum. We were                                  √︁𝑥2 + 𝑦2
+                                                                            particularly inspired to explore the function as a creative inspiration
+  where 𝑓is the frequency or “waviness” of the function, shown     when one participant in our user study (Section 6) wanted to have
+in the cells in Figure 10, which results in the plot in Figure 3 and a       additional views that showed how the function could be translated
+slider which recomputes the plot in real time.                           into a millable mold. If we naively map part of the function to the
+                                                                   space occupied by the tile mold, we risk “squashing” much of its the
+ sinc = ƒ(x, y)                                                  sloping topology. To address this, as Figure 5 shows, we sampled
+  function sinc(x, y) {                                            several subsets of the function around its global minimum. We then
+    let r = Math.sqrt(x ** 2 + y ** 2);                     defined a graphical input so that a notebook user can pick one
+    let z = Math.sin(sincFreq * r) / r;                     subset at a time and experiment with a division term and vertical
+    return THREE.Vector3(x, y, z);                                offset to fit just a subset into a mold space while preserving as much
+  }                                                                             detail as possible for the given subset. They then repeat the process
+                                                               with other subsets to produce a set of tiles that together show the
+                                                                 topology of the function.
+
+  viewof sincFreq = Inputs.range([0, 24])                5.3  MiniShelf: a Parametric Shelf Generator
+                                                   with Associated Debugging Tools
+Figure 10: Defining the sinc function with a slider for experi-      MiniShelf is a lightweight parametric toolpath generator for fabri-
+menting with frequency.                                             cating shelves that includes tools for troubleshooting the fabrication
+                                                                       process. MiniShelf accepts as parameters: the height, width, and
+                                                               depth of the unit, the number and spacing of shelf spans, and the
+  We provided three example functions of two variables: the sinc
+                                                                      thickness of the stock material. For now, the selection of joints are
+function, a sine/cosine function, and the Goldstein-Price function
+                                                                              fixed, though this could be easily extended in the future; we use
+[41]. Users can modify these functions or write their own functions
+                                                                      assembly-friendly rabbet and groove joints to respectively connect
+in code as needed.
+                                                                     the sides of the shelf case and to connect the shelf spans to the case.
+  We then sample points across the surface of the plot and connect
+                                                                        In the MiniShelf notebook, we implemented from scratch each part
+them to generate a toolpath. Several decisions greatly affect how
+                                                                        of the fabrication process—from machine setup, to material selec-
+this toolpath is generated, for example: whether the path passes
+                                                                                 tion, to parameter selection, to toolpath generation, to visualization,
+row-by-row or column-by-column (e.g. for anisotropic materials
+                                                                        to job dispatch.
+like wood with a grain), the stepover which controls how much
+                                                      Upon first implementing this workflow, fabricated shelves did
+of the end mill’s diameter the mill will remove per pass, and the
+                                                                  not yet fit correctly, and we relied heavily on Imprimer’s features to
+z-offset at which the surface is milled relative to the top of the
+                                                             debug our own process. While multiple things can go wrong while
+material. These toolpathing decisions, alongside the mathematical
+                                                                     exploring a new fabrication workflow, by expressing the workflow
+parameters of the chosen function, are all interconnected and affect
+                                                                          in code using Imprimer, we could debug our process by debugging
+the form and quality of the milled mold. For example, very thin parts
+                                                                     code. As a result, we not only contributed a parametric pipeline,
+of the surface could break depending on the material, stepdown,
+                                                                 but also an associated set of features that we used to debug the
+and chosen feed and speed.
+                                                                     process which we have incorporated into Imprimer’s library which
+  With conventional CAD and CAM, it is possible to create similar
+                                                  we describe below.
+molds, but a user would have to work across several programs,
+changing parameters in one program before exporting and import-       5.3.1  Debugging Incorrect Logic in Toolpath Algorithms. To cre-
+ing to another. Even programmatic tools such as Grasshopper plus      ate rabbets and grooves in the shelf pieces, and to cut out all the
+RhinoCAM [8] which support generating 2D surfaces still require      pieces to size, we wrote all the necessary toolpath generation al-
+back-and-forth between the Grasshopper window (“programming      gorithms by hand. Writing bespoke toolpath algorithms allowed
+side”), the Rhino interface (“CAM side”), and the RhinoCAM op-     us and future users of the notebook to readily generate just the
+tions interface (“CAM side”) where the user has to know in advance       right toolpaths for fabricating the shelves, rather than having to
+how changing one parameter affects the design. In contrast, Im-      adapt output from a conventional CAM interface. Naturally, while
+primer lets the notebook author quickly visualize the effect of each      writing the algorithms, we implemented buggy functionality, for ex-
+parameter change on the toolpath and document the flow of data.      ample, generating the rabbets in the wrong location. We were able
+The notebook exposes both input elements for experimentation       to catch many of these issues using the top-down view (Figure 11,
+and the underlying source code, making it easier for users to follow       right). Though, some issues could not reasonably be identified until
+along without invested expertise in experimental CAD/CAM or      runtime; for example, by not “overshooting” the rabbet toolpath
+programming tools.                                               over the designated region, we were left with artifacts where the
+
+[page 10]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                Tran O’Leary et al.
+
+Figure 11: Snippets from the D3: MiniShelf notebook. Left: notebook users can experiment with different shelf dimensions
+and see a 3D rendering of the assembled shelf update immediately. Middle: when any shelf parameters are changed, the
+notebook generates new planar geometries of the shelf parts as defined in notebook cells which users can edit if desired. Right:
+A generated 3D toolpath (top) which can then be dispatched to a CNC mill (middle); rabbet joint parameters can be adjusted to
+achieve a tight fit (bottom).
+
+mill could not reach (Figure 12, left). We could have addressed these       fabrication course, P3 is a professor with background in CAD and
+issues by implementing dog bone fillets [46]; in our case, we chose      computational notebooks, P4 is a user experience designer with
+to overshoot the rabbet toolpaths by editing the algorithm and left      background in CAD and CAM for mechanical engineering, P5 is a
+a note about this design decision in an adjacent cell.                   teaching professor who uses computational notebooks for teaching
+                                                                       control theory, and P6 is a student who uses CAD and 3D printing
+5.3.2  Tolerancing with Joints. An inevitable issue with getting
+                                                                       to design custom camera components. P3 and P5 also each have
+joints to fit together is fabricating both parts within an acceptable
+                                                                 over five years of experience with manual woodworking.
+tolerance. While conventional machining practice uses rigorous
+                                                                    Rather than focus on pure usability, our goal for this user study
+techniques like geometric dimensioning and tolerancing to system-
+                                                      was to better understand how users experienced Imprimer as a
+atically address these issues [2], these techniques are generally too
+                                                                 novel paradigm. During a 2-hour in-shop session, we asked each
+heavyweight for most hobbyist applications. In our case, to debug
+                                                                       participant to walk through two tutorial notebooks to connect
+issues of getting joints to fit together, we wrote a function that
+                                                                       to the Shopbot and set up the machine and the material. Next,
+takes in machine and maker-set parameters in the notebook and
+                                                                       participants used either the D1: QuickDraw (subsection 5.1) or
+generates small testing pieces (Figure 12, middle). Once we found
+                                                          D2: FunctionTile (subsection 5.2) notebooks to mill a sketch or
+the optimal milling depth for the joints, we set it as a cell variable        tile2. We paid particular attention to moments of learning, pain
+in the MiniShelf notebook.
+                                                                       points expressed, and code reading and tailoring. After completing
+                                                                     the study, we conducted brief semi-structured interview where we
+6  USER STUDY                                                              asked participants on their experience using the notebooks, how
+To better understand how users conceptualize literate programming      they learned to use the system, and improvements they would like
+as a technique for CNC milling, we conducted a user study with 6       to see implemented
+participants with varying levels of experience in CNC milling and
+in programming. We recruited participants from our professional     6.1  Participants Brought Diverse Fabrication
+connections as well as from a makerspace email list. Participants’
+                                                    Goals to the Study
+CNC backgrounds ranged from no prior experience to those ex-
+perienced with advanced CAD, CAM, and manual woodworking       Participants came from varied backgrounds and brought their own
+practice. Similarly, participants’ programming skills ranged from       desires for CNC milling to the study. These included creating cus-
+passing knowledge to high expertise in scientific computing and     tom furniture from precisely specified 2D geometries, rastering and
+computational notebooks.
+   Specifically, P1 is a researcher who studies computational note-      2We did not ask any participants to use the MiniShelf notebook (subsection 5.3) due to
+books, P2 is a materials scientist who has used a Shopbot for a digital        the relatively long milling time required.
+
+[page 11]
+Imprimer                                                                                       CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+engraving images, and teaching others. Because Imprimer is a pro-         P4 [For learning] if I started from scratch, I’d think
+totype for a new paradigm for controlling CNC mills, participants           about the different things I could make, the differ-
+understood that it did not yet have the all of the functionality of            ent materials. I would have liked to have written the
+more established tools, but were willing to work with the limita-           notebook I’m using myself.
+tions. For example, one participant enjoyed using the FunctionTile        Other participants preferred reading code, particularly when
+notebook’s sliders to experiment with tile forms, but wanted ad-      exploring novel forms in the D2: FunctionTile notebook.
+ditional functionality beyond defining mathematical functions for                                                        P5 I like having text in front of me. I like to start
+modifying the surface.                                                                   with having many examples, I like to remix what’s
+                                                                          already there ... Seeing what’s already written helps
+     P6 I think for many applications, you wouldn’t want             me understand what’s possible at all, versus starting
+       to use math at all; there are only so many 2D functions                 with a blank slate.
+       that look interesting. I would imagine having [direct
+      manipulation] like with Rhino where the user could          6.3  Negotiating Learning and Making within
+      have control points and edit the surface that way.
+                                                 Notebooks
+                                            We noticed that presenting a fabrication workflow in a computa-  We plan on adding control points to 3D surface views as future
+                                                                          tional notebook format often uncovered two competing goals forwork. Another participant wanted to be able to specify geometric di-
+                                                  new users: the need to understand how Imprimer and the CNCmensions in a programmatic way, which we had only implemented
+                                                           machine itself work versus the need to actually dispatch jobs andas low level functionality and not yet as a full-fledged API in D1:
+                                                                       try things out. P1 in particular had a great deal of background inQuickDraw. Nonetheless, P3 praised the fact that notebooks could
+                                                                  computational notebooks but less in CNC milling, and commentedbe extended later on and that functionality could be imported or
+                                                                 about how CNC-specific practice would need to be introduced andswapped out, remarking:
+                                                                      discussed before getting to the “making” parts of the notebook. For
+                                                                 example, while physically installing an end mill, P1 remarked:
+     P3 Overall, besides [not having the API], the concept
+                                                          P1 Are you recording what we’re doing now? Because        is neat and I see a lot of applications. It seems if you
+                                                                                that could be helpful for somebody installing the end      can swap out the toolpath generation part to match
+                                                                                           mill. ... So much information like 80%, 20% of the shaft      an application—as long as you could write [code for]
+                                                                              in the collet—I’m not sure how bad it is if one thing      toolpath generation—then there’s a lot of real world
+                                                                                                 is done wrong versus another.       use. Using a notebook feels like a more natural way
+       to interact with a machine.                         We discussed with P1 this tension between walking through
+                                                                      steps specific to CNC milling versus, in their words, “just getting
+                                                                    things done.” They suggested that we might structure a series of
+6.2  Code Became Crucial in Understanding          notebooks in a tutorial-and-reference style akin to programming
+     Exploratory Milling Processes                      language tutorials. The tutorial notebooks would then link to refer-
+                                                                 ence notebooks on topics for makers might who more information—
+All participants, even with those with less experience programming,                                                                          for example, an entire dedicated notebook to understanding what
+navigated code cells in the notebooks, often exploring, reading, and                                                          end mills are, how to install them, and how to program in a note-
+experimenting with code from different parts of a given notebook.                                                         book to account for their effects. To this end, we extracted the
+In some instances, participants stated that they wanted to do things                                                     “how to” parts from the D1: QuickDraw and D2: FunctionTile
+differently than we had already written them in the notebook and                                                               notebooks and placed them in dedicated tutorial notebooks.
+proposed their changes by speaking about them in terms of code.
+   For example, as a matter of preference, P2 wanted to cut a little     6.4  Utility of Custom Views versus Graphical
+deeper than the thickness of the stock material into the machine
+                                                     Input Elements
+bed to make sure that there were not any artifacts left over. To
+do this, they created a new cell, epsilon = 0.01, to define an      In both the D1: QuickDraw and D2: FunctionTile notebooks,
+additional value to add to the last cut-through pass. P2 then used       participants frequently used visualizations to understand how their
+calipers to visualize one hundredth of an inch physically and then      input would map to toolpaths. We found that, in general, partici-
+realized that it was too small to be perceptible practically speaking.      pants preferred to debug their toolpaths by making small adjust-
+They then manually edited the epsilon cell to be one sixteenth     ments in parameters such as stepover, tool choice, or their choice
+of an inch, i.e., epsilon = 0.0625. When asked why they picked       of sketch and subsequently inspecting the results in a visualization.
+this value, P2 reported that they had regularly worked with such     Some participants found that being able to bridge mathematical
+increments in the past.                                              renderings with CNC-specific toolpath visualizations in the same
+   Introducing code to CNC milling also prompted to participants       visual space unlocked new forms of interaction.
+to think about how they might learn either basic CNC functionality          P3 This is like when I first got Mathematica, I wanted
+through the notebooks, or how they might navigate more exper-             to see all sorts of things that it would plot. I would just
+imental workflows. Some participants preferred writing code in a              edit the code—is that something I can do here? Okay
+scaffolded manner to understand what they were implementing.              then! I would divide the denominator with another
+
+[page 12]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                Tran O’Leary et al.
+
+Figure 12: Moments from Developing MiniShelf. Left: a miscalculation in generating the rabbet toolpath left artifacts in the
+corners. Middle: parametrically generated test pieces to check the cut depth of the joints. Right: two shelves each fabricated
+with MiniShelf.
+
+       factor of 𝑟... Is that two times symbols in Javascript?            notebooks. In particular, they mentioned how computational note-
+      Also I might add a phase shift right in the sine function           books such as Jupyter Notebook and Google Colab helped their
+       to get more activity in the middle of the material.               students collaborate around projects in control theory, and how
+                                                               such code needed to be curated and documented.
+   Conversely, visual input elements often confused participants,
+who saw code-generated input elements as conceptually separate
+                                                        P5 I really like that you can write code that creates
+from other code. This differs from other notebooks like Jupyter
+                                                                          buttons and sliders. This way you could limit the note-
+Notebook which rarely feature code-defined input elements; in the
+                                                              book to specific functionalities, like you can adjust
+context of CNC milling, such elements could present more of a
+                                                                  and play with these numbers, but not these other ones
+cognitive gap than they do with purely digital tasks. Instead, while
+                                                                                that might be more dangerous to mill. Like you’d say
+participants used output visual elements without question, they
+                                                                                                 “I only want you to change this number from 1 to 10.”
+generally preferred to write raw cell variable values that did not
+                                                                                  Like, well you could [edit more] if you went into the
+obscure underlying code with graphical controls.
+                                                                           code, but most students would stick to the controls
+     P4 How do you even create visual elements, and how                you give them.
+     do they work? Sliders don’t make sense to me. It’s
+        difficult to understand the code that generates them.             P3 echoed the value of interleaved documentation, saying “I use
+         I would want to key in important values.                        Jupyter notebook to teach my classes—having tons of lines of prose for
+                                                                                just one line of code is very helpful.” In addition, P5 noticed which
+  P3 further remarked that anything that took their attention away                                                             code cells were and were not pinned open to always show their
+from raw code, even though the input elements were themselves                                                                code implementations rather than collapsing the code after editing.
+defined in code, detracted from their experience of CNC milling                                                          While we had originally considered pinning to be a superfluous
+through programming.                                                                                  detail, P5 insisted that proper choice of what code to show and
+     P3 To me, input elements defeat the purpose of the            hide was crucial for allowing others to experiment with notebooks
+      notebook. I want to see the code, and I want to edit            without being misled.
+       things myself. When it comes to widgets, that’s some-
+      thing that you might want your boss to play around
+                                               7  DISCUSSION
+      with, but the scientist needs to be working with just
+      the code.                                           Deep engagement with digital fabrication requires both program-
+                                                       ming and manufacturing knowledge. Fabrication systems in HCI
+                                                                    research tend to lower the threshold to fabrication by abstracting
+6.5  Scaffolding and Sharing Experimental                                                     away complexity. This approach invites more users in, which is
+     Milling with Others                                   extremely valuable to increase and diversify participation and nor-
+However, in contrast to other participants, P5 saw great value in      malize fabrication practices. Yet, rather than asking how we can
+graphical input elements because of their potential value for scaf-       facilitate the fabrication process, we were motivated to ask how we
+folding and sharing knowledge about novel production processes     can support the acquisition of programming and manufacturing
+with others. P5 cited their background as an electrical engineer and     knowledge necessary to transform makers from passive users to
+engineering educator in how they interacted with the Imprimer       active developers of workflows.
+
+[page 13]
+Imprimer                                                                                       CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+   Because the computational notebook paradigm offers the ability      other hand, saw great pedagogical value in the ability to constrain
+to weave rich documentation with machine code, it moves the pro-      the notebooks to specific functionalities and value ranges. While
+gramming practices of machine shops to a wider audience, and with     P2 enjoyed the ability to sketch freehand geometry, P3 would have
+better readability and portability than raw G-code. Instead of es-      liked to connect the notebook to a drawing API for cutting accurate
+pousing a vision of fabrication as more streamlined, with the divide      shapes. The level and the locus of complexity varied for each user
+between bits and atoms rendered invisible by “seamless couplings”      according to their personal goals and concerns—for some it was
+[25], we suggests a different type of interaction with CNC machines       at the design level, for others in the machining aspects, for others
+rooted in sustained engagement and an attitude of troubleshooting.      in the particulars of programming. Complexity was not a fixed
+We argue that a literate programming environment such as compu-      variable that one system could address; it was a shifting tension
+tational notebooks best supports this approach, which exposes all       that varied with each maker and with each session.
+the “wiring” while offering scaffolding, support, and flexibility.         The entangled challenges and benefits of representing aspects
+   For example, P2 demonstrated that their fabrication process was a      of the machining process through literate programming raise the
+series negotiations between physical contingencies, the notebook’s      question of how to appropriately guide makers through a note-
+code, and its visual debugging tools. When they sought to make      book. In particular, we observed a tension between the goals of
+a profile cut and discovered that this function was not supported       getting something done versus learning how something works. Many
+in the notebook, they went ahead and wrote their own code for a      existing systems will orient makers towards getting things done,
+profile cut. They then adjusted the cut depth by first checking in      hiding complexity and making design decisions that ensure manu-
+the notebook’s 3D view, then by measuring the stock with calipers.       facturability and ease of use. Others will offer many functionalities
+That P2 did so indicated not only their understanding of machine      as well as in-app and external support to guide makers through the
+behavior (the CNC machine cutting deeper through the material     many features. With Imprimer, we contemplate a third alternative:
+with each pass, and the importance of defining each pass’s depth),      to show the code underlying each functionality from the start so
+but also how their engagement was sustained by the back and forth       that makers can develop their own practice of machine control.
+between programming, digital, and physical verification. Rather
+than going through the process of “loading computer-aided design    8  CONCLUSION AND FUTURE WORK
+(CAD) files into a fabricator” [29], P2 could directly sketch their                                                                       Ultimately, Imprimer is only the beginning of an emerging para-
+design, generate toolpaths, and make adjustments on the fly.                                                                 digm: digital fabrication as writing literate programs. Leveraging its
+  Another tension that arose during the user study was what to                                                             network of notebooks, a machine, and an augmented reality overlay,
+show in the notebook and the order in which to show it. What                                                 we showed how to extend computational notebooks beyond their
+we initially considered a logical sequence of steps and parameters                                                                 envisioned use in data science into the physical world. Through
+selection turned out to rely heavily on mental models built on prior                                                                demonstrations and a user study, we examined the effectiveness
+fabrication experience. P1 commented several times on the diffi-                                                                       of starting with low-level machine control and abstracting up to
+culty to know how much precision was required as they progressed                                                       more human-centered machine interactions. Future work will be
+through the notebook: “It’s difficult to know how exact I have to                                                            needed to incorporate the vast breadth of existing CNC milling
+be when I measure things, and to know what would go wrong if I                                                                    techniques into open source literate code while also adding entirely
+didn’t measure something right.’’ As a result, P1 had to trust the                                                                   novel ones. Nevertheless, it is precisely through programming that
+support and indications we provided. This revealed the importance                                                  we aim to anchor further thought and experimentation with CNC
+of developing the notebooks to support different levels of expertise:                                                                       milling across physical and digital worlds.
+we authored separate notebooks for core workflows versus supple-
+mentary skill-building. In parallel, P3 described his experience of                                  ACKNOWLEDGMENTS
+using Imprimer as sometimes “confusing” compared to digital-only
+                                              We would like to thank the participants of our user study for leadingcomputational notebooks in which physical machine state is not a
+                                                               us in new directions for literate programming and digital fabrica-concern. In the case of Imprimer, “mixing state between the notebook
+                                                                                 tion. We are grateful for the help of Ted Hall and Jennifer Jacobs inand the machine was hard.” As we work to empower makers to
+                                                                  engineering direct control for the Shopbot. We would also like tobecome developers of workflows, these insights became important
+                                                             thank the anonymous reviewers for their insightful feedback. Fi-design considerations for the future development of Imprimer.
+                                                                                  nally, we thank the Alfred P. Sloan foundation for financial support   Regardless of user background, because they include source code,
+                                                                         in carrying out this work.notebooks can be customized to support various fabrication goals
+and expertise. We started this project wondering how to write and
+format the notebooks so that they were legible and provided optimal   REFERENCES
+machine control, but this question became less important as more          [1] Lea Albaugh, Scott E. Hudson, Lining Yao, and Laura Devendorf. 2020. Investi-
+                                                                                            gating Underdetermination Through Interactive Computational Handweaving.
+participants used them. Each user came with a different background,             In Proceedings of the 2020 ACM Designing Interactive Systems Conference (DIS
+programming sensibility and sense of possibilities of what they                ’20). Association for Computing Machinery, New York, NY, USA, 1033–1046.
+could make with a CNC mill. The principles of universal design              https://doi.org/10.1145/3357236.3395538                                                                                                  [2] American Society of Mechanical Engineers. 2019. Dimensioning and tolerancing:
+[18] paled when faced with the diversity of fabrication experience             engineering product definition and related documentation practices. American
+and contexts, even with such a small sample. For instance, P3 and             Society of Mechanical Engineers, New York. OCLC: 1091588533.
+                                                                                                  [3] Chris Anderson. 2012. Makers: The New Industrial Revolution. Random House.
+P4 both mentioned that the graphical elements of the notebooks did          [4] Autodesk. 2022.  Fusion 360.    https://www.autodesk.com/products/fusion-
+not add to the experience of programming the ShopBot. P5, on the            360/overview
+
+[page 14]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                Tran O’Leary et al.
+
+ [5] Rick Bitter, Taqi Mohiuddin, and Matt Nawrocki. 2006. LabVIEW: Advanced             Conference on Human Factors in Computing Systems (Atlanta, Georgia, USA)
+    programming techniques. Crc Press.                                                  (CHI ’97). Association for Computing Machinery, New York, NY, USA, 234–241.
+ [6] Susanne Bødker. 2006. When Second Wave HCI Meets Third Wave Challenges. In              https://doi.org/10.1145/258549.258715
+     Proceedings of the 4th Nordic Conference on Human-Computer Interaction: Chang-        [26] Jennifer Jacobs and Amit Zoran. 2015. Hybrid Practice in the Kalahari: Design
+     ing Roles (Oslo, Norway) (NordiCHI ’06). Association for Computing Machinery,             Collaboration through Digital Tools and Hunter-Gatherer Craft. In Proceedings of
+    New York, NY, USA, 1–8.  https://doi.org/10.1145/1182475.1182476                           the 33rd Annual ACM Conference on Human Factors in Computing Systems (Seoul,
+ [7] Mike Bostock. 2022. Observable Inputs.  https://github.com/observablehq/inputs             Republic of Korea) (CHI ’15). Association for Computing Machinery, New York,
+      original-date: 2021-01-25T16:50:46Z.                                               NY, USA, 619–628.  https://doi.org/10.1145/2702123.2702362
+ [8] Brendan Harmon. 2022. CNC Surface Milling.  https://baharmon.github.io/cnc-        [27] Mary Beth Kery, Donghao Ren, Fred Hohman, Dominik Moritz, Kanit Wong-
+     surface-milling                                                                    suphasawat, and Kayur Patel. 2020.  mage: Fluid Moves Between Code and
+ [9] Souti Chattopadhyay, Ishita Prasad, Austin Z. Henley, Anita Sarma, and Titus            Graphical Work in Computational Notebooks. In Proceedings of the 33rd An-
+      Barik. 2020. What’s Wrong with Computational Notebooks? Pain Points, Needs,            nual ACM Symposium on User Interface Software and Technology (UIST ’20).
+    and Design Opportunities. In Proceedings of the 2020 CHI Conference on Human             Association for Computing Machinery, New York, NY, USA, 140–151.  https:
+      Factors in Computing Systems. Association for Computing Machinery, New York,             //doi.org/10.1145/3379337.3415842
+     NY, USA, 1–12.  https://doi.org/10.1145/3313831.3376729                              [28] Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ash-
+[10] Grigoris Daskalogrigorakis, Salva Kirakosian, Angelos Marinakis, Vaggelis Nikol-             brook, and Tom Yeh. 2018. Compositional 3D Printing: Expanding & Supporting
+      idakis, Ioanna Pateraki, Aristomenis Antoniadis, and Katerina Mania. 2021. G-           Workflows Towards Continuous Fabrication. In Proceedings of the 2Nd ACM
+    Code Machina: A Serious Game for G-code and CNC Machine Operation Train-           Symposium on Computational Fabrication (SCF ’18). ACM, New York, NY, USA,
+      ing. In 2021 IEEE Global Engineering Education Conference (EDUCON). 1434–1442.              5:1–5:10.  https://doi.org/10.1145/3213512.3213518
+     https://doi.org/10.1109/EDUCON46332.2021.9453982                                   [29] Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ashbrook,
+[11] Dassault Systèmes. 2022. Solidworks.  https://www.solidworks.com/home-page-           and Tom Yeh. 2018. Compositional 3D Printing: Expanding and Supporting
+     2021                                                                          Workflows towards Continuous Fabrication. In Proceedings of the 2nd ACM Sym-
+[12] Robert A DeLine. 2021. Glinda: Supporting Data Science with Live Programming,            posium on Computational Fabrication (Cambridge, Massachusetts) (SCF ’18). As-
+    GUIs and a Domain-specific Language. In Proceedings of the 2021 CHI Conference             sociation for Computing Machinery, New York, NY, USA, Article 5, 10 pages.
+     on Human Factors in Computing Systems. Association for Computing Machinery,             https://doi.org/10.1145/3213512.3213518
+    New York, NY, USA, 1–11.  http://doi.org/10.1145/3411764.3445267                    [30] Thomas Kluyver, Benjamin Ragan-Kelley, Fernando Pérez, Brian E. Granger,
+[13] Audrey Desjardins and Timea Tihanyi. 2019. ListeningCups: A Case of Data Tac-            Matthias Bussonnier, Jonathan Frederic, Kyle Kelley, Jessica B. Hamrick, Jason
+       tility and Data Stories. In Proceedings of the 2019 on Designing Interactive Systems             Grout, Sylvain Corlay, Paul Ivanov, Damián Avila, Safia Abdalla, Carol Willing,
+     Conference (San Diego, CA, USA) (DIS ’19). Association for Computing Machinery,           and Jupyter Development Team. 2016. Jupyter Notebooks - a publishing format
+    New York, NY, USA, 147–160.  https://doi.org/10.1145/3322276.3323694                      for reproducible computational workflows. In ELPUB.
+[14] Ian Drosos, Titus Barik, Philip J. Guo, Robert DeLine, and Sumit Gulwani. 2020.        [31] Thomas Kluyver, Benjamin Ragan-Kelley, Fernando Pérez, Brian Granger,
+     Wrex: A Unified Programming-by-Example Interaction for Synthesizing Readable            Matthias Bussonnier, Jonathan Frederic, Kyle Kelley, Jessica Hamrick, Jason
+    Code for Data Scientists. In Proceedings of the 2020 CHI Conference on Human             Grout, Sylvain Corlay, Paul Ivanov, Damián Avila, Safia Abdalla, Carol Willing,
+     Factors in Computing Systems (Honolulu, HI, USA) (CHI ’20). Association for           and Jupyter development team. 2016. Jupyter Notebooks – a publishing format
+    Computing Machinery, New York, NY, USA, 1–12.   https://doi.org/10.1145/              for reproducible computational workflows, Fernando Loizides and Birgit Scmidt
+     3313831.3376442                                                                                        (Eds.). IOS Press, 87–90. https://doi.org/10.3233/978-1-61499-649-1-87
+[15] Emily Peyton. 2021. How to Communicate Between CNC Machinery and a        [32] Donald E. Knuth. 1984.  Literate Programming. Comput. J. 27, 2 (may 1984),
+    Computer.  https://www.itbriefcase.net/how-to-communicate-between-cnc-             97–111.  https://doi.org/10.1093/comjnl/27.2.97
+     machinery-and-a-computer-through-usb-ports                                       [33] Oliver David Krieg. 2022. Aestus by odk.design. https://oliverdavidkrieg.com/
+[16] Sean Follmer, David Carr, Emily Lovell, and Hiroshi Ishii. 2010. CopyCAD:        [34] Maria Larsson, Hironori Yoshida, Nobuyuki Umetani, and Takeo Igarashi. 2020.
+     remixing physical objects with copy and paste from the real world. In Adjunct              Tsugite: Interactive Design and Fabrication of Wood Joints. In Proceedings of the
+     proceedings of the 23nd annual ACM symposium on User interface software and             33rd Annual ACM Symposium on User Interface Software and Technology (Virtual
+     technology (UIST ’10). Association for Computing Machinery, New York, New             Event, USA) (UIST ’20). Association for Computing Machinery, New York, NY,
+     York, USA, 381–382.  https://doi.org/10.1145/1866218.1866230                         USA, 317–327.  https://doi.org/10.1145/3379337.3415899
+[17] Frikk Fossdal, Rogardt Heldal, and Nadya Peek. 2021. Interactive Digital Fabrica-        [35] Mackenzie Leake, Frances Lai, Tovi Grossman, Daniel Wigdor, and Ben Lafreniere.
+     tion Machine Control Directly Within a CAD Environment. In Symposium on              2021. PatchProv: Supporting Improvisational Design Practices for Modern Quilt-
+     Computational Fabrication (SCF ’21). Association for Computing Machinery, New              ing. In Proceedings of the 2021 CHI Conference on Human Factors in Computing
+     York, NY, USA, 1–15.  https://doi.org/10.1145/3485114.3485120                           Systems (CHI ’21). Association for Computing Machinery, New York, NY, USA,
+[18] Christian Fuchs and Marianna Obrist. 2010. HCI and Society: Towards a Typol-             1–17.  https://doi.org/10.1145/3411764.3445601
+    ogy of Universal Design Principles. International Journal of Human-Computer        [36] Jingyi Li, Joel Brandt, Radomír Mech, Maneesh Agrawala, and Jennifer Jacobs.
+      Interaction 26, 6 (2010), 636–656.  https://doi.org/10.1080/10447311003781334                2020.  Supporting Visual Artists in Programming through Direct Inspection
+[19] Neil Gershenfeld. 2007. Fab: The Coming Revolution on Your Desktop–from Personal           and Control of Program Execution. In Proceedings of the 2020 CHI Conference
+     Computers to Personal Fabrication. Basic Books, Inc., USA.                             on Human Factors in Computing Systems (CHI ’20). Association for Computing
+[20] Andrew Gleadall. 2021. FullControl GCode Designer: Open-source software for            Machinery, New York, NY, USA, 1–12.  https://doi.org/10.1145/3313831.3376765
+     unconstrained design in additive manufacturing. Additive Manufacturing 46 (Oct.        [37] Jingyi Li, Jennifer Jacobs, Michelle Chang, and Björn Hartmann. 2017. Direct and
+      2021), 102109.  https://doi.org/10.1016/j.addma.2021.102109                            Immediate Drawing with CNC Machines. In Proceedings of the 1st Annual ACM
+[21] Bruna Goveia da Rocha, Johannes M. L. van der Kolk, and Kristina Andersen.           Symposium on Computational Fabrication (Cambridge, Massachusetts) (SCF ’17).
+     2021. Exquisite Fabrication: Exploring Turn-taking between Designers and Digital             Association for Computing Machinery, New York, NY, USA, Article 11, 2 pages.
+     Fabrication Machines. In Proceedings of the 2021 CHI Conference on Human Factors              https://doi.org/10.1145/3083157.3096344
+     in Computing Systems (CHI ’21). Association for Computing Machinery, New        [38] Jingyi Li, Jennifer Jacobs, Michelle Chang, and Björn Hartmann. 2017. Direct
+     York, NY, USA, 1–9.  https://doi.org/10.1145/3411764.3445236                         and Immediate Drawing with CNC Machines. In Proceedings of the 1st Annual
+[22] Andrew Head, Fred Hohman, Titus Barik, Steven M. Drucker, and Robert DeLine.        ACM Symposium on Computational Fabrication (SCF ’17). ACM, New York, NY,
+     2019. Managing Messes in Computational Notebooks. In Proceedings of the 2019           USA, 11:1–11:2.  https://doi.org/10.1145/3083157.3096344
+    CHI Conference on Human Factors in Computing Systems (CHI ’19). ACM, New        [39] Richard Lin, Rohit Ramesh, Connie Chi, Nikhil Jain, Ryan Nuqui, Prabal Dutta, and
+     York, NY, USA, 270:1–270:12.  https://doi.org/10.1145/3290605.3300500 event-            Björn Hartmann. 2020. Polymorphic Blocks: Unifying High-level Specification
+      place: Glasgow, Scotland Uk.                                                     and Low-level Control for Circuit Board Design. In Proceedings of the 33rd Annual
+[23] Andrew Head, Jason Jiang, James Smith, Marti A. Hearst, and Björn Hartmann.        ACM Symposium on User Interface Software and Technology (UIST ’20). Association
+     2020. Composing Flexibly-Organized Step-by-Step Tutorials from Linked Source              for Computing Machinery, New York, NY, USA, 529–540.  https://doi.org/10.
+     Code, Snippets, and Outputs. In Proceedings of the 2020 CHI Conference on Human             1145/3379337.3415860
+      Factors in Computing Systems (CHI ’20). Association for Computing Machinery,        [40] Richard Lin, Rohit Ramesh, Nikhil Jain, Josephine Koe, Ryan Nuqui, Prabal Dutta,
+    New York, NY, USA, 1–12.  https://doi.org/10.1145/3313831.3376798                    and Bjoern Hartmann. 2021. Weaving Schematics and Code: Interactive Visual
+[24] Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understanding              Editing for Hardware Description Languages. In The 34th Annual ACM Symposium
+    Newcomers to 3D Printing: Motivations, Workflows, and Barriers of Casual            on User Interface Software and Technology (UIST ’21). Association for Computing
+     Makers. In Proceedings of the 2016 CHI Conference on Human Factors in Computing            Machinery, New York, NY, USA, 1039–1049.  https://doi.org/10.1145/3472749.
+     Systems (CHI ’16). ACM, New York, NY, USA, 384–396.  https://doi.org/10.1145/            3474804
+     2858036.2858266                                                                      [41] Molga, M and Smutnicki, C. 2005. Test functions for optimization needs.  http:
+[25] Hiroshi Ishii and Brygg Ullmer. 1997.  Tangible Bits: Towards Seamless In-             //www.zsd.ict.pwr.wroc.pl/files/docs/functions.pdf
+     terfaces between People, Bits and Atoms. In Proceedings of the ACM SIGCHI
+
+[page 15]
+Imprimer                                                                                       CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+[42] Stefanie Mueller, Martin Fritzsche, Jan Kossmann, Maximilian Schneider,             https://doi.org/10.1145/3472749.3474779
+     Jonathan Striebel, and Patrick Baudisch. 2015. Scotty: Relocating Physical Ob-        [64] Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek. 2021. Tools, Tricks,
+      jects Across Distances Using Destructive Scanning, Encryption, and 3D Print-           and Hacks: Exploring Novel Digital Fabrication Workflows on #PlotterTwitter. In
+      ing. In Proceedings of the Ninth International Conference on Tangible, Embed-             Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+     ded, and Embodied Interaction (TEI ’15). ACM, New York, NY, USA, 233–240.           (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New York,
+     https://doi.org/10.1145/2677199.2680547                                            NY, USA, Article 594, 15 pages.  https://doi.org/10.1145/3411764.3445653
+[43] Stefanie Mueller, Anna Seufert, Huaishu Peng, Robert Kovacs, Kevin Reuss,        [65] Bret Victor. 2012.  Learnable Programming.     http://worrydream.com/#!
+     François Guimbretière, and Patrick Baudisch. 2019.  FormFab: Continuous            /LearnableProgramming
+     Interactive Fabrication. In Proceedings of the Thirteenth International Confer-        [66] Guanyun Wang, Lining Yao, Wen Wang, Jifei Ou, Chin-Yi Cheng, and Hiroshi
+     ence on Tangible, Embedded, and Embodied Interaction (Tempe, Arizona, USA)                 Ishii. 2015. xPrint: From Design to Fabrication for Shape Changing Interfaces by
+     (TEI ’19). Association for Computing Machinery, New York, NY, USA, 315–323.             Printing Solution Materials. In SIGGRAPH Asia 2015 Posters (SA ’15). ACM, New
+     https://doi.org/10.1145/3294109.3295620                                                   York, NY, USA, 7:1–7:1.  https://doi.org/10.1145/2820926.2820944
+[44] Florian Müller, Maximilian Barnikol, Markus Funk, Martin Schmitz, and Max        [67] Christian Weichel, John Hardy, Jason Alexander, and Hans Gellersen. 2015. Re-
+     Mühlhäuser. 2018. CaMea: Camera-Supported Workpiece Measurement for CNC            Form: Integrating Physical and Digital Design through Bidirectional Fabrication.
+     Milling Machines. In Proceedings of the 11th PErvasive Technologies Related to             In Proceedings of the 28th Annual ACM Symposium on User Interface Software
+      Assistive Environments Conference (Corfu, Greece) (PETRA ’18). Association for        & Technology (UIST ’15). Association for Computing Machinery, Charlotte, NC,
+    Computing Machinery, New York, NY, USA, 345–350.  https://doi.org/10.1145/           USA, 93–102.  https://doi.org/10.1145/2807442.2807451
+     3197768.3201569                                                                      [68] Nathaniel Weinman, Steven M. Drucker, Titus Barik, and Robert DeLine. 2021.
+[45] Anders Mørch. 1997. Customization, Integration, and Extension. Computers and            Fork It: Supporting Stateful Alternatives in Computational Notebooks. In Pro-
+     design in context (1997), 51. Publisher: MIT press.                                          ceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+[46] Nicolas Padfield. 2017. More elegant CNC dogbones.  http://fablab.ruc.dk/more-            (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New York,
+     elegant-cnc-dogbones/                                                          NY, USA, Article 307, 12 pages.  https://doi.org/10.1145/3411764.3445527
+[47] Observable. 2022. Observable HQ. https://observablehq.com/                          [69] Karl D.D. Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin, and Mark D. Gross. 2010.
+[48] Jeffrey M. Perkel. 2021.  Reactive, reproducible, collaborative: computational              Interactive fabrication: new interfaces for digital fabrication. In Proceedings of
+     notebooks evolve. Nature 593 (2021), 156–157. https://doi.org/10.1038/d41586-              the fifth international conference on Tangible, embedded, and embodied interaction
+     021-01174-w                                                                             (TEI ’11). Association for Computing Machinery, New York, NY, USA, 69–72.
+[49] Miller Puckette. 2022. Pure Data.  https://puredata.info/                                    https://doi.org/10.1145/1935701.1935716
+[50] Robert McNeel & Associates. 2022. Rhinoceros 3D.  https://www.rhino3d.com/        [70] Yifan Wu, Joseph M. Hellerstein, and Arvind Satyanarayan. 2020. B2: Bridging
+[51] Adam Rule, Aurélien Tabard, and James D. Hollan. 2018. Exploration and Expla-          Code and Interactive Visualization in Computational Notebooks. In Proceedings
+     nation in Computational Notebooks. Proceedings of the 2018 CHI Conference on               of the 33rd Annual ACM Symposium on User Interface Software and Technology
+    Human Factors in Computing Systems (2018).                                             (UIST ’20). Association for Computing Machinery, New York, NY, USA, 152–165.
+[52] Daniel Saakes, Thomas Cambazard, Jun Mitani, and Takeo Igarashi. 2013. Pac-             https://doi.org/10.1145/3379337.3415851
+    CAM: Material Capture and Interactive 2D Packing for Efficient Material Usage        [71] Nur Yildirim, James McCann, and John Zimmerman. 2020. Digital Fabrication
+    on CNC Cutting Machines. In Proceedings of the 26th Annual ACM Symposium on            Tools at Work: Probing Professionals’ Current Needs and Desired Futures. In
+     User Interface Software and Technology (St. Andrews, Scotland, United Kingdom)             Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems
+     (UIST ’13). Association for Computing Machinery, New York, NY, USA, 441–446.           (CHI ’20). Association for Computing Machinery, New York, NY, USA, 1–13.
+     https://doi.org/10.1145/2501988.2501990                                                    https://doi.org/10.1145/3313831.3376621
+[53] ShopBot. 2022. ShopBot Tools. https://www.shopbottools.com/                         [72] Tianhong Catherine Yu and James McCann. 2020.  Coupling Programs and
+[54]  P. Smid. 2008. CNC Programming Handbook (third ed.). Industrial Press, Incorpo-             Visualization for Machine Knitting. In Symposium on Computational Fabrication
+      rated.                                                                            (SCF ’20). Association for Computing Machinery, New York, NY, USA, 1–10.
+[55] Blair Subbaraman and Nadya Peek. 2022. p5.fab: Direct Control of Digital Fab-             https://doi.org/10.1145/3424630.3425410
+     rication Machines from a Creative Coding Environment. arXiv:2205.00323 [cs]        [73] Amit Zoran. 2016. A Manifest for Digital Imperfection. XRDS 22, 3 (apr 2016),
+     (April 2022).  http://arxiv.org/abs/2205.00323 arXiv: 2205.00323.                           22–27.  https://doi.org/10.1145/2893491
+[56] Steven L. Tanimoto. 2013. A perspective on the evolution of live programming.        [74] Amit Zoran and Joseph A. Paradiso. 2013. FreeD: A Freehand Digital Sculpting
+     In 2013 1st International Workshop on Live Programming (LIVE). 31–34.  https:             Tool. In Proceedings of the SIGCHI Conference on Human Factors in Computing
+     //doi.org/10.1109/LIVE.2013.6617346                                                  Systems (CHI ’13). ACM, New York, NY, USA, 2613–2616.  https://doi.org/10.
+[57] Ye Tao, Guanyun Wang, Caowei Zhang, Nannan Lu, Xiaolian Zhang, Cheng Yao,            1145/2470654.2481361
+     and Fangtian Ying. 2017. WeaveMesh: A Low-Fidelity and Low-Cost Prototyping        [75] Amit Zoran, Roy Shilkrot, Suranga Nanyakkara, and Joseph Paradiso. 2014. The
+    Approach for 3D Models Created by Flexible Assembly. ACM, 509–518.  https:            Hybrid Artisans: A Case Study in Smart Tools. ACM Trans. Comput.-Hum. Interact.
+     //doi.org/10.1145/3025453.3025699                                                               21, 3 (June 2014), 15:1–15:29.  https://doi.org/10.1145/2617570
+[58] Alexander Teibrich, Stefanie Mueller, François Guimbretière, Robert Kovacs, Ste-
+     fan Neubert, and Patrick Baudisch. 2015. Patching Physical Objects. In Proceed-
+      ings of the 28th Annual ACM Symposium on User Interface Software & Technology
+     (UIST ’15). Association for Computing Machinery, New York, NY, USA, 83–91.
+     https://doi.org/10.1145/2807442.2807467
+[59] Rundong Tian and Eric Paulos. 2021. Adroid: Augmenting Hands-on Making
+     with a Collaborative Robot. In The 34th Annual ACM Symposium on User Interface
+     Software and Technology (UIST ’21). Association for Computing Machinery, New
+     York, NY, USA, 270–281.  https://doi.org/10.1145/3472749.3474749
+[60] Rundong Tian, Vedant Saran, Mareike Kritzler, Florian Michahelles, and Eric
+     Paulos. 2019. Turn-by-Wire: Computationally Mediated Physical Fabrication. In
+     Proceedings of the 32nd Annual ACM Symposium on User Interface Software and
+     Technology (UIST ’19). Association for Computing Machinery, New Orleans, LA,
+    USA, 713–725.  https://doi.org/10.1145/3332165.3347918
+[61] Rundong Tian, Sarah Sterman, Ethan Chiou, Jeremy Warner, and Eric Paulos.
+     2018. MatchSticks: Woodworking through Improvisational Digital Fabrication. In
+     Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems.
+     Association for Computing Machinery, New York, NY, USA, 1–12.  http://doi.
+     org/10.1145/3173574.3173723
+[62] Jasper Tran O’Leary, Eunice Jun, and Nadya Peek. 2022. Improving Programming
+     for Exploratory Digital Fabrication with Inline Machine Control and Styled
+     Toolpath Visualizations. In Proceedings of the 7th Annual ACM Symposium on
+     Computational Fabrication (SCF ’22). Association for Computing Machinery, New
+     York, NY, USA, 1–12.  https://doi.org/10.1145/3559400.3561998
+[63] Jasper Tran O’Leary, Chandrakana Nandi, Khang Lee, and Nadya Peek. 2021.
+     Taxon: a Language for Formal Reasoning with Digital Fabrication Machines.
+     In The 34th Annual ACM Symposium on User Interface Software and Technology
+     (UIST ’21). Association for Computing Machinery, New York, NY, USA, 691–709.

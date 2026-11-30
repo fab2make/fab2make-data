@@ -1,0 +1,756 @@
+[page 1]
+Trusscillator: a System for Fabricating Human-Scale
+           Human-Powered Oscillating Devices
+
+          Robert Kovacs∗               Lukas Rambold∗               Lukas Fritzsche
+   Hasso Plattner Institute, University of  Hasso Plattner Institute, University of  Hasso Plattner Institute, University of
+           Potsdam, Germany                   Potsdam, Germany                   Potsdam, Germany
+          robert.kovacs@hpi.de             lukas.rambold@student.hpi.de          lukas.fritzsche@student.hpi.de
+
+        Dominik Meier                 Jotaro Shigeyama               Shohei Katakura
+   Hasso Plattner Institute, University of  Hasso Plattner Institute, University of  Hasso Plattner Institute, University of
+           Potsdam, Germany                   Potsdam, Germany                   Potsdam, Germany
+      dominik.meier@student.hpi.de           jotaro.shigeyama@hpi.de              shohei.katakura@hpi.de
+
+                       Ran Zhang                   Patrick Baudisch
+                   Hasso Plattner Institute, University of  Hasso Plattner Institute, University of
+                            Potsdam, Germany                   Potsdam, Germany
+                             ran.zhang@hpi.de                  patrick.baudisch@hpi.de
+
+ABSTRACT                           KEYWORDS
+Trusscillator is an end-to-end system that allows non-engineers      personal fabrication, dynamics, mechanical oscillation, welding
+to create human-scale human-powered devices that perform os-
+                                           ACM Reference Format:
+cillatory movements, such as playground equipment, workout de-
+                                                                        Robert Kovacs, Lukas Rambold, Lukas Fritzsche, Dominik Meier, Jotaro
+vices, and interactive kinetic installations. While recent research                                                                         Shigeyama, Shohei Katakura, Ran Zhang, and Patrick Baudisch. 2021. Truss-
+has been focusing on generating mechanisms that produce specifc         cillator: a System for Fabricating Human-Scale Human-Powered Oscillating
+movement-path, without considering the required energy for the       Devices. In The 34th Annual ACM Symposium on User Interface Software and
+motion (kinematic approach), Trusscillator supports users in de-      Technology (UIST ’21), October 10–14, 2021, Virtual Event, USA. ACM, New
+signing mechanisms that recycle energy in the system in the form       York, NY, USA, 15 pages. https://doi.org/10.1145/3472749.3474807
+of oscillating mechanisms (dynamic approach), specifcally with the
+help of coil-springs. The presented system features a novel set of                                               1  INTRODUCTION
+tools tailored for designing the dynamic experience of the motion.
+                                                         The related work in personal fabrication [3] ofers numerous exam-These tools allow designers to focus on user experience-specifc
+                                                                        ples of so-called kinematic systems [29] that allow users to designaspects, such as motion range, tempo, and efort while abstract-
+                                                          and fabricate mechanisms that perform user-specifed movementing away the underlying technicalities of eigenfrequencies, spring
+                                                                           patterns. Examples include the 3D-printed pantograph from Meta-constants, and energy. Since the forces involved in the resulting
+                                                                     material Mechanisms [17], the 5m-tall dinosaur from TrussFormerdevices can be high, Trusscillator helps users to fabricate from steel
+                                                                                [23], and the animated cheetah created from Computational Designby picking out appropriate steal springs, generating part lists, and
+                                                                              of Mechanical Characters [9] reproduced in Figure 2a.producing stencils and welding jigs that help weld with precision.
+                                                                        In this paper, we want to extend this line of work towards ma-To validate our system, we designed, built, and tested a series of
+                                                                  chines that are human-powered, such as playground equipment,unique playground equipment featuring 2-4 degrees of movement.
+                                                             workout devices, and certain types of kinetic installations. “Human-
+CCS CONCEPTS                                         powered” means that these devices need to be operated with the
+                                                                        limited power that a human or, in some cases, a child can produce.
+• Human-centered computing → Human computer interaction                                                                       Unfortunately, when it comes to designing devices for which
+(HCI); Interactive systems and tools.; • Applied Computing →                                                                          limited power plays a central role, the aforementioned systems for
+Operations Research; Computer Aided Manufacturing..                                                                  designing kinematic machines are of little help. Without support
+                                                           from a specialized software system, human-powered devices con-
+∗These authors contributed equally.                                            tinue to be designed using time-consuming design cycles that iterate
+                                                                    back-and-forth between guesswork and physical prototyping (see
+                                                                     Section 4: “Expert interviews”).
+                                              We present Trusscillator, a software system that enables users
+This work is licensed under a Creative Commons Attribution International              to create human-scale, human-powered machines, such as the play-
+4.0 License.
+                                                           ground equipment shown in Figure 1. Trusscillator achieves this
+UIST ’21, October 10–14, 2021, Virtual Event, USA                            by allowing users to add springs to their designs. As illustrated
+© 2021 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-8635-7/21/10.
+https://doi.org/10.1145/3472749.3474807                                                 1https://www.dkfndout.com/us/animals-and-nature/cats/inside-cheetah
+
+                                                     1074
+
+[page 2]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                               Robert Kovacs et al.
+
+Figure 1: (a) Trusscillator is an integrated system that allows users to design human-scale, human-powered machines. Here
+designers are using it to design a dinosaur-inspired playground device. Trusscillator’s user interface allows designers to inter­
+actively construct a steel truss structure, add coil springs, and specify the requirements in terms of motion range, speed, and
+physical efort. Trusscillator responds by adjusting the coil springs and adding mass so as to produce the desired behavior. (b)
+The resulting interactive dinosaur sculpture designed for two children challenges the riders to synchronize their movement
+to causes the sculpture’s head to wiggle. (c) Given the scale of the involved forces, the structures created by Trusscillator are
+made from steel. Trusscillator supports steel truss fabrication by generating stencils that (d) show where to attach temporary
+connectors, (e) that hold steel rods in place, for (f) welding.
+
+Figure 2: (a) The cheetah mechanism created using [9] is only resembling the movement pattern of a real one, without consid­
+ering the forces involved during motion. (b) Energy conservation makes a real-life cheetah’s1 gallop efcient: (c) the elastic
+tendons store and release energy in every step.
+
+                                                     1075
+
+[page 3]
+Trusscillator: a System for Fabricating Human-Scale Human-Powered Oscillating Devices                              UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+Figure 3: (a) The initial design of the brachiosaurus playground object is created using rigid truss primitives. (b) Designers
+adjust the shape and lower the height for safety reasons. (c) Using the spring tool, designers enable parts of the model to move.
+The newly created moving part of the model gets briefy highlighted in blue.
+
+by Figure 2b, springs have the ability to transform movement (ki­      the designers is worried about safety issues resulting from the seat
+netic energy) into compression (potential energy) and transform      being located high up, so they place the dinosaur into “imaginary
+that back into movement. Consequently, springs help to keep these      water”, i.e., they remove its legs by delete truss elements.
+devices in motion with little efort and thus allow even larger ma­       As illustrated by Figure 3c, the two designers now turn the static
+chines to be human-powered. The resulting devices do not bear a       structure into a very basic swing: they select the spring tool and use
+lot of similarities with kinematic machines, such as the kinematic         it to transform the three shown rods into coil springs. Trusscillator
+cheetah from Figure 2a, but instead bear more resemblance with      responds by placing hinges at the adequate points below the seat
+an actual cheetah, which also uses springs (called tendons) to run     and acknowledges this by briefy highlighting the now movable
+efciently [30] (Figure 2c). These systems concerned with energy      part (in blue). The dinosaur’s neck is not a hinging component and
+and motion are typically referred to as dynamic systems [33].           the sculpture has become a simple interactive device. A child can
+  To allow designers to create human-powered movement, Truss­    now bob back and forth, causing the dinosaur’s neck to wiggle.
+cillator ofers a novel set of tools, specifcally designed for dynamic       As illustrated by Figure 4a, Trusscillator displays the properties
+experiences (Figure 1a). These tools allow designers to focus on user      of this basic swing using what we call the motion bar: an average
+experience-specifc aspects, such as motion range, tempo, and efort      6-year-old should be capable of making it rock roughly by the ampli­
+while abstracting away the underlying technicalities of eigenfre­      tude indicated by the middle curved blue bar labeled “6”. Designers
+quencies, spring constants, masses, and energy use. Since the forces      can play back a simulation of the child rocking by clicking on this
+involved in the resulting devices can be high, devices designed       bar.
+using Trusscillator are made from steel (Figure 1c-f). Trusscillator       Note that these properties are not coincidental: Trusscillator
+helps users to fabricate these devices not only by picking out appro­     computed the swing the moment it was created and has picked a
+priate springs but also by producing stencils and placing temporary      spring that is “just right”, i.e., neither so soft as to that a 12-years-old
+connectors that help welding the resulting large-scale structures.       could max out, nor so rigid as to that a 3-year-old would be unable
+                                                                        to move it.
+2 WALKTHROUGH                                   The designers decide to further fne-tune the experience. As
+                                                                          discussed, the movement of a 12-year-old is ok per se (dark blue bar),
+To demonstrate Trusscillator’s workfow, we present a scenario in
+                                                                  but they are concerned that the dinosaur head would reach down
+which two designers of playground equipment are designing the
+                                                                            far enough to hit someone. As shown in Figure 4b, the designers
+dinosaur-inspired device shown in Figure 1. The two designers,
+                                                                reduce the device’s amplitude by grabbing the handle attached
+tasked to design a model for the playground associated with a nat­
+                                                                       to the motion bar and drag it inwards. Trusscillator responds by
+ural history museum, are ideating around an interactive sculpture
+                                                                  re-running its optimization engine and replaces the springs in the
+of a brachiosaurus.
+                                                            model with springs that produce motion in the request range (Figure
+                                                                                    4c).
+2.1 A brachiosaurus swing for two                                                         The reduction in amplitude has now caused the ride to oscil­
+As shown in Figure 3a, the playground designers start by creating       late faster (0.6s period, indicated on hover). As shown in Figure
+a rigid dinosaur sculpture by stacking truss-primitives, specifcally       5a, Trusscillator considers this uncomfortable and displays a no­
+tetrahedra, and octahedra (building on TrussFab [22]). They place a      tifcation (in the shape of a metronome, together with the word
+ragdoll fgure onto the model, which inserts a matching seat for a       “fast”). The designers click the notifcation to switch it to comfort­
+child. (b) Given that Trusscillator will fabricate the model from steel,       able. Trusscillator responds by re-running its optimization to fnd
+Trusscillator allows building models of any height. However, one of
+
+                                                     1076
+
+[page 4]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                               Robert Kovacs et al.
+
+Figure 4: (a) Trusscillator initiates the model with a valid spring confguration. The resulting oscillating motion is summarized
+in form of a motion-bar above the user, calculated for multiple age groups. (b) When designers enlarge the motion space by
+dragging the scale handle, (c) Trusscillator fnds a combination of softer springs that will produce the requested amplitude.
+
+Figure 5: (a) When designers changing the tempo widget from slow to comfortable Trusscillator runs its optimization and
+(b) adds additional weight to the tip of the head to reduce the resonant frequency and tunes the springs again to maintain
+amplitude.
+
+a frequency in the range that is considered a pleasant rocking pe­      other). Trusscillator allows for this by running its optimization
+riod (0.8-1.2s), which it achieves by making yet another adjustment      procedure to tune the two seats to similar eigenfrequencies. To
+to the springs, as well as by adding a weight to the head of the      get a sense of what the resulting synchronization will feel like,
+dinosaur as shown in Figure 5b.                                     the designers invoke simulations of the resulting movement (by
+  At this point, designers notice a third concern: the efort widget       clicking on the motion bars for each of the three age groups).
+suggests “laborious” (Figure 6a). This means the device requires       The designers are excited about this new perspective and move
+more than 8 cycles to reach maximum amplitude, bearing the risk     on to a physical prototype. They hit the export and fabricate button
+of children losing interest before getting it into full swing. One     and proceed to fabricate their device.
+of the designers proposes clicking the efort widget to reduce the
+efort (see section 5.5), but the other designer sees the opportunity
+to add another level of excitement and challenge to the design by     2.2  Fabrication pipeline
+bringing in a second child. As illustrated by Figure 6b, they add a       Trusscillator now exports the designed structures for fabrication
+second seat and yet another spring .                               from steel rods, steel spheres, and steel springs, which users assem­
+   This update changes the widget from laborious to just right for      ble using a power drill, an angle grinder, and an electric welding
+both children, as they now both contribute power. More importantly,      device.
+the resulting device has now created an additional challenge—a       The main challenge in assembling welded structures is to get
+social challenge: First, it requires the frst child to recruit another        all elements properly aligned prior to welding, as they cannot be
+child as confederate to produce in order to successfully get the      adjusted anymore once a piece is welded. Trusscillator achieves
+device to reach peak amplitude. Second, it requires the two children       this by supporting users in frst creating a provisional assembly;
+to synchronize their movement (or to decide to play against each      only when everything is in place do users start to weld.
+
+                                                     1077
+
+[page 5]
+Trusscillator: a System for Fabricating Human-Scale Human-Powered Oscillating Devices                              UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+Figure 6: (a) Reducing the efort would require cutting on the weight of the structure, which designers can’t do. (b) Instead,
+they add one more seating position. The fnal design comprises three spring-coupled inverted pendula, the head, middle seat,
+and tail. (c) Children induce resonance by synchronizing their motion.
+
+Figure 7: (a) Trusscillator exports this node in the 3D model (b) in the form of custom stencils. (c) Users mark one spot on the
+sphere, then attach the stencil at that point using a magnet, allowing them to mark the remaining incidence points. (d) Users
+then set up a stand-up drill with a round ring as a jig, and drill the spheres.
+
+  As a frst step, Trusscillator producing a list with the lengths of      attach a stencil to a sphere using a magnet and wrap the arms
+required steel tubes, the number of steel balls to be purchased, and     around the sphere such that each arm marks one incidence point.
+a list of the steel springs to be purchased (from a commercial spring     The stencils also help the assembly by displaying node IDs and edge
+catalog [13]).                                                           IDs. Users transfer this information onto the spheres by marking
+  Based on these elements, the fabrication process continues as      the incidence points through small holes in the stencil. (d) Now
+illustrated by Figure 1c-f: (c) Trusscillator generates stencils for      users drill 6mm holes at the marked incidence points where the
+marking the connection points on the nodes-spheres. (d) Using      temporary connectors hook into.
+the temporary connection system (e) users set up the provisional       Temporary connectors: Holding and welding the pieces in
+structure, and (f) fnally weld the entire structure. Trusscillator      place is a challenging task, even for experienced welders. To over­
+supports this process as follows.                             come this difculty, Trusscillator ofers a system that helps pre­
+   Trusscillator generates stencils as illustrated by Figure 7. (a)      assemble the structure, allowing users to position all rods at the
+To minimizes the resulting gap between rod and sphere, thus maxi­      right places and at right angles with respect to the spheres before
+mizing the quality of the welded connections, Trusscillator helps      welding starts. For this purpose, we designed a thin metal connec­
+users arrange rods and spheres so that rods hit spheres at a right       tor piece that on one side hooks into the holes of the node-sphere,
+angle. (b) To show users where on sphere connect with rods, Truss­     while its other side forms a cantilever spring that fts tightly into
+cillator generates custom stencils that mark the so-called incidence      the metal tubes and resists slipping out, as shown in Figure 8a. For
+points. Stencils form star-like shapes and Trusscillator exports them      a secure connection, two of these metal pieces are inserted in every
+in SVG format. Users print and cut stencils manually using scissors      hole with opposite hook orientation, so none of them will be able
+or they send the SVG to a knife cutter or laser cutter. (c) Users       to escape the hole when the tube holds them together (Figure 8b-c).
+
+                                                     1078
+
+[page 6]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                               Robert Kovacs et al.
+
+            Figure 8: Trusscillator ofers a temporary connector system to help position the edges for welding.
+
+Figure 9: (a) Spring-telescope fabricated using two ftting tubes. (b) Slit opening on a sphere for inserting the telescope. (c)
+Revolute-joint connection. (d) Assembled chair model with a springy backrest.
+
+This way they are holding the structure temporarily but frmly       stoppers, such as rubberized bumpers, or strings that preven t larger
+together for welding (Figure 8d). These connector pieces can be      than expected motion (e.g., the blue straps in Figure 11), however,
+produced in a local metalworking shop using CNC machinery. They       this feature is currently not automated by the software.
+are considered as consumable material that stays locked inside the
+structure after welding.
+  This workfow of creating drilling stencils and using custom     2.3  Design space
+temporary connectors is our contribution to ease the otherwise    We have used Trusscillator to design a wide range of devices. The
+hard to weld truss structures.                                     samples are shown in Figure 10 including swings featuring 1D (b,
+  Spring telescopes and revolute hinges: To embed the of-the­        e, j, m), and 2D motion (a, c, f, g), as well as kinetic installations (h,
+shelf springs into the structure, users now create simple telescope       k) and balancing workout equipment (i).
+elements by ftting two matching tubes into each other, as shown        While some of the devices feature collinear/coplanar spring ar­
+in Figure 9a. The metal discs at the two ends encompass the springs     rangements (such as the brachiosaurus from our walkthrough),
+and prevent their buckling. These discs are then welded on the rods      others create 2D motion paths, such as the “bird swing” shown in
+at a predefned position, to hold the spring in the right position.        Figure 11
+  As illustrated by Figure 9b, users mount spring telescopes into      We created most of these models following the workfow we
+the structure by cutting a slit into a steel sphere. The corresponding      presented in the walkthrough section, i.e., we started by making a
+holes for the axle-screw are also contained by the stencils.                static shape and then added movement later (“shape-driven” design).
+   In Figure 9c, users now create revolute-joints by drilling large     However, other designs we created using a workfow that starts
+holes into the node-spheres where an entire tube edge can pierce      out with an already moving structure. As illustrated by Figure 12,
+through and form an axle. To ft two hinging parts together Truss­      Trusscillator supports this by ofering predefned moving elements,
+cillator slightly insets the nodes of one part (here the backrest of      such as a hinged tetrahedron.
+the chair), so they can ft between the two outer nodes of the struc­
+ture. Figure 9d shows the fnished assembly of a chair model with
+a springy backrest.                                   3  CONTRIBUTION, BENEFITS, AND
+  We note that for safety reasons the motion range of the telescopes      LIMITATIONS
+has to be constrained to prevent the structure from over-actuation,     Our main contribution is an end-to-end system that allows non-
+for example by adults. This can be achieved by adding mechanical      engineers to create human-scale human-powered devices that
+
+                                                     1079
+
+[page 7]
+Trusscillator: a System for Fabricating Human-Scale Human-Powered Oscillating Devices                              UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+                              Figure 10: Some of the designs we created using Trusscillator.
+
+Figure 11: (a) This “bird-swing” structure was designed to allow children to swing in two-dimensional space and also to be able
+to infuence each other’s experience. (b) The physically built prototype in action.
+
+                                                     1080
+
+[page 8]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                               Robert Kovacs et al.
+
+                                                                          All three participants started by explaining their current
+                                                         workfow. They design using conventional CAD software (Revit,
+                                                                     SketchUp, Fusion360), after which they validated and adjusted their
+                                                                  designs against various safety standards and fabrication require­
+                                                                 ments. All three participants pointed out the absence of tools that
+                                                          would support the design of an experience.
+                                                            P2 explained: “When creating equipment based on springs, we
+                                                                choose from a small ballpark of well-tested [very stif] springs. We
+                                                                               just assume that they’ll work OK when we try it out. In case [they
+Figure 12: Building a model based on primitives containing      do] not, then we need to order a new set of springs. As a result,
+springs speeds up the design process. Here, the chair model     many of the spring-based toys at playgrounds are very hard to
+is constructed using a tetrahedron with one spring and two     move, i.e., very restricted in their motion”.
+hinges in only three steps.                                     P1 gave us insights about the standards and norms that need to
+                                                              be taken into account. He also explained that diferent age groups
+                                                                                           fall into diferent safety categories. However, all equipment has to
+                                                               be designed safe for all age groups: “We like to create exciting toys.
+perform oscillatory movements, such as playground equipment,
+                                                          Having a certain level of danger is not inherently bad, as long as
+workout devices, and interactive kinetic installations.
+                                                                         [the children] are made aware of that danger by design. This is how
+   Trusscillator consists of a custom software system that allows
+                                                                 they learn to assess risk.”
+users to design trusses and add movement in the form of coil springs
+                                                            P3 saw potential in enabling a do-it-yourself approach: “Such
+and hinges, as well as a series of novel hardware tools that support
+                                                                            tools could enable developing countries to build cheap playgrounds,
+the fabrication of the resulting steel structures, such as the drilling
+                                                                       that are not only fun, but the software could ensure that safety
+stencils and a temporary connector system that supports welding.
+                                                                    standards are also satisfed.”
+   Trusscillator allows designers to consider not only the shape
+                                                         Our key insight was that current design tools tend to focus the
+of a model, but also the experience it aims to produce, such as the
+                                                        on appearance, safety, and fabrication-related aspects. In contrast,
+right amplitude, an enjoyable oscillation frequency, and the efort
+                                                                          participants expressed their desire to support not just the necessary
+it requires to be set in motion.
+                                                                              technicalities in the design, but for designing the experience as well.
+  We identifed the basic requirements for our software by inter­
+                                                                 This formed the basis for our main objective for the design of the
+viewing professional playground designers, and we have validated
+                                                                           Trusscillator system.
+our system by (1) designing 15 novel pieces of playground equip­
+                                                                      After the frst development phase, we did follow up with the
+ment, workout devices, and interactive kinetic installations, two
+                                                                        participants to show them the resulting software in the form of a
+of which we manufactured end-to-end, and by (2) conducting a
+                                                                 video presentation. They were very excited about the result and
+technical evaluation of the technical aspects (simulation times and
+                                                                 expressed their appreciation for pushing forward this aspect of
+accuracy) of our approach.
+                                                               playground prototyping, that was non-existent before.
+   Before devices designed using Trusscillator can be deployed,
+additional safety checks, such as height, size of triangles, safety
+stoppers, covering exposed springs, etc. need to be considered,    5 ALGORITHMS AND IMPLEMENTATION
+according to the applicable regulatory requirements, such as DIN
+                                                         The Trusscillator system is implemented in the form of three main
+EN 1176 [10].
+                                                                modules: (1) interactive editor frontend, (2) simulation server, and
+                                                                   the (3) exporter for fabrication. In order to allow our readers to
+4  EXPERT INTERVIEWS                                       replicate our results, we reproduce the underlying implementation
+Before we started designing Trusscillator, we conducted semi­     and algorithms as follows.
+structured interviews with 3 professionals playground designers
+(P1-P3, all male between 40-55 years) recruited through purposive
+sampling. They had 20, 6, and 12 years of feld experience respec­     5.1  Interactive editor frontend
+tively in a registered company. Our objective was to learn about       Trusscillator builds on the editor components of TrussFab [22] and
+the opportunities and challenges that playground designers face,      TrussFormer [23], which provide the core functionality to create,
+so we could address these using Trusscillator.                           save, load, and export static and kinematic structures. Both the
+   Before the interview session, we briefed the participants on the       editors as well as, Trusscillator’s frontend as well, are implemented
+concept that we were interested in and the general workfows we      as a plugin for Sketchup Version 17 using the Ruby programming
+wanted to support. Questions for the interview included the existing      language.
+design workfows that the participants followed, in particular, their         In particular, Trusscillator’s frontend extends Sketchup with UI
+strategies of ensuring the users’ safety, engagement, and tailoring      elements that specifcally refer to oscillating devices: (1) the motion-
+their solutions to ft the needs of specifc age groups. The interviews      bar that users can drag to scale the motion range or click to play
+lasted between 90-120 minutes. All interviews were audio-recorded      back the corresponding simulation sequence, (2) the tempo and
+with the participants’ informed consent. We analyzed the interview      efort widgets, and (3) the tools that add springs and hinges to the
+transcripts using thematic analysis.                                     design.
+
+                                                     1081
+
+[page 9]
+Trusscillator: a System for Fabricating Human-Scale Human-Powered Oscillating Devices                              UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+  To assist the users in placing the springs at the appropriate posi­      equation from this structure by mapping the input graph structure
+tion, the Trusscillator frontend allows invoking a rigidity detection,     onto simulation components, such that the entire model can be
+which we implemented based on Zhang et al. [46]. Using this ap­      expressed in the following form: dudt =  f (u, p, t), where u is the
+proach, Trusscillator informs users whenever a new moving part       state vector of the system, p is the parameter vector, and t the
+has been enabled, or warns users when a placed spring is rigidly       time, as follows from [35]. This representation treats all the nodes
+confned.                                                                essentially as ball-joint connections with point masses. For any
+  While the frontend takes care of modeling tasks and user ad­      arbitrary structure, the state of the system is uniquely defned by
+justments, the oscillation characteristics and spring solutions are      the positions and velocities of individual nodes.
+provided by the simulation server.                               With NetworkDynamics.jl, we provide a graph structure and
+                                                                      specify the respective functions for every component separately,
+5.2  Simulation server                                      serving as a lightweight layer that separates concerns. Here, we
+We implemented the simulation server in the Julia [6] programming      specify four components: nodes, spring-dampers, rigid edges, and
+language combined with the packages DiferentialEquations.jl [35]       fxtures. These components are mapped one-to-one from the model
+and NetworkDynamics.jl [25]. The Julia language is geared towards      created in the editor.
+numerical computing and aims to combine the execution speed      Node component is assigned to every node and together they
+of low-level programming languages with the expressiveness of     defne the state of the structure. They compute their movement
+high-level languages.                                          from the forces of adjacent edges, their mass, and their actuation.
+   In the context of Trusscillator, we get two key advantages from      Every node has a state vector that contributes to the global system
+this stack: (1) The abstraction of Julia and DiferentialEquations.jl       state. It is defned by u = [rx , ry , rz , vx , vy , vz ], where r® is the
+enables us to choose from a large library of solvers and choose      3D-displacement vector and v® is the velocity vector.
+the best performance/accuracy trade-of. (2) With the Just-in-time­        According to the formula above, we need to provide a function
+compilation capabilities of Julia we generate efcient machine code      that returns the derivative of the state vector u, given any state
+for every given model without the need of introducing a separate      vector (for reference, the derivative of displacement yields veloc­
+compilation step, as it would have been necessary for similar sys­        ity, and the derivative of velocity yields acceleration). Computing
+tems like Modelica [11].                                             the velocities is trivial, as they are already part of the function’s
+   Trusscillator simulates dynamics by formulating a continuous-      input vector u. For obtaining the accelerations, we evaluate the
+time system of diferential equations that represents the given      term
+structure. The system uses highly optimized solvers to obtain a                     −−−−→   −−−→
+time-domain solution of the motion. We prefer this approach over                                             Íedдe ∈E Fedдe    Fact  −−−−−−−→
+                                                                                                                         a® =           +    + aдr avity
+a discrete-time model (as commonly found in real-time physically-                       mass       mass
+based simulations) since it allows us to use variable step solvers
+                                                         where E is the set of the adjacent edges with their correspondingthat can adjust their step size dynamically to ensure that the result
+stays within specifed tolerances. Furthermore, diferential equa­      force vectors F®edдe (see rigid edge components on how we obtain
+tion solvers are more robust against instabilities, such as the ones      these values). To account for gravity, we also add a global gravita­
+caused by fast oscillations, and better suited for modeling systems       tional acceleration force. Furthermore, we add an actuation force
+where maintaining energy conservation constraints is key.                 F®act , in case the node has a ragdoll placed onto (see section 5.3).
+  Using this approach, we have implemented a custom simulation        Thus,  the  result  that we  return back  to  the  solver  is
+package that can simulate the dynamics of arbitrary spring-damper­      [vx , vy , vz , ax , ay , az ] = dudt .
+rod networks.                                                Spring-damper components return the reaction force of a
+                                                                    spring component, as given by Hooke’s law and viscous-damping.
+                                                          They take the state vectors of the two nodes they connect and calcu­
+                                                                                 late a resulting force vector to both nodes as an output. We calculate
+                                                                     the overall force by taking the sum of the spring force and damping:
+                                                                  Fedдe = k · (x − l) − d · v, where k is the spring constant, l is the
+                                                           uncompressed length of the spring, d is the damping coefcient,
+                                                             x is the distance between the two connecting nodes and v is the
+                                                                         scalar velocity along the edge vector. The latter two are directly
+                                                                       calculated from the connecting nodes’ state vector. The resulting
+     Figure 13: Trusscillator’s high-level architecture.
+                                                                           scalar is applied along the edge direction and presented as Fedge to
+                                                                    the nodes.
+  As illustrated by Figure 13, Trusscillator’s simulator and opti­       Rigid edges are modeled as very stif (essentially not movable)
+mizer package runs as a stand-alone server and communicates via      dampers, analogous to the damping term of the spring-damper
+HTTP with the UI and the Sketchup Plugin. Sketchup transfers      component. They enforce a constant distance between the nodes.
+the model, encoded as a JSON string, to the simulation server. It        Fixtures are anchor points of the structure, indicated by pods
+contains the graph representation of the structure, including the       in the editor. From the perspective of the simulation, these simply
+lengths, spring and user positions, and the state of the requested      expose a state vector with constant positions and without any
+behavior. For running a simulation, the server derives a system of       velocity to the edges.
+
+                                                     1082
+
+[page 10]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                               Robert Kovacs et al.
+
+   Finally, to run the simulation, we need to provide valid initial      help them to get the physical properties “right”. The key idea here
+conditions i.e., a start assignment of the system’s state vector to start        is to shield users from the underlying physics perspective (where
+the simulation (using the solver TRBDF2). For this, we obtain the      devices are considered mass-spring-damper systems, see below) and
+positions of each node directly from the client and set all velocities      to instead, let the users interact in user experience-related dimen­
+to zero.                                                              sions they are familiar with, i.e., range of motion (aka amplitude),
+                                                                frequency of the oscillation (aka tempo), and the time/energy re­
+5.3  Simulating human actuation                        quired to swing up the device (aka efort), as illustrated in Figure
+                                                                        14a. For these input dimensions, Trusscillator determines spring
+By default, Trusscillator simulates the structure behavior for three
+                                                                  constant and mass confguration to satisfy the user’s design in­
+age groups: 3, 6, and 12 years old (unless the user specifes oth­
+                                                                                tent. The relationship between the mechanical properties and the
+erwise). For approximating how children will interact with the
+                                                                   experience attributes is illustrated in Figure 14b.
+structure, Trusscillator applies a periodic actuation force at the
+ragdoll’s position. While an exact behavior would be hard to pre­
+dict, Trusscillator assumes that the net power that a child exerts
+over time is roughly constant. Trusscillator assumes a 3-year-old
+to weigh 15 kg and output 30 Watts, a 6-year-old to weigh 25 kg
+and output 45 Watts, and a 12-year-old to weigh 40 kg and output
+75 Watts, based on data from [34] and [19].
+  The actuation force is then applied in the direction of the actual
+velocity vector. To make sure that this force acts naturally on the
+system, respecting its natural frequency, we apply this force only
+during the acceleration phase of the movement. This behavior
+roughly mimics how humans push a swing back and forth. The                                                             Figure 14: (a) The mechanical properties (mass, stifness) of
+value of this force is then calculated from the formula of power                                                            the structure are defning the motion experience (amplitude,
+                            , to respect the constant net power input over time.     tempo, efort). (b) The correlation between the mechanicalFact =  Pconst|®v |
+To initialize the motion of the structure, Trusscillator simply applies      properties and the experience attributes is a multi-variable,
+a short push to set the structure in its natural oscillation.            co-dependant parameter space.
+
+5.4  Equilibrium instantiation                                  Trusscillator acquires the attributes of the oscillation by run­
+If the system would simply apply spring lengths from the catalog or      ning a simulation sequence. During the simulation, the human-
+use the edge length, the structure would immediately deform under     mimicking force starts to actuate the device and the amplitude is
+its own weight and, therefore, deviate from the user’s design intent.      increasing as the energy is being accumulated in the system, as
+Trusscillator enables the creation of structures in their equilibrium     shown in Figure 15a. Consequently, the velocity of the movement
+positions without exposing its users to implementation details of       also keeps increasing. However, proportionally to the velocity, vis­
+uncompressed spring lengths or their static compression at rest.     cous damping starts to increase (Fdamp = d · v), and this force
+To achieve this abstraction, Trusscillator calculates, how much a        is counteracting the movement. With the velocity increase, the
+spring needs to be pre-compressed, to ensure that they hold up the     damping action is dissipating more and more energy into heat; up
+weight of the structure.                                                     until the point when the amplitude and velocity are so high that all
+   Trusscillator determines the level of pre-compression for static      the input energy of the user is being consumed by damping. The
+equilibrium by checking how the structure behaves without any      orange line in Figure 15b indicates this time point when the oscillat­
+adjustment. It runs a short-time simulation (e.g., 0.1s) and measures      ing system has reached the energy equilibrium and the amplitude
+the resulting velocity along the spring vectors. Then it adjusts the      remains stable.
+springs’ uncompressed lengths in proportion to this velocity to       To exemplify this process, we take the simple bobbing saddle
+counter the initial movement. Trusscillator repeats this step until     model from Figure 14a, ft with a catalog spring with the stifness
+the process converges and the structure stops moving.                  of k = 3376N/m, and damping d = 50 Ns/m, as shown in Figure
+  The resulting spring lengths are provided for the fabrication      15a, and run the simulation for a 12-year-old user (40kg, 75W).
+process, as well as, passed on to the simulation. Making the springs       Trusscillator then obtains the following information:
+hold up the structure ensures that no unwanted initial potential       Amplitude: Trusscillator takes the largest amplitude from the
+energy gets introduced at the beginning of the simulation and      simulated movement coordinates by fnding out the maximum
+actuates the structure beyond our model.                               distance between any two points in the time-series for the node of
+                                                                                 interest. For the example above, it shows that the tip of the child’s
+5.5  Trusscillator translates amplitude,                head will move about a 1m arc.
+                                                               Efort: The time required to reach the energy equilibrium (ramp­
+     frequency, and efort into mass, spring,                                                        up time) is what Trusscillator takes to estimate the efort required
+    damper confguration                                   to swing up the device. Specifcally, we take the amplitude mea­
+The main objective behind Trusscillator is to allow users not only to      surements and compare at which point in time the occurrence of
+design and build large-scale human-powered structures but also to      the largest amplitude drops below a 15% margin from the largest
+
+                                                     1083
+
+[page 11]
+Trusscillator: a System for Fabricating Human-Scale Human-Powered Oscillating Devices                              UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+Figure 15: (a) Trusscillator simulates the model (b) until the time point when it reaches an energy equilibrium. (c) The time
+until the velocities don’t increase anymore is considered for determining the efort. (d) The peak of the frequency spectrum
+determines the tempo metric.
+
+amplitude. The diagram in Figure 15c shows the velocity increase      being simulated with a range of additional masses. To avoid combi­
+has stabilized after around 3.5s. Trusscillator interprets this efort       natorial explosion, we only place one mass in every local search
+as easy (up until 5s ramp-up time). From 5s to 10s it is considered      step and place it at the highest point on one adjacent rigid group
+just-right and above 10s is laborious, based on our observation of       (heuristically assuming that this has the largest efect on the result).
+common swinging behavior. This information is then displayed in      After every sampling round, we store the best parameter assign­
+the efort widget to the user.                                  ment and resume it for the next spring. After all the springs have
+  Tempo/Frequency: Trusscillator analyzes this 3D velocity data      been processed, we return the best matching parameter assignment
+from Figure 15c using Fast Fourier Transform (Figure 15d) and       of the last round.
+searches for the global maximum. In this example, the structure os­        This algorithm returns in O(n) sampling steps, where n is the
+cillates with the dominant frequency of 1Hz. This result is then clas­     number of springs, assuming that sufcient computing resources to
+sifed as comfortable (0.5-1.5 Hz) based on input from [21]. Higher      run all simulations for a given sample in parallel are available. Par­
+frequencies are classifed as shaky, lower is slow. This information       allelizing the simulations within one sampling round and reducing
+is displayed to the user in the tempo widget.                           the dependencies of consecutive steps is key for reducing response
+                                                                   times and enabling interactivity.
+5.6  Optimization
+To change the motion experience, Trusscillator has access to modify
+the two mechanical properties, namely mass (by adding weights to
+the structure) and stifness (by choosing a spring from a catalog).
+We assume damping to be fxed as an inherent property of the
+material of the coil springs. This results in a challenging limitation
+for tuning the experience, where not all the criteria can be satisfed
+at all times. For this reason, Trusscillator utilizes a sampling-based
+optimization approach.
+   Figure 16 illustrates Trusscillator’s optimization procedure,
+which is loosely inspired by the simulated annealing strategy. First,
+the algorithm searches for a viable baseline confguration. It as­             Figure 16: Spring optimization procedure.
+sumes one global spring constant for all springs in the structure. It
+covers the range between 3kN/m and 20kN/m spring in intervals
+                                                                  For determining whether a design matches the expectation of
+determined by the preset resolution (e.g., 10). After each simulation,
+                                                          what the user chooses, we defne a distance metric that can be cal-
+we evaluate the simulation runs with the target metrics that we
+                                                                       culated from the simulation result: Í  3 · ∆Ac + ∆fc + ∆ec + σ (F ),
+want to optimize and assign a distance to every sample using the                                               c ∈ C
+distance function. We store the best (i.e., closest result) and proceed     where C is the set of children, and ∆Ac ,  ∆fc ,  ∆ec are the nor­
+with optimizing the springs with a higher resolution one by one. We      malized diferences of amplitude, frequency, and efort between
+proceed analogously to the global sampling, only this time we don’t       target and measured data for the respective child. We emphasize
+consider the full spectrum of springs but only a window around      the amplitude constraint with an additional weighting factor, as
+the currently best assignment (e.g., ± 2kN/m), and every sample is         it is critical for the mechanical function of the structure. The last
+
+                                                     1084
+
+[page 12]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                               Robert Kovacs et al.
+
+term σ(F ), which denotes the statistical variance over the mea­      engineering tasks. One of these non-trivial engineering tasks is
+sured frequencies among the children. It incentivizes structures      creating mechanisms, that have been researched in many favors.
+that are suitable for achieving resonance and therefore diferences     ChaCra [31] is an interactive design system for rapid character
+in frequencies are low.                                                      crafting. Thomaszewski et al. [41] looked into generating pleasing
+  The corresponding algorithm works as follows:                  motion paths for animated kinematic characters. Bend-it [45] is a
+                                                             system for creating wire-bendable kinetic characters. Roibot [24]
+Algorithm 1 Spring optimization                                augments passive everyday objects by adding motorized actuation
+best_parameter_vector = nothing                                 to them. Ion et al. [17] proposed an interactive editor for creating
+sampling_resolution = get_number_of_workers()               mechanical metamaterial mechanisms. TrussFab [22] is an end-to­
+available_additional_masses = [0, 5, 15]                  end system for creating large-scale static truss structures, while
+global_sampling = sample_all_springs(model,                  TrussFormer [23] also helps to animate these truss structures embed­
+range(1kN/m, 20kN/m, length=sampling_resolution))           ding linear actuators into them. All these tools are providing great
+best_parameter_vector =                                         help in automating specifc engineering tasks of mechanism design;
+select_best_guess(global_sampling)                           however, they concern very little about the energy consumption
+for spring in springs                                      and dynamic properties of a mechanism.
+  spring_constant = get_spring_constant(spring,                Several software tools help the design of linkage-based mech­
+best_parameter_vector)                                         anisms, such as Mechanism Perfboard [20], LinkEdit [5], or Link­
+  local_samples = sample_spring_and_masses(model,           ageDesigner [26]. Some of these tools also allow users to explore
+spring, range(spring_constant - 2kN,                             certain dynamic aspects of the mechanisms, however, they are not
+spring_constant + 2kN, length= sampling_resolution),         (yet) suitable for simulating spring-based mechanisms.
+available_additional_masses)
+  best_parameter_vector =                                 6.2  Springs and compliant mechanisms
+select_best_guess(local_samples)                                 Springs, in their static and kinematic nature, have already been ex-
+end                                                                  plored by the personal fabrication community. For example, Ondulé
+return best_parameter_vector                                     [15] helps novices to design parameterizable deformation behav-
+                                                                           iors in 3D-printable models using helical springs and embedded
+   For optimization, we only consider the oldest specifed age group       joints. Schumacher et al. [38] have proposed a system for modify-
+(here 12 years), as that age group exhibits the most extreme behavior,      ing the underlying microstructure of 3D printed objects in order
+especially in terms of amplitude.                                       to adjust their elasticity. Systems like [45] and [32] are focusing
+   Before returning the information back to the client, Trusscil­     on compliant mechanisms that utilize the elasticity of the material
+lator takes the closest matching springs from an online vendor      to create motion. Roumen et al. [37] have proposed SpringFit, a
+catalog [13], confgures the structure with that spring, and runs the      system for users of laser-cutters to make their models cross-device
+simulation for all age groups.                                      compatible by replacing the problematic press ft-based mounts
+                                                          and joints with cantilever-spring-based mounts and joints. Ion et
+5.7  Exporting stencils                                                     al. in [18] uses preloaded springs to mechanically transmit signals
+Trusscillator renders the stencils using the parametric modeling      in digital metamaterials. Takahashi et al. [40] have created a sys-
+tool OpenSCAD [28]. The key challenge behind this stencil design is     tem for creating statically balanced planar spring mechanisms. The
+that the longer an “arm” is, the larger the potential error caused by       bistable nature of compliant mechanisms has been explored by
+a user shearing the material while wrapping it around the sphere.     Zhang et al. [46]. While all these works are focusing on springs and
+We minimize this efect by choosing a star-like topology, where one       elastic behavior, they are mostly concerned about the shape, static
+incidence point acts as center based on which all other incidence       balance, and static force the spring provides. Trusscillator expands
+points are being referred to. This prevents errors from propagating,      these approaches to the dynamic domain and explores springs in
+as would be the case with designs that daisy-chain incidence points.      motion.
+Our algorithm picks the center point so as to minimize the distances
+to the other incidence points.                                  6.3  Dynamics oriented systems in personal
+                                                          fabrication
+6  RELATED WORK                                                                     Predicting the dynamic behavior of mechanisms has also been
+Trusscillator builds on previous work from the domains of mech­      researched in the HCI and computer graphics community. Some
+anism design, springs and compliant mechanisms, dynamics-      interactive design tools also leverage physics simulation, such as
+oriented systems in personal fabrication, and professional tools      SketchChair [38] and Umetani et al. [43]. While the aforementioned
+for physics simulation.                                          examples are still mostly concerned about statics, other tools also
+                                                                 help to explore the motion. For example, Spin-it [4] enables 3D
+6.1  Software tools for mechanism design               printing arbitrary spinning tops by optimizing the internal rota­
+Since the emergence of 3D printers, researchers in the HCI and       tional dynamic properties, while Pteromys [42] helps to optimize
+computer graphics community have been looking into creating ex­      the aerodynamics of free-fight glider paper airplanes. Chang et
+pert systems for helping everyday users in performing mechanical        al. [7] have been developing haptic kirigami swatches that helps
+
+                                                     1085
+
+[page 13]
+Trusscillator: a System for Fabricating Human-Scale Human-Powered Oscillating Devices                              UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+Figure 17: (a) The measurement points indicated on the real and virtual model. (b) Frequency response comparison of the push
+and pull experiments.
+
+designing specialized springs that provide a well-defned resistance    7  VALIDATION
+profle for haptic buttons and switches. Chen et al. [8] proposed a     To validate Trusscillator’s functionality, we designed 15 models
+system for accurate simulation of dynamic, elastic objects at inter­      (Figure 10), including the two models that were fabricated physi­
+active rates. Similarly, Real2Sim [14] is a system that estimates the        cally, i.e., the “brachiosaurus” from Figure 1, the “bird swing” from
+material’s visco-elastic parameters retrieved from dynamic motion      Figure 11. Trusscillator allowed a team of two to design, cut, drill,
+data. Hoshyari et al. [16] have created a workfow for reducing      assemble, weld, and paint each model in 2-3 days.
+unwanted secondary oscillations in expressive robotic characters.
+Tang et al. [36] presented a harmonic balance approach for design­
+ing compliant mechanical systems with nonlinear periodic motions.     7.1  Simulation accuracy
+All these projects are dealing with predicting dynamic motion and
+                                            We conducted a technical evaluation assessing the accuracy of
+helping users in their design. Trusscillator extends this line of work
+                                                                           Trusscillator’s simulation, in which we compared the frequency
+to human-powered oscillating devices.
+                                                                response measured for our “brachiosaurus” device with the fre­
+                                                            quency response predicted by our simulation. We chose this evalu­
+                                                                        ation to determine whether our simulation approach is suitable for
+6.4  Professional tools for simulating dynamic                                                                    representing the real world prototype across the entire frequency
+     physical systems                                       spectrum.
+Physics simulation has become one of the most important enabling         Figure 17 (left) shows the evaluation setup. Three IMU loggers
+technologies for engineering physical artifacts. For example, com­      (G-Sensor Logger [12]) were placed on the three moving parts of the
+mercial software like Fusion360 [2] readily ofers fnite element      dinosaur swing, recording 60 data points per second. We measure
+simulation capabilities for engineers. Some interactive editors uti­      the "step response" of the mechanism in response to pushing the
+lize powerful frame-based simulation, such as Algoryx Momentum      dinosaur head node upwards and then rapidly releasing it, as well
+[1] or Vortex Studio [44]. These systems are great for real-time simu­      as the response to pulling the “chin” downwards and releasing it.
+lation of complex physical phenomena; however, repeatability and    We also measured the peak force applied to the system using a
+precision of the results is not always guarantied.                SAUTER HP-5K digital force sensor and this same value was also
+  On the other hand, continuous-time cross-domain analytic      applied in the simulation environment.
+solvers ofer high accuracy and repeatability through a closed rep­        Results: Figure 17b shows frequency spectra measured and sim­
+resentation of the system. Examples of such systems are Modelica       ulated. We applied FFT on the acceleration data obtained from the
+[11] and Mathworks’ Simscape [27]. They are very powerful in    IMU on the real model (green line), and on the simulation data
+simulating cross-domain physical processes; however, their use      of the respective node (orange line). As shown in Figure 17b the
+often requires a deep understanding of the simulated system and      simulation data resembles the real-world observations closely.
+the actual language as well. Trusscillator bridges this gap by inter­       The slight diferences between our demo model and the sim­
+facing a custom system formulation with a high-level UI tailored      ulated data can be interpreted by the imprecision in fabrication,
+for designing spring-based oscillating mechanisms.                    increased friction, and slack in the joints, that causes additional
+
+                                                     1086
+
+[page 14]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                               Robert Kovacs et al.
+
+                                       Table 1: Simulation benchmark results
+
+        Model           # nodes     # edges      # springs         Simulation time         Optimization time
+
+            chair                 8           18             1                   74 ms                     929 ms
+        bird-swing              26           76             3                   797 ms                    5544 ms
+       brachiosaurus            32          103             6                   179 ms                    7770 ms
+
+shocks and loss of energy. These parameters can be empirically      provides a computer-assisted system for the personal fabrication of
+adjusted and implemented in the software; however, they are highly     welded steel structures, thereby laying the groundwork for scaling
+dependent on the actual material used, fabrication quality, lubrica­       this line of research to bigger structures and larger forces.
+tion, etc. Another source of error are the simplifcations that the       As future work, we plan to introduce dampers into large-scale
+simulation assumes, such as lumping of masses on the nodes or      personal fabrication, allowing users to design large-scale mass-
+nonlinearities in the damping and spring forces.                     spring-damper systems.
+
+7.2  Performance of the simulator            ACKNOWLEDGMENTS
+Simulating the oscillating behavior is the computationally most    We thank Philippa, Oli, and Tisza for playtesting our demo objects,
+expensive component of Trusscillator’s system. To validate that      Daniela Vogel for the design of the UI elements, and Hany Elhassany,
+the system can provide interactive design iteration cycles even for      Paul Methfessel, and Martin Taraz for their help with the welding
+complex models, we benchmarked the simulation steps on three      works.
+models: a simple chair with one spring in its backrest (Figure 9c),
+the bird-swing (Figure 11), and the brachiosaurus (Figure 1).      REFERENCES
+  We ran the simulation on a DELL XPS 15 9600 with Intel Core          [1] Algoryx Momentum. Retrieved April 3, 2021, from https://www.algoryx.se/
+i7-10750H 2.6 GHz CPU (2020 edition) running on Ubuntu 20.04.         [2] momentum/Autodesk Fusion 360. Retrieved April 3, 2021, from https://www.autodesk.com/
+The output of the simulation is a common query used in our editor:             products/fusion-360
+30 fps for 5s, resulting in 150 frames. We computed response times          [3] Patrick Baudisch and Stefanie Mueller. 2017. Personal Fabrication. Foundations
+                                                                                and Trends in Human–Computer Interaction 10, no. 3–4 (2017): 165-293.
+by performing 10 consecutive runs and averaging response times.          [4] Moritz Bächer, Emily Whiting, Bernd Bickel, and Olga Sorkine-Hornung. 2014.
+  As shown in Table 1, all the simulations run under 1 second—               Spin-it: optimizing moment of inertia for spinnable objects. ACM Trans. Graph. 33,
+appropriate for a turn-taking interaction.                                                      4, Article 96 (July 2014), 10 pages. DOI:https://doi.org/10.1145/2601097.2601157
+                                                                                                  [5] Moritz Bächer, Stelian Coros, and Bernhard Thomaszewski. 2015. LinkEdit: in­
+  We note that execution speed is sensitive to multiple factors, such              teractive linkage editing using symbolic kinematics. ACM Trans. Graph. 34, 4,
+as, required accuracy, number of spring combinations, number of re­              Article 99 (August 2015), 8 pages. DOI:https://doi.org/10.1145/2766985
+                                                                                                  [6] Jef Bezanson, Stefan Karpinski, Viral B. Shah, Alan Edelma. 2012. Julia: A fast
+fnements, frequency of the movement, actuation power and more.           dynamic language for technical computing." arXiv preprint arXiv:1209.5145.
+This is the main reason why the optimization is currently slower          [7] Zekun Chang, Tung D. Ta, Koya Narumi, Heeju Kim, Fuminori Okuya, Dongchi
+than the simulation time multiplied by the spring count (slowest                 Li, Kunihiro Kato, Jie Qi, Yoshinobu Miyamoto, Kazuya Saito, and Yoshihiro Kawa­
+                                                                                                   hara. 2020. Kirigami Haptic Swatches: Design Methods for Cut-and-Fold Haptic
+simulation governs the time for one sampling round). Note that            Feedback Mechanisms. In Proceedings of the 2020 CHI Conference on Human
+the times reported here, are for a full optimization round, where              Factors in Computing Systems (CHI ’20). Association for Computing Machinery,
+consecutive user interaction could also be reduced to a subset of the         New York, NY, USA, 1–12. DOI:https://doi.org/10.1145/3313831.3376655
+                                                                                                  [8] Desai Chen, David I. W. Levin, Wojciech Matusik, and Danny M. Kaufman.
+springs and samples. We see further potential for speed ups by not              2017. Dynamics-aware numerical coarsening for fabrication design. ACM Trans.
+simulating every node position individually, but combining rigid            Graph. 36, 4, Article 84 (July 2017), 15 pages. DOI:https://doi.org/10.1145/3072959.
+parts of the structure and simulating them as a single entity (de­         [9] 3073669Stelian Coros, Bernhard Thomaszewski, Gioacchino Noris, Shinjiro Sueda, Moira
+tected by the rigid group detection algorithm mentioned in section             Forberg, Robert W. Sumner, Wojciech Matusik, and Bernd Bickel. 2013. Compu­
+5.1).                                                                                               tational design of mechanical characters. ACM Trans. Graph. 32, 4, Article 83
+                                                                                                    (July 2013), 12 pages. DOI:https://doi.org/10.1145/2461912.2461953
+                                                                                            [10] DIN EN 1176 - Safety requirements and test methods for playground equipment.
+8  CONCLUSION                                                               Retrieved April 3, 2021, from https://www.din.de/de/meta/suche/62730!search?
+                                                                                query=DIN+EN+1176&submit-btn=Submit
+We presented Trusscillator, an end-to-end system that enables        [11] Peter Fritzson and Vadim Engelson. 1998. Modelica—A unifed object-oriented
+novice users to design and build human-scale human-powered            language for system modeling and simulation. In European Conference on Object-
+                                                                                         Oriented Programming, pp. 67-90. Springer, Berlin, Heidelberg.
+machines. As we learned in our expert interviews, such devices are        [12] G-Sensor Logger. Retrieved April 3, 2021, from https://play.google.com/store/
+usually subject to long design and prototyping cycles. Trusscillator             apps/details?id=com.peterhohsy.gsensor_debug&hl=en
+speeds up this process by encapsulating large parts of the required        [13] Gutekunst Federn. Retrieved April 3, 2021, from https://www.federnshop.com/
+                                                                                           de/produkte/druckfedern.html
+domain knowledge from designing structurally stable mechanisms,        [14] David Hahn, Pol Banzet, James M. Bern, and Stelian Coros. 2019. Real2Sim:
+through tuning and verifying their dynamic behavior, to building               visco-elastic parameter estimation from dynamic motion. ACM Trans. Graph. 38,
+processes and tools.                                                                                     6, Article 236 (November 2019), 13 pages. DOI:https://doi.org/10.1145/3355089.
+                                                                                      3356548
+  Zooming out, we think of Trusscillator as a tool that pushes re­        [15] Liang He, Huaishu Peng, Michelle Lin, Ravikanth Konjeti, François Guimbretière,
+search on large-scale personal fabrication in two ways. First, it goes           and Jon E. Froehlich. 2019. Ondulé: Designing and Controlling 3D Printable
+                                                                                                  Springs. In Proceedings of the 32nd Annual ACM Symposium on User Interface
+the next logistical step from systems supporting static construction             Software and Technology (UIST ’19). Association for Computing Machinery, New
+to kinematic construction to now dynamic construction. Second, it             York, NY, USA, 739–750. DOI:https://doi.org/10.1145/3332165.3347951
+
+                                                     1087
+
+[page 15]
+Trusscillator: a System for Fabricating Human-Scale Human-Powered Oscillating Devices                              UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+[16] Shayan Hoshyari, Hongyi Xu, Espen Knoop, Stelian Coros, and Moritz Bächer.             rapid character crafting. In Proceedings of the ACM SIGGRAPH/Eurographics
+     2019. Vibration-minimizing motion retargeting for robotic characters. ACM           Symposium on Computer Animation (SCA ’14). Eurographics Association, Goslar,
+     Trans. Graph. 38, 4, Article 102 (July 2019), 14 pages. DOI:https://doi.org/10.1145/           DEU, 123–130.
+     3306346.3323034                                                                      [32] Vittorio Megaro, Jonas Zehnder, Moritz Bächer, Stelian Coros, Markus Gross,
+[17] Alexandra Ion, Johannes Frohnhofen, Ludwig Wall, Robert Kovacs, Mirela Alistar,           and Bernhard Thomaszewski. 2017. A computational design tool for compliant
+     Jack Lindsay, Pedro Lopes, Hsiang-Ting Chen, and Patrick Baudisch. 2016. Meta-            mechanisms. ACM Trans. Graph. 36, 4, Article 82 (July 2017), 12 pages. DOI:https:
+     material Mechanisms. In Proceedings of the 29th Annual Symposium on User In­             //doi.org/10.1145/3072959.3073636
+      terface Software and Technology (UIST ’16). Association for Computing Machin­        [33] James L. Meriam and L. Glenn Kraige. 2012. Engineering mechanics: dynamics.
+      ery, New York, NY, USA, 529–539. DOI:https://doi.org/10.1145/2984511.2984540              Vol. 2. John Wiley & Sons.
+[18] Alexandra Ion, Ludwig Wall, Robert Kovacs, and Patrick Baudisch. 2017. Digital        [34] Mercedes de Onis, Adelheid W. Onyango, Elaine Borghi, Amani Siyam, Chizuru
+     Mechanical Metamaterials. In Proceedings of the 2017 CHI Conference on Human             Nishida, and Jonathan Siekmann. 2007. Development of a WHO growth ref­
+     Factors in Computing Systems (CHI ’17). Association for Computing Machinery,            erence for school-aged children and adolescents. Bulletin of the World health
+    New York, NY, USA, 977–988. DOI:https://doi.org/10.1145/3025453.3025624                 Organization 85 (2007): 660-667.
+[19] Martin, J. C., R. P. Farrar, B. M. Wagner, and W. W. Spirduso. 2000. Maximal power        [35] Christopher Rackauckas and Qing Nie. 2017. Diferentialequations.jl–a perfor­
+     across the lifespan. The Journals of Gerontology Series A: Biological Sciences           mant and feature-rich ecosystem for solving diferential equations in julia." Jour­
+    and Medical Sciences 55, no. 6 (2000): M311-M316.                                         nal of Open Research Software 5, no. 1 (2017).
+[20] Yunwoo Jeong, Han-Jong Kim, and Tek-Jin Nam. 2018. Mechanism Perfboard: An        [36] Pengbin Tang, Jonas Zehnder, Stelian Coros, and Bernhard Thomaszewski. 2020.
+    Augmented Reality Environment for Linkage Mechanism Design and Fabrication.        A harmonic balance approach for designing compliant mechanical systems with
+     In Proceedings of the 2018 CHI Conference on Human Factors in Computing Sys­            nonlinear periodic motions. ACM Trans. Graph. 39, 6, Article 191 (December
+     tems (CHI ’18). ACM, New York, NY, USA, DOI: https://doi.org/10.1145/3173574.              2020), 14 pages. DOI:https://doi.org/10.1145/3414685.3417765
+     3173985                                                                               [37] Thijs Roumen, Jotaro Shigeyama, Julius Cosmo Romeo Rudolph, Felix Grzelka,
+[21] Takeshi Kawashima. 2015. 101 Basic study on comfortable fuctuation: Discus­           and Patrick Baudisch. 2019. SpringFit: Joints and Mounts that Fabricate on Any
+     sions about the period fuctuations of rhythms produced by humans for their own             Laser Cutter. In Proceedings of the 32nd Annual ACM Symposium on User Inter­
+     enjoyment. The Proceedings of the Symposium on Environmental Engineering.              face Software and Technology (UIST ’19). Association for Computing Machinery,
+      2015.25. 10-13. 10.1299/jsmeenv.2015.25.10.                                 New York, NY, USA, 727–738. DOI:https://doi.org/10.1145/3332165.3347930
+[22] Robert Kovacs, Anna Seufert, Ludwig Wall, Hsiang-Ting Chen, Florian Meinel,        [38] Greg Saul, Manfred Lau, Jun Mitani, and Takeo Igarashi. 2010. SketchChair:
+      Willi Müller, Sijing You, Maximilian Brehm, Jonathan Striebel, Yannis Kommana,           an all-in-one chair design system for end users. In Proceedings of the ffth
+     Alexander Popiak, Thomas Bläsius, and Patrick Baudisch. 2017. TrussFab: Fabri­              international conference on Tangible, embedded, and embodied interaction (TEI
+     cating Sturdy Large-Scale Structures on Desktop 3D Printers. In Proceedings of                 ’11). Association for Computing Machinery, New York, NY, USA, 73–80. DOI:https:
+      the 2017 CHI Conference on Human Factors in Computing Systems (CHI ’17). ACM,             //doi.org/10.1145/1935701.1935717
+    New York, NY, USA, 2606-2616. DOI: https://doi.org/10.1145/3025453.3026016          [39] Christian Schumacher, Bernd Bickel, Jan Rys, Steve Marschner, Chiara Daraio,
+[23] Robert Kovacs, Alexandra Ion, Pedro Lopes, Tim Oesterreich, Johannes Filter,           and Markus Gross. 2015. Microstructures to control elasticity in 3D printing.
+     Philipp Otto, Tobias Arndt, Nico Ring, Melvin Witte, Anton Synytsia, and Patrick        ACM Trans. Graph. 34, 4, Article 136 (August 2015), 13 pages. DOI:https://doi.
+     Baudisch. 2018. TrussFormer: 3D Printing Large Kinetic Structures. In Proceedings             org/10.1145/2766926
+      of the 31st Annual ACM Symposium on User Interface Software and Technology        [40] Takuto Takahashi, Jonas Zehnder, Hiroshi G. Okuno, Shigeki Sugano, Stelian
+     (UIST ’18). Association for Computing Machinery, New York, NY, USA, 113–            Coros, and Bernhard Thomaszewski. "Computational Design of Statically Bal­
+     125.DOI: https://doi.org/10.1145/3242587.3242607                                     anced Planar Spring Mechanisms." IEEE Robotics and Automation Letters 4, no.
+[24] Jiahao Li, Jeeeun Kim, and Xiang ’Anthony’ Chen. 2019. Robiot: A Design Tool            4 (2019): 4438-4444.
+      for Actuating Everyday Objects with Automatically Generated 3D Printable        [41] Bernhard Thomaszewski, Stelian Coros, Damien Gauge, Vittorio Megaro, Ei­
+     Mechanisms. In Proceedings of the 32nd Annual ACM Symposium on User Interface             tan Grinspun, and Markus Gross. 2014. Computational design of linkage-based
+     Software and Technology (UIST ’19). Association for Computing Machinery, New              characters. ACM Trans. Graph. 33, 4, Article 64 (July 2014), 9 pages. DOI:https:
+     York, NY, USA, 673–685. DOI:https://doi.org/10.1145/3332165.3347894                       //doi.org/10.1145/2601097.2601143
+[25] Michael Lindner, Lucas Lincoln, Fenja Drauschke, Julia Monika Koulen, Hans        [42] Nobuyuki Umetani, Yuki Koyama, Ryan Schmidt, and Takeo Igarashi. 2014.
+     Würfel, Anton Plietzsch, and Frank Hellmann. 2021. NetworkDynamics.jl—            Pteromys: interactive design and optimization of free-formed free-fight model
+    Composing and simulating complex networks in Julia. - Chaos, 31, 6, 063133.              airplanes. ACM Trans. Graph. 33, 4, Article 65 (July 2014), 10 pages. DOI:https:
+      https://doi.org/10.1063/5.0051387.                                                         //doi.org/10.1145/2601097.2601129
+[26] Linkage Designer. Gábor Erdős. Retrieved April 3, 2021, from http://www.        [43] Nobuyuki Umetani, Takeo Igarashi, and Niloy J. Mitra. "Guided exploration of
+     linkagedesigner.com/                                                                        physically valid shapes for furniture design." ACM Trans. Graph. 31, no. 4 (2012):
+[27] Mathworks Simscape. Retrieved April 3, 2021, from https://www.mathworks.              86-1.
+     com/products/simscape.html                                                          [44] Vortex Studio. CM Labs. Retrieved April 3, 2021, from https://www.cm-labs.com/
+[28] OpenSCAD parametric solid modeling software. Retrieved April 3, 2021, from             vortex-studio
+     https://www.openscad.org/                                                            [45] Hongyi Xu, Espen Knoop, Stelian Coros, and Moritz Bächer. 2018. Bend-it: design
+[29] Asok Kumar Mallik, Amitabha Gosh, Günter Dittrich. 1994. Kinematic analysis           and fabrication of kinetic wire characters. ACM Trans. Graph. 37, 6, Article 239
+    and synthesis of mechanisms. CRC Press.                                          (November 2018), 15 pages. DOI:https://doi.org/10.1145/3272127.3275089
+[30] Alexander R. McN. 1989. Elastic mechanisms in the locomotion of vertebrates.        [46] Ran Zhang, Thomas Auzinger, and Bernd Bickel. 2021. Computational Design
+     Netherlands Journal of Zoology 40, no. 1-2(1989): 93-105.                                   of Planar Multistable Compliant Structures. ACM Trans. Graph. 1, 1, Article 1
+[31] Vittorio Megaro, Bernhard Thomaszewski, Damien Gauge, Eitan Grinspun,            (January 2021), 16 pages.
+      Stelian Coros, and Markus Gross. 2015. ChaCra: an interactive design system for
+
+                                                     1088

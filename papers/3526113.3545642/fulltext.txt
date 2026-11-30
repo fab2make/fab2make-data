@@ -1,0 +1,755 @@
+[page 1]
+AirLogic: Embedding Pneumatic Computation and I/O in 3D
+   Models to Fabricate Electronics-Free Interactive Objects
+
+         Valkyrie Savage∗                Carlos E. Tejada∗             Mengyu Zhong
+    Department of Computer Science      Department of Computer Science            University of Uppsala
+        University of Copenhagen             University of Copenhagen                  Uppsala, Sweden
+         Copenhagen, Denmark              Copenhagen, Denmark              mengyu.zhong@it.uu.se
+             vasa@di.ku.dk                         ct@di.ku.dk
+
+          Raf Ramakers                 Daniel Ashbrook             Hyunyoung Kim
+    Hasselt University - Flanders Make     Department of Computer Science         School of Computer Science
+    Expertise Centre for Digital Media          University of Copenhagen             University of Birmingham
+              Hasselt, Belgium                 Copenhagen, Denmark           Birmingham, United Kingdom
+        raf.ramakers@uhasselt.be                  dan@di.ku.dk                    h.kim.4@bham.ac.uk
+
+           0   A     1              0   A      1
+      0
+
+    B
+      1                 0
+
+                 (a)
+
+       Inputs           B     B
+    A
+
+                                       Vent       1
+         Air              Vent
+      supply
+
+                     Exhaust
+
+                (b)                                                   (c)                                              (d)
+
+Figure 1: AirLogic enables 3D printing interactive objects that are powered by airfow. We integrate printed logical structures
+like OR gates (a) alongside tube-based inputs and outputs in 3D models (b). These route airfow through the device’s interior
+based on the results of logical operations performed on the user’s input (c). Our widgets enable creating fully-printed, stand­
+alone interactive objects with integrated sensing, computation, and actuation powered solely by air (d).
+
+ABSTRACT                                                   Recent work has 3D-printed artefacts like speakers, electromagnetic
+Researchers have developed various tools and techniques towards       actuators, and hydraulic robots. However, these are non-trivial to in­
+the vision of on-demand fabrication of custom, interactive devices.       stantiate as they require post-fabrication mechanical– or electronic
+                                                                     assembly. We introduce AirLogic: a technique to create electronics-
+∗Authors contributed equally                                                                                  free, interactive objects by embedding pneumatic input, logic pro­
+                                                                         cessing, and output widgets in 3D-printable models. AirLogic de­
+                                                                       vices can perform basic computation on user inputs and create
+This work is licensed under a Creative Commons Attribution International                visible, audible, or haptic feedback; yet they do not require elec­
+4.0 License.                                                               tronic circuits, physical assembly, or resetting between uses. Our
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA                                 library of 13 exemplar widgets can embed AirLogic-style computa­
+© 2022 Copyright held by the owner/author(s).                                      tional capabilities in existing 3D models. We evaluate our widgets’
+ACM ISBN 978-1-4503-9320-1/22/10.                                      performance—quantifying the loss of airfow (1) in each widget
+https://doi.org/10.1145/3526113.3545642
+
+[page 2]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA               Valkyrie Savage, Carlos E. Tejada, Mengyu Zhong, Raf Ramakers, Daniel Ashbrook, and Hyunyoung Kim
+
+type, (2) based on printing orientation, and (3) from internal ob­      printed interactive device, shown in Figure 1, takes user touch in­
+ject geometry. Finally, we present fve applications that illustrate       put, calculates whether input A OR input B has been activated, and
+AirLogic’s potential.                                                   actuates an oscillator based on that calculation.
+                                                                   This work contributes to the existing track of research on em­
+CCS CONCEPTS                                           bedding functionality in objects during the fabrication process
+                                                                       in order to facilitate and speed-up prototyping interactive de­• Human-centered computing → Interactive systems and
+                                                                       vices [22, 39, 60]. AirLogic advances our vision of Print-and-Playtools.
+                                                                     Fabrication [55]: a future where tangible devices are printed on
+                                                        commodity hardware instead of assembled. In summary, we con­
+KEYWORDS
+                                                                               tribute:
+3D-printing, fuerics, fuidics, logic gates, pneumatic interfaces
+                                                                                       (1) A set of 13 chainable pneumatic widgets—logic gates, inputs,
+ACM Reference Format:                                            and outputs—that can be fabricated with consumer-grade
+Valkyrie Savage, Carlos E. Tejada, Mengyu Zhong, Raf Ramakers, Daniel        FDM 3D-printers.
+Ashbrook, and Hyunyoung Kim. 2022. AirLogic: Embedding Pneumatic           (2) A widget library for a consumer CAD tool that makes the
+Computation and I/O in 3D Models to Fabricate Electronics-Free Interactive                                                                       widgets available to users for designing AirLogic devices.
+Objects. In The 35th Annual ACM Symposium on User Interface Software and
+                                                                                       (3) A characterization of our widgets’ performance, as well as a
+Technology (UIST ’22), October 29-November 2, 2022, Bend, OR, USA. ACM,
+                                                                                    set of example devices illustrating AirLogic’s potential.New York, NY, USA, 12 pages. https://doi.org/10.1145/3526113.3545642
+
+                                               2  RELATED WORK
+1  INTRODUCTION
+                                                         2.1  Physical User Interface Toolkits
+Recently, digital fabrication research in HCI has broadened its fo­
+                                                         The pneumatic widgets developed as part of AirLogic contribute tocus from fabricating 3D shapes to creating functional, interactive
+                                                                     the feld of physical user interface toolkits. Early eforts in this areaobjects, like speakers [23], electromagnetic actuators [39], and hy­
+                                                              adopted a prefabricated approach, where the toolkit componentsdraulic robots [33]. While such objects ofer useful functionality,
+                                                                       are fabricated by a third-party, and end users simply assemble them.the fabrication process is often laborious—requiring end users to
+                                                     One of the frst such toolkits in the HCI literature is Phidgets [17].modify object geometry [32], assemble circuits [37], or manually in­
+                                                                                      Its authors applied concepts from Graphical User Interface (GUI)sert non-printable materials [19]. We envision a future where such
+                                                                widgets to construct physical interaction controls with reusabledevices are instantly useful: without intervention during printing,
+                                                             components. Further refnement of this concept introduced con­post-print assembly, or training machine learning models.
+                                                                    nections between the components [4], novel form-factors [21], or  As a step towards this vision, this paper presents AirLogic, a
+                                                       more powerful components [63]. While prefabricating diferentnovel technique to fabricate interactive 3D-printed devices that
+                                                          components of the toolkit reduces design and assembly work forencapsulate input, logic, and output as integral parts of the printed
+                                                           end users, they are then limited to manufacturers’ designs.structure. These objects are immediately usable once they are
+                                                                          Later eforts assist designers in constructing custom widgets. Mi­printed and attached to a pressurized air source. AirLogic accom­
+                                                                   das [47], Pineal [32], and PaperPulse [42] enable building interactiveplishes this by updating classic work in fuerics1 [8], a nearly for­
+                                                                    devices with custom touch sensors wrapped around existing ob­gotten area of research that uses jets of air to perform computation
+                                                                                       jects, “remote widgets” on smartphones and watches, or predefnedwithout electricity or moving parts. While fueric technology was
+                                                                widgets made with conductive inkjet printing. These approaches’actively developed in the 1960s through the 1980s, it became largely
+                                                          main advantage is that designers can customize widgets as needed.obsolete with the advent of smaller, cheaper, and faster transistors.
+                                                                   AirLogic draws inspiration from both types of physical userIn this paper, we show how advances in additive manufacturing en­
+                                                                         interface toolkits: we provide a set of predefned input, logic, andable current generations of of-the-shelf fused-deposition modeling
+                                                                  output widgets to embed in existing 3D models and fabricate using(FDM) printers to produce pneumatic input, output, and logic struc­
+                                                        commodity 3D printers. These widgets can also be customizedtures. In contrast to approaches requiring embedding non-printable
+                                                                 during the design stage to suit the application.material into 3D prints, AirLogic’s fueric transits are realized as
+3D-printed voids in the structure of the object itself, enabling us to
+create fully-printed objects that accept user input, perform simple     2.2  Fabricating Interactive Objects
+calculations based thereon, and respond with output. These objects    A growing body of work has explored diferent techniques for digi­
+can also have nearly arbitrary exterior shapes largely decoupled       tally fabricating interactive and functional objects. Ballagas et al.
+from their computational requirements. This gives our computing      present a comprehensive overview of this design space, grouping
+substrate many desirable properties: it is fully producible—both      previous eforts by the interaction mechanism used to enable inter­
+shape and function—on a single machine in a single process; it is       activity [2]. In contrast, this section aims to highlight how previous
+capable of sensing, processing, and output; and objects leveraging     works handle the computation requirements of their approaches.
+it do not require resetting between uses (they are stateless). A basic       To date, most work on interactive fabricated objects relies on
+                                                                        external computation—that is, while the structure of the fabricated
+1Historically also called fuidics or fuid logic; we use fuerics to avoid confusion with      object is instrumental in enabling the interaction, the computing
+microfuidics.                                                           resources involved are usually not part of the object itself.
+
+[page 3]
+AirLogic                                                                                           UIST ’22, October 29-November 2, 2022, Bend, OR, USA
+
+  Many systems enable input via fabricated structures that, in con­
+cert with user input, create some kind of event that can be detected
+by a sensor. Some systems use the structure of the printed object
+as a passive transducer, transforming energy from user interaction
+into another form, such as sound [19, 45, 50, 56] or movement [43],
+which a computer then senses and acts upon. Other systems use
+an active sensing approach where user interaction modifes an ex­
+                                                             Figure 2: AirLogic works on the principle of momentumternally supplied signal, which a computer then senses and acts
+                                                                 transfer between streams of fuid (specifcally, air). Thereupon. Examples include those using acoustics [26, 31], pneumat­
+                                                               are multiple ways to defect air jets; our technique relies onics [38, 57, 62], optics [66], and electronics [48, 49].
+                                                           defection by jet interaction. (Figure adapted from [6].)  Systems providing output via digitally-fabricated objects use
+similar approaches, relying on external computation and actuation
+to induce user-perceivable changes in the object that depend on
+the object’s structure. Examples include using electricity to pro­
+duce resistive heating [18] or electrotactile haptics [9], light for
+programmable appearance [24, 66], hydraulics for motion [33], or     2.4  Fluerics
+pneumatics for haptics [62] or shape change [28].                    Before modern interest in digital fabrication, a technique called
+  While the these objects have low computation requirements,      fuerics enabled the manufacture and deployment of air-powered
+and the requisite hardware could theoretically be miniaturized and       sensors, actuators, logic gates, and control systems [8].
+embedded in the print [37], doing so requires the object designer to       The basic principle underlying fuerics is simple: a constant
+understand and engineer such embedding, and it requires post-print      stream of fuid moving in one direction can be defected by the
+assembly. In contrast, AirLogic devices are printed as a single struc­    momentum of a second, less powerful, stream applied at an angle
+ture with minimal assembly, and they can capture input, perform      to the frst, by an amount proportional to the strength of the de­
+simple computations, and display output—all due to the interaction      fecting jet [8, p. 64] (Figure 2). By creating specifc geometrical
+of airfow with the object’s internal geometry.                       arrangements of channels that shape and direct the fuid streams, a
+                                                                   multitude of operational elements can be created [16] (Figure 4).
+                                                                            Starting with the public disclosure of the fuid amplifer in 1960
+2.3  Non-electrical computing systems                     [29, 54], fuerics was an active research area for nearly three decades,
+AirLogic draws inspiration from the long history of non-electrical      with widespread commercial application [1] throughout the Cold
+computation. The earliest computing devices, developed before the    War era while concerns over power interruptions and radiation
+advent of electrical circuits, were mechanical: the earliest known      drove interest in non-electronic computing. However, the feld was
+computer, the Antikythera Mechanism (ca. 250–100 BCE) [10], was      eventually eclipsed by the development of reliable, high-speed, in­
+based on a complex system of gears, as was Babbage’s later pro­      tegrated electronics. This timing means that the majority of work
+posal for an Analytical Engine (1837) [7]. Liquids were also used       in the space occurred before the popularization of interactive com­
+for pre-electronic computation of complex algebraic [11]– and dif­      puting in the 80s (e.g., [13]), limiting fueric interaction elements to
+ferential [34] equations, and to visualise the “fow” of money [3].       simple buttons [1, p. 240] and one-bit displays [1, p.698]. Today, the
+   Despite the modern dominance of electronic computers, research­     remaining research in fuerics largely concentrates on its potential
+ers continue to explore alternative computing substrates to over­      for aerospace [12] or industrial [30] applications, leaving the poten­
+come the limitations of electrical circuitry. Thorsen et al. developed        tial for fuerics-based interactive devices largely unexplored. One
+microfuidic processors [58] with applications in biology and chem­     modern work integrates fuerics and electronic computation, but
+istry. However, fabricating them requires complex industrial pro­      logical operations are performed by the electronics [15]. Another
+cesses, and—due to their “micro” nature—they operate at pressures     work uses deformable materials with microfuidics for interaction
+and fow rates too low for actuating interactive devices. Aiming at       [35], but does not provide computation. For soft robotics, research­
+robots composed entirely of soft components, Preston et al. created       ers have explored microfuidic logic structures [36, 65], fabricated
+fexible pneumatic logic circuits based on kinking soft, embedded      with specialized machines; in contrast to AirLogic their structures
+tubes [41]. While they demonstrate AND, OR, and NOT operations,      are complex to manufacture and rely on fuid pressure and check
+fabricating the gates requires a complex manual molding process,      valves rather than jet interaction for calculation.
+and incorporating them in interactive objects requires complex       To make them as small and efcient as possible, fueric logic
+assembly. On the other hand, AirLogic creates interaction-capable      devices were historically produced via chemical etching or ma­
+channels in a single print on commodity machines.                    chining, achieving channel sizes as small as 0.5 mm [54]. Due to
+   Recently, Ion et al. demonstrated fully functional 3D-printed       their intricate manual operation and inaccessible manufacturing
+interactive digital devices comprised of metamaterial-based logic      equipment, these processes are out of reach for hobbyists, makers,
+cells [22]. Although theoretically capable of extending logical oper­     and non-experts. AirLogic starts with basic fueric concepts and
+ations through any number of gates due to per-gate energy storage       structures, and updates and extends them to enable production on
+via a buckling mechanism, these devices must be manually reset af­     consumer-grade 3D printers. 3D printing allows a high level of
+ter each use to recover the lost energy; AirLogic objects are stateless       integration: incorporating fueric inputs, outputs, and logic gates
+and do not require such resets.                                           directly into an object’s structure.
+
+[page 4]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA               Valkyrie Savage, Carlos E. Tejada, Mengyu Zhong, Raf Ramakers, Daniel Ashbrook, and Hyunyoung Kim
+
+3  AIRLOGIC                                                       Electronic Component   AirLogic Analog
+                                                                                           Circuit                  Transit
+3.1  Operating Principle                                                                    Power Source          Pressurized Air
+Our goal is to fabricate interactive devices with little to no user in­                     Wires                Tubes
+tervention in the production and operation process. For this vision,                   Ground          Vent to Atmosphere
+we require a computing substrate with the following properties:                      Logic Gate           Flueric Logic Gate
+                                                                         Motor             Oscillating actuator
+    • it should be able to be completely produced on a single     Table 1: AirLogic components’ rough analogs in electronics.
+       printer with no user intervention;
+    •  it should be capable of sensing, processing, and output;
+    •  it should be embeddable in objects during printing;
+    • it should be stateless: objects should not require re-setting
+       after use.                                             3.2  Fabrication
+                                                                       Historic fueric components were produced via chemical etching
+  To create such a substrate, we rely on pneumatic airfow in      or machining, achieving very fne detail. We used an Ultimaker S3
+combination with the principles of fuerics as described in the pre­     and a Creality Ender 3 Pro. Due to the limitations of FDM-based
+vious section. Unlike previous pneumatics-based approaches which      manufacturing, we cannot reproduce the same levels of smoothness
+required external sensing [56, 57], and complex fabrication tech­      in the air tubes, nor similar tiny diameters of channels. Historic
+niques [19, 51, 62], AirLogic uses a single-step fabrication process,     components were also typically produced in multiple independent
+senses a variety of input events, performs simple computations       layers fused together into a stack (e.g., [61, Fig. 5]).
+based on those events, and creates output based on the compu­       To compensate for these limitations, our components difer some­
+tations. The key is that—inspired in part by fuerics—we use 3D­     what from classic fueric designs. To prevent printing errors from
+printed geometry to enable a continuous fow of air to act as a power      sealing the air channels, we increased the scale of our designs:
+source, allowing AirLogic-based structures to perform functions     where a historic gate might have channel features as narrow as
+analogous to those performed by electrical circuits (see Table 1).       0.2 mm, our smallest opening is 1 mm. In addition, the stacked con­
+Because the fuid has a specifc origin and destination and does       struction of fueric gates led to rectangular channels with heights of
+not travel in a loop, we refer to these structures as “transits.” Here      1 mm or less; our channels are tube-shaped and 5 mm in diameter.
+we briefy explain how each of AirLogic’s three main parts (input,    We found that this combined with 2 mm jet-forming reductions
+logic, output) work in the context of the sample object illustrated in      produced the best trade-of between performance and airfow.
+Figure 1; later sections describe the components in greater detail.       Our larger channels cause an increase in working volume as
+   Flueric transits behave analogously to electronic circuits. Once     compared to classic components, correspondingly necessitating
+the bunny device illustrated in Figure 1 has fnished printing, the      a greater mass-fow rate of air, and therefore a higher operating
+frst step is to provide it with a power source in the form of pressur­      pressure. While our components can be seen as less efcient, the
+ized air. This air input is analogous to VIN or V+ in an electronic      higher pressure connotes an important advantage: our devices are
+circuit, and can be seen entering the front of the bunny through      more-easily able to operate at human scales, with a higher pressure
+a clear tube. The air fows through channels and splitters (analo­      enabling actuators such as those illustrated in Figures 1 and 5.
+gous to wires) fabricated in the body of the model. The designer        Another drawback to FDM-based manufacturing is that the layer
+has specifed two touch points on the bunny’s surface. These are       ridges cause turbulence inside the air channels. Classic fueric com­
+designed such that, in the absence of touch, air vents through them      ponents often operated with laminar airfow [64], allowing them to
+to the atmosphere (analogous to electrical ground). When blocked,      take advantage of phenomena such as the Coandă efect for creating
+however, the channels route the air to a fueric OR gate (described       bistable fueric switches [16]. We mitigate layer-induced turbulence
+in-depth below). With either touch sensor covered, the air fows to      with layer heights of 0.06–0.12 mm. We experimented with a Form-
+the oscillating actuator (very roughly analogous to a motor) embed­      labs Form 2 printer, but found that uncured resin residue in our
+ded in the bunny’s tail, which then wiggles up and down with the      jet-forming reductions afected performance.
+force of the air striking the paddle on its way to the atmosphere.         Because we add pneumatic input and output capabilities to his­
+  While the functioning of the input and output widgets is fairly       toric fueric logic designs, using single-material FDM printers also
+intuitive, the operation of fueric logic gates is less so. As noted,     comes at the cost of (very minimal) assembly of moving parts. Multi-
+and similar to historical fueric gate designs, these operate on the      material printers can construct AirLogic devices as a single struc­
+principle of momentum transfer between jets of air: an air jet’s      ture by embedding dissolvable, breakable or otherwise-removable
+course can be modifed by striking it with another air jet. Each      support materials, however devices constructed as here must have
+logic gate in AirLogic uses 3D-printed geometry to form streams     moving parts (e.g., buttons, vibration motors) printed separately
+of air into jets and to direct those jets into an “interaction region”.     and manually assembled, or added with pauses mid-print.
+In the case of the OR gate (Figure 1 left), a single air jet from either        Other features of our components remain similar to classic de­
+input proceeds at an angle through the interaction region, and the       signs. We use reductions in air channels to form jets in interaction
+cupping wall of the output channel catches it and directs it to the       regions, and in some cases add vents (e.g., the holes in the sides of
+output. When both are present, they collide, canceling each other’s      the bunny in Figure 1) to ensure back-pressure from output loading
+angle and forming a single coherent jet that exits the output.          does not afect the upstream system [5, Ch. 3].
+
+[page 5]
+AirLogic                                                                                           UIST ’22, October 29-November 2, 2022, Bend, OR, USA
+
+   A                                                                              (1) Presence. Touch widgets use the basic T-joint design (Fig­
+                                                                         ure 3A); touching (or otherwise obstructing) the vent at the
+                                                                        top allows the air to continue its trajectory.
+                                                                                       (2) Push Button. Embedding a cap and slots inside the T-joint
+                                                                              structure realizes a push button (Figure 3B). The cantilever
+                                                                         spring design ensures the button cap always returns to its
+   B                                                                         original position when released.
+                                                                                       (3) Switch. The switch widget design integrates a lever and
+                                                            wedge atop the basic T-joint (Figure 3C). Moving the lever
+                                                                        causes the wedge to cover the sensing structure, allowing
+                                                                                        air to continue fowing inside the object.
+                                                                                       (4) Slider. Our slider widget uses a series of our basic sensing
+    C                                                                         structures, connected in parallel to the air source and ar­
+                                                                   ranged in a straight line. The user-facing slider sits in a
+                                                                                 linear rail and has a large, fat base which obstructs the air
+                                                                        escape of the channel below. We added spring-loaded stops
+                                                                                   at each sensing location to form detents (Figure 3D).
+                                                                                       (5) Dial. Similar to the slider, the dial widget uses multiple sens­
+   D                                                                 ing structures, arranged in a circle. As the user twists the
+                                                                                               dial, a wedge-shaped obstruction is rotated into place above
+                                                                     a given sensing channel. The dial widget also has detentes
+                                                                                   at each sensing location (Figure 3E).
+
+                                                         4.2  Logic Widgets
+    E                                                        Our logic widgets leverage interacting jets of air to compute logical
+                                                                      operations, modifying airfow through a device based on sensed
+                                                                          input.
+                                                               While the majority of our input and output widgets use moving
+                                                                         parts to operate, our logic widgets do not require mechanical parts.
+                                                                This has two main benefts. First, printability: because there is
+                                                                  nothing to assemble, we can fabricate the core of an AirLogic device
+Figure 3: Our fve input widgets: (A) Touch, (B) Button, (C),
+                                                                      as a single structure, requiring only minimal assembly of external
+Switch, (D) Slider, (E) Dial. The leftmost column shows a
+                                                        moving parts. Second, reliability: the lack of moving parts means
+schematic view of the widget in its default (non-interacting)
+                                                                   the object’s inner workings will not degrade with use, with the
+state and the middle column shows how the airfow changes
+                                                             added bonus that it is robust against movement and vibration.
+with user interaction. The right column shows a cutaway
+                                                            Below we describe the operation of our four logic widgets.
+view of each printed widget illustrating its mechanism; in
+normal use, these structures would be seamlessly embedded
+                                                                                       (1) AND. Our AND logic gate widget (Figure 4A1) has inputs to
+into the surrounding object.
+                                                                         the left, a single output on the middle right, and vents at
+                                                                         the top and bottom right. When only one input is present
+                                                                            (Figure 4A2,3), the fow is directed to the corresponding
+                                                                      vent channel. If both inputs are present, their jets collide,
+4  AIRLOGIC WIDGET TOOLKIT                                 redirecting fow to the logical output channel (Figure 4A4).
+                                                                                       (2) OR. Our OR logic gate widget (Figure 4B1) has two inputWe present a set of pneumatic structures for sensing input, pro­
+                                                                         channels on the left, an output channel to the right, and twoviding output, and performing basic logic operations. The widgets
+                                                                         vents in the top and bottom (to reduce backpressure in theare all interoperable within transits, and designers can customize
+                                                                            system). This design operates as an “inclusive or”: if eitherthe user-facing portions at design time (e.g., larger button, knurled
+                                                                           input is active (Figure 4B2,3), its fow is directed to the outputdial). We also note that this is not an exhaustive set of the potential
+                                                                          channel. When both inputs are active, their fows combinewidgets: we merely wish to illustrate the possibilities.
+                                                               and the resulting jet is also directed to the output channel
+                                                                              (Figure 4B4).
+4.1  Input widgets                                                          (3) XOR. Our exclusive or (XOR) logic gate widget (Figure 4C1)
+Our input widgets’ internal designs are based on an inverted T-joint             uses the same basic design as our AND logic gate, but instead
+(Figure 3A). In its most basic design, pressurized air is injected on             of vents redirects the single-input channels to a shared out­
+one arm of the T and will only continue its trajectory out the other             put. When one input is present, its air jet is directed to the
+arm of the T when the air vent at the T’s stem is blocked.                   output channel (Figure 4C2,3). If both inputs are present,
+
+[page 6]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA               Valkyrie Savage, Carlos E. Tejada, Mengyu Zhong, Raf Ramakers, Daniel Ashbrook, and Hyunyoung Kim
+
+             AND      A                                              A                 A                 B O   A
+                  0 0 0                 AB
+                  0 1 0
+                  1 0 0    B
+                  1 1 1
+     B  OR
+                 A B O   A
+                  0 0 0                  A B
+                  0 1 1    B                  1 0 1                                   B
+                  1 1 1
+      C  XOR
+                 A B O   A
+                  0 0 0                  A B
+                  0 1 1   B
+                  1 0 1
+                  1 1 O
+                                           A
+     D  NOT         A                                   C
+                 A O
+                  0 1
+                  1 0          P
+
+ Figure 4: Our logic widgets: (A) AND, (B) OR, (C) XOR, (D) NOT.
+                                          D
+       their jets collide, redirecting fow to the out-of-plane central
+      vent (Figure 4C3).
+    (4) NOT. Our NOT logic gate widget (Figure 4D1) uses the same
+       basic design as AND and XOR, with some changes: logical out­
+      put is on the top channel; the two bottom channels are vents.
+      Here, the lower-left “input” channel is a “power” channel
+        P, with a constant fow of air regardless of the input A (Fig­     Figure 5: Output widgets. (A) pin, (B) whistle, (C) oscillating
+      ure 4D, left). When A is present, P is redirected to the middle      actuator, (D) vibration motor. The leftmost column shows a
+       vent, providing 0 on the logical channel (Figure 4D, right).      schematic view of the widget with no airfow and the middle
+                                                   column shows how the airfow causes output. The right col­
+4.3  Output Widgets                         umn shows a cutaway view of each printed widget illustrat­
+                                                             ing its mechanism; in normal use, these structures would beWe developed air-powered widgets that present acoustic, visual, and
+                                                            seamlessly embedded into the surrounding object.vibrotactile output at the conclusion of input and logical calculation.
+    (1) Pin. Inspired by research in shape-changing interfaces [14],
+      our pin widget provides visual output (Figure 5A). This wid­
+                                               5  DESIGNING AIRLOGIC OBJECTS      get is comprised of a cylindrical piston inside a chamber,
+      actuated by the application of air pressure.                    AirLogic ofers two strategies for designing interactive objects: a
+    (2) Whistle. Our whistle widget (Figure 5B) provides acoustic      prototyping workfow that allows for rapid testing, and a design
+      output and is made up of three main components: an intake,      pipeline for embedding AirLogic widgets inside existing 3D models.
+      a fpple, and a chamber. Air from logic operations enters    We developed a plugin for Autodesk Fusion 360 that supports both
+      through the intake and exhausts through the fpple, creating     fows (Figure 6), which we are releasing for community use2.
+      a tone. Varying internal chamber size changes the pitch [20].        For prototyping, a designer works with encapsulated widgets:
+    (3) Oscillating actuator. Our wiggler widget (Figure 5C) can      these basic individual components in boxes are printed, connected
+       agitate sections of a device with a lever that is pushed by      with of-the-shelf tubing, and powered with a constant air source
+      incoming jets of air. When moving, the lever shortly falls out      (Figure 6 A-B). After the designer is happy with their prototyped
+       of phase with the air jet and returns to its original position,       transit, they can add the requisite components directly to a 3D
+      causing it to be pushed once more. This widget relies on     model (Figure 6 C). Some modifcations to the widgets are possible
+       closure change instead of length change as in the pin widget      without compromising functionality, like changing the shape of
+       [27] and enables an output that is less “binary” in its visual      the user-facing dials; designers cannot re-size interior widget parts
+       characteristics (its wiggle speed can be varied, or it can be      as the jet forming reductions and logic gates would be unlikely to
+     popped fully).                                            work. Finally, the designer manually connects the widget models
+    (4) Vibration motor. This widget (Figure 5D) provides vibrotac­     with pipes (this could be automated in a future tool using, e.g.,
+        tile feedback. It operates similarly to electronic vibration      PipeDream’s curvature energy functions [46]) (Figure 6 D), and
+      motors commonly found on smartphones, where a—usually      cuts the pipes and widgets from their model using the "subtraction"
+      imbalanced—mass is spun to create diferent vibration pat­       tool. They then print the object (Figure 6 E).
+       terns. In our design, incoming air spins a fan structure which
+        is loosely coupled to its shaft, causing vibration.                      2Available at https://github.com/shape-changing-interfaces/AirLogic
+
+[page 7]
+AirLogic                                                                                           UIST ’22, October 29-November 2, 2022, Bend, OR, USA
+
+Figure 6: (A) A designer frst selects and prints the encapsulated versions of the widgets they want to use in their object. (B)
+They can then prototype by physically connecting them with tubes. (C) Designers then add the unencapsulated versions of
+the widgets into their 3D model, (D) manually add tubes, and (E) print their fnal, interactive object.
+
+  While prototyping with encapsulated widgets is a heavily man­      printed encapsulated versions of our widgets, connecting their out­
+ual process for the designer involving many connections, fabricat­     put channels to our barometric pressure sensor and anemometer
+ing and assembling a device with internal widgets requires little      with of-the-shelf rubber tubes, OD 6 mm, ID 5 mm. Using the mea­
+intervention. The majority is printed as a single structure, with      sured airspeed, cross-sectional area of our tubes, and density of air,
+assembly only required for moving parts and aesthetic covers.       we calculate and report mass fow rate [40] in kg/s. For the printing
+                                                               parameters test, we printed twenty-fve copies of our OR widget:
+6  VALIDATION                                               four sets of fve with the internal tubes angled 0–90 degrees from
+To validate AirLogic and assess its practical feasibility, we em­      the airfow direction, and fve total with printed internal pipes of
+pirically evaluated our widget capabilities, and developed several     bend radiuses from 0–20 mm before the gates.
+illustrative applications.
+                                                                                   6.2.1   Results. Air loss in widgets Our tests showed that in gen­
+                                                                              eral we lose proportionally less airfow when powering our systems
+6.1  Theoretical Validation
+                                                               with lower airfow (see Figure 7). On average, when powered with
+Classical fueric computation requires that the fuid system has a      5e−5 kg/s of air, our logic and input widgets lost 33.1% of the air­
+laminar fow, as determined by the Reynolds Number [52, 53] of     fow, but at 18e−5 kg/s they lost 48.0%. This is likely related to
+the confguration: this unitless value relates the pipe diameter, fuid       laminarity: some widgets may work best when airfow is closer to
+velocity, and fuid viscosity. Intuitively speaking, a high Reynolds      laminar, such that it “sticks” properly to the interior walls of the
+Number implies that air is “piling up” on itself and creating eddies      printed tubes. Our logic widgets tended to lose less airfow than our
+inside a pipe; a low value means it can fow smoothly. Smooth      input widgets (26.8% vs. 47.6%), with the XOR widget performing
+airfow was a key part of classic gates, as their small size left little      exceptionally well (average loss for non-XOR logic gates: 34.9% vs.
+room for error. We calculated the Reynolds Number of our various      7.38% for XOR). We hypothesize this is related to XOR’s relative insen­
+confgurations and discovered that it is ≈ 113, 350, which is far        sitivity to turbulence (AND is sensitive due to the two-jet interaction,
+larger than the ≤ 2100 that describes a system with laminar fow.     OR is sensitive due to its escape valve geometry). The touch input
+Classic gates typically had openings for jet output that were ap­     widget also performed very well, likely because it can be arbitrarily
+proximately the same size as the jet-forming reductions; we have a      well-sealed at the top—a squishy fnger can close an air escape more
+larger “catch” opposite our jet reductions and our designs are larger      completely than a rigid piece of plastic. We did not evaluate the
+overall, which may be what allows them to tolerate non-laminar      pressure losses of our output widgets, as they are intended to be the
+fow. This merits further investigation.                                       last element in our transits. While we did not formally measure the
+                                                                    escapes out the “wrong” holes, we experienced that with the tested
+6.2  Technical Evaluation                                    gates there was very little “erroneous” air signal. We did experience
+We empirically evaluated widget air operating requirements and     more erroneous signal with the multi-way AND gate in our demo
+losses, as well as the efects of print orientation and internal air      application (see Discussion). The button seemed to pass the most
+channel bed angles. Using an anemometer and pressure sensor, we      signal of our inputs while in the un-pressed confguration, likely
+recorded airspeed into and out of our input and logic widgets at      since the cap is only slightly above the hole.
+various input levels, airspeed through a single widget type with      We thus recommend powering AirLogic devices with as little
+various printing parameters, and optimal activation pressures for      airfow as possible, given the constraints of downstream widgets.
+our output widgets.                                             Air loss from print orientation and printed pipe curvature
+  These experiments highlight two qualities of our designs: airfow       Overall, more gradual printed curvatures led to better preservation
+needs and printing requirements. Taken together, the fndings can      of airfow in our widget designs, with losses ranging from 21.9%
+inform mass fow needed for a given device, how widgets are best       at 20 mm radius to 43.5% at 0 mm radius (see Figure 8). We saw
+arranged for printing, and widget chaining possibilities.             no distinguishable pattern from printing angle (see Figure 9), in
+  We used a JunAir 2000-40PD air compressor, a Festo MS4-LR­       spite of having many datapoints; loss pattern were fairly consistent
+1/4-D5-AS valve, an analog Panasonic PS-A (ADP5151) barometric      across all printings with the same orientation, but there was no
+sensor, and a Kestrel 3500 NV Pocket Weather Anemometer. We      progression tied to the specifc angle. We suspect internal printing
+
+[page 8]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA               Valkyrie Savage, Carlos E. Tejada, Mengyu Zhong, Raf Ramakers, Daniel Ashbrook, and Hyunyoung Kim
+
+ airflow loss per logic gate type                                          airflow loss from print orientation
+                         XOR    AND    OR
+      1
+    airflow 0.75     0.5                                                                                                                                                                                                                                                                                                                                                                                    preserved
+                                                                                                    0 deg
+    0.25      proportion                                                                                                                                                                                                                                                                                                             airflow          22.5 deg
+      0
+       50                        95                       140                       185                    45 deg
+                                mass flow in (kg/s e^-6)                                                          67.5 deg                                                                                                                                                                                                                                                                                                                                                                                                                                                              proportion
+ airflow loss per input widget type                                                           90 deg
+                         touch       button       rocker        dial        slider
+      1                                                                                                     50              95             140             185
+                                                                                                                mass flow in (kg/s e^-6)
+    airflow 0.75
+     0.5
+
+    0.25      proportion
+      0
+       50                        95                       140                       185
+                                mass flow in (kg/s e^-6)                     0 deg                            90 deg
+
+Figure 7: Our logic (top) and input (bottom) widgets caused
+                                                             Figure 9: We tested for drops in airfow (top) depending
+varying amounts of air loss, dependent on input airfow.
+                                                  upon our gates’ orientation in the printer (bottom). The re­
+                                                                     sults did not follow a clear pattern and merit further study.
+
+airflow loss from printed pipe curvatures
+     1                                                           0mm bend        at 13.5+ kPa, the vibration motor works from 13.5–35 kPa, the whis­
+                                                               5mm bend         tle works from 5–7 kPa, and the wiggler wiggles at .3 kPa, working  0.75  preserved                                                                 10mm bend
+                                                                      as a permanently-activated pin display above that.
+    0.5                                                               15mm bend  airflow                                                              Given the results of our previous investigations, designers can
+  0.25                                                               20mm bend
+                                                                           calculate the amount of input pressure required in their designs in  proportion  0     50                      95                      140                     185               order to optimally actuate their desired outputs.
+                               mass flow in (kg/s e^-6)
+                                                         6.3  Example Applications
+                                            We present a series of applications of AirLogic, illustrating Air­
+                                                                         Logic’s capabilities and potential for fabricating custom interactive
+                  r=20mm                                      objects without electronics.
+
+                                                                                     6.3.1   Interactive Bunny. Using our touch, OR, and wiggler widgets,
+                                                  we constructed an interactive bunny that wiggles its tail when pet
+                                                                         in one of the touch points on the forehead (Figure 1).
+
+                                                                                     6.3.2  Block Puzzle. We constructed an interactive puzzle using the
+                                                                               letters U, I, S, and T. When arranged to spell UIST, a pin with an
+Figure 8: We tested drops in airfow depending on the sharp­                                                                   attached fag is raised (Figure 10). This device splits the airstream
+ness of curves leading into our logic gates. Unsurprisingly,                                                                       into 4 parts and uses touch inputs to sense the blocks’ presence
+more gradual curves preserve airfow more efectively.                                                                            (as the widgets’ escape hole can be blocked by any object) and
+                                                                           identity (each block has a particular void pattern underneath). The
+                                                              touch inputs are routed to a 4-way AND gate to determine if all
+                                                                    holes are blocked. Due to air loss and stream splitting, this device
+artifacts, e.g., how the layers of the printer met up with the internal      requires ≈ 600 kPa to power. This device showcases our widgets’
+geometry, afected jet formation at some orientations. The gates      standalone capabilities: while, due to its scale, it takes up to 7 days
+printed at 0, 22.5, and 90 degrees performed uniformly well (losing       to print the full box with integrated internal tubes, a smaller print
+27.0–30.5% of airfow on average).                                      of encapsulated widgets requires a matter of hours, and assembly
+  We thus suggest including gradually-curving pipes where possi­     with tubes takes only minutes. We envision our widgets could be
+ble; more work is needed to understand the best printing orientation      used in this mode or to prototype larger interactive devices with
+given devices’ complex internal geometry.                            techniques like Maker’s Marks [44] or WYSIWYG [25].
+  Optimal output pressure. Most of our output widgets operate
+                                                                                     6.3.3   Split or Steal Game. Modeled on the prisoner’s dilemma andbest when actuated with pressures from 5+ kPa. They can likely
+                                                                     the classic English gameshow Split or Steal3, this game box uses anbe tuned for particular pressure systems (e.g., by adjusting coun­
+                                                           XOR widget to determine if players are choosing to share (buttonterweights or pressure-exposed surface area and shape), but in the
+particular confgurations we tested we found the pin display works        3https://en.wikipedia.org/wiki/Golden_Balls
+
+[page 9]
+AirLogic                                                                                           UIST ’22, October 29-November 2, 2022, Bend, OR, USA
+
+                                                             Figure 13: Our lung-powered pitch slider has users blow into
+                                                            the air intake and slide the slider to generate diferent tones.
+
+                                                             lung-powered pitch selector (Figure 13). The user selects the fre­
+                                                           quency she wants to play using a slider, and when she blows into
+Figure 10: Our puzzle (top left) uses a 4-way air split and a 4­                                                                   the input, the desired tone is played using the respective whistle.
+way AND (top right) with a radial arrangement to detect if the                                                                 This application also highlights that in some cases, a logic widget
+user correctly spelled UIST. The blocks (bottom) are identi­                                                                                         is not required to obtain the desired functionality.
+fed by the locations of tube blockers (red) that match up
+with touch points (blue) when the blocks are put in place                                               7  DISCUSSION & LIMITATIONS
+(render).
+                                                         7.1  Chaining logic widgets
+                                                          While our applications illustrate using multiple logic widgets in
+                                                          an AirLogic object (Sections 6.3.2 and 6.3.5), this functionality is
+                                                                      limited in our current implementation. In exploratory tests we
+                                                              found that our logic widget designs can be successfully connected
+                                                                       three diferent ways: in parallel, balanced chained AND, and chained
+                                                                        OR. We cannot support unbalanced chained AND, or combinations
+                                                                        of diferent logic widget types.
+                                                           The main reason for this is that our AND design relies on identical
+Figure 11: The Split or Steal game drops money if both play-
+                                                                    pressures from both input channels to function correctly. If one
+ers choose split (AND), or blows the air in and spreads the
+                                                                channel has more pressure—therefore more momentum—than the
+money if a player chooses steal. (XOR).
+                                                                          other, it pushes the combined jet towards an escape vent. This
+                                                       means that, if an AND widget were to be connected after an OR,
+                                                           which can be activated using one or two inputs, we would have to
+                                                                 dynamically regulate the pressure of the second input for our AND
+                                                                 widget depending on the number of inputs used in the previous OR
+                                                                      widget. This is somewhat mitigated by the design of our multi-way
+                                                           AND gate, used in the Interactive Puzzle example: however, with
+                                                                               this type of logic gate, the turbulence from multiple colliding input
+                                                                     airstreams can lead to erroneous output.
+                                              We aim to tackle this issue by standardizing our logic widgets’
+Figure 12: This clay dog head is modeled over a bare set of
+                                                                     output. Doing so will guarantee that the results from our logic
+widgets that detect touch A OR touch B and actuate an oscil-
+                                                                      operations will have the same pressure profle as our input widgets,
+lator; the same widgets form the core of the bunny.
+                                                         no matter how many inputs are calculated on. Our current designs
+                                                                    are based on passive fueric devices, where the a gate’s output is
+pressed) or steal (button not pressed) the pile of money in the center      a combination of its input fows. Active logic designs use fueric
+(Figure 11). This application benefts from the AND widget embedded      amplifers [8, 54] as switches, so that a logical TRUE output is always
+in the XOR widget. If players both choose to share, the airstream      the same regardless of the number of inputs.
+from the AND widget pushes the latch—a modifed pin widget—and
+the money falls into a box between the players to share. If one     7.2  Alternate Fabrication Methods
+player chooses to steal, the money is blown into the air by the     FDM-based printers are not the only fabrication method that is
+airstream from the XOR widget. This also shows that the airstream       available to makers. During our explorations we constructed our
+itself can be used as output, without widgets.                         widgets using both FDM and SLA printers, as well as a laser cutter.
+                                                                             Interestingly, despite a higher layer-wise resolution of 25 microns,
+6.3.4  Prototyped Dog. We printed just the sensing core of the
+                                                                SLA-printed widgets performed worse than those constructed by
+bunny example and mocked up a new “case” around it using craft
+                                                                our FDM printer. We fabricated a series of AND gates using a Form 2
+dough—a dog whose tongue wags when the user pets it (Figure 12).
+                                                                                printer, and most had poor performance due to blockages created by
+6.3.5  Lung-powered pitch selector. To highlight alternative air sour­     uncured resin residue trapped in the jet-formation reductions. These
+ces, we used our slider and whistle widgets to fabricate a handheld,      blockages, given the small size of our channels and high pressure
+
+[page 10]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA               Valkyrie Savage, Carlos E. Tejada, Mengyu Zhong, Raf Ramakers, Daniel Ashbrook, and Hyunyoung Kim
+
+                                                              components. AirLogic objects shine in use cases where, for exam­
+                                                                                  ple, (1) computation is simple but traditional electronics would be
+                                                                       in danger of getting wet or irradiated: a designer could create an
+                                                                umbrella reminder that is triggered when a user walks towards
+                                                                   the door and it is raining outside, an irrigation system could be
+                                                           confgured using nothing more than the water already fowing
+                                                              through it, or AirLogic devices could be used in the International
+                                                               Space Station where primary cosmic rays are prevalent; (2) when
+Figure 14: We recreated a classic, planar fueric AND gate (left)       electrical power sources are difcult to come by, such as for a water
+on a lasercutter (middle). The three-layer design (right) re-      level monitoring device in a remote location in a national park;
+quires both cutting with material removal (red lines) and       (3) where computation is incidental to the intended purpose of a
+welding pairs of layers (blue lines).                               designed object, like a 3D-printable musical instrument that (when
+                                                                                 air is applied) can help a learner understand if their grip is correct.
+                                                                      Electronics are sensitive to various environmental factors; more
+sensitivity of our designs, adversely afect gate performance. We     work is needed to understand the efect of the environment on
+achieved promising results by fushing a gate with isopropyl alcohol      AirLogic devices, for example, their use in high wind.
+before the residue cured, but more experimentation is necessary,
+                                                                                     7.3.1   Sustainability. As most electronically-interactive objects relyand we anticipate that the continuing democratization of fabrication
+                                                          on tightly coupling the electronic components to the design as wellwill enable more and more printers to create the types of geometry
+                                                                       as embedding them (with either mounting screws or pauses duringrequired for AirLogic devices. Smoother internal tubes may also
+                                                                                 prints), separating the constituent materials of and recycling suchmitigate the bend radius issues encountered in our evaluation and
+                                                                          objects can be a challenge. AirLogic devices, on the other hand, canenable more fexibility in design.
+                                                              be fully recycled in a single piece based on their material.  Thanks to its high precision, clean cuts, and similarity to histori­
+cal methods, laser cutting is also a promising fabrication method.
+We leveraged LaserStacker-style cutting mixed with welding [59]     7.4  Other air sources
+and removal/restacking of material to create voids as we recreated      All interactive devices require a power source to operate. In the
+classic planar fueric geometries (see Figure 14). AirLogic devices      case of electronic devices it is electricity, and for AirLogic devices
+constructed in this way require signifcantly more manual assembly         it is air. The main issue with AirLogic objects is that, while elec­
+than our printed implementation and would likely be limited to       trical battery technology has been heavily researched, constant
+2D (thus limiting the kinds of possible computation, per the three       air sources (particularly portable ones) can be harder to come by.
+utilities problem4, as well as the possibilities for input and output    We powered our prototypes with an air compressor (JunAir 2000­
+components). Future work could iterate on fabrication techniques      40PD), however other air sources are possible. Informal experiments
+and provide design tools for such machines.                      showed that users can power our transits with their lungs, and we
+                                                                        believe designers can use our characterization results to calculate
+7.3  Comparison with Electronics                        the mass fow requirements of their designs to choose their air
+                                                                  source accordingly (compressor, lungs, or perhaps compressed airWhile AirLogic enables embedding end-to-end computation in
+                                                                         canisters such as those used for paintball guns). In countries suchdigitally-fabricated objects, its capabilities are considerably less-
+                                                                       as Canada, central vacuum systems—where the vacuum motor andsophisticated than electrical circuits made with of-the-shelf elec­
+                                                                                 dirt collection are located in a central room, with access holes thattronic toolkits like Arduino5. Electronic toolkits allow a high de­
+                                                                 provide suction spread through the house—are common, whichgree of fexibility and variety of interactions (high ceiling), but this
+                                                                      suggests the possibility of an external negative pressure source. Wecomes at the cost of a steep learning curve and high threshold to
+                                                                    are also interested in experimenting with other non-tethered airget started. For now, AirLogic targets both a lower threshold and
+                                                                          sources, such as the heat-diferential-generated air- and steam-fowa lower ceiling in terms of design complexity. We plan to explore
+                                                                         that powers classic pop pop boats6 and the ancient Aeolipile7.novel structures representing more intricate operations like timers,
+proximity, temperature, and light sensors to expand our ceiling.
+Through the use of amplifers, classical fueric gates could also op­    8  CONCLUSION
+erate on analog input signals: we look forward to development in      This paper presented AirLogic, a technique to fabricate interactive
+this area with modern consumer fabrication technologies. Similarly,    3D printed objects with integrated air-powered sensing, computa­
+works like Aeromorph [38], MorpheesPlug [27], and PneUIs [67]       tion, and output. We discussed 13 pneumatic widgets demonstrat­
+have explored fabricatable inputs and outputs based on air; inte­      ing this technique. We also highlighted, through measurement, the
+grating these and similar techniques with AirLogic’s computational      opportunities and challenges of the current widget designs as fabri­
+structures could increase I/O diversity.                                cated on consumer 3D printers, and we demonstrated their use in
+  Even with improved capabilities, we still view AirLogic as a com­     exemplar interactive objects that do not require any electronics or
+plement to—rather than a replacement for—traditional electronic      coding. We believe our work moves towards the vision of instantly
+
+4https://en.wikipedia.org/wiki/Three_utilities_problem                                      6See, e.g., https://www.youtube.com/watch?v=u1X76MK5dHo
+5https://www.arduino.cc/                                                                   7https://en.wikipedia.org/wiki/Aeolipile
+
+[page 11]
+AirLogic                                                                                           UIST ’22, October 29-November 2, 2022, Bend, OR, USA
+
+interactive, single-pass printed objects decoupled from external        [23] Yoshio Ishiguro and Ivan Poupyrev. 2014. 3D Printed Interactive Speakers (Pro­
+computing devices.                                                                       ceedings of the SIGCHI Conference on Human Factors in Computing Systems).
+                                                                                         1733–1742.
+                                                                                            [24] Yuhua Jin, Isabel Qamar, Michael Wessely, Aradhana Adhikari, Katarina Bulovic,
+ACKNOWLEDGMENTS                                                   Parinya Punpongsanon, and Stefanie Mueller. 2019. Photo-Chromeleon. In Pro­
+                                                                                               ceedings of the 32nd Annual ACM Symposium on User Interface Software and
+This work was partially supported by a Novo Nordisk Fonden             Technology. ACM Press, New Orleans, LA, USA, 701–712.  https://doi.org/10.
+Starting Grant under grant number NNF21OC0072716.                          1145/3332165.3347905
+                                                                                            [25] Michael D. Jones, Kevin Seppi, and Dan R. Olsen. 2016. What You Sculpt Is What
+REFERENCES                                                            YouIn ProceedingsGet: Modelingof thePhysical2016 CHIInteractiveConferenceDeviceson Humanwith FactorsClay andin 3DComputingPrinted Widgets.Systems.
+ [1] 1968. Fluidic Components and Equipment 1968–9. Elsevier.  https://doi.org/10.         ACM, San Jose California USA, 876–886. https://doi.org/10.1145/2858036.2858493
+     1016/C2013-0-02239-6                                                                 [26] Shohei Katakura and Keita Watanabe. [n. d.]. ProtoHole: Prototyping Interactive
+ [2] Rafael Ballagas, Sarthak Ghosh, and James Landay. 2018. The Design Space of 3D         3D Printed Objects Using Holes and Acoustic Sensing. In CHI ’18: Proceedings
+     Printable Interactivity. Proceedings of the ACM on Interactive, Mobile, Wearable               of the 36th Annual ACM Conference on Human Factors in Computing Systems
+     and Ubiquitous Technologies 2, 2 (July 2018), 1–21. https://doi.org/10.1145/3214264              (2018-04). ACM, LBW112–6.  https://doi.org/10.1145/3170427.3188471
+ [3] Nicholas Bar. 1988. The Phillips Machine Project. 75 (June 1988), 3.                    [27] Hyunyoung Kim, Celine Coutrix, and Anne Roudaut. 2018. Morphees+: Studying
+ [4] Ayah Bdeir. 2009. Electronics as Material: littleBits. In Proceedings of the 3rd            Everyday Reconfgurable Objects for the Design and Taxonomy of Reconfgurable
+      International Conference on Tangible and Embedded Interaction (TEI ’09). As­              UIs. In Proceedings of the 2018 CHI Conference on Human Factors in Computing
+     sociation for Computing Machinery, New York, NY, USA, 397–400.   https:            Systems (CHI ’18). Association for Computing Machinery, New York, NY, USA,
+     //doi.org/10.1145/1517664.1517743                                                       1–14.  https://doi.org/10.1145/3173574.3174193
+ [5] Charles Belsterling. 1971.  Fluidic Systems Design. Wiley-Interscience.  http:        [28] Hyunyoung Kim, Aluna Everitt, Carlos Tejada, Mengyu Zhong, and Daniel
+     //archive.org/details/BELSTERLINGFluidicSystemsDesign1971                          Ashbrook. [n. d.]. MorpheesPlug: A Toolkit for Prototyping Shape-Changing
+ [6] D Bouteille and C Guidot. 1973. Fluid Logic Controls and Industrial Automation.              Interfaces. In Proceedings of the 2021 CHI Conference on Human Factors in
+     John Wiley & Sons.                                                            Computing Systems (2021-05-06). Association for Computing Machinery, 1–13.
+ [7] A. G. Bromley. 1998. Charles Babbage’s Analytical Engine, 1838. IEEE Annals of the              https://doi.org/10.1145/3411764.3445786
+     History of Computing 20, 4 (Oct. 1998), 29–45.  https://doi.org/10.1109/85.728228        [29] Diamond Ordinance Fuse Laboratories. 1960. News release, March 2, 1960. (March
+ [8] Charles Belsterling. 1971. Fluidic Systems Design.                                             1960).
+ [9] Martin Feick Anusha Withana Jürgen Steimle Daniel Groeger. 2019. Tactlets:        [30] Arnaud Lacarelle and Christian O. Paschereit. 2011.  Increasing the Passive
+    Adding Tactile Feedback to 3D Objects Using Custom Printed Controls. In Pro­             Scalar Mixing Quality of Jets in Crossfow With Fluidics Actuators. Journal of
+     ceedings of the 32nd Annual ACM Symposium on User Interface Software and             Engineering for Gas Turbines and Power 134, 021503 (Dec. 2011).  https://doi.org/
+     Technology. New Orleans, LA, USA, 1–14.                                                 10.1115/1.4004373
+[10] Kyriakos Efstathiou and Marianna Efstathiou. 2018. Celestial Gearbox. Mechanical        [31] Gierad Laput, Eric Brockmeyer, Scott E Hudson, and Chris Harrison. 2015. Acous­
+     Engineering 140, 09 (Sept. 2018), 31–35.  https://doi.org/10.1115/1.2018-SEP1               truments: Passive, Acoustically-Driven, Interactive Controls for Handheld De­
+[11] DR Arnold Emch. 1901. Two Hydraulic Methods to Extract the Nth Root of Any               vices. In Proceedings of the 2015 CHI Conference on Human Factors in Computing
+    Number. The American Mathematical Monthly 8, 1 (Jan. 1901), 10–12.  https:             Systems. https://doi.org/10.1145/2702123.2702416
+     //doi.org/10.1080/00029890.1901.12000520                                              [32] David Ledo, Fraser Anderson, Ryan Schmidt, Lora Oehlberg, Saul Greenberg, and
+[12] Michele Ferlauto and Roberto Marsilio. 2017. Numerical Investigation of the            Tovi Grossman. 2017. Pineal: Bringing Passive Objects to Life with Embedded
+    Dynamic Characteristics of a Dual-Throat-Nozzle for Fluidic Thrust-Vectoring.            Mobile Devices. In Proceedings of the 2017 CHI Conference on Human Factors in
+    AIAA Journal 55, 1 (2017), 86–98.  https://doi.org/10.2514/1.J055044                     Computing Systems. ACM Press, Denver, CO, USA, 2583–2593.  https://doi.org/
+[13]  J. D. Foley, V. L. Wallace, and P. Chan. 1984. The Human Factors of Computer             10.1145/3025453.3025652
+     Graphics Interaction Techniques. IEEE Computer Graphics and Applications 4, 11        [33] Robert MacCurdy, Robert Katzschmann, Youbin Kim, and Daniela Rus. 2016.
+     (Nov. 1984), 13–48.  https://doi.org/10.1109/MCG.1984.6429355                              Printable Hydraulics: A Method for Fabricating Robots by 3D Co-Printing Solids
+[14] Sean Follmer, Daniel Leithinger, Alex Olwal, Akimitsu Hogge, and Hiroshi Ishii.           and Liquids (2016 IEEE International Conference on Robotics and Automation
+     2013. inFORM: Dynamic Physical Afordances and Constraints through Shape              (ICRA)). IEEE, 3878–3885.
+     and Object Actuation. In Proceedings of the 26th Annual ACM Symposium on User        [34] A. D. Moore. 1936. The Hydrocal. Industrial & Engineering Chemistry 28, 6 (June
+      Interface Software and Technology (UIST ’13). Association for Computing Machin­              1936), 704–708.  https://doi.org/10.1021/ie50318a022
+      ery, New York, NY, USA, 417–426.  https://doi.org/10.1145/2501988.2502032            [35] Hila Mor, Tianyu Yu, Ken Nakagaki, Benjamin Harvey Miller, Yichen Jia, and
+[15] M. Garrad, G. Soter, A. T. Conn, H. Hauser, and J. Rossiter. 2019. A Soft Matter             Hiroshi Ishii. 2020. Venous Materials: Towards Interactive Fluidic Mechanisms.
+    Computer for Soft Robots. Science Robotics 4, 33 (Aug. 2019).  https://doi.org/10.             In Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems
+     1126/scirobotics.aaw6060                                                          (CHI ’20). Association for Computing Machinery, New York, NY, USA, 1–14.
+[16] H. H. Glaettli. 1964. Digital Fluid Logic Elements. In Advances in Computers,             https://doi.org/10.1145/3313831.3376129
+     Franz L. Alt and Morris Rubinof (Eds.). Vol. 4. Elsevier, 169–243.  https://doi.org/        [36] Bobak Mosadegh, Chuan-Hsien Kuo, Yi-Chung Tung, Yu-suke Torisawa, Tom­
+     10.1016/S0065-2458(08)60221-1                                               maso Bersano-Begey, Hossein Tavana, and Shuichi Takayama. 2010. Integrated
+[17] Saul Greenberg and Chester Fitchett. 2001. Phidgets: easy development of physi­             elastomeric components for autonomous regulation of sequential and oscillatory
+      cal interfaces through physical widgets. In Proceedings of the 14th Annual ACM         fow switching in microfuidic devices. Nature Physics 6 (1 6 2010), 5. Issue 6.
+    Symposium on User Interface Software and Technology. ACM, New York, New             https://doi.org/10.1038/nphys1637
+     York, USA, 209–218.  https://doi.org/10.1145/502348.502388                            [37] Roderick Murray-Smith, John Williamson, Stephen Hughes, and Torben Quaade.
+[18] Daniel Groeger, Elena Chong Loo, and Jürgen Steimle. 2016. HotFlex: Post-Print             2008. Stane: Synthesized Surfaces for Tactile Input (Proceedings of the SIGCHI
+     Customization of 3D Prints Using Embedded State Change. In Proceedings of the             Conference on Human Factors in Computing Systems). 1299–1302.
+     2016 CHI Conference on Human Factors in Computing Systems. ACM, San Jose        [38]  Jifei Ou, Mélina Skouras, Nikolaos Vlavianos, Felix Heibeck, Chin-Yi Cheng,
+      California USA, 420–432.  https://doi.org/10.1145/2858036.2858191                         Jannik Peters, and Hiroshi Ishii. 2016. aeroMorph - Heat-Sealing Infatable Shape-
+[19] Liang He, Gierad Laput, Eric Brockmeyer, and Jon E Froehlich. 2017. SqueezaPulse:           Change Materials for Interaction Design. In Proceedings of the 29th Annual ACM
+     adding interactive input to fabricated objects using corrugated tubes and air           Symposium on User Interface Software and Technology. ACM Press, New York,
+      pulses. In Proceedings of the 11th International Conference on Tangible, Embedded,         New York, USA, 121–132.  https://doi.org/10.1145/2984511.2984520
+     and Embodied Interaction. ACM Press, New York, New York, USA, 341–350.  https:        [39] Huaishu Peng, François Guimbretière, James McCann, and Scott Hudson. 2016.
+     //doi.org/10.1145/3024969.3024976                                  A 3D Printer for Interactive Electromagnetic Devices. In Proceedings of the 29th
+[20] Herman L F Helmholtz. 1885. On the Sensations of Tone as a Physiological Basis for           Annual Symposium on User Interface Software and Technology - UIST ’16. ACM
+      the Theory of Music (2 ed.). Longmans, Green, and Co., London, United Kingdom.               Press, Tokyo, Japan, 553–562.  https://doi.org/10.1145/2984511.2984523
+[21] Steve Hodges, Nicolas Villar, Nicholas Chen, Tushar Chugh, Jie Qi, Diana        [40] Merle C. Potter and D. C. Wiggert. 2008. Schaum’s outline of Fluid Mechanics.
+    Nowacka, and Yoshihiro Kawahara. 2014. Circuit Stickers: Peel-and-Stick Con­           London.
+      struction of Interactive Electronic Prototypes. In Proceedings of the SIGCHI Confer­        [41] Daniel J. Preston, Philipp Rothemund, Haihui Joy Jiang, Markus P. Nemitz, Jef
+     ence on Human Factors in Computing Systems (CHI ’14). Association for Computing           Rawson, Zhigang Suo, and George M. Whitesides. 2019. Digital Logic for Soft
+     Machinery, New York, NY, USA, 1743–1746.  https://doi.org/10.1145/2556288.             Devices. Proceedings of the National Academy of Sciences 116, 16 (April 2019),
+     2557150                                                                             7750–7759.  https://doi.org/10.1073/pnas.1820672116
+[22] Alexandra Ion, Ludwig Wall, Robert Kovacs, and Patrick Baudisch. 2017. Digital        [42] Raf Ramakers, Kashyap Todi, and Kris Luyten. 2015. PaperPulse: An Integrated
+     Mechanical Metamaterials. In Proceedings of the 2017 CHI Conference on Human           Approach for Embedding Electronics in Paper Designs. In Proceedings of the
+      Factors in Computing Systems. ACM Press, Denver, CO, USA, 977–988.  https:
+     //doi.org/10.1145/3025453.3025624
+
+[page 12]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA               Valkyrie Savage, Carlos E. Tejada, Mengyu Zhong, Raf Ramakers, Daniel Ashbrook, and Hyunyoung Kim
+
+     33rd Annual ACM Conference on Human Factors in Computing Systems (CHI        [55] Carlos E. Tejada. 2021. Print-and-Play Fabrication. University of Copenhagen.
+      ’15). Association for Computing Machinery, New York, NY, USA, 2457–2466.              https://doi.org/10.31237/osf.io/nd7e9
+     https://doi.org/10.1145/2702123.2702487                                               [56] Carlos E Tejada, Osamu Fujimoto, Zhiyuan Li, and Daniel Ashbrook. 2018. Blow­
+[43] Valkyrie Savage, Colin Chang, and Björn Hartmann. 2013. Sauron: embedded              hole: Blowing-Activated Tags for Interactive 3D-Printed Models. In Proceedings
+     single-camera sensing of printed physical user interfaces. In Proceedings of the            on the 44th Anual Conference on Graphics Interface.
+     26th Annual ACM Symposium on User Interface Software and Technology. ACM        [57] Carlos E. Tejada, Raf Ramakers, Sebastian Boring, and Daniel Ashbrook. 2020.
+      Press, New York, New York, USA, 447–456.  https://doi.org/10.1145/2501988.            AirTouch: 3D-Printed Touch-Sensitive Objects Using Pneumatic Sensing. In
+     2501992                                                                                  Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems
+[44] Valkyrie Savage, Sean Follmer, Jingyi Li, and Björn Hartmann. 2015. Makers’           (CHI ’20). Association for Computing Machinery, New York, NY, USA, 1–10.
+     Marks: Physical Markup for Designing and Fabricating Functional Objects. In              https://doi.org/10.1145/3313831.3376136
+     Proceedings of the 28th Annual ACM Symposium on User Interface Software &        [58] Todd Thorsen, Sebastian J. Maerkl, and Stephen R. Quake. 2002. Microfuidic
+     Technology (UIST ’15). Association for Computing Machinery, New York, NY,             Large-Scale Integration. Science 298, 5593 (Oct. 2002), 580–584.  https://doi.org/
+    USA, 103–108.  https://doi.org/10.1145/2807442.2807508                                   10.1126/science.1076996
+[45] Valkyrie Savage, Andrew Head, Björn Hartmann, Dan B Goldman, Gautham        [59] Udayan Umapathi, Hsiang-Ting Chen, Stefanie Mueller, Ludwig Wall, Anna
+     Mysore, and Wilmot Li. 2015. Lamello: Passive Acoustic Sensing for Tangible               Seufert, and Patrick Baudisch. 2015. LaserStacker: Fabricating 3D Objects by Laser
+     Input Components. In Proceedings of the 2015 CHI Conference on Human Factors             Cutting and Welding. In Proceedings of the 28th Annual ACM Symposium on User
+      in Computing Systems. ACM Press, New York, New York, USA, 1277–1280.  https:               Interface Software & Technology (UIST ’15). Association for Computing Machinery,
+     //doi.org/10.1145/2702123.2702207                                      New York, NY, USA, 575–582.  https://doi.org/10.1145/2807442.2807512
+[46] Valkyrie Savage, Ryan Schmidt, Tovi Grossman, George Fitzmaurice, and Björn        [60] Tom Valkeneers, Danny Leen, Daniel Ashbrook, and Raf Ramakers. 2019. Stack-
+    Hartmann. 2014. A Series of Tubes: adding interactivity to 3D prints using            Mold: Rapid Prototyping of Functional Multi-Material Objects with Selective
+      internal pipes. In Proceedings of the 27th Annual ACM Symposium on User Interface             Levels of Surface Details. In Proceedings of the 32nd Annual ACM Symposium
+     Software and Technology. ACM Press, New York, New York, USA, 3–12.  https:           on User Interface Software and Technology. ACM Press, New Orleans, LA, USA,
+     //doi.org/10.1145/2642918.2647374                                                      687–699.  https://doi.org/10.1145/3332165.3347915
+[47] Valkyrie Savage, Xiaohan Zhang, and Björn Hartmann. 2012. Midas. In Proceed­        [61]  J Van Der Heyden. 1968. Fluidic Displays. In Recent Advances in Display Media.
+      ings of the 25th Annual ACM Symposium on User Interface Software and Technology.            71–80.
+     1–9.                                                                                   [62] Marynel Vázquez, Eric Brockmeyer, Ruta Desai, Chris Harrison, and Scott E
+[48] Martin Schmitz, Mohammadreza Khalilbeigi, Matthias Balwierz, Roman Lisser­           Hudson. 2015. 3D Printing Pneumatic Device Controls with Variable Activation
+    mann, Max Mühlhäuser, and Jürgen Steimle. 2015.   : A Fabrication Pipeline             Force Capabilities. In Proceedings of the 2015 CHI Conference on Human Factors in
+     to Design and 3D Print Capacitive Touch Sensors for Interactive Objects. In           Computing Systems. ACM Press, New York, New York, USA, 1295–1304.  https:
+     Proceedings of the 28th Annual ACM Symposium on User Interface Software             //doi.org/10.1145/2702123.2702569
+    and Technology. ACM Press, New York, New York, USA, 253–258.   https:        [63] Nicolas Villar, James Scott, Steve Hodges, Kerry Hammil, and Colin Miller. 2012.
+     //doi.org/10.1145/2807442.2807503                                               .NET Gadgeteer: A Platform for Custom Devices. In Pervasive Computing (Lecture
+[49] Martin Schmitz, Martin Stitz, Florian Müller, Markus Funk, and Max Mühlhäuser.             Notes in Computer Science), Judy Kay, Paul Lukowicz, Hideyuki Tokuda, Patrick
+     2019. ./Trilaterate: A Fabrication Pipeline to Design and 3D Print Hover-, Touch-,               Olivier, and Antonio Krüger (Eds.). Springer, Berlin, Heidelberg, 216–233.  https:
+     and Force-Sensitive Objects. In Proceedings of the 2019 CHI Conference on Human             //doi.org/10.1007/978-3-642-31205-2_14
+      Factors in Computing Systems. ACM, Glasgow, Scotland, United Kingdom, 454–13.        [64] Rolf E. Wagner. 1969. Fluidics—a New Control Tool. IEEE Spectrum 6, 11 (Nov.
+     https://doi.org/10.1145/3290605.3300684                                                       1969), 58–68.  https://doi.org/10.1109/MSPEC.1969.5214171
+[50] Lei Shi, Idan Zelzer, Catherine Feng, and Shiri Azenkot. 2016. Tickers and Talker:        [65] Michael Wehner, Ryan L. Truby, Daniel J. Fitzgerald, Bobak Mosadegh, George M.
+    An Accessible Labeling Toolkit for 3D Printed Models. In Proceedings of the 2016             Whitesides, Jennifer A. Lewis, and Robert J. Wood. 2016. An Integrated Design
+    CHI Conference on Human Factors in Computing Systems. ACM Press, New York,           and Fabrication Strategy for Entirely Soft, Autonomous Robots. Nature 536, 7617
+    New York, USA, 4896–4907.  https://doi.org/10.1145/2858036.2858507                      (Aug. 2016), 451–455.  https://doi.org/10.1038/nature19100
+[51] Ronit Slyper and Jessica Hodgins. 2012. Prototyping Robot Appearance, Move­        [66] Karl Willis, Eric Brockmeyer, Scott Hudson, and Ivan Poupyrev. 2012. Printed
+     ment, and Interactions Using Flexible 3D Printing and Air Pressure Sensors. In              Optics: 3D printing of embedded optical elements for interactive devices. In
+     The 21st IEEE International Symposium on Robot and Human Interactive Commu­             Proceedings of the 25th Annual ACM Symposium on User Interface Software and
+      nication. IEEE, 6–11.  https://doi.org/10.1109/ROMAN.2012.6343723                        Technology. ACM, Cambridge, Massachusetts, United States, 589–598.  https:
+[52] A. Sommerfeld. 1883 and 1895. Ein beitrag zur hydrodynamischen erklaerung             //doi.org/10.1145/2380116.2380190
+     der turbulenten fuessigkeitsbewegungen. 174 and 186 (1883 and 1895), 935 and        [67] Lining Yao, Ryuma Niiyama, Jifei Ou, Sean Follmer, Clark Della Silva, and Hiroshi
+     123.                                                                                                             Ishii. 2013. PneUI: Pneumatically Actuated Soft Composite Materials for Shape
+[53]  Sir George Gabriel Stokes. 1850. On the efect of the internal friction of fuids on           Changing Interfaces. In Proceedings of the 26th Annual ACM Symposium on
+     the motion of pendulums. ix (1850), 8.                                                  User Interface Software and Technology (UIST ’13). Association for Computing
+[54]  J. W. Tanney. 1970. Fluidics. Progress in Aerospace Sciences 10 (Jan. 1970), 401–509.            Machinery, New York, NY, USA, 13–22.  https://doi.org/10.1145/2501988.2502037
+     https://doi.org/10.1016/0376-0421(70)90008-4

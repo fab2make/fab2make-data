@@ -1,0 +1,698 @@
+[page 1]
+autoAssembler: Automatic Reconstruction of Laser-Cut 3D
+                        Models
+
+           Thijs Roumen               Conrad Lempert                  Ingo Apel
+   Hasso Plattner Institute, University of  Hasso Plattner Institute, University of  Hasso Plattner Institute, University of
+           Potsdam, Germany                   Potsdam, Germany                   Potsdam, Germany
+          thijs.roumen@hpi.de                conrad.lempert@hpi.de                  ingo.apel@hpi.de
+
+           Erik Brendel                Markus Brand                 Laurenz Seidel
+   Hasso Plattner Institute, University of  Hasso Plattner Institute, University of  Hasso Plattner Institute, University of
+           Potsdam, Germany                   Potsdam, Germany                   Potsdam, Germany
+           erik.brendel@hpi.de                markus.brand@hpi.de                 laurenz.seidel@hpi.de
+
+                       Lukas Rambold                 Patrick Baudisch
+                   Hasso Plattner Institute, University of  Hasso Plattner institute, University of
+                            Potsdam, Germany                   Potsdam, Germany
+                           lukas.rambold@hpi.de                patrick.baudisch@hpi.de
+
+                                           joint pair with fewest     plates conform        added plate makes use
+                                       alternative matches      to symmetry axis       of most constraints
+                  t7~
+                                                                                  ·~
+                          J.'f   r  J
+                    I    -
+            r   -;    ~        1     ~  ~ ~~=                                    .--
+               ( /
+                        plate with highest         most compact
+                  number of joints          bounding box
+
+Figure 1: AutoAssembler converts 2D cutting plans to 3D models by (a) importing 2D cutting plans and (b) beam-searching the
+space of ways to assemble the plates. AutoAssembler prefers candidates that (1) have no intersecting plates, (2) ft into a small
+bounding box, (3) use plates whose joints ft together well, (4) do not add many unpaired joints, (5) make use of constraints
+posed by other plates, and (6) conform to symmetry axes of the plates. (c) This allows users to load the model into a 3D editor
+(kyub [4]), (d) where they can now apply parametric changes.
+
+ABSTRACT                                             which allows users to perform parametric manipulations on such
+Recent research showed how to import laser cut 3D models encoded      models. In contrast to assembler3 , which requires users to perform
+in the form of 2D cutting plans into a 3D editor (assembler3 [28]),       this process manually, we present autoAssembler, which performs
+                                                                                this process automatically. AutoAssembler uses a beam search algo-
+                                                                  rithm to search possible ways of assembling plates. It uses joints on
+                                                                     these plates to combine them into assembly candidates. It thereby
+                                                                      preferably pursues candidates (1) that have no intersecting plates,
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                                          (2) that ft into a small bounding box, (3) that use plates whose joints
+                                                                    ft together well, (4) that do not add many unpaired joints, (5) that
+UIST ’21, October 10–14, 2021, Virtual Event, USA                          make use of constraints posed by other plates, and (6) that conform
+© 2021 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-8635-7/21/10.                                           to symmetry axes of the plates. This works for models that have
+https://doi.org/10.1145/3472749.3474776
+
+                                                      652
+
+[page 2]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                             Thijs Roumen et al.
+
+at least one edge joint (fnger or t-joint). In our technical evalua­      of the underlying 3D model. Yet, the vast majority of users are non-
+tion, we imported 66 models using autoAssembler. AutoAssembler       experts, who just want to fabricate/customize the model, without
+assembled 79% of those models fully automatically; another 18%      having to learn exactly how the model is assembled.
+of models required on average 2.7 clicks of post-processing, for an      We present autoAssembler, a software tool that converts 2D cut­
+overall success rate of 97%.                                            ting plans to a 3D format automatically, as illustrated by Figure
+                                                                                    1. Since the search space is exponential in the number of joints,
+CCS CONCEPTS                                              exhaustive search is impractical for any non-trivial model. Au­
+• Human-centered computing → Human computer interaction      toAssembler thus pursues only the most “promising” subset of
+                                                                   candidates (beam search). It considers candidates as promising if(HCI);.
+                                                                   they (1) contain no intersecting plates, (2) ft into a small bounding
+KEYWORDS                                                    box, (3) use plates whose joints ft together well, (4) the plates do
+                                                                not add many unpaired joints, (5) make use of constraints posed
+laser cutting, personal fabrication, reuse, remixing
+                                                         by other plates, and (6) conform to symmetry axes of the plates.
+ACM Reference Format:                              We validated autoAssembler by importing 66 laser cut models that
+Thijs Roumen, Conrad Lempert, Ingo Apel, Erik Brendel, Markus Brand,      contain at least one edge joint each (fnd the benchmark models in
+Laurenz Seidel, Lukas Rambold, and Patrick Baudisch. 2021. autoAssembler:      the auxiliary materials). In our technical evaluation, autoAssembler
+Automatic Reconstruction of Laser-Cut 3D Models. In The 34th Annual ACM      imported 79% models in fully automatic fashion, another 18% of
+Symposium on User Interface Software and Technology (UIST ’21), October                                                            models required 1-4 manual clicks using our disambiguation tool,
+10–14, 2021, Virtual Event, USA. ACM, New York, NY, USA, 11 pages. https:
+                                                                   achieving an overall success rate of 97%.
+//doi.org/10.1145/3472749.3474776
+
+                                               2  CONTRIBUTION, BENEFITS, AND
+1  INTRODUCTION
+                                           LIMITATIONS
+Models for laser cutting are hard to produce, they typically go
+                                                                      In this paper we make three main contributions:
+through iterations of refnement and testing. Unsurprisingly, there
+                                                                                          First, we present the autoAssembler software tool and its under­is a strong community of enthusiasts who share such models [39].
+                                                                     lying algorithm. AutoAssembler uses a beam search algorithm toResearchers studying such communities identifed that remixing
+                                                                    search the exponential space of possible ways of assembling parts.[2] and customizing [14] models has been a great driver for the
+                                                       Our main contribution lies in the heuristics that assesses partiallyfeld, in fact, even a key enabler to transition towards ubiquitous
+                                                               assembled models in order to pick the most promising candidatespersonal fabrication [3] as suggested by Stemasov et al., [35]. In the
+                                                                           for subsequent exploration; our method prefers candidates that (1)context of laser cutting, typical modifcations would be changing
+                                                              have no intersecting plates, (2) ft into a small bounding box, (3) use
+the material thickness and stretching the dimensions of the models
+                                                                           plates whose joints ft together well, (4) do not add many unpaired
+aka “parametric changes”.
+                                                                                joints, (5) make use of constraints posed by other plates, and (6)  The most interesting laser cut models, consist of multiple plates
+                                                            conform to symmetry axes of the plates.
+that connect to one another using cutouts on the edges of the plates.
+                                                                     Second, we integrate autoAssembler with the code base of a 3DThese patterns form a joint together with the same (yet inverted)
+                                                                           editor for laser cutting (kyub [4]), resulting in an integrated system
+cutouts on another plate. Such joints allow users to make 3D models
+                                                                         that allows loading, editing, and writing 2D cutting fles.using 2D laser cutting plans. This approach of constructing 3D
+                                                                        Third, we release the benchmark models we tested against asmodels from 2D plates is much faster than additive fabrication
+                                                                         auxiliary materials.processes like 3D printing.
+                                                          Our approach is subject to the same limitations as assembler3, in
+    If a model is in a 3D format (e.g., fatFab [9] or kyub [4]) applying
+                                                                         that it does not handle living hinges, moving parts, or joints basedparametric changes is easy. Most models shared online, however,
+                                                         on stacked plates, glued connections, or bolts. AutoAssembler also
+are in the form of 2D cutting plans (95% of over 200,000 models [28]),
+                                                               does not apply to models where the structure is derived from the
+which makes parametric changes demanding, slow, and error prone.
+                                                                  shape instead of the joints, in particular models only consisting ofA 9-plate VR headset model, for example, took study participants
+                                                                    planar sections held together by cross joints (Figure 16a).
+on average 24 min to modify, 11 out of the 13 models edited in 2D ft
+together in 3D [28]. The underlying problem is that the reasoning
+of which plates are afected and how, is governed by the underlying    3 THE AUTOASSEMBLER ALGORITHM
+3D model—which requires users to reconstruct the underlying 3D    When assembling a model, automatically or by hand, one explores
+models in their minds—a complex and error-prone process.            a space of possible solutions that is factorial in the number of joints.
+  Recent research addressed this challenge by ofering a set of     Even if we reduced the search space by (1) limiting our search to
+manual tools called assembler3 [28], that allow users to convert       joints that ft, (2) eliminating orientations that lead to intersections
+2D cutting plans into a 3D format, thus allowing users to make      between the new plate and what has been assembled already, and (3)
+parametric changes more efciently on that 3D format.               adding a method that looks up matching joints for the joint at hand
+   Unfortunately, the manual reconstruction workfow imple­      in constant time, the search space remains too large for exhaustive
+mented by assembler3 is laborious. It still requires users to perform      search (see Figure 2). We achieve (3) using the joint hash from [28],
+a number of manual assembly steps that are linear in the size of the     which achieves this by storing geometric profles of joints in a hash
+model, and it requires users to have at least a basic understanding      table—the joint and its counterpart share that profle, when looking
+
+                                                      653
+
+[page 3]
+autoAssembler: Automatic Reconstruction of Laser-Cut 3D Models                                                UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+Algorithm 1 Find best candidate
+Input: starting plate, detected plates and joints in 2D cutting plan (using the assembler 3 algorithm [28])
+Output: best assembled model
+Internal data structures: candidates are assemblies of one or more plates, their children are the same assembly with one additional plate.
+Empirically determined maximum beam width MAX_BEAM_WIDTH=4
+// These candidates have two plates, (see Figure 3 for examples)
+currentCandidates = children of the candidate, which only contains the starting plate
+// Based on heuristics in chapter 4.1, score each candidate
+score(currentCandidates)
+while there is at least one currentCandidate and not all plates are used {
+              // AutoAssembler groups candidates that use the same plates, but not using the same joint or
+           orientation, see heuristic “minimize candidates that are highly similar”
+         groups = group currentCandidates together, which have the same “connection pattern”
+         currentCandidates = Highest scoring candidate from each group
+              // If there are more states than the maximum beam width, limit them based on score
+         currentCandidates = currentCandidates limited to MAX_BEAM_WIDTH
+              // Generate children by adding a plate to the current candidates in diferent orientations
+         currentCandidates = children of currentCandidates
+              // Based on heuristics in chapter 4.1, score each candidate
+          score(currentCandidates)
+               }
+return currentCanddiate with highest score
+
+up the profle of a joint in the hash table, it returns its counterpart
+                                                                             7 ~
+as a collision in the table in constant time.
+
+                                                              ?-                                                                                                                    ~·~
+                                                                                                                                                                    0.34
+
+                                                             Figure 3: The frst stage of search for a VR headset. Au­
+                                                          toAssembler picks the initial plate with the most joints, uses
+                                                            the joint-hash to fnd what plates ft into the open joints,
+        64          58         48        42        38         40          16         8 =1.45x10 12      scores the candidates (labeled above) and generates new chil­
+                                                         dren from the best candidates.
+
+Figure 2: The search space for the simple VR headset consist­
+ing of 9 parts and 33 joints after limiting our search to joints       As shown in Figure 3, performing beam search, autoAssembler
+that ft and only exploring orientations of plates that do not       selects the four highest scoring candidates to generate the candi­
+lead to an immediate collision. (Labels denote the number      dates for the next round, detailed in pseudo code in Algorithm 1.
+of joints that ft at a given position x the number of orienta­       As part of the search process, as illustrated by Figure 4, au­
+tions they ft in).                                               toAssembler eliminates duplicate candidates. It achieves this by
+                                                                       storing previously visited candidates (memoization) in a hash.
+  AutoAssembler therefore limits the search to the more promising
+candidates at each stage (beam search [6]). To this end, autoAssem­
+bler starts with an empty model and recursively tries to add one
+plate each time. The time-complexity of beam search is O(dk) where
+depth d is the number of plates and k is the beam width (the number
+of candidates autoAssembler picks to generate children for, at each
+stage) multiplied by the maximum fanout at each stage. The fanout
+in principle is proportional to the depth. Worst case complexity
+thus is quadratic, however the joint hash table mentioned before      Figure 4: autoAssembler encounters a candidate model more
+reduces the fanout to the joints with the same signature. If all joints     than once (the colored candidates), autoAssembler drops the
+have a unique counterpart (ideal case) the complexity is linear, in     redundant states (Memoization), by hashing visited candi­
+practice the complexity sits between these bounds. In our technical      dates. (Here shown with three candidates each for visual
+evaluation, a beam width of 4 proved sufcient for achieving the       clarity).
+aforementioned success rate (79% + 18% = 97%), allowing for overall
+very fast execution (median of 0.30s).
+
+                                                      654
+
+[page 4]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                             Thijs Roumen et al.
+
+3.1 How autoAssembler Picks Promising
+     Candidates: The Heuristic Function
+The main contribution of autoAssembler is the specifc way it selects
+the candidates it pursues, i.e. how it assesses the potential of each
+candidate (its heuristics function [6]). It computes a weighed sum to
+prefer candidates (1) that have no intersecting plates, (2) that ft into
+a small bounding box, (3) that use joints that can be unambiguously     Figure 5: (a) Adding the red plate gives it a much larger
+matched, (4) that do not add a large number of unmatched joints,     bounding box, autoAssembler thus gives (b) this candidate
+(5) that make use of constraints posed by other plates, and (6)     the higher score. (c) The resulting magazine holder.
+that conform to symmetry axes of the plates. We developed these
+heuristics based on our observation of common patterns in laser-cut
+models and by manually evaluating candidates in our engineering      added plate to plates already present in the current candidate. In the
+team. As autoAssembler calculates a score for all candidates at       train wagon of Figure 6, autoAssembler initially prefers to put the
+every stage, the implicit objective for these heuristics is that they     wheel mount up because of the compactness metric, however that
+are efcient to compute.                                            causes an intersection, which forces autoAssembler to assemble
+   AutoAssembler aggregates six heuristics as a weighted sum. Two       this part in another orientation. Avoiding intersections is not a
+additional heuristics (deduplicating symmetric/similar plates and      hard constraint, because the relatively cheap method of computing
+minimizing highly similar candidates) are procedural in nature as       intersections comes at a cost of accuracy.
+they operate on the stage (all “current candidates”) rather than
+scoring individual candidates. We determined the optimal weights
+of the individual heuristics using hyperparameter optimization (see
+“technical evaluation” for details):
+
+ Table 1: parameter optimization for the heuristic function
+
+   parameter                                     weight
+
+   compactness of candidates                            0.07
+    intersections between plates                          0.63
+                                                             Figure 6: (a) The compactness heuristic suggested mounting
+   ambiguity of the joints that are completed            0.88
+                                                                     this bearing (red) on top of this train wagon, but here it in­
+   minimizing the number of unmatched joints          0.95
+                                                                     tersects with plates mounted on top of the wagon, causing
+   make use of constraints posed by other plates        0.58
+                                                         autoAssembler (b) to fip the bearing plate to its correct po­
+   conform to symmetry axes of the plates              0.83
+                                                                         sition. (c) the same heuristic fxes the other bearings too.
+   minimize candidates that are highly similar          n/a
+   deduplicating symmetric plates and similar plates    n/a
+                                                                                 3. Give preference to unambiguous joints: AutoAssembler
+                                                                      delays inserting plates that can be mounted in many diferent ways
+   1. Give preference to compact candidates: parts that “stick                                                                    as long as possible, so as to await additional plates to introduce
+out” of a model break of easily. Since designers generally prefer                                                                          additional constraints that can help make the decision. AutoAssem­
+sturdy designs, laser-cut models tend to be “compact”, i.e., ft into                                                                          bler achieves this by giving preference to joints that have few, or
+a comparably small encompassing volume. AutoAssembler there­                                                                            ideally only a single matching partner joint. More specifcally, au­
+fore is designed to prefer candidates that ft into smaller bounding                                                                  toAssembler assigns a probability to pairs of joints in the joint hash
+boxes. The red plate in Figure 5 for example, could be assembled                                                                     as proposed by assembler3 [28] and it tries to maximize the ratio
+as shown in (a), but that increases the spanned volume (calculated                                                            between the assigned probability and the sum of the probabilities
+using the axis-aligned bounding box as this is the cheapest metric to                                                                        of all other ways of matching up this joint. When assembling the
+compute). AutoAssembler calculates this “compactness” using the                                                                      dice tower shown in Figure 7, for example, starting with the am­
+         (surf ace area)1.5
+metric:    volume         , as proposed by Parker et al. [27]. The com-     biguous single fnger joint of the red plate creates many diferent
+pactness score of Figure 5b is much higher (the surface area remains      opportunities for mounting the top plate. (b) AutoAssembler in­
+the same, but the denominator is much smaller), so autoAssembler      stead frst assembles the unambiguous and long fnger joints, which
+gives this candidate a higher score. Note that the weight of this      then pose constraints on the red plate of Figure 7a, reducing overall
+heuristic is very small (0.07) and thus mostly serves as a tie-breaker      ambiguity.
+for the other heuristics.                                                       4. Minimize the number of unmatched joints: the size of
+   2. Avoid intersections between plates: laser-cut plates in a      the search space at every candidate correlates with the amount of
+model must not intersect. Computing intersections between plates     unmatched (unused) joints. AutoAssembler prioritizes plates that
+is an expensive operation as it requires comparing every outline      add the fewest incomplete joints. This works because it started out
+feature of the plate to the already existing candidate. To achieve this      with the plate having the most joints, otherwise autoAssembler
+efciently, autoAssembler compares the bounding box of the newly     would paint itself into the corner (e.g., start with a plate with one
+
+                                                      655
+
+[page 5]
+autoAssembler: Automatic Reconstruction of Laser-Cut 3D Models                                                UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+         this joint fits to 4 other joints               this joint fits to 1 other joint                          other metrics. (b) AutoAssembler thus prioritizes assembling the
+          in 16 orientations                            in 2 orientations
+                                                                       front plate frst, which completes three joints at once and then
+                                                                              later (c) adds the nose-piece as the front plate imposes additional
+                                                                        constraints on that plate.
+                                                                                 6. Minimize candidates that are highly similar: as illus­
+                                                                        trated by Figure 10, if autoAssembler encounters multiple candi­                  making it a liability                               placing constraints on
+                          for other plates                            ambiguous plates later on              dates that difer only by one or more plates being fipped, it drops
+                                                                                          all but the highest scoring one, so as to make room for candidates
+                                                                      consisting of a diferent subset of plates. As shown in AlgorithmFigure 7: (a) Assembling this ambiguous joint early on forms
+                                                                                    1, candidates are fltered by “connection pattern”. This is a high-little or no constraints on other plates, as a result the top
+                                                                               level data structure that describes what plates are connected, usingplate here can be assembled in many diferent ways (b) au­
+                                                         which joints. This prevents AutoAssembler from only looking attoAssembler prefers to greedily connect plates with high
+                                                                         similar structures with a fipped plate.probabilities. This adds constraints for other plates, (c) to
+eventually make this dice tower.
+
+joint, then close that joint without opening new ones–done). In the
+example shown in Figure 8, for example, autoAssembler therefore
+does not add (a) the side plate that brings in multiple new joints but
+runs with (b) the middle divider, which only adds one new joint.
+
+                                                             Figure 10: AutoAssembler picks the best four candidates of
+                                                                    this stage. To avoid picking the frst four candidates which
+                                                               are almost the same, it skips candidates that share the same
+                                                           connection pattern with a candidate that is already picked.
+                                                             Resulting in the four candidates highlighted in yellow.
+
+                                                         The algorithm, as described above is functional, but performs
+Figure 8: AutoAssembler prioritizes completing joints frst
+                                                                   poorly on models containing symmetries, such as the models shown
+as this reduces the search space: (a) inserting the side plate
+                                                                       in Figure 11. On such models the search space is cluttered with
+(red) would add four incomplete joints to the model. (b)
+                                                                           results that are the same, but contain diferent plate connectivity,
+AutoAssembler therefore rather adds this “divider” plate,
+                                                                         resulting in problems similar to the ones in Figure 10. This unnec­
+which only adds one unmatched joint. (c) leading to this
+                                                                            essarily blows up the search space and deprioritizes asymmetrical
+desktop organizer.
+                                                                         plates in the assembly that end up defning the structure. This
+   5. Make use of constraints posed by other plates: Au­       is problematic, as 3D models designed for laser cutting are com­
+toAssembler prioritizes inserting plates whose placement is sup­     monly symmetrical in nature. Out of the benchmark of assembler3,
+ported by multiple plates/joints already in the model. It tries to       for example, 81/100 have refective symmetries, and 11/100 have
+maximize the number of completed joints by adding a plate. This       rotational symmetries.
+avoids situations as shown in Figure 9, where (a) the nose-piece
+
+                                                             Figure 11: Examples of symmetric laser-cut models from
+Figure 9: (a) This candidate ofers too few constraints to     assembler3 [28] (a) double refectional symmetry, (b) 6-point
+orient the red plate correctly. (b) AutoAssembler therefore      rotational symmetry, (c) double refectional symmetry (and
+prioritizes this plate, which completes three joints. (c) This     multiple uses of same plate).
+adds constraints that come in handy when eventually insert­
+ing the middle piece.
+                                              We propose two extensions of the algorithm based on symme­
+of this VR headset is under-constrained: it can be assembled in        tries: prioritizing symmetric assembly of plates, and deduplicating
+diferent orientations that all seem equally good according to the       plates and orientations when possible.
+
+                                                      656
+
+[page 6]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                             Thijs Roumen et al.
+
+   7. Favor symmetric candidates: AutoAssembler prefers sym­
+metric assemblies over asymmetric ones. As shown in Figure 12b,
+when autoAssembler adds a plate to a symmetrical plate, it verifes                                                                                                7 t-joints     ~                     . ; /
+whether there is a similar plate elsewhere in the assembly and if so,           length:879 ~
+                                                                                                                                      turns:28r/21          -
+it increases the score of a placement that implements symmetry.
+
+                                                                                                                                                                         3 I-joints, 2 finger
+®                symmetryvote for   axis                                                                                                                                                                        length:turns:20r/411030
+ (                  +      -",                                                                                                                                          .·  ~   I                              Figure 14: Clustering by similarity (a) autoAssembler char­
+                                                                    acterizes each input plate by three easy-to-compute metrics~     - " ~           (    -P                                confirmedsame joint            at same                                        by                                             (b) For this barrel model, autoAssembler considers 3 typesdistance        from              center                                  other joints
+                                                               of plates with 19 joints as opposed to 12 types of plates with
+Figure 12: (a) AutoAssembler detects symmetries by having     58 joints.
+pairs of joints vote for symmetry axes (b) autoAssembler
+uses the information to prefer similar plates connected to      imprecisions, autoAssembler uses a density-based clustering al­
+joints on opposite sides of the symmetry axis. (c) resulting      gorithm (DBSCAN [13]), which allows autoAssembler to cluster
+in this birdhouse.                                                     similar plates, without knowing in advance how many clusters to
+                                                                  look for.
+  As shown in Figure 12a, autoAssembler detects symmetries in        For the model shown in Figure 14, for example, autoAssembler
+three steps: (1) it starts by looking for joints with a similar profle      reduces this model from 12 types of plates featuring 58 joints down
+using the joint hash table, at the same distance to the center of the      to 3 types of plates featuring 19 joints, which heavily reduces the
+plate, (2) it constructs the symmetry axis this pair of joints conforms      search space.
+to, and (3) then verifes that proposed symmetry axis with the other        Favoring symmetry and similarity detection allows autoAssem­
+joints on the plate, similar to Mitra et al. [24].                           bler to correctly reconstruct the six models shown in Figure 15,
+   8. Deduplicating symmetric plates and similar plates: Sym­      thereby increasing autoAssembler’s success rate. It also improves
+metric plates blow up the search space unnecessarily: When en­      the algorithm’s performance by a factor of 1.5.
+countering a symmetric plate, such as the one shown in Figure
+13, the basic version of autoAssembler considers inserting it in all
+possible orientations, leading to a much bigger search space with a
+lot of candidates that turn out to be geometrically identical.
+
+Figure 13: Because of the horizontal symmetry axis, only
+                                                             Figure 15: Six models from the test set that assemble cor-
+these two orientations of the side plate produce a unique
+                                                                    rectly in autoAssembler because of the symmetry heuristics.
+state. The same for this in-plate symmetry in the vertical
+orientation.
+                                                         3.2  Manual Disambiguation
+  A similar issue is caused by multiple identical plates, such as the     Some models do not contain sufcient information to automatically
+ones shown in Figure 14. Again, the basic version of autoAssem­     complete the model. The triceratops shown in Figure 16, for exam­
+bler considers inserting each copy of that plate separately, thereby       ple, would require domain knowledge of the anatomy of dinosaurs
+blowing up the search space and increasing the risk of beam search       (as a paleontologist would have) to tell how to sort the ribs, or at
+dropping relevant models, as the algorithm is instead pursuing      best a visual reference for what to assemble (as a child may have
+multiple essentially identical models.                                  puzzling the dinosaur together). AutoAssembler does not have this
+  AutoAssembler determines that two plates are identical by com­     domain knowledge and consequently it precisely fails to assemble
+paring their outlines using efcient-to-compute characteristics: the     models of this type—this is a limitation of the system and the rea­
+number and the types of joints, the length of the outline, and the      son we exclude from our analysis this particular type of decorative
+number of left/right turns along each outline.                        models, which are based on cross joints alone.
+  For hand-drawn models or models subject to rounding errors        Models that do not solely rely on cross joints, however, tend
+these metrics may difer by some epsilon. To overcome these      to have only a small number of such ambiguities and these
+
+                                                      657
+
+[page 7]
+autoAssembler: Automatic Reconstruction of Laser-Cut 3D Models                                                UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+generally do not derail autoAssembler. The remaining 14 mod­
+els that autoAssembler did not automatically assemble, had a few
+plates that were not captured by the general heuristics of the al­
+gorithm. We address these by complementing autoAssembler with
+two manual tools that allow disambiguating these cases:
+    1. Clicking a plate using the “reorient plate” tool reorients the
+clicked plate by forcing autoAssembler to re-evaluate the plate’s
+orientation. Users keep clicking until satisfed with the plate’s ori­
+entation.
+    2. Clicking a plate using the “swap plate” tool swaps a plate with
+another selected plate if their joints match up. Users click on one
+of the plates, which gets highlighted and then click on the other
+                                                             Figure 17: Click sequences of the disambiguate tool. Usersplate to swap them out.
+                                                                    click a poorly assembled plate, which autoAssembler then
+                                                                 reconsiders. Here are fve models that all were fxed by 1-4
+                                                   manual disambiguation overrides (2.7 on average).
+
+                                                             Figure 18: Importing an SVG model automatically into kyub.
+Figure 16: (a) Models such as this dinosaur require domain
+knowledge, placing them outside the scope of automatic as­
+sembly. (b) this train wagon has misassembled plates after     4.1  Reconstruction of 3D assemblies
+automatic assembly, with the reorient tool this is quick to       Traditionally, 3D reconstruction in computer vision has focused
+fx (c) users click a wrongly assembled plate, which gets re­     on recovering the surface of 3D models, however this does not
+evaluated by autoAssembler.(d) Two plates are swapped in      reveal the underlying structures of functional 3D assemblies. One
+this organizer. (e) The “swap-plate” tool lets users select one      approach to reconstructing 3D models is to reconstruct based on
+of the plates, and (f) by clicking the other one they swap if     one or more 2D images: 3-Sweep [8] reconstructs a 3D model from
+they share common joints.                                      a single photograph. Agrawal et al. [1] take the opposite route by
+                                                                      reconstructing 3D models of historical monuments by aggregating
+                                                                 massive amounts of pictures found online. More recently, the focus
+   In our technical evaluation, fully automated use of autoAssem­      of this feld has shifted to machine learning-based approaches that
+bler assembled 79% of all models correctly. The “re-orient” and      approximate the 3D shape from images, in the form of voxel-based
+“swap” tools allowed fxing an additional 12 of 14 models using 1-4      representations [10], and for generating 3D surfaces [15].
+such clicks, resulting in a 97% success rate.                              Besides visual reconstruction of 3D models, there has been a
+                                                                        large interest to reconstruct 3D models for fabrication as well. An
+                                                                          interesting take from Liu et al [23] allows users to bend structures
+3.3  Integration of autoAssembler with kyub         from wires, which they then scan and reconstruct into a 3D model.
+Figure 18 shows the integration of autoAssembler into kyub [4].      Lin et al [22] use raw scans of moving mechanisms and gener­
+When users import an SVG fle, the dialog window shows a live      ate functional 3D printable mechanisms from that. Xu et al. [43]
+preview of autoAssembler assembling the model. AutoAssembler      reconstruct 3D mechanisms from multi-view images and even re­
+completes the import after a median of 0.30s, (see “Technical Eval­      construct the movement of the mechanisms from a corresponding
+uation”).                                                              video. StructureNet [25] opens up the space to extend such ap­
+                                                                  proaches towards structural modeling, considering how primitives
+                                                                 within models are connected rather than just their outside shape.
+4  RELATED WORK                                            Editors for folding [32] allow users to take 2D plans and turn them
+Our work builds on research into reconstruction of 3D models and       into 3D models as long as edges connect, similarly Berthouzoz et al.,
+related search algorithms, combinatoric puzzle solvers, sharing and       [5] do this with sewing patterns to create 3D models of garments.
+remixing of models for 3D printing, and portable formats for laser       Once a 3D model has been created, InverseCSG [12] lets users
+cutting.                                                             turn a non-parametric 3D model (e.g., STL) into parametric models,
+
+                                                      658
+
+[page 8]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                             Thijs Roumen et al.
+
+allowing users to modify the models using advanced 3D operations.         In observing the maker community, Hudson et al. [18] identifed
+It reconstructs what geometric primitives and CSG operations were      the need for better tools for remixing and customizing. And related
+required to get to an input 3D model. IkeaBot [20] uses analysis of       to that, Stemasov et al., [35] argue for remixing and customization
+geometric parts of IKEA furniture to reconstruct a 3D model and      as a sweet spot between modeling and simply downloading models
+then create assembly instructions for robots to put it together.       made by others and that this a key enabler for making personal
+  The closest approach to our algorithm comes from Willis et al       fabrication truly ubiquitous. We have seen this play out in other
+[42] who reconstruct 3D models of broken pots in an archeology      felds as well such as the open-source software community [21].
+context. They geometrically attempt to line up the shreds from pots    We add that this applies just as much to the context of 3D models
+using a Bayesian Maximum Likelihood Estimation algorithm. This       for laser cutting.
+approach works great because there is only one way the pieces ft
+together and in the context of archaeology, three hours of compu­
+tation time to solve the problem is totally acceptable.               4.4  Portable Formats for Laser Cutting
+                                                                             Portability in the context of laser cutting would imply that laser-cut
+                                                            models are encoded in a way that everyone can reproduce them
+4.2  Solving Combinatoric Puzzles                                                           and edit them in meaningful ways. It turns out that the commonly
+When arranging 2D laser-cut plates in 3D autoAssembler solves a      shared 2D cutting plans fail to deliver on both counts. SpringFit [30]
+combinatoric problem. Combinatoric problem solving has a long his­     made the case that models are not reproducible as they implicitly
+tory in the algorithmic solving of 2D puzzles. Demaine & Demaine     encode the kerf (removed material) of the laser cutter, resulting
+[11] show that jigsaw puzzles are in principle NP-hard. Neverthe­      in models that fail to fabricate on a slightly diferent machine.
+less, Sholomon et al. [33] show that large jigsaws can be solved      SpringFit and KerfCanceler [31] combined take 2D cutting plans
+using a genetic algorithm, given good “compatibility” metrics de­     and rewrite joints, mounts and mechanisms (that cause problems
+scribing how well the pieces ft together.                            with kerf variations) to versions of these elements that are invariant
+  Chen et al. [7] solve puzzles based on a complete joint map       to kerf.
+between any kind of “objects”. This is very similar to the joint hash         Editing 2D cutting plans is an even bigger struggle. A major
+autoAssembler uses to fnd matching candidates. Combined with      milestone in this was the shift towards 3D modeling environments
+knowledge of the constraints of orientations of laser-cut joints and       for laser cutting, specifcally FlatFab [9]. CutCAD [16] follows a
+the heuristic function that assesses the success of each candidate,      similar approach but uses a combination of 2D input and 3D visual­
+autoAssembler makes that problem tractable.                              ization. CODA [37] is a Fusion360 plugin that provide assistance for
+  On the fipside, researchers have developed various algorithms      alignment and modifcations of 3D models for, among others, laser-
+to create puzzles from 3D models, in some ways approaching the      cut models. In the context of furniture design, there is extensive
+problem from the opposite side. Xin et al., [40] turn 3D models     work on modeling interlocking structures [38]. Kyub [4] further
+into bur puzzles, Tang et al., [36] convert to 3D dissection puzzles      increases the level of abstraction by representing laser cut models
+and Song et al., [34] create interlocking puzzles from original 3D      as volumetric models. However, the majority of models still exist
+models.                                                                 in the form of 2D cutting plans.
+                                                                  Assembler3 [28] proposes an alternative workfow to take exist­
+4.3  Sharing and Remixing of 3D Models: The         ing 2D cutting plans, reconstruct them in 3D, make the required
+                                                  3D edits and then export it back to 2D cutting plans for laser cut­
+    Road to Success for Ubiquitous Personal                                                                              ting. The vast majority of models that are out there (on shared
+     Fabrication                                                  repositories or in industry databases) still exist in that 2D format.
+Flath et al. [14] studied sharing and remixing behavior on thingi­     AutoAssembler takes that powerful contribution of assembler3 and
+verse and highlight the impact of the thingiverse customizer (a tool      goes a step further by solving a second order efect it creates: the
+in the browser to modify other people’s parametric models). They     manual reconstruction in assembler3 is like solving a combinatorial
+show how an increase in remixing and building on the work of       puzzle, to solve it users need to know how the plates in the model
+others lead to a massive increase in the number of models being      should be connected. This is trivial for the original modeler or the
+shared on the platform. Alcock et al. [2] agree that the customizer is      thousands of people with laser cutting experience, but a challenge
+powerful but add that it lacks expressivity and ease-of-use. Grafter       for the millions of users that may be interested in using the model.
+[29] is a software tool targeted to facilitate such forms of online     The manual workfow also takes time, which places a large burden
+remixing in the context of 3D printed mechanisms, and the PARTS     on the laser cutting experts to deal with this legacy problem. Au­
+framework [17] enables users to specify mechanical parametric      tomating this workfow makes the conversion and thus the access
+models, which again fosters remixing and modifying other people’s      to the 3D models inclusive for anyone who wants to use and edit
+models.                                                             the models.
+  ShapeAssembler [19] drives this one step further by developing a
+domain specifc language that describes how geometry is connected
+and what is structurally sound assembly. They use this language to    5  TUNING THE ALGORITHM
+train a neural network on available shape repositories to then allow    We ran a series of tests to optimize key parameters of the algorithm.
+users to edit models by synthesizing assemblies as users modify        (1) Weights for the heuristics (2) determine minimum beam widths,
+parameters of the “program of the 3D model”.                      and (3) what plate to start out with.
+
+                                                      659
+
+[page 9]
+autoAssembler: Automatic Reconstruction of Laser-Cut 3D Models                                                UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+5.1  Test Set                                             ®so                    79  79
+We created the test set starting with the test set of the assembler3
+project [28], from which we extracted the 34 “planar section” mod­            60
+els, as discussed above in “manual disambiguation” section. When
+models consisted of multiple assemblies, we split these into separate             40
+fles as autoAssembler expects one assembly per model. They can
+be loaded into the same kyub scene though but through 2 import            20
+sessions.                                                                                                 4   5
+                                                            0%
+  We measured the success rate by taking the ground truth models                            success rate
+that were manually assembled in assembler3 as a reference. We
+automatically verify our test runs by comparing the distance and      Figure 19: (a) Success rate of autoAssembler on our bench-
+angle between plates to these ground truth models. We considered    mark while varying the beam width. (b) This model still
+a model to be a success only when all the dimensions matched     makes an improvement at a beam width of 8, but the associ-
+perfectly (e.g., there is no 50% successful assembly).                  ated performance loss is not worth it.
+
+5.2  Procedure                                                 the beam width (and thus the run time) from 4 to 8 is not worth it,
+We measured success rate (percentage of models that assembled      only to save a single model in our test set.
+correctly) and the run time and repeated every measurement 10
+times to compensate for performance glitches and any potential     5.5  Start with the Plate with most Joints
+delays confounding our measure due to background activities on     To know what role the starting plate plays in the success rate of
+the machine (MacBook Air 2020 1.2GHz Quad Core Intel Core i7).      the algorithm, we ran the benchmark with diferent starting plates:
+                                                                                    (1) the plate with the most joints, as this puts the most constraints
+5.3  Composition of the Heuristic Function          on the assembly (2) the biggest plate as this would defne most of
+                                                                    the shape, and (3) a random plate (the plate that contains the frstTo determine the right weights for the parameters of the heuristic
+                                                                 path in the SVG), as a baseline. Figure 20 shows these strategies atfunction, we ran a hyperparameter optimization algorithm using
+                                                                    the example of a test tube rack.the tree pazen estimator called ATPE, proposed by Wen et al [41].
+We trained the algorithm by feeding it the parameters of random
+runs on the benchmark, and the corresponding candidates. The
+                                                                                                                             biggest plate  •  •• • • • • • • • • • • • • • • • • •   •
+candidates are labeled automatically by comparing it to our ground
+truth distance matrix. After assessing 1000 candidates the algorithm                       firstplate  .                                       •converges, we found the optimal parameters presented in Table 1                                           •    ,...,,.....,,...,,,...,,,....._.....,.....,....,.............-. .............................. ......   • L'_~-_                                                                                                 .  ,....,......................................-......                                   ............ .   -  -  -  -moslJ01nts
+5.4  The Beam width: From 4 on, autoAssembler
+    Achieves Maximum Success Rate                  Figure 20: Diferent starting plate metrics for the test-tube
+                                                         model.The beam width is the number of candidates autoAssembler selects
+at every stage after sorting the states. To achieve the optimal suc­
+                                                           The results show that the best solution is to start with the platecess rate and performance trade-of, we ran the benchmark with
+                                                              with most joints. To see if there are better options for the modelsincreasing beam widths until the success rate not increased further.
+We also did a run with a beam width of 1, which is equivalent to       that do not succeed, we ran detailed tests with those models where
+                                                   we started out every plate. Some of the broken models get closer tobest frst search to see if the heuristic function alone (without beam
+                                                                     success by picking a diferent starting plate, but none were “fxed”search) would yield sufciently good results. Results are shown in
+                                                         by doing so. We thus stick to the plate with most joints as this isFigure 19 below.
+                                                              cheap to compute.  As shown in Figure 19, after a beam width of 4, the success rate
+stabilizes. To verify whether if the success rate had reached an
+upper bound, we ran the remaining 18% of models with a beam
+width of 10 as well. Apart from the raspberry-pi rack shown in
+Figure 19b, which after some more testing improved at a beam
+width of 8, there was no more progress. We also see that with a
+greedy best frst search, we could still achieve a success rate of 48%,
+which indicates that the heuristic function alone is rather good at
+picking the right option, but in many cases, we do beneft from
+searching more alternatives.
+  The median performance per model in each run was 0.11 (beam      Figure 21: (a) Results of varying the starting plate. (b) some
+width =1), 0.22 (2), 0.22 (3), 0.30 (4), 0.44 (5), increasing the beam     models with their ideal starting plate highlighted.
+width scales the performance roughly linearly. Therefore, doubling
+
+                                                      660
+
+[page 10]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                             Thijs Roumen et al.
+
+6  TECHNICAL EVALUATION:                       Manual disambiguation accounts for 18%: As shown in Fig­
+  AUTOASSEMBLER ACHIEVES A 97%                ure 23, 12 models required tweaking using the manual disambigua­
+   SUCCESS RATE                                              tion tools, although the required user efort was minimal with 1-4
+                                                                             clicks required per model (avg 2.7).
+To evaluate the autoAssembler algorithm, we ran it on the bench­
+mark of 66 models encoded as 2D cutting plans. To determine
+how much the extension of the algorithm contributes to the over­
+all success rate of the algorithm, we ran the tests in four distinct
+conditions: (1) the basic algorithm, (2) the base with detection of
+similar plates, (3) the fully extended automatic algorithm with sym­
+metry detection and similarity detection, and (4) with the manual
+disambiguation tools.
+  We used the same test set and procedure as presented in the
+previous section.
+
+6.1  Results
+                                                             Figure 23: (a) 1-4 clicks using autoAssembler’s “re-orient
+As illustrated by Figure 22, the complete algorithm of the eight                                                                  plate” tool fx the mis-oriented red plates in these 12 mod­
+heuristics and the symmetry/similarity extensions, combined with                                                                       els from the test set. One pair of clicks each using the
+the manual disambiguation tools resulted in a 97% success rate.                                                      “swap tool” fxes the swapped blue plates. (b) this birdhouse
+                                                     and minibar would require users to extract 6 plates and re­
+                                                         assemble them back into the model.
+           100---9J.-  +manual
+                             disambiguation                        Figure 23b fnally shows the two failed models: a minibar model
+                           +symmetries                    and a birdhouse the entrance of which was fipped inwards. Both
+                                   +similarities                          of these can be fxed, but require the use of an additional tool that
+                                                                          extracts 6 plates from the models and assembles them manually.
+
+                                               7  CONCLUSION
+                                                                     In this paper, we presented autoAssembler, a software tool that
+                                                                     converts 2D cutting plans to 3D models. In our technical evaluation,
+                                                                autoAssembler assembled 79% of models fully automatically, while
+                                                         18% of models required an average of 2.7 clicks of post-processing.
+                                                              AutoAssembler ofers a faster and easier workfow for reconstruct­
+         0%                                                  ing 3D models from 2D cutting plans than earlier manual methods
+                   success rate                                       [28]. Hence, autoAssembler brings the feld closer to transitioning
+                                                             from 2D cutting plans to 3D models, thereby providing an improved
+                                                               format for storing and sharing laser cut models. As future work,Figure 22: The overall success rate of autoAssembler is 97%
+                                                   we plan to reconstruct laser cut cross section models by using SVGbased on three extensions of the algorithm: detecting simi-
+                                                                       fles and photographs of the assembled model as input.larities, symmetries and manual disambiguation.
+
+                                      REFERENCES
+                                                                                                  [1] Sameer Agarwal, Yasutaka Furukawa, Noah Snavely, Ian Simon, Brian Curless,
+  As shown in the diagram, adding the similarity detection alone             Steven M. Seitz, and Richard Szeliski. 2011. Building Rome in a day. Commun. ACM
+does not impact the success rate, which is unsurprising as it only               54, 10 (October 2011), 105–112. DOI: https://doi.org/10.1145/2001269.2001293
+reduces the search space (and thus contributes to performance).         [2] Celena Alcock, Nathaniel Hudson, and Parmit K. Chilana. 2016. Barriers to                                                                                           Using, Customizing, and Printing 3D Designs on Thingiverse. In Proceedings
+The model that did get fxed in the process failed before because               of the 19th International Conference on Supporting Group Work (GROUP ’16).
+the search space was overly populated with candidates that were             Association for Computing Machinery, New York, NY, USA, 195–199. DOI:https:
+                                                                                               //doi.org/10.1145/2957276.2957301
+the same.                                                                                     [3] Patrick Baudisch and Stefanie Mueller. 2017. Personal Fabrication, Foundations
+  Symmetry and similarity handling account for 13%: To as­           and Trends in Human–Computer Interaction: Vol. 10: No. 3–4, pp 165-293. DOI:
+sess the contribution of the symmetry and similarity detection,             http://dx.doi.org/10.1561/1100000055
+                                                                                                  [4] Patrick Baudisch, Arthur Silber, Yannis Kommana, Milan Gruner, Ludwig Wall,
+we ran the benchmark with each of these steps enabled and dis­            Kevin Reuss, Lukas Heilman, Robert Kovacs, Daniel Rechlitz, and Thijs Roumen.
+abled. The results shown in Figure 22 show that the symmetries             2019. Kyub: a 3D Editor for Modeling Sturdy Laser-Cut Objects. In 2019 CHI
+and similarity detection combined increase the success rate from             Conference on Human Factors in Computing Systems Proceedings (CHI 2019), May                                                                                             4–9, 2019, Glasgow, Scotland, UK. ACM, New York, NY, USA. DOI: https://doi.
+66 to 79%.                                                                                org/10.1145/3290605.3300796
+  Symmetry and similarity detection reduced the runtime from a          [5] Floraine Berthouzoz, Akash Garg, Danny M. Kaufman, Eitan Grinspun, and
+                                                                              Maneesh Agrawala. 2013. Parsing sewing patterns into 3D garments. ACM Trans.
+median of 0.44s per model to 0.30s per model (a 1.5x performance             Graph. 32, 4, Article 85 (July 2013), 12 pages. DOI:https://doi.org/10.1145/2461912.
+improvement).                                                                      2461975
+
+                                                      661
+
+[page 11]
+autoAssembler: Automatic Reconstruction of Laser-Cut 3D Models                                                UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+ [6] Roberto Bisiani, 1987. Beam search. In Shapiro, S., ed., Encyclopedia of Artifcial              generation." ACM Transactions on Graphics (TOG) 38, no. 6 (2019): 1-19.
+      Intelligence. John Wiley and Sons. 56–58.                                              [26] Georgios Papaioannou, Tobias Schreck, Anthousis Andreadis, Pavlos Mavridis,
+ [7] Yuxin Chen, , Leonidas J. Guibas, and Qi-Xing Huang. "Near-optimal joint object             Robert Gregor, Ivan Sipiran, and Konstantinos Vardis. 2017. From Reassembly to
+     matching via convex relaxation." arXiv preprint arXiv:1402.1473 (2014).                     Object Completion: A Complete Systems Pipeline. J. In Comput. Cult. Herit. 10, 2,
+ [8] Tao Chen, Zhe Zhu, Ariel Shamir, Shi-Min Hu, and Daniel Cohen-Or. 2013. 3­              Article 8 (March 2017), 22 pages. DOI: https://doi.org/10.1145/3009905
+     Sweep: extracting editable objects from a single photo. ACM Trans. Graph. 32,        [27] Kevin J Parker, Saara Marjatta Sofa Totterman, and Jose Tamez Pe. "System and
+      6, Article 195 (November 2013), 10 pages. DOI: https://doi.org/10.1145/2508363.          method for 4d reconstruction and visualization." U.S. Patent 6,169,817, issued
+     2508378                                                                           January 2, 2001.
+ [9] James McCrae, Nobuyuki Umetani, and Karan Singh. 2014. FlatFitFab: interactive        [28] Thijs Roumen, Yannis Kommana, Ingo Apel, Conrad Lempert, Markus Brand,
+     modeling with planar sections. In Proceedings of the 27th annual ACM symposium             Erik Brendel, Laurenz Seidel, Lukas Rambold, Carl Goedecken, Pascal Crenzin,
+     on User interface software and technology (UIST ’14). ACM, New York, NY, USA,           Ben Hurdelhey, Muhammad Abdullah and Patrick Baudisch. 2021. Assembler∧3:
+     13-22. DOI: https://doi.org/10.1145/2642918.2647388                            3D reconstruction of laser-cut models. In CHI Conference on Human Factors in
+[10] Christopher B. Choy, Danfei Xu, JunYoung Gwak, Kevin Chen, and Silvio Savarese.           Computing Systems (CHI ’21), May 8–13, 2021, Yokohama, Japan. ACM, New
+     "3d-r2n2: A unifed approach for single and multi-view 3d object reconstruction."             York, NY, USA, 18 pages. https://doi.org/10.1145/3411764.3445453
+     In European conference on computer vision, pp. 628-644. Springer, Cham, 2016.          [29] Thijs Roumen, Willi Müller, and Patrick Baudisch. 2018. Grafter: Remixing 3D-
+[11] Erik D. Demaine, and Martin L. Demaine. "Jigsaw puzzles, edge matching, and             Printed Machines. In Proceedings of the 2018 CHI Conference on Human Factors
+     polyomino packing: Connections and complexity." Graphs and Combinatorics 23,              in Computing Systems (CHI ’18). ACM, New York, NY, USA, Paper 63, 12 pages.
+     no. 1 (2007): 195-208.                                                             DOI: https://doi.org/10.1145/3173574.3173637
+[12] Tao Du, Jeevana Priya Inala, Yewen Pu, Andrew Spielberg, Adriana Schulz,        [30] Thijs Roumen, Jotaro Shigeyama, Julius Cosmo Romeo Rudolph, Felix Grzelka,
+     Daniela Rus, Armando Solar-Lezama, and Wojciech Matusik. 2018. InverseCSG:           and Patrick Baudisch. SpringFit Joints and Mounts that Fabricate on Any Laser
+     automatic conversion of 3D models to CSG trees. ACM Trans. Graph. 37, 6, Article              Cutter. In Proceedings of the 32nd annual ACM symposium on User interface
+     213 (November 2018), 16 pages. DOI: https://doi.org/10.1145/3272127.3275006               software and technology (UIST ’19). ACM, New York, NY, USA, DOI: https://doi.
+[13] Martin Ester, Hans-Peter Kriegel, Jörg Sander, and Xiaowei Xu. "Density-based             org/10.1145/3332165.3347930
+      spatial clustering of applications with noise." In Int. Conf. Knowledge Discovery        [31] Thijs Roumen, Ingo Apel, Jotaro Shigeyama, Abdullah Muhammad, and Patrick
+    and Data Mining, vol. 240, p. 6. 1996.                                                      Baudisch. “Kerf-Canceling Mechanisms: Making Laser-Cut Mechanisms Operate
+[14] Christoph M. Flath, Sascha Friesike, Marco Wirth, & Frederic Thiesse, Copy,            Across Diferent Laser Cutters”. In proceedings of the 33rd Annual ACM Symposium
+     transform, combine: exploring the remix as a form of innovation. Journal of            on User Interface Software and Technology (UIST’20). ACM. New York, NY, USA,
+     Information Technology, 1-20. DOI: https://doi.org/10.1057/s41265-017-0043-9             DOI: https://doi.org/10.1145/3379337.3415895
+[15] Thibault Groueix, Matthew Fisher, Vladimir G. Kim, Bryan C. Russell, and Math­        [32] Shuang Shan, Yiting Ma, Chengcheng Tang, and Xuejin Chen. "Folding cartons:
+     ieu Aubry. "A papier-mâché approach to learning 3d surface generation." In              Interactive manipulation of cartons from 2D layouts." Computer Aided Geometric
+     Proceedings of the IEEE conference on computer vision and pattern recognition, pp.            Design 62 (2018): 228-238.
+     216-224. 2018.                                                                         [33] Dror Sholomon, Omid David, and Nathan S. Netanyahu. "A genetic algorithm-
+[16] Florian Heller, Jan Thar, Dennis Lewandowski, Mirko Hartmann, Pierre            based solver for very large jigsaw puzzles." In Proceedings of the IEEE conference
+     Schoonbrood, Sophy Stönner, Simon Voelker, and Jan Borchers. 2018. CutCAD            on computer vision and pattern recognition, pp. 1767-1774. 2013.
+      - An Open-source Tool to Design 3D Objects in 2D. In Proceedings of the 2018        [34] Peng Song, Chi-Wing Fu, and Daniel Cohen-Or. "Recursive interlocking puzzles."
+     Designing Interactive Systems Conference (DIS ’18). ACM, New York, NY, USA,        ACM Transactions on Graphics (TOG)31, no. 6 (2012): 1-10.
+     1135-1139. DOI: https://doi.org/10.1145/3196709.3196800                               [35] Evgeny Stemasov, Enriko Rukzio and Jan Gugenheimer, "The Road to Ubiquitous
+[17] Megan Hofmann, Gabriella Hann, Scott E. Hudson, and Jennifer Mankof. 2018.            Personal Fabrication: Modeling-Free Instead of Increasingly Simple," in IEEE
+     Greater than the Sum of its PARTs: Expressing and Reusing Design Intent in 3D             Pervasive Computing, vol. 20, no. 1, pp. 19-27, 1 Jan.-March 2021, DOI: https:
+     Models. In Proceedings of the 2018 CHI Conference on Human Factors in Computing             //10.1109/MPRV.2020.3029650
+     Systems (CHI ’18). ACM, New York, NY, USA, Paper 301, 12 pages. DOI: https:        [36] Keke Tang, Peng Song, Xiaofei Wang, Bailin Deng, Chi-Wing Fu, and Ligang Liu.
+     //doi.org/10.1145/3173574.3173875                                                   "Computational design of steady 3D dissection puzzles." In Computer Graphics
+[18] Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understanding            Forum, vol. 38, no. 2, pp. 291-303. 2019.
+    Newcomers to 3D Printing: Motivations, Workfows, and Barriers of Casual        [37] Tom Veuskens Florian Heller, and Raf Ramakers. "CODA: A Design Assistant to
+     Makers. In Proceedings of the 2016 CHI Conference on Human Factors in Computing               Facilitate Specifying Constraints and Parametric Behavior in CAD Models." In
+     Systems(CHI ’16). Association for Computing Machinery, New York, NY, USA,             Proceedings of the 47th Graphics Interface Conference on Proceedings of Graphics
+     384–396. DOI: https://doi.org/10.1145/2858036.2858266                                         Interface 2021 (GI’21)
+[19] Kenny R. Jones, Theresa Barton, Xianghao Xu, Kai Wang, Ellen Jiang, Paul        [38] Ziqi Wang, Peng Song, and Mark Pauly. "DESIA: A general framework for de-
+     Guerrero, Niloy J. Mitra, and Daniel Ritchie. 2020. ShapeAssembly: learning             signing interlocking assemblies." ACM Transactions on Graphics (TOG) 37, no. 6
+     to generate programs for 3D shape structure synthesis. ACM Trans. Graph. 39,              (2018): 1-14.
+       6, Article 234 (December 2020), 20 pages. DOI:https://doi.org/10.1145/3414685.        [39] Molly McLure Wasko, and Samer Faraj. "Why should I share? Examining social
+     3417812                                                                                        capital and knowledge contribution in electronic networks of practice." MIS
+[20] Ross Knepper, Todd Layton, John Romanishin, and Daniela Rus. "Ikeabot: An              quarterly (2005): 35-57. DOI: https://doi.org/10.2307/25148667
+    autonomous multi-robot coordinated furniture assembly system." In 2013 IEEE        [40] Shiqing Xin, Chi-Fu Lai, Chi-Wing Fu, Tien-Tsin Wong, Ying He, and Daniel
+      International conference on robotics and automation, pp. 855-862. IEEE, 2013.               Cohen-Or. "Making burr puzzles from 3D models." ACM Transactions on Graphics
+[21] Karim Lakhani, and Eric Von Hippel. "How open source software works:“free”           (TOG) 30, no. 4 (2011): 1-8.
+     user-to-user assistance." In Produktentwicklung mit virtuellen Communities, pp.        [41] Long Wen, Xingchen Ye, and Liang Gao. "A new automatic machine learning based
+     303-339. Gabler Verlag, 2004.                                                         hyperparameter optimization for workpiece quality prediction." Measurement and
+[22] Minmin Lin, Tianjia Shao, Youyi Zheng, Niloy Jyoti Mitra, and Kun Zhou. "Re­             Control 53, no. 7-8 (2020): 1088-1098. https://doi.org/10.1177/0020294020932347
+     covering functional mechanical assemblies from raw scans." IEEE transactions on        [42] Andrew R. Willis, and David B. Cooper. "Bayesian assembly of 3D axially sym-
+      visualization and computer graphics 24, no. 3 (2017): 1354-1367.                            metric shapes from fragments." In Proceedings of the 2004 IEEE Computer Society
+[23] Lingjie Liu, Duygu Ceylan, Cheng Lin, Wenping Wang, and Niloy J. Mitra. 2017.             Conference on Computer Vision and Pattern Recognition, 2004. CVPR 2004., vol. 1,
+     Image-based reconstruction of wire art. ACM Trans. Graph. 36, 4, Article 63 (July             pp. I-I. IEEE, 2004.
+      2017), 11 pages. DOI: https://doi.org/10.1145/3072959.3073682                          [43] Mingliang Xu, Mingyuan Li, Weiwei Xu, Zhigang Deng, Yin Yang, and Kun Zhou.
+[24] Niloy J. Mitra, Leonidas J. Guibas, and Mark Pauly. 2006. Partial and approximate             2016. Interactive mechanism modeling from multi-view images. ACM Trans.
+    symmetry detection for 3D geometry. ACM Trans. Graph. 25, 3 (July 2006), 560–            Graph. 35, 6, Article 236 (November 2016), 13 pages. DOI: https://doi.org/10.1145/
+     568. DOI: https://doi.org/10.1145/1141911.1141924                                       2980179.2982425
+[25] Kaichun Mo, Paul Guerrero, Li Yi, Hao Su, Peter Wonka, Niloy J. Mitra, and
+     Leonidas J. Guibas. "StructureNet: hierarchical graph networks for 3D shape
+
+                                                      662

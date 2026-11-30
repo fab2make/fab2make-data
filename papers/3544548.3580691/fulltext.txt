@@ -1,0 +1,894 @@
+[page 1]
+Handheld Tools Unleashed: Mixed-Initiative Physical Sketching
+                  with a Robotic Printer
+
+        Narjes Pourjafarian                   Fjolla Mjaku                 Marion Koelle
+           Saarland University,                   Saarland University,            OFFIS - Institute for Information
+       Saarland Informatics Campus          Saarland Informatics Campus                 Technology
+          Saarbrücken, Germany                Saarbrücken, Germany                Oldenburg, Germany
+     pourjafarian@cs.uni-saarland.de          mjaku@cs.uni-saarland.de              marion.koelle@ofs.de
+
+         Martin Schmitz                  Jan Borchers                  Jürgen Steimle
+           Saarland University,          RWTH Aachen University                Saarland University,
+      Saarland Informatics Campus              Aachen, Germany               Saarland Informatics Campus
+          Saarbrücken, Germany             borchers@cs.rwth-aachen.de             Saarbrücken, Germany
+      mschmitz@cs.uni-saarland.de                                                 steimle@cs.uni-saarland.de
+
+Figure 1: We created RoboSketch as an example of a new class of devices that combines the desirable properties of a computer-
+assisted handheld tool and an autonomous fabrication robot. The robotic high-resolution printer on wheels ofers fuent
+transitions between manual, assisted, and autonomous modes. It assists the user in free-hand sketching (a). When triggered to
+switch to “autonomous mode” (b), it can roam freely to autonomously extend, complete, or refne the sketch (c). Application
+areas include fabricating electronic circuits, textile accessories, and woodworking (d).
+
+ABSTRACT                                                 about for computer-generated sketches. We present interaction
+Personal fabrication has mostly focused on handheld tools as em­      techniques to seamlessly transition between modes, and sketching
+bodied extensions of the user, and machines like laser cutters and      techniques beneftting from these transitions to, e.g., extend (up­
+3D printers automating parts of the process without intervention.       scale, repeat) or revisit (refne, color) sketches. Our evaluation with
+Although interactive digital fabrication has been explored as a      seven sketchers illustrates that RoboSketch successfully leverages
+middle ground, existing systems have a fxed allocation of user      each mode’s strengths, and that mixed-initiative physical sketching
+intervention vs. machine autonomy, limiting fexibility, creativity,     makes computer-supported sketching more fexible.
+and improvisation. We explore a new class of devices that combine
+the desirable properties of a handheld tool and an autonomous   CCS CONCEPTS
+fabrication robot, ofering a continuum from manual and assisted        • Human-centered computing → Interaction devices.
+to autonomous fabrication, with seamless mode transitions. We
+exemplify the concept of mixed-initiative physical sketching with a                                  KEYWORDS
+working robotic printer that can be handheld for free-hand sketch­
+                                                                    Sketching, fabrication, prototyping, robotic printer, sketching in­ing, can provide interactive assistance during sketching, or move
+                                                                              terfaces, mixed-initiative fabrication
+
+                                           ACM Reference Format:
+This work is licensed under a Creative Commons Attribution International              Narjes Pourjafarian, Fjolla Mjaku, Marion Koelle, Martin Schmitz, Jan
+4.0 License.                                                                   Borchers, and Jürgen Steimle. 2023. Handheld Tools Unleashed: Mixed-
+                                                                                         Initiative Physical Sketching with a Robotic Printer. In Proceedings of the
+CHI ’23, April 23–28, 2023, Hamburg, Germany
+                                                                         2023 CHI Conference on Human Factors in Computing Systems (CHI ’23),
+© 2023 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9421-5/23/04.                                                   April 23–28, 2023, Hamburg, Germany. ACM, New York, NY, USA, 14 pages.
+https://doi.org/10.1145/3544548.3580691                                              https://doi.org/10.1145/3544548.3580691
+
+[page 2]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                              Pourjafarian, et al.
+
+1  INTRODUCTION                                           Next, we present interaction techniques to control such seam­
+Handheld tools, ranging from brushes and sculpting tools to cutter       less mode transitions that are based on simple interactions well-
+blades, ofer the creative and practical maker an undisputed level      compatible with sketching. These techniques support user-initiated
+of directness. Yet, purely manual work practices using such tools     and robot-initiated transitions between all modes, even while sketch­
+can be repetitive and cumbersome, and are often constrained by      ing a continuous trace. We also introduce a set of sketching tech­
+the user’s manual skills, precision, and physical abilities. With the      niques that beneft from these transitions to help the designer ex­
+emergence of ever more sophisticated means of digital fabrication,      tend manual sketches, for instance, by repeating elements or up­
+machines are taking over such tasks. While these machines have       scaling a design, and to help revisit a sketch, for instance, to refne
+proven to be extremely useful to process users’ intents without      or color it.
+live intervention, delegating fabrication to the device in this way      We then contribute a proof-of-concept implementation of a func­
+inhibits the inherently iterative nature of making.                        tional robotic device, comprising a high-resolution print head that
+  Two streams of research have set out to tackle this problem from        is capable of operating with a variety of surface materials and inks.
+diferent directions: the frst has proposed to add digital assistance to         It is based on a commercial handheld inkjet printer and a robotic
+manual fabrication practices by augmenting handheld fabrication      platform equipped with various input controllers and sensors to be
+tools. Examples include hybrid carving [80], computer-assisted      context-aware.
+sketching [26, 46], 3D modeling [42], augmented airbrushing [55],          Finally, to validate that our approach is technically feasible and
+and hybrid fabrication on the human body [16, 45]. While most       useful for physical sketching, and to illustrate that it can be applied
+of these approaches integrate directly with manual fabrication       in a wide variety of fabrication contexts, we present three applica­
+practices, their assistance sufers from a signifcant restriction: It is       tion examples: (1) creating electronic circuitry, (2) creating sewing
+limited to the reach of the human arm, which prevents the device      patterns on fabric, and (3) woodworking. In addition, we present
+from carrying out fabrication tasks autonomously. It is always the      our fndings from a case study with seven sketchers. It uncovers
+user who has to lead the fabrication task.                               fexible patterns of use, and illustrates that mixed-initiative physical
+  The second research direction has investigated means to increase      sketching can make computer-supported sketching more powerful
+the interactivity of standard digital fabrication machines, for in­     and fexible.
+stance, by adding options for real-time design interventions to laser         In summary, the main contributions of this paper are:
+cutters [38] or 3D printers [41]. While these augmented machines         • the concept of a mixed handheld and autonomous device for
+can work more independently of the user and beneft from the              mixed-initiative human–robot collaborative physical sketch­
+precision and speed of high-end fabrication tools, they lack the ease            ing that includes manual, assisted, and autonomous modes;
+and directness of in-situ physical practice with handheld tools.           • interaction techniques to seamlessly move between modes
+  We set out to integrate these worlds and propose a new class           and make use of the robot’s autonomous capabilities to ex­
+of devices that can be all three: a hand-operated manual tool, a            tend and revisit a sketch in the making;
+computer-assisted handheld tool, and an autonomous fabrication         • RoboSketch, a working prototype of the frst computer-assisted
+robot. Such devices can assist the user where needed while in their             robotic printer that supports mixed-initiative physical sketch­
+direct proximity, but they can also be unleashed and roam freely,            ing across all its three modes, with capabilities to create
+in order to solve some tasks independently. When done or called            error-preventing constraints, and validated to enable dy­
+back, they return to the user and can again be operated in a manual            namic, context-aware sketching at high resolution and large
+or assisted mode.                                                                     scale.
+  To explore the potential of such “handheld tools unleashed” col­
+laboration between humans and machines in the design and fabri­    2  RELATED WORK
+cation process, we created RoboSketch: a robotic printer on wheels
+                                                      Our contribution builds on prior work on interactive fabrication,
+with a joystick controller for manual sketching, capable of creating
+                                                                   sketching interfaces, and drawing tools for 2D surfaces.
+large-scale, high-resolution prints. It can be operated completely
+manually, inspired by a handheld brush (manual mode), but it can
+                                                         2.1  Interactive and Bidirectional Fabrication
+also provide interactive assistance during sketching (assisted mode).
+In addition, it can turn into an autonomous robotic device moving       Digital design and fabrication technology have revolutionized the
+about for computer-generated sketches (autonomous mode). It is     way we create and interact with objects. With modern technology,
+capable of operating on many surface materials, such as fabrics,      the design process can be done entirely digitally using computer-
+paper, and wood, and with various inks including multi-color, UV,      aided design (CAD) software, while the fabrication process is com­
+and conductive inks.                                                   pleted using computer-controlled machines (e.g., 3D printer, inkjet
+   In the remainder of this paper, we frst introduce the approach of       printer, laser cutter). This improves speed and accuracy. However,
+“handheld tools unleashed”: mixed-initiative physical sketching in       creative activities often require user engagement during the fabrica­
+which humans and machines work together proactively and fruit­      tion process [3, 27]. Inspired by traditional crafting tools, interactive
+fully, unleashing the creative and unique benefts of handheld tools       fabrication [72] allows humans to participate throughout both the
+and robotic autonomy in concert. We discuss the emerging range      design and the fabrication process. This allows manipulating the fab­
+of fabrication modes, from manual and assisted to autonomous, and       ricated workpiece in real-time. As an example, Constructables [38]
+highlight why seamless mode transitions are key in this context.       enables users to manipulate the workpiece directly with a proxy
+                                                                                   laser, while a cutting laser creates the results instantly. Further
+
+[page 3]
+Handheld Tools Unleashed                                                                          CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+research has explored this concept for various fabrication activi­      devices cannot print high-resolution marks and do not support
+ties such as creating 3D models [41, 42], fabricating e-textiles [29]     autonomous sketching.
+directly controlling fabrication machines [15, 35, 59] and creating       While many of these interfaces center around sketching with
+interfaces around the body [16, 45]. To leverage the advantages of     pen and paper, a signifcant number of studies have instead con­
+direct manipulation and automated fabrication systems, researchers      centrated on supporting users and enhancing their skills within
+have explored mixed-initiative systems that allow machines to act       digital environments. SketchPad [61], considered one of the pi­
+like collaborative partners and contribute to problem solving [18].     oneers of Computer-Aided Design (CAD) software, transformed
+In this work, we build on this background and introduce mixed-      traditional drawing using a display and a light pen. Building upon
+initiative physical sketching as an instance of mixed-initiative fab­       this, sketching tools such as DesignScript [2], DressCode [23], and
+rication that supports user-initiated and robot-initiated interaction     Dynamic Brushes [22], made drawing easier for users with a more
+and interweaves direct control and autonomous sketching.              intuitive interface. Other approaches focused on providing guid­
+   In particular, our approach takes up the concept of concurrent      ance [33], tactile feedback [31], beautifying the strokes [20, 77],
+interactive fabrication, where design and fabrication occur simulta­      or enabling dynamic brushes and strokes [34, 68, 76]. With recent
+neously. Prior work has realized this using computer-assisted hand­     advances in artifcial intelligence (AI), collaborative design with
+held tools. For instance, FreeD [80] proposed a handheld milling     an AI agent enables iterative ideation [8, 40] and mixed-initiative
+tool to shape and carve 3D models with computer-assisted guidance.      content creation [10, 14]. We drew inspiration from these works for
+Augmented Airbrush [55] guides the user in spraying a painting us­      the implementation of our design tool and sketching techniques.
+ing a computer-controlled airbrush system, dePENd [78] ofers sup­        RoboSketch expands upon these ideas by linking sketches in the
+port for sketching using pen and paper, and Shaper Origin [49, 62]      physical and virtual worlds and supporting physical sketching of
+assists precise 2D cutting. More recently, Print-A-Sketch [46] pre­       circuits, textile patterns, and markings for woodworking.
+sented an interactive handheld printer for the physical sketching
+of electronic interfaces. While these devices support manual and     2.3  Drawing Tools for 2D surfaces
+assisted modes of interaction, due to their handheld form factors,
+                                                   Commonly used drawing tools include pen and paper. Previous
+they cannot roam autonomously.
+                                                         work has explored various ways to make drawings at large scale and
+   Bidirectional fabrication is another form of interactive fabrication
+                                                        on arbitrary surfaces more autonomous and accessible. Common
+that enables iterative manipulation of objects through digital and
+                                                             examples are the use of XY pen plotters [5, 54, 64], hanging V-
+physical inputs [28, 71]. For instance, ReForm [70] presents a system
+                                                                             plotters [6, 9, 39], or robotic arms [63, 75] to automate the drawing
+that fabricates 3D objects based on on-the-fy modifcation of digital
+                                                                  process on horizontal and vertical surfaces. Their use of pens or
+models and updates digital models after the physical deformation of
+                                                               markers limits these devices to printing vector graphics at low speed.
+objects. With this paper, we contribute to this vision of bidirectional
+                                                                        In contrast, making use of inkjet heads to replace the marker allows
+fabrication by introducing a system that records manually sketched
+                                                                      printing raster graphics at high resolution and higher speed [66].
+traces and prints digitally modifed designs in real-time.
+                                                            However, with all of these devices, the drawing area is limited to
+   RoboSketch combines the idea of real-time interactivity between
+                                                                    the dimensions of the device as they do not move freely.
+humans and machines with the ability to print high-resolution
+                                                            To solve this issue, researchers have proposed the use of wheeled
+marks and presents the frst robotic printer that supports manual,
+                                                                     robots that can move freely and print on any size and shape of the
+assisted, and autonomous sketching.
+                                                                          surface. Lee et al. [32] introduced one of the earliest examples of
+                                                                     sketching robots. Cobbie [36] and DIY Omni Wheel Plotter [37] are
+                                                                     other examples of mobile plotters. Sustainabot [50] is a small robot
+2.2  Sketching Interfaces                                     printer that uses everyday materials to create shapes. Kino [24]
+                                                                   generates temporary patterns by etching fabrics. There also exist
+Sketching is a fundamental part of any design process. It is a quick
+                                                                          several commercial sketching and printing robots for education [21]
+and easy way to communicate ideas and concepts. It can be used to
+                                                          and construction [51, 52]. However, these machines usually print
+explore new ideas, create prototypes, and convey design concepts
+                                                              predefned designs. They are not designed for interactive fabrication
+in an incremental and iterative way. Since sketching requires a
+                                                           and do not support on-the-fy modifcation of the design.
+certain level of skill, a variety of sketching interfaces have been
+                                                                   RoboSketch makes use of a robotic printer on wheels. It lever­
+developed to improve the accuracy of sketches, making them more
+                                                                 ages its advantages to enable mixed-initiative physical sketching
+accessible to a wider range of people. Physical sketching practices
+                                                                with a robotic printer. It enables manual, assisted, and autonomous
+can be augmented with visual guidance, which for instance can
+                                                                       sketching.
+take the form of a projected overlay that adds information to the
+surface [16, 45, 56]. Another approach is to provide haptic support
+during sketching to help users create better sketches. For example,    3 HANDHELD TOOLS UNLEASHED
+dePENd [78] actuates a ballpoint pen by using a permanent magnet    We envision a new class of handheld devices to expand the scope
+to provide directional force feedback. Langerak et al. [30] show      of collaboration between humans and machines in creative design
+how a variable force can be generated using an electromagnet     and fabrication processes, by combining the desirable properties
+and explore algorithms to minimize tracing errors. Phasking on      of handheld tools with autonomous fabrication. Expanding upon
+Paper uses friction-based haptic guides to investigate shared control      Horwitz’s notion of mixed-initiative interaction [18], we aim for
+between user and system during sketching [26]. However, these       tools that proactively contribute to the manual fabrication process
+
+[page 4]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                              Pourjafarian, et al.
+
+Figure 2: a) Transition of control sharing when the user initiates the transition. Examples of user-initiated transitions during a
+single stroke: b) Sketching a circle in assisted mode, overriding the constraints to add details manually, and then switching back
+to assisted mode to fnish the frst half of the sketch, before giving over the control to the robot to mirror the sketch across the
+vertical axis. c) Drawing a straight line in assisted mode, sketching a heart shape in manual mode, and then giving over the
+control to the robot to scale the design. Finally, taking over the control to fnish the sketch with a straight line in assisted mode.
+
+whenever needed, while allowing the user to continue working in      they still require the user’s guiding hand to fabricate. They cannot
+a natural manner, but that can also contribute to the fabrication       fabricate autonomously beyond the confnes of the user’s reach.
+process completely autonomously if desired. With RoboSketch, we      In contrast, our proposed approach enhances the scalability of the
+contribute a frst and fully functional instantiation of this concept,      resulting designs and considerably enhances the extent to which
+demonstrating how a robot on wheels with a high-resolution color      the machine can act as a co-creator.
+inkjet printhead can be used as a handheld tool for manual sketch­
+ing, support assisted sketching, and can be "unleashed" to act as
+an intelligent robotic partner for autonomous drawing. RoboSketch                                                                                Flexibly shifting control back and forth. Mixed-initiative physical
+addresses two key challenges:                                                                    sketching requires control shifts across the entire range from man­
+                                                                                 ual, where the user is in full control, over assisted with various levels
+   Leveraging human and robotic skill sets. Humans and robots part­      of shared control, to autonomous mode, where the robotic tool is
+nering in a design and fabrication process would ideally leverage       fully unleashed and sketches independently. To enable natural and
+the unique skill set of each partner: While humans excel at gen­     efcient co-creation with both human and robotic tools iteratively
+erating creative ideas and can more easily adapt to a dynamic      contributing to the fabrication process, mode transitions need to be
+context and unforeseen events, robotic tools are capable of creating      seamless. To this end, we developed a series of simple interaction
+precise, high-resolution output and exact replicates at high speed.      techniques (Fig. 2) that enable fuent, user-initiated mode transi­
+RoboSketch enables a variety of physical sketching techniques that       tions throughout all modes at fabrication time: releasing the handle
+demonstrate how human and robotic skill sets can complement     and giving the robot a gentle push signals the robot to continue
+each other. Using RoboSketch as a handheld tool, the user sketches     on in autonomous mode (e.g., for elaborating on a user-created
+out their creative vision before "unleashing" the device. RoboSketch       draft). In contrast, the user can solidify their grip (‘Hold Firmly’)
+is then able to autonomously expand upon the user’s drafts by      to remain in control when in manual or assisted mode, or seize
+repeating patterns (e.g., leveraging symmetry), refning drafts (e.g.,      control by grabbing the robot’s handle when in autonomous mode.
+adding details), or by flling sketched-out regions with color. In addi­      Robot-initiated control shifts are necessary when the robot encoun­
+tion, RoboSketch can ofer the user to auto-complete their sketches       ters contextual or environmental ambiguity and requires human
+(e.g., completing polygons), or ofer creative completion by mak­      assistance in autonomous mode. Here, the robot stops and blinks.
+ing use of AI to artistically elaborate on the user’s input. Hereby,      Moreover, in manual or assisted mode, the robot proactively ofers
+RoboSketch transcends the function range of existing computer-      to take over control by making context-aware suggestions (e.g.,
+assisted fabrication tools such as FreeD [80] and Phasking [26].      auto-complete a shape) or by enforcing constraints (e.g., to prevent
+While those tools allow the user to ‘seize control’ by overriding      short circuits when sketching electronic traces with conductive
+computer assistance, e.g., with a button-press, or by applying force,       ink). In summary, these techniques let the user access the full range
+
+[page 5]
+Handheld Tools Unleashed                                                                          CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+from handheld sketching tools to autonomous sketching robots
+with a single device, and even within a single stroke.
+
+4  SKETCHING TECHNIQUES
+RoboSketch ofers a variety of sketching techniques and support­
+ing tools to help designers, makers, and artists sketch out their
+initial idea, iteratively extend their idea, and revisit the composi­
+tion to complete details. To enable natural and efcient co-creation
+by the human and the robot, these techniques fuently integrate
+manual sketching with computer-assisted handheld fabrication and
+autonomous fabrication.
+
+4.1  Extending a Sketch
+A human sketcher may require help when a design needs to be
+precise or symmetrical, contains repetitive elements, or when the
+canvas is large. Partnering with RoboSketch can help sketchers
+extend their creative vision while still maintaining a high level of
+precision and control.
+                                                            Figure 3: Repeating patterns: I) along a path, II) around a
+4.1.1  Repeating patern. Many sketches contain repeating patterns,      central point to create polygons, and III) across an axis to
+which can be tedious and time-consuming to realize manually. The      create symmetrical patterns.
+Repeat technique combines the expressiveness of manual drawing
+with support for repetitive sketching. Having selected the Repeat
+technique on the device’s screen, the user starts by sketching the      wishes to hand over control to the robot, the user simply releases
+pattern (Figure 3,Ia) and then, in a seamless movement, pushes the      the handle. The robot then autonomously completes the user’s
+robot toward the desired direction. This triggers the Autonomous      current sketch. Otherwise, the user continues sketching, and the
+mode; the robot takes over and continues printing the pattern      predicted shape disappears or is updated with a new prediction.
+autonomously and repetitively (see Figure 3,Ib), until the user takes     Our current implementation can recognize basic shapes (e.g., line,
+back control by grasping the handle to continue sketching manually,       circle, square, and triangle) by inspecting the robot’s movement
+or by holding the hand in front of the robot to stop the repetition       trajectory. In the future, we will extend this feature to predict more
+at the desired position (Figure 3,Ic).                               complex shapes using a neural network [17, 36].
+  One of the main principles of design is achieving balance. This                                                                                     4.1.3  Creative completion. Sketching is a medium for humans to vi­
+can be done by using symmetrical patterns. There are diferent                                                                           sually express their thoughts, ideas, and emotions, often in an artis­
+manual techniques that can be used to create symmetrical drawings.                                                                                       tic way. On the other hand, recent advances in AI algorithms [53]
+For example, an artist may use tracing paper to trace a sketch and                                                              have proven that they are capable of creating original visuals based
+then fip it over to create the mirrored part. We provide assistance                                                       on initial text and image input. By combining the advantages of
+for creating repeated designs that are symmetrical around a central                                                                 both methods, humans and machines can co-create content and pro­
+point or across an axis. As an example, to draw a precise polygon,                                                               duce unique and personalized results. Pushing toward the machine
+the user frst activates assistance to draw a straight line in manual                                                           end of co-creation, RoboSketch can realize new ideas based on the
+mode (Figure 3,IIa). Inspired by [46], this makes the robot cancel                                                                         user’s existing sketches (Figure 4b). We, therefore, use the recent
+out lateral hand jitter. After selecting the Polygon function on                                                               implementation of the stable-difusion model1, based on [53], for
+the device screen, the user draws the frst polygon segment, then                                                                image-to-image synthesis guided by a text prompt. In our current
+defnes the number of sides of the polygon by tapping the robot the                                                                 implementation, the user selects a Creative Completion function
+corresponding number of times (e.g., fve taps to make a pentagon,                                                          and starts sketching. We then query the stable-difusion model
+see Figure 3,IIb), and then pushes the robot. The robot then sketches                                                              with the user’s current sketch as an initial image and with the
+the desired shape autonomously (Figure 3,IIc).                                                                            text prompt “line art miro style” (100 steps of interference, prompt
+   For creating multi-axial symmetries, the user sketches the desired                                                                     strength 85%) regularly. We post-process the resulting image with
+design in manual mode (Figure 3,IIIa) and then taps on the robot                                                               a standard auto trace algorithm (with center line option) [4] to
+(or selects from the displayed menu, see Figure 3,IIIb) to set the                                                                        create the paths for RoboSketch to print. Then, we show the result
+number of radial axes across which the sketch is repeated. The user                                                         on the screen. When satisfed, the user pushes the robot to trigger
+pushes the robot, and the robot fnishes the sketch (Figure 3,IIIc).                                                         autonomous mode, and the printer prints the AI-created image
+                                                                       (Figure 4c).4.1.2  Auto-completing shapes. To assist users to complete the cur­
+rent sketch quickly and precisely, RoboSketch provides an Auto-       4.1.4  Routing traces. Sketching is an incremental and iterative
+complete feature. When the user is sketching in manual or assisted       practice. It is important to be able to pause and review a sketch,
+mode, if the system detects the current shape, the prediction is
+shown on the display. If the prediction is correct and the user        1https://github.com/CompVis/stable-difusion
+
+[page 6]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                              Pourjafarian, et al.
+
+Figure 4: Creative completion: a) sketching the initial idea,     Figure 6: Scaling a design: a) sketching a small scale design in
+b) accepting RoboSketch’s AI-generated suggestion for com­    manual mode, b) defning the desired scale in assisted mode,
+pletion, shown on the display, c) robot sketches an artistic       c) robot sketches the scaled-up design in autonomous mode.
+overlay over the existing sketch.
+
+                                                                     the Scale function, draws a small-scale design in manual mode (see
+                                                                    Figure 6a), and then positions the robot at the desired location on
+                                                                   the canvas. Then the user moves the robot from the lower left to
+                                                                   the lower right of the desired bounding box to defne the scale
+                                                                         (Figure 6b). The user now releases the handle and pushes the robot.
+                                                       The robot switches to autonomous mode and draws the design at
+                                                                    the specifed scale (Figure 6c). Scaling down works similarly.
+Figure 5: Routing toward existing mark: a) guiding the ro­
+                                                                                  4.1.6  Stamping. Similar to prior work [46], the user can uploadbot toward the desired direction, b) the robot detects the
+                                                                a vector graphic in the design tool, and then print the graphic bymark and connects the trace, c) the robot stops printing be­
+                                                                    placing the device on the canvas and manually moving it in thefore reaching a trace and continues afterward, or can au­
+                                                                     desired direction. Extending beyond such manual stamping, wetonomously route around small visual elements.
+                                                                 propose autonomous stamping in two variations: Firstly, the device
+                                                               can stamp a graphic along an existing contour, using line detection.
+or return and add more detail. This implies that new traces often­      Secondly, it can use stamping to extend an already existing marking
+times need to connect to existing traces and marks, and need to      with a graphic. To do so, the user places the device somewhere near
+be precisely aligned. Some examples are closing a shape precisely,      the end of the existing marking. Using blob detection, the device
+connecting elements in fowcharts and diagrams, or sketching con­      identifes the marking’s end, moves accordingly, and starts printing
+ductive traces for electronic circuits. The Routing trace function      the graphic such that it connects to the existing marking. In all
+assists the user in this task.                                              cases, the scale of the stamped graphic can be adjusted fexibly,
+  When a user intends to connect a current trace to a previously      provided it does not get wider than the printhead width.
+printed mark, they manually sketch the trace toward the direction
+of the previous mark, and then push the robot while letting go of the     4.2  Revisiting a Sketch
+handle (Figure 5a). This triggers the autonomous mode. Now the      RoboSketch supports not only the creation of the overall structure,
+system uses the built-in camera to monitor the surface and detect      but also the refnement and embellishment of a sketch.
+visual marks using blob-detection. After detecting the position of a
+printed mark, the robot fne-adjusts its direction so that the printer        4.2.1   Refining. While it is fast and expressive to draw the overall
+nozzles are aligned with the mark (Figure 5b) and keeps printing      structure and design of a sketch with a pen or brush, digital tools
+until it reaches the mark, precisely aligning the trace ending with       (notably, high-resolution printers) tend to be better at realizing
+the existing mark. If the user decides to take over control at any       detailed patterns and fne embellishments. Using this analogy, Ro­
+point (for example, to connect the current trace to another printed      boSketch allows users to sketch the overall structure, before the
+mark), they can grab the handle and continue sketching in manual      device autonomously adds details to the design. For example, the
+mode. If the robot detects multiple marks, it connects to the closest      user frst sketches in manual mode (Figure 7a), then selects a de­
+mark by default, unless the user selects a diferent mark on the       sired pattern from the list of patterns on the LCD menu, places
+display. Optionally, to prevent undesired connection to previously      the robot on the sketch (Figure 7b), and pushes it to trigger the
+printed traces in case of creating electronic circuits, the system     Autonomous mode. The robot detects the trace using the built-in
+alerts the user on the display when it is getting close to a printed     camera and prints the selected pattern along the trace (Figure 7c).
+trace. By default, the robot stops printing before reaching the trace     At any time, the user can simply grab the handle to take over con­
+and continues after crossing (Figure 5c). The user can select crossing       trol and continue sketching. In our prototype, we considered that
+or routing around the detected trace on the display.                   the robot follows a single trace to add details. In future work, we
+                                                                            will consider more complex designs.
+4.1.5   Scaling. It is common to scale a design to its intended size
+during sketching or do it even more fexibly using digital design       4.2.2   Beautification. Sketching is a natural way to create initial
+tools. However, it can be difcult to scale a design when the fnal      designs in the early stages of the design process. However, it is dif­
+size is unclear or the canvas is large. RoboSketch enables creating      fcult to create precise shapes such as circles and right angles when
+sketches at a large scale, yet in place. For example, the user activates      sketching freehand. Beautifcation is the process of translating the
+
+[page 7]
+Handheld Tools Unleashed                                                                          CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+Figure 7: Refning: a) sketching a trace in light color, b) robot     Figure 9: Custom brushes: a) pressing the handle creates
+revisits and refnes the trace with the desired pattern, c) close­     wider traces, b) moving the device faster fades the color, c)
+up view of the pattern.                                   and pointing the handle at the desired color changes the color
+                                                   on the fy.
+
+Figure  8: Coloring a shape:  a) scanning the desired
+color/pattern, b) placing the robot on the shape’s contour, c)     Figure 10: RoboSketch as a tool for a) linear measurement, b)
+robot flls the shape with the color/pattern.                    angular measurement, c) and drawing guidelines.
+
+hand-drawn and imprecise sketch to a regular and geometrically ac­      techniques into their sketching. For example, when the robot is in
+curate design [67]. Inspired by sketch recognition research [60, 74],     Autonomous mode, the user can take control for a brief moment by
+we used a $1 unistroke recognizer [73] to detect simple hand-drawn      grabbing the handle to dynamically change the brush. Pressing the
+shapes and beautify them. The user frst selects the Beautifcation      handle gradually will print wider marks (Figure 9a), moving the
+feature from the display menu. They can then either use the inking      robot faster, by pushing the handle forward, will fade the colors
+or non-inking mode of RoboSketch to manually sketch the design;      (Figure 9b), and pointing the handle at the desired color while the
+the system will beautify the design, and the robot will print a geo­      color circle is displayed (see Figure 9c) will change the color. When
+metrically accurate result with a wider trace and darker color on       satisfed, the user lets the robot continue sketching with the newly
+top.                                                      defned brush. Similar to other digital painting tools, RoboSketch
+                                                                         also supports custom brushes (e.g. serpentines and zigzags).4.2.3  Coloring shapes. After having created an initial line sketch,
+the sketcher may continue with painting to fll some shapes. Ro­       4.3.2  Measurement Tool. To control the robot’s motion, we use
+boSketch supports coloring a shape with diferent tints and patterns.     two encoders and continuously monitor their data. This data can
+In doing so, the user selects the Painting mode from the display      also be used for measuring the length of the path traveled (linear
+menu. Next, the user places the robot on a desired color or visual      measurement) (Figure 10a) or to print corners with precise angles
+pattern; the robot records the pattern that is in its camera view      (angular measurement) (Figure 10b). For example, to print marks
+(Figure 8a). Then, the user places the robot on the contour of a pre­     on a certain distance (e.g., placeholders for screw holes), the user
+viously sketched shape, releases the handle, and pushes the robot       activates the linear Measurement tool, prints the frst mark in man­
+to trigger autonomous mode (Figure 8b). The robot will then scan      ual mode, and then moves the robot while observing the distance
+the shape’s contour with the built-in camera, if required calculate      traveled on the display, before printing the second mark at the
+a closed polygon, and paint the inner region by repeatedly printing      desired position. To draw a corner with a precise angle, the user
+the scanned pattern (Figure 8c). Our current implementation simply      can grab the handle at any point, activate the angular Measurement
+juxtaposes the scanned pattern; future implementation could use       tool, rotate the handle to defne the desired angle, and then push
+visual computing techniques to create a seamless pattern.              the robot to continue drawing.
+
+4.3  Supporting Tools                                                 4.3.3   Guidelines. Drawing guidelines ofer valuable assistance for
+                                                                       creating accurate and proportional sketches, provide guidance for
+In addition to the sketching techniques for extending and revisiting
+                                                                        outlining the design, and ensure that drawings are symmetrical and
+a sketch, RoboSketch ofers several supporting tools to enhance
+                                                                   evenly balanced. RoboSketch supports designers in creating accurate
+creativity, improve precision, and speed up fabrication:
+                                                                  guides by providing basic shapes (e.g., line, circle, polygon) and
+4.3.1  Dynamic Custom Brushes. Artists use diferent techniques of       radial symmetry. As an example, the user can create a guide in
+brush movement to smoothly create diferent efects in a painting.      the form of a circle by selecting the circle from the display menu,
+They move the brush faster to create faded color, press the brush on      specifying the center point and radius with a stroke in manual mode,
+the canvas to create a wider trace or choose a diferent color from     and then releasing the handle. The robot will then complete the task
+the palette. Similarly, RoboSketch supports users to integrate these       in Autonomous mode (Figure 10a). By using UV ink to print guides
+
+[page 8]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                              Pourjafarian, et al.
+
+                                                                                 Capacitive Sensor
+
+                                                                                 3D-printed Handle
+           FSR                                           FSR
+                                                                         Analog Joystick
+  Raspberry Pi LCD
+                                                        FSR
+
+                                                                         Raspberry Pi 4B
+                                                                      Handheld Printer         Figure 12: RoboSketch user interface: a) the user interacts with
+                                                              the device using the embedded LCD, b) the backend interface
+    RGB Camera                                                                 Microcontroller          links all components and provides additional functionality
+      Battery Holder                                                                       Encoder                  (e.g., uploading a new design).
+   Ultrasonic Sensor                                                        Motor
+          Ball Caster                                                  Wheel                print on diverse absorbent surfaces (e.g., paper, cardboard, cork,
+                                                                                   textiles, and wood). With its 14.5 mm wide printhead, it allows
+                                                                          for high-resolution prints (600 dpi) at a maximum printing speed
+                                                                       of about 30 cm/s. The selected handheld printer allows changing
+Figure 11: RoboSketch includes a mobile robot, a handheld     and reflling the printer cartridge with various inks. Commercially
+printer, and sensors for sensing and tracking. A handle on       available replacement cartridges comprise tricolor, black pigment,
+top enables physical sketching with the device.                and UV ink. In addition, we have successfully printed conductive
+                                                                                 silver ink, in line with prior work that used inkjet heads for printing
+                                                                 conductors [25, 46].
+and then UV light to continue sketching, we can make the guides
+invisible in natural light. Alternatively, guidelines can be printed     5.2  Software Implementation
+with a very fne width and light color. In the future, advances in
+                                                        To enable a rapid and convenient workfow, users are provided
+ink technology may make it possible to erase the printed traces or
+                                                                with a two-part user interface. The touch screen user interface (Fig­
+print sketches that fade after a while.
+                                                                 ure 12a), embedded on the robot and implemented in Processing,
+                                                                                  facilitates direct and immediate interaction with RoboSketch. The
+5  IMPLEMENTATION                                                                     user can trigger most functionality directly on the robot (e.g., select­
+We now present the proof-of-concept implementation of RoboSketch.      ing primitives, changing the brushes’ pattern and color). Moreover,
+We frst discuss the hardware system, then the user interface for      the display provides real-time assistance and shows the position of
+controlling RoboSketch, and fnally the implementation of interac­      the robot relative to the traversed path. We used a 3.5-inch Rasp­
+tions.                                                            berry Pi LCD [69], inserted directly into the Raspberry Pi board
+                                                                       (Figure 11).
+5.1  Hardware System                                           In addition, we implemented a backend interface in Processing
+                                                                       that is running on a standard laptop (Intel Core i7-6700HQ CPU
+Robotic Base. The main components of RoboSketch are shown
+                                                              4 cores at 2.60 GHz) with Windows 10 (Figure 12b). The backend
+in Figure 11. Two micro metal gear motors (HP 6 V, 250:1) [43],
+                                                                         interface allows debugging of the system and establishes a link
+controlled by two DRV8838 motor drivers, are used to move the
+                                                           between all the components: it communicates with the ATmega
+robot in diferential drive mode. The motors are equipped with
+                                                                     microcontroller via a Bluetooth connection to receive sensor data
+magnetic encoders (12 CPR) [44], used to measure the distance
+                                                          and control the motors and uses Wif to communicate with the
+traveled by the robot. They are tethered to an ATmega32U4 AVR
+                                                                           inkjet printer and Raspberry Pi.
+microcontroller. The device moves at a maximum speed of 31 cm/s.
+The body consists of a laser-cut MDF case and measures 164 x 191
+                                                         5.3  Implementation of Interactionsx 60 mm. 4 AAA batteries power the robot and provide about 8
+hours of operation without recharging.                             RoboSketch enables physical sketching and direct manipulation
+                                                                       of the robot using a handle. For this purpose, a dual-axis analog
+Sensors. An ultrasonic distance sensor (HC-SR04), tethered to the
+                                                                           joystick module including a push button [1] was used and connected
+microcontroller, is used for detecting obstacles. A wide-angle RGB                                                                       to the base microcontroller (Figure 11). To facilitate interaction,
+camera (OV5640) mounted on a stand is connected to a Raspberry                                                 we 3D printed a brush-like handle out of PLA and replaced the
+Pi 4B. With an embedded Linux operating system and the use of                                                                           original joystick knob with our 3D printed handle. We use relative
+OpenCV’s blob detection feature, it monitors the robot’s surround­
+                                                               mapping: pushing the handle more will make the robot move faster.
+ings, detects previous marks, and provides a real-time video feed                                                     By placing a small force-sensitive resistor (FSR) [57] between the
+for debugging.
+                                                                                  tip of the handle and the push button, the device provides diferent
+Printer & inks. RoboSketch contains a color handheld printer for       levels of pressure on the handle, giving the user more fexibility
+high-resolution prints. We used COLOP e-mark [7], a commercial     when interacting with the robot. A capacitive sensor on the tip of
+handheld thermal inkjet printer, which has a very compact form      the handle, made of copper tape, detects the presence of the hand.
+factor (111 x 76 x 72 mm). It is lightweight (225 g) and able to      For detecting tap and push gestures, two square FSR sensors [58]
+
+[page 9]
+Handheld Tools Unleashed                                                                          CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+were placed on the top and back of the robot (Figure 11) and then
+connected to the base microcontroller.
+  To support controlling the robot from a distance, the user can
+use a stylus and digitizer tablet [65] or a gaming controller [12]
+that communicates wirelessly (2.4 GHz) with the backend interface
+to control the robot remotely.
+
+6  APPLICATIONS AND CASE STUDY
+To demonstrate the practical feasibility and versatility of our tech­
+nique, we present three application examples fabricated with Ro­
+boSketch. These show the use of sketching techniques and the
+transition between diferent interaction modes, in various domains
+of fabrication. We also present the results of a hands-on case study
+with artists and engineers.
+
+6.1  Dandelion Art with Interactive Circuitry
+Inspired by Jie Qi’s Dandelion Painting [79] and to demonstrate
+how RoboSketch can support creative activities and facilitates the
+fabrication of electronic circuits, we created an interactive wall art
+that glows from behind (Figure 13g). The painting is made on three
+pieces of A3-size cold-pressed sheets and consists of two layers:
+the front is an artistic layer showing dandelion fowers, while the
+back contains the electronic circuit and LEDs [47, 48]. We started     Figure 13: Interactive dandelion wall art: a) printing the
+by manually sketching two lines to create the stalks of two large      seed’s stalks using Stamping, b) pushing the robot to Au­
+fowers. For sketching many small dandelion seeds, we uploaded     tonomous mode, c) the robot autonomously prints the seed’s
+a graphic of the seed and used the Stamping and Scaling features       bristles at the appropriate location, d) printing the footprints
+to freely print it at diferent sizes and orientations. For sketching      of LEDs, e) pushing the robot to Autonomous mode, f) the
+the stalks of larger seeds, we uploaded a graphic of just the stalk      robots detects and connects the footprints, g) fabricated dan­
+and stamped them freely at diferent orientations (Figure 13a). To      delion artwork glowing from behind.
+complete the seeds, we uploaded a graphic containing the seed’s
+feathery bristles and switched to autonomous mode (Figure 13b),
+to let the robot identify the stalk’s endpoints and autonomously
+                                                         6.3  Assistance in Wood Workingprint the bristles in the right places (Figure 13c). To create the
+electronic layer, we frst used Stamping to print the footprint of      Creating a precise and intricate design on a piece of wood is chal­
+the LEDs on photo paper [13] with conductive ink (Figure 13d). We      lenging. Craftsmen sketch the design on the wood with a pencil
+moved to autonomous mod (Figure 13e), using the Routing Trace     and use various measuring tools (such as a ruler, protractor, and
+feature, to let the robot connect the footprints with conductive      combination square) to create straight lines and precise shapes.
+traces (Figure 13f). Finally, the LEDs are placed on the footprints      RoboSketch facilitates crafting by assisting to sketch precise shapes
+and both layers are attached to a wooden frame. All the traces are     and align screw holes on a piece of wood. As an example, we re­
+connected to LiPo batteries attached to the back of the canvas.          alized a wooden hanger for a crib on 3 mm thick plywood and
+                                                                then attached toys with strings (Figure 15f). To create the hanger,
+6.2  Creating Sewing Patterns on Fabric            we selected the Repeating Pattern feature (polygon) and sketched
+                                                                     the polygon’s frst segment on the wooden sheet in Assisted mode
+Transferring a sewing pattern onto fabric can be a tedious task,
+                                                                      (Figure 15a). After defning the number of sides to six, the robot
+often done manually with a pen, tracing paper, and previously cut
+                                                              completed the polygon in Autonomous mode (Figure 15b). Next,
+templates because most textiles do not ft into a commodity printer.
+                                                  we added marks for drilling holes where toys will be attached. We
+RoboSketch assists textile makers in creating customized cutting
+                                                                    created the frst and second marks at a 5 cm distance using the
+and sewing patterns on the fabric. As an example, we created a
+                                                            Stamping and Measurement tools (Figure 15c) and then switch to
+clutch bag from a piece of velvet fabric for the outside and linen
+                                                                    the autonomous Stamping mode, to let the robot repeat stamping
+fabric for the inside (Figure 14f). We frst uploaded a graphic with
+                                                                   the marks following the polygon (Figure 15d). Finally, we cut the
+the cutting and sewing pattern (Figure 14a). Next, we defned the
+                                                          plywood (Figure 15e) and attached the toys with strings.
+appropriate scale and position of the pattern directly on the piece of
+fabric, using the Scale and Measurement features (Figure 14b). The
+robot then printed the pattern on the back of the fabric (Figure 14c).     6.4  Case Study
+We repeated the previous tasks to create all the pieces. Finally, we     To gain a better understanding of RoboSketch in use, we conducted
+cut out the fabric along the traced line (Figure 14d) and sewed the      a hands-on exploration session with experienced artists, sketchers,
+piece together using a sewing machine (Figure 14e).                 and novices.
+
+[page 10]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                              Pourjafarian, et al.
+
+Figure 14: Creating sewing patterns on fabric: a) uploading     Figure 15: Assistance in woodworking: a) defning the frst
+the design, b) scaling the design on the fabric, c) the robot     segment of the polygon, b) the robot completes the polygon,
+prints the pattern on the fabric, d) cutouts with sewing marks,       c) defning the mark for drilling holes, d) the robot completes
+e and f) fabricated clutch bag.                                  printed the drilling marks, e) hanger cutout, and f) fabricated
+                                                        hanger for a crib.
+
+6.4.1   Participants. We recruited 7 participants: 3 artists from the
+College of Fine Arts, all female, aged 30 (A1 and A2) and 33 (A3), and
+experienced in a wide range of arts, including sketching, drawing,
+and painting with physical tools. The other 4 participants were
+engineers with backgrounds in embedded systems (P1, female, 22),
+e-textile (P2, female, 28), robotics (P3, male, 30), and soft robotics
+(P4, male, 31). Two participants were left-handed.
+                                                              Figure 16: a) Participant during hands-on exploration session,
+6.4.2  Procedure. We began the study with an introduction to the                                                      b and c) drawing created by two of the participants.
+project, basic functionalities, and interaction with the robot, and
+gave participants time to practice sketching with our tool. They
+also tried diferent supporting tools, such as custom brushes and     were audio-recorded, and photos and videos of key situations were
+measurement tools (Figure 16a). Then, we continued the study      taken.
+by explaining the Manual, Assisted, and Autonomous modes and
+                                                                                  6.4.3  Results & Discussion. All participants were able to interactintroducing the gestures for transitioning between these modes.
+                                                                with the device and provided valuable feedback. Most importantly,
+Participants were then asked to perform a series of tasks to famil­
+                                                                            after less than one hour of exploration, they were able to sketch
+iarize themselves with the transition of shared control: 1) repeating
+                                                              with the device without our intervention. In the following, we
+pattern (linear, polygon, and symmetry), 2) scaling, and 3) sketching
+                                                           summarize the central fndings.in Assisted mode (straight line and within boundaries). We also
+gave them time to explore other features that interested them. We      Likert scale. As part of the questionnaire, we asked participants
+then discussed their experiences and the challenges they faced in      to rate the following questions on a fve-point Likert scale: How
+a semi-structured interview. We continued the study by asking      easy was it to use the device, and how likely would they use manual,
+participants to create a drawing (one result is shown in Figure 16b)       assisted, and autonomous modes, and sketching techniques? Overall,
+using their preferred sketching techniques (two participants did      responses were positive to very positive (30 out of 35 responses were
+not fnish this task due to lack of time). Finally, all participants       "likely" and "very likely"). Participants valued sketching techniques
+were asked to complete a questionnaire about their experience and     and various modes of interaction with the device, with autonomous
+possible use cases of the tool. The sessions lasted about two hours,       (5 out of 7 very likely, 1 likely, and 1 neutral responses) and manual
+
+[page 11]
+Handheld Tools Unleashed                                                                          CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+modes (3 out of 7 very likely, 3 likely, and 1 neutral response) being       like the tangible interaction with the robot, it was a fuid movement
+favored most.                                                     between me and the robot” and she continued “I feel connected to the
+                                                                         robot when I touch it”. P3 indicated that the gesture metaphors areManual mode. Participants liked the ability to manually move
+                                                               memorable. Participants learned the gestures quickly. We frequently
+the device, draw very consistent lines, and change the color, width,
+                                                               observed that they began sketching in manual or assisted mode,
+and patterns of traces quickly and on a large scale. P2 liked the idea
+                                                                  then pushing the robot to extend their sketch, and then grabbing the
+of controlling a handle like a brush; P3 mentioned that “the joystick
+                                                                  handle to change the color, width, and pattern of the trace and then
+design is comfortable to interact with”, and A2 enthusiastically said,
+                                                                  continued sketching (Figure 16b). At the end of the session, A2 and
+“you only need one tool instead of many pencils”. Interestingly, A1
+                                                            P3 suggested using another type of interaction (e.g., voice command)
+wished for a longer handle to control the robot on the foor, to
+                                                                          to stop the robot and take over the control in urgent situations. We
+print sketches during an on-stage performance, and then requested
+                                                                             will consider this for future iterations of our prototype.to control the robot remotely with the remote control joystick.
+Similarly, A3 expressed her interest in sketching street art from     Application and use cases.  Overall, our device will improve
+far away with a remote controller. While all participants liked the       creativity, according to the artists, and productivity, according to
+concept of Manual mode, they also pointed out that the current      the engineers. Participants also suggested various use cases for the
+size of the device is rather large for a handheld device. From our       device, such as education, architecture (e.g., drawing foor plans),
+observation, after a few minutes of practice, the artists were able       textile design, rapid prototyping (e.g., website wireframe), creating
+to move the device confdently and make freehand sketches; in      foor signs for temporary events, and generating navigation patterns
+contrast, the engineers were careful about parts of sketches that       for other robots.
+were hidden underneath the device and indicated that they needed
+more time to practice.
+                                               7  LIMITATIONS AND FUTURE WORK
+Assisted mode. All found Assisted mode very helpful, especially
+                                                                   Below, we summarize the limitations of our current implementation
+for drawing straight lines, geometric shapes, and keeping bound­
+                                                           and identify opportunities for future work.
+aries: “Seemed like magic, merging of real-world and virtual borders”
+[P4]. P2 stated that the assistance in keeping boundaries allowed      Position tracking and precision. In the current setup, we use
+her to focus on sketching without worrying about crossing bound­     magnetic encoders to measure the distance traveled by the robot,
+aries. P3 decided to sketch a car when we asked him to create a     which provides relative positioning information and is not reliable
+drawing with the device. He mentioned that he is very untalented     on uneven surfaces. In the future, we plan to investigate alternative
+and uneasy in drawing by hand; however, using Assisted mode      techniques for position tracking (e.g., using a camera system such as
+for drawing straight lines and basic shapes, he managed to draw a      the OptiTrack) that allow for absolute positioning on a wider range
+large-scale car on a piece of paper (150 x 110 cm). At the end of the       of surface geometries. Improving the position tracking would also
+session, he was satisfed that he could draw by hand for the frst      allow us to sketch more complex shapes, for instance, a large raster
+time (Figure 16c). P4 found this mode useful for drawing graphics      graphic that is printed in adjacent strips. In addition, improving
+and 2D CAD drawings that are difcult to sketch by hand. All par­      position tracking helps increase sketching precision, which is a
+ticipants except one (A1) preferred to be notifed before receiving      major issue with plotter robots.
+assistance from the robot.                                                  Form factor. The size and form factor of our robot are constrained
+Autonomous mode.  All participants were enthusiastic about     by the size of the handheld printer. Therefore, our robot occludes
+the robot moving autonomously and expanding their hand-drawn       part of the design during sketching. Advances in printer technology
+sketch: “I liked Autonomous mode (...) I can just observe my drawing     would allow us to reduce the size of the device so that it is closer to
+expand” [A1]. They also mentioned that the Autonomous mode      the size of physical brushes. A simple alternative would be to place
+will allow them to repeat difcult shapes and patterns that were      a second camera underneath the case and visualize the live camera
+difcult or tedious to do by hand. For instance, based on her ex­     view on the display.
+perience in drawing comics, A1 found this mode very helpful in                                                  Manual sketching.  Currently, we use a commercial dual-axis
+scaling and repeating visual elements in comics faster and more                                                                 analog joystick and relative mapping to control the robot in man­
+accurately. P3 mentioned that for his project on metamaterials, he                                                                       ual mode. In future work, we plan to investigate alternative input
+has to replicate similar patterns (e.g., cells) in diferent angles and                                                                    techniques that use absolute position mapping, which would more
+scales to be able to analyze them. This device allows him to make                                                                        closely resemble painting with a brush. We plan to include an
+faster and more accurate sketches for ideation and further discus­                                                                     omnidirectional platform with Mecanum wheels [11, 19] and back-
+sion. He then continued sketching one of the cells and repeated it                                                                         drivable mechanism, so the joystick can be replaced by a fxed brush
+in a diferent direction. P1, who has been drawing mandalas for                                                                     handle. While controlling the joystick limits manual sketching to
+several years, expressed that autonomous mode can help her create                                                                      wrist movement, replacing the joystick with a fxed brush handle
+a more customized and precise design. She then sketched half of a                                                           would also allow movement of the entire arm. Future work should
+butterfy and used the Repeat function to mirror it.                                                                         also consider integrating haptic feedback directly on the handle.
+Transition of control sharing. Participants valued the tangible                                                                    Interaction. In our current implementation, our robot immediately
+interaction with the device and preferred to touch the robot to                                                                            transitions from autonomous to manual mode when the user grabs
+initiate the task rather than pressing a button on the UI. A1 said, “I                                                                   the handle. While this approach provides convenience when the
+
+[page 12]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                              Pourjafarian, et al.
+
+robot is in close proximity, alternative methods of interaction, such   ACKNOWLEDGMENTS
+as voice commands and mid-air gestures, are being considered to      This project received funding from the German Research Founda­
+address scenarios when the robot is not easily accessible. To help       tion (DFG project 425869111 within the Priority Program SPP2199
+predict the transition time from autonomous to manual mode, in      Scalable Interaction Paradigms for Pervasive Computing Environ­
+future iterations we will visualize the robot’s position relative to      ments). We thank COLOP e-mark for supplying us with a handheld
+printed marks on the device screen and backend interface.              printer and Alice Haynes for her assistance in proofreading the
+   Currently, the speed of the robot in manual mode is adjusted       text. We also thank the reviewers for their insightful comments.
+using the joystick. We are considering other types of interaction
+such as voice commands and mid-air gestures to adjust the speed
+                                      REFERENCES
+in autonomous mode.
+                                                                                                  [1] Adafruit. 2022. 2-Axis Joystick. https://www.adafruit.com/product/245 Accessed:
+  While we did not observe a split of attention between sketch­             2022-06-02.
+ing and viewing the device screen during the user study, we are          [2] Robert Aish. 2012. DesignScript: Origins, Explanation, Illustration. In Compu­
+considering in-situ projection on the canvas to further improve the               tational Design Modelling, Christoph Gengnagel, Axel Kilian, Norbert Palz, and
+                                                                                         Fabian Scheurer (Eds.). Springer Berlin Heidelberg, Berlin, Heidelberg, 1–8.
+interaction with the device.                                                             [3] Kristina Andersen, Ron Wakkary, Laura Devendorf, and Alex McLean. 2019.
+                                                                                                       Digital Crafts-Machine-Ship: Creative Collaborations with Machines. Interactions
+Collaborative control of the robot. Multiple users can also col­              27, 1 (dec 2019), 30–35.  https://doi.org/10.1145/3373644
+laborate to control the robot. Examples include crowd participation          [4] AutoTrace. 2022.  Converts bitmap to vector graphics.     http://autotrace.
+                                                                                                 sourceforge.net/ Accessed: 2022-06-02.
+in the creation of artwork or remote control of the robot by multiple                                                                                                  [5] BOTSY. 2007. BOTSY- THE WALL DRAWING ROBOT.  https://www.botsy.com/
+users. This is an interesting aspect we are considering for follow-up             Accessed: 2022-06-02.
+work that opens up exciting research questions, e.g., defning the          [6] Tingyu Cheng, Bu Li, Yang Zhang, Yunzhi Li, Charles Ramey, Eui Min Jung, Yepu
+                                                                                              Cui, Sai Ganesh Swaminathan, Youngwook Do, Manos Tentzeris, Gregory D.
+type of interaction and modality, ownership, the priority of received           Abowd, and HyunJoo Oh. 2021. Duco: Autonomous Large-Scale Direct-Circuit-
+input, and resolving input conficts.                                                Writing (DCW) on Vertical Everyday Surfaces Using A Scalable Hanging Plotter.
+                                                                                                          Proc. ACM Interact. Mob. Wearable Ubiquitous Technol. 5, 3, Article 92 (sep 2021),
+Diferent fabrication tools. Our robot is equipped with a printer            25 pages. https://doi.org/10.1145/3478118
+for sketching, however, it is possible to change the design of the ro­         [7] Colop. 2021. https://emark.colop.com/. Accessed: 2021-06-15.
+                                                                                                  [8] Nicholas Davis, Chih-PIn Hsiao, Kunwar Yashraj Singh, Lisa Li, and Brian
+bot and develop a modular fabrication tool. For example, the printer           Magerko. 2016. Empirically Studying Participatory Sense-Making in Abstract
+can be replaced with a marker, a cutter, a miniature laser engraver,           Drawing with a Co-Creative Cognitive Agent. In Proceedings of the 21st In­
+or a miniature iron for sintering conductive traces. This will not              ternational Conference on Intelligent User Interfaces (Sonoma, California, USA)                                                                                                       (IUI ’16). Association for Computing Machinery, New York, NY, USA, 196–207.
+only enlarge the set of fabrication tasks that can be accomplished              https://doi.org/10.1145/2856767.2856795
+using “handheld tools unleashed”. It will also open up possibilities          [9]  Scribit Design. 2019. Scribit.  https://scribit.design/ Accessed: 2022-06-02.
+                                                                                            [10] Sebastian Deterding, Jonathan Hook, Rebecca Fiebrink, Marco Gillies, Jeremy
+for new autonomous fabrication devices that collaborate with each           Gow, Memo Akten, Gillian Smith, Antonios Liapis, and Kate Compton. 2017.
+other to accomplish a task (e.g., one robot draws a design on a fabric             Mixed-Initiative Creative Interfaces. In Proceedings of the 2017 CHI Conference
+and the second follows the traces and cuts out the fabric).                      Extended Abstracts on Human Factors in Computing Systems (Denver, Colorado,
+                                                                           USA) (CHI EA ’17). Association for Computing Machinery, New York, NY, USA,
+                                                                                          628–635.  https://doi.org/10.1145/3027063.3027072
+                                                                                            [11] Olaf Diegel, Aparna Badve, Glen Bright, Johan Potgieter, and Sylvester Tlale.
+                                                                                               2002. Improved mecanum wheel design for omni-directional robots. In Proc.
+                                                                                           2002 Australasian conference on robotics and automation, Auckland. Proceedings,
+                                                                                        Auckland, 117–121.
+                                                                                            [12] EASYSMX. 2022. ESM-9013 Wireless Controller.  https://www.easysmx.com/en­
+8  CONCLUSION                                                              de/collections/game-controllers/products/easysmx-esm-9013-wireless­gaming-controller Accessed: 2022-06-02.
+So far, personal fabrication has mostly centered around handheld        [13] Epson. 2022. Photo Paper Glossy.  https://www.epson.eu/en_EU/products/ink­
+                                                                                          and-paper/paper-and-media/photo-paper-glossy---a3---20-sheets/p/12480 Ac­
+tools as an embodied extension of the user, or digital fabrication              cessed: 2022-06-02.
+machines automating parts of the fabrication process without much        [14] Kenneth D. Forbus, Ronald W. Ferguson, and Jefery M. Usher. 2001. Towards
+direct user intervention. In this paper, we explored Mixed-Initiative            a Computational Model of Sketching. In Proceedings of the 6th International
+                                                                                          Conference on Intelligent User Interfaces (Santa Fe, New Mexico, USA) (IUI ’01).
+Fabrication for sketching as a continuum ranging from manual via             Association for Computing Machinery, New York, NY, USA, 77–83.  https://doi.
+assisted to autonomous fabrication, that enables seamless transitions             org/10.1145/359784.360278
+between each mode during fabrication. As a frst example of this        [15] Frikk Fossdal, Rogardt Heldal, and Nadya Peek. 2021. Interactive Digital Fabrica­
+                                                                                                    tion Machine Control Directly Within a CAD Environment. In Proceedings of the
+vision, we presented RoboSketch, a robotic printer on wheels capa­             6th Annual ACM Symposium on Computational Fabrication (Virtual Event, USA)
+ble of creating large-scale, high-resolution prints. With a joystick            (SCF ’21). Association for Computing Machinery, New York, NY, USA, Article 8,
+                                                                                      15 pages.  https://doi.org/10.1145/3485114.3485120
+controller, RoboSketch can be used for manual sketching. It also        [16] Madeline Gannon, Tovi Grossman, and George Fitzmaurice. 2016. ExoSkin: On-
+provides interactive assistance during sketching, and it can turn           Body Fabrication. In Proceedings of the 2016 CHI Conference on Human Factors in
+into an autonomous robotic device moving about for computer-           Computing Systems (San Jose, California, USA) (CHI ’16). ACM, New York, NY,
+                                                                              USA, 5996–6007.  https://doi.org/10.1145/2858036.2858576
+generated sketches. We introduced a set of easy-to-learn interaction        [17] David Ha and Douglas Eck. 2017. A Neural Representation of Sketch Drawings.
+techniques to seamlessly transition between all three modes, along             https://doi.org/10.48550/ARXIV.1704.03477
+with sketching techniques that beneft from fexible transitions, e.g.,        [18] Eric Horvitz. 1999. Uncertainty, action, and interaction: In pursuit of mixed-
+                                                                                                              initiative computing. IEEE Intelligent Systems 14, 5 (1999), 17–20.
+to extend or revisit a sketch. Our results show that RoboSketch’s        [19] HowToMechatronics.com. 2022. Arduino Mecanum Wheels Robot.    https:
+concept was positively received by artists and engineers, and that            //howtomechatronics.com/projects/arduino-mecanum-wheels-robot/ Accessed:
+                                                                                                2022-06-02.
+mixed-initiative physical sketching succeeds in making computer-        [20] Takeo Igarashi, Satoshi Matsuoka, Sachiko Kawachiya, and Hidehiko Tanaka.
+supported sketching more versatile and fexible.                                   1997. Interactive Beautifcation: A Technique for Rapid Geometric Design. In
+
+[page 13]
+Handheld Tools Unleashed                                                                          CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+     Proceedings of the 10th Annual ACM Symposium on User Interface Software and        [38] Stefanie Mueller, Pedro Lopes, and Patrick Baudisch. 2012. Interactive Construc­
+     Technology (Banf, Alberta, Canada) (UIST ’97). Association for Computing Ma­              tion: Interactive Fabrication of Functional Mechanical Devices. In Proceedings
+     chinery, New York, NY, USA, 105–114.  https://doi.org/10.1145/263407.263525                of the 25th Annual ACM Symposium on User Interface Software and Technology
+[21] iRobot. 2022. Root.  https://robots.ieee.org/robots/root/ Accessed: 2022-06-02.             (Cambridge, Massachusetts, USA) (UIST ’12). ACM, New York, NY, USA, 599–606.
+[22] Jennifer Jacobs, Joel Brandt, Radomír Mech, and Mitchel Resnick. 2018. Extending              https://doi.org/10.1145/2380116.2380191
+    Manual Drawing Practices with Artist-Centric Programming Tools. In Proceedings        [39] Sandy Noble. 2019.  Polargraph.   http://www.polargraph.co.uk/  Accessed:
+      of the 2018 CHI Conference on Human Factors in Computing Systems (Montreal             2022-11-22.
+    QC, Canada) (CHI ’18). Association for Computing Machinery, New York, NY,        [40] Changhoon Oh, Jungwoo Song, Jinhan Choi, Seonghyeon Kim, Sungwoo Lee, and
+    USA, 1–13.  https://doi.org/10.1145/3173574.3174164                              Bongwon Suh. 2018. I Lead, You Help but Only with Enough Details: Understand­
+[23] Jennifer Jacobs, Mitchel Resnick, and Leah Buechley. 2014. Dresscode: supporting             ing User Experience of Co-Creation with Artifcial Intelligence. In Proceedings of
+     youth in computational design and making. In Proceedings of Constructionism              the 2018 CHI Conference on Human Factors in Computing Systems (Montreal QC,
+     2014 Conference. Vienna, Austria, Vol. 10. Proceedings, Auckland, 10 pages.                Canada) (CHI ’18). Association for Computing Machinery, New York, NY, USA,
+[24] Hsin-Liu (Cindy) Kao, Deborah Ajilo, Oksana Anilionyte, Artem Dementyev,             1–13.  https://doi.org/10.1145/3173574.3174223
+     Inrak Choi, Sean Follmer, and Chris Schmandt. 2017. Exploring Interactions        [41] Huaishu Peng, Jimmy Briggs, Cheng-Yao Wang, Kevin Guo, Joseph Kider, Stefanie
+    and Perceptions of Kinetic Wearables. In Proceedings of the 2017 Conference on              Mueller, Patrick Baudisch, and François Guimbretière. 2018. RoMA: Interactive
+     Designing Interactive Systems (Edinburgh, United Kingdom) (DIS ’17). Association              Fabrication with Augmented Reality and a Robotic 3D Printer. In Proceedings of
+     for Computing Machinery, New York, NY, USA, 391–396.  https://doi.org/10.             the 2018 CHI Conference on Human Factors in Computing Systems (Montreal QC,
+     1145/3064663.3064686                                                            Canada) (CHI ’18). Association for Computing Machinery, New York, NY, USA,
+[25] Yoshihiro Kawahara, Steve Hodges, Benjamin S. Cook, Cheng Zhang, and Gre­              Article 579, 12 pages.  https://doi.org/10.1145/3173574.3174153
+     gory D. Abowd. 2013.  Instant Inkjet Circuits: Lab-Based Inkjet Printing to        [42] Huaishu Peng, Amit Zoran, and François V. Guimbretière. 2015. D-Coil: A Hands-
+     Support Rapid Prototyping of UbiComp Devices. In Proceedings of the 2013 ACM           on Approach to Digital 3D Models Design. In Proceedings of the 33rd Annual ACM
+     International Joint Conference on Pervasive and Ubiquitous Computing (Zurich,            Conference on Human Factors in Computing Systems (Seoul, Republic of Korea)
+     Switzerland) (UbiComp ’13). Association for Computing Machinery, New York,            (CHI ’15). Association for Computing Machinery, New York, NY, USA, 1807–1815.
+     NY, USA, 363–372.  https://doi.org/10.1145/2493432.2493486                                https://doi.org/10.1145/2702123.2702381
+[26] Soheil Kianzad, Yuxiang Huang, Robert Xiao, and Karon E. MacLean. 2020. Phask­        [43] Pololu. 2022. 250:1 Micro Metal Gearmotor HP 6V.  https://www.pololu.com/
+     ing on Paper: Accessing a Continuum of PHysically Assisted SKetchING. In             product/995 Accessed: 2022-06-02.
+     Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems        [44] Pololu. 2022. Magnetic Encoder Pair Kit for Micro Metal Gearmotors.  https:
+     (Honolulu, HI, USA) (CHI ’20). Association for Computing Machinery, New York,            //www.pololu.com/product/3081 Accessed: 2022-06-02.
+     NY, USA, 1–12.  https://doi.org/10.1145/3313831.3376134                              [45] Narjes Pourjafarian, Marion Koelle, Bruno Fruchard, Sahar Mavali, Konstantin
+[27] Jeeeun Kim, Haruki Takahashi, Homei Miyashita, Michelle Annett, and Tom Yeh.            Klamka, Daniel Groeger, Paul Strohmeier, and Jürgen Steimle. 2021. BodyStylus:
+     2017. Machines as Co-Designers: A Fiction on the Future of Human-Fabrication            Freehand On-Body Design and Fabrication of Epidermal Interfaces. In Proceedings
+    Machine Interaction. In Proceedings of the 2017 CHI Conference Extended Abstracts               of the 2021 CHI Conference on Human Factors in Computing Systems (Yokohama,
+     on Human Factors in Computing Systems (Denver, Colorado, USA) (CHI EA ’17).            Japan) (CHI ’21). Association for Computing Machinery, New York, NY, USA,
+     Association for Computing Machinery, New York, NY, USA, 790–805.  https:              Article 504, 15 pages.  https://doi.org/10.1145/3411764.3445475
+     //doi.org/10.1145/3027063.3052763                                                     [46] Narjes Pourjafarian, Marion Koelle, Fjolla Mjaku, Paul Strohmeier, and Jürgen
+[28] Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ashbrook,             Steimle. 2022. Print-A-Sketch: A Handheld Printer for Physical Sketching of
+    and Tom Yeh. 2018. Compositional 3D Printing: Expanding & Supporting Work­              Circuits and Sensors on Everyday Surfaces. In Proceedings of the 2022 CHI Confer­
+    fows towards Continuous Fabrication. In Proceedings of the 2nd Annual ACM             ence on Human Factors in Computing Systems (New Orleans, LA, USA) (CHI ’22).
+    Symposium on Computational Fabrication (Cambridge, Massachusetts) (SCF ’18).             Association for Computing Machinery, New York, NY, USA, Article 270, 17 pages.
+     Association for Computing Machinery, New York, NY, USA, Article 5, 10 pages.             https://doi.org/10.1145/3491102.3502074
+     https://doi.org/10.1145/3213512.3213518                                               [47]  Jie Qi, Leah Buechley, Andrew "bunnie" Huang, Patricia Ng, Sean Cross, and
+[29] Konstantin Klamka, Raimund Dachselt, and Jürgen Steimle. 2020. Rapid Iron-            Joseph A. Paradiso. 2018. Chibitronics in the Wild: Engaging New Communities
+   On User Interfaces: Hands-on Fabrication of Interactive Textile Prototypes. In              in Creating Technology with Paper Electronics. In Proceedings of the 2018 CHI
+     Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems             Conference on Human Factors in Computing Systems (Montreal QC, Canada)
+     (Honolulu, HI, USA) (CHI ’20). Association for Computing Machinery, New York,           (CHI ’18). Association for Computing Machinery, New York, NY, USA, 1–11.
+     NY, USA, 1–14.  https://doi.org/10.1145/3313831.3376220                                   https://doi.org/10.1145/3173574.3173826
+[30] Thomas Langerak, Juan José Zárate, Velko Vechev, David Lindlbauer, Daniele        [48]  Jie Qi, Andrew "bunnie" Huang, and Joseph Paradiso. 2015.  Crafting Tech­
+     Panozzo, and Otmar Hilliges. 2020. Optimal Control for Electromagnetic Haptic            nology with Circuit Stickers. In Proceedings of the 14th International Confer­
+     Guidance Systems. Association for Computing Machinery, New York, NY, USA,             ence on Interaction Design and Children (Boston, Massachusetts) (IDC ’15). As­
+     951–965.  https://doi.org/10.1145/3379337.3415593                                         sociation for Computing Machinery, New York, NY, USA, 438–441.   https:
+[31] Johnny C. Lee, Paul H. Dietz, Darren Leigh, William S. Yerazunis, and Scott E.             //doi.org/10.1145/2771839.2771873
+    Hudson. 2004. Haptic Pen: A Tactile Feedback Stylus for Touch Screens. In        [49] Alec Rivers, Ilan E. Moyer, and Frédo Durand. 2012. Position-Correcting Tools for
+     Proceedings of the 17th Annual ACM Symposium on User Interface Software and          2D Digital Fabrication. ACM Trans. Graph. 31, 4, Article 88 (July 2012), 7 pages.
+     Technology (Santa Fe, NM, USA) (UIST ’04). Association for Computing Machinery,             https://doi.org/10.1145/2185520.2185584
+    New York, NY, USA, 291–294.  https://doi.org/10.1145/1029632.1029682                [50] Simon Robinson, Jennifer Pearson, Mark D. Holton, Shashank Ahire, and Matt
+[32] Kang-Hee Lee and Jong-Hwan Kim. 2006. Multi-robot cooperation-based mobile              Jones. 2019. Sustainabot - Exploring the Use of Everyday Foodstufs as Out­
+     printer system. Robotics and Autonomous Systems 54, 3 (2006), 193–204.  https:            put and Input for and with Emergent Users. In Proceedings of the 2019 CHI
+     //doi.org/10.1016/j.robot.2005.11.005                                                    Conference on Human Factors in Computing Systems (Glasgow, Scotland Uk)
+[33] Yong Jae Lee, C. Lawrence Zitnick, and Michael F. Cohen. 2011. ShadowDraw:           (CHI ’19). Association for Computing Machinery, New York, NY, USA, 1–12.
+     Real-Time User Guidance for Freehand Drawing. ACM Trans. Graph. 30, 4, Article              https://doi.org/10.1145/3290605.3300456
+     27 (jul 2011), 10 pages.  https://doi.org/10.1145/2010324.1964922                       [51] Dusty Robotics. 2022. The World’s Leading Robotic Layout System.   https:
+[34] Jingyi Li, Joel Brandt, Radomír Mech, Maneesh Agrawala, and Jennifer Jacobs.            //www.dustyrobotics.com/ Accessed: 2022-11-22.
+     2020. Supporting Visual Artists in Programming through Direct Inspection and        [52] Rugged Robotics. 2022. Building Better.  https://www.rugged-robotics.com/
+     Control of Program Execution. In Proceedings of the 2020 CHI Conference on             Accessed: 2022-11-22.
+    Human Factors in Computing Systems (Honolulu, HI, USA) (CHI ’20). Association        [53] Robin Rombach, Andreas Blattmann, Dominik Lorenz, Patrick Esser, and Björn
+      for Computing Machinery, New York, NY, USA, 1–12.  https://doi.org/10.1145/          Ommer. 2022. High-Resolution Image Synthesis With Latent Difusion Models. In
+     3313831.3376765                                                                            Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition
+[35] Jingyi Li, Jennifer Jacobs, Michelle Chang, and Björn Hartmann. 2017. Direct and            (CVPR). IEEE, New Orleans, LA, USA, 10684–10695.  https://doi.org/10.48550/
+     Immediate Drawing with CNC Machines. In Proceedings of the 1st Annual ACM             arXiv.2112.10752
+    Symposium on Computational Fabrication (Cambridge, Massachusetts) (SCF ’17).        [54] Evil Mad Scientist. 2022. AxiDraw: Writing and Drawing Macines.    https:
+     Association for Computing Machinery, New York, NY, USA, Article 11, 2 pages.           //www.axidraw.com/ Accessed: 2022-11-22.
+     https://doi.org/10.1145/3083157.3096344                                               [55] Roy Shilkrot, Pattie Maes, Joseph A. Paradiso, and Amit Zoran. 2015. Augmented
+[36] Yuyu Lin, Jiahao Guo, Yang Chen, Cheng Yao, and Fangtian Ying. 2020. It Is Your            Airbrush for Computer Aided Painting (CAP). ACM Trans. Graph. 34, 2, Article
+     Turn: Collaborative Ideation With a Co-Creative Robot through Sketch. Association            19 (March 2015), 11 pages.  https://doi.org/10.1145/2699649
+      for Computing Machinery, New York, NY, USA, 1–14.  https://doi.org/10.1145/        [56] Hyunyoung Song, Tovi Grossman, George Fitzmaurice, François Guimbretiere,
+     3313831.3376258                                                     Azam Khan, Ramtin Attar, and Gordon Kurtenbach. 2009. PenLight: Combining
+[37]  lingib. 2019. Omni Wheel CNC Plotter V2. https://www.instructables.com/Omni­            a Mobile Projector and a Digital Pen for Dynamic Visual Overlay. In Proceedings
+     Wheel-CNC-Plotter-V2/ Accessed: 2022-11-22.                                                 of the SIGCHI Conference on Human Factors in Computing Systems (Boston, MA,
+
+[page 14]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                                              Pourjafarian, et al.
+
+    USA) (CHI ’09). Association for Computing Machinery, New York, NY, USA,             https://doi.org/10.1145/2816795.2818079
+     143–152.  https://doi.org/10.1145/1518701.1518726                                     [78] Junichi Yamaoka and Yasuaki Kakehi. 2013. DePENd: Augmented Handwriting
+[57] Sparkfun. 2022. Force Sensitive Resistor - Small.  https://www.sparkfun.com/           System Using Ferromagnetism of a Ballpoint Pen. In Proceedings of the 26th
+     products/9673 Accessed: 2022-06-02.                                                Annual ACM Symposium on User Interface Software and Technology (St. Andrews,
+[58] Sparkfun. 2022. Force Sensitive Resistor - Square.  https://www.sparkfun.com/             Scotland, United Kingdom) (UIST ’13). Association for Computing Machinery,
+     products/9376 Accessed: 2022-06-02.                                    New York, NY, USA, 203–210.  https://doi.org/10.1145/2501988.2502017
+[59] Blair Subbaraman and Nadya Peek. 2022. P5.Fab: Direct Control of Digital Fabri­        [79] Amit Zoran. 2015. Hybrid Craft: Showcase of Physical and Digital Integration of
+     cation Machines from a Creative Coding Environment. In Designing Interactive            Design and Craft Skills. In ACM SIGGRAPH Art Gallery (Los Angeles, California)
+     Systems Conference (Virtual Event, Australia) (DIS ’22). Association for Comput­          (SIGGRAPH ’15). Association for Computing Machinery, New York, NY, USA,
+     ing Machinery, New York, NY, USA, 1148–1161.  https://doi.org/10.1145/3532106.            384–398.  https://doi.org/10.1145/2810185.2810187
+     3533496                                                                               [80] Amit Zoran and Joseph A. Paradiso. 2013. FreeD: A Freehand Digital Sculpting
+[60] Zhenbang Sun, Changhu Wang, Liqing Zhang, and Lei Zhang. 2012. Query-             Tool. In Proceedings of the SIGCHI Conference on Human Factors in Computing
+     Adaptive Shape Topic Mining for Hand-Drawn Sketch Recognition. In Proceedings            Systems (Paris, France) (CHI ’13). ACM, New York, NY, USA, 2613–2616.  https:
+      of the 20th ACM International Conference on Multimedia (Nara, Japan) (MM ’12).             //doi.org/10.1145/2470654.2481361
+     Association for Computing Machinery, New York, NY, USA, 519–528.  https:
+     //doi.org/10.1145/2393347.2393421
+[61] Ivan E Sutherland. 1964. Sketchpad a man-machine graphical communication
+     system. Simulation 2, 5 (1964), R–3.
+[62] Shaper Tools. 2022. Shaper Origin.  https://www.shapertools.com/ Accessed:
+     2022-11-22.
+[63] Patrick Tresset and Frederic Fol Leymarie. 2013. Portrait drawing by Paul the
+      robot. Computers & Graphics 37, 5 (2013), 348–363.  https://doi.org/10.1016/j.cag.
+     2013.01.012
+[64] Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek. 2021. Tools, Tricks,
+     and Hacks: Exploring Novel Digital Fabrication Workfows on #PlotterTwitter. In
+     Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+     (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New York,
+     NY, USA, Article 594, 15 pages.  https://doi.org/10.1145/3411764.3445653
+[65] Wacom. 2022. Bamboo.  https://cdn.wacom.com/f/manuals/en/bamboo-users­
+     manual.pdf Accessed: 2022-06-02.
+[66] WallPen. 2017. WallPen.  https://www.wallpen.com/ Accessed: 2022-06-02.
+[67] Beirong Wang, Jian Sun, and Beryl Plimmer. 2005. Exploring Sketch Beautifca­
+     tion Techniques. In Proceedings of the 6th ACM SIGCHI New Zealand Chapter’s
+     International Conference on Computer-Human Interaction: Making CHI Natural
+     (Auckland, New Zealand) (CHINZ ’05). Association for Computing Machinery,
+    New York, NY, USA, 15–16.  https://doi.org/10.1145/1073943.1073946
+[68] Keita Watanabe and Michiaki Yasumura. 2007. FlexibleBrush: A realistic brush
+     stroke experience with a virtual nib. In Proceedings of the 20th Annual ACM
+    Symposium on User Interface Software and Technology (UIST ’07). Association for
+    Computing Machinery, New York, NY, USA, 47–48.
+[69] Waveshare. 2022. 3.5inch RPi LCD.  https://www.waveshare.com/wiki/3.5inch_
+    RPi_LCD_(A) Accessed: 2022-06-02.
+[70] Christian Weichel, John Hardy, Jason Alexander, and Hans Gellersen. 2015. Re-
+     Form: Integrating Physical and Digital Design through Bidirectional Fabrication.
+     In Proceedings of the 28th Annual ACM Symposium on User Interface Software &
+     Technology (Charlotte, NC, USA) (UIST ’15). Association for Computing Machin­
+      ery, New York, NY, USA, 93–102.  https://doi.org/10.1145/2807442.2807451
+[71] Christian Weichel, Manfred Lau, David Kim, Nicolas Villar, and Hans W. Gellersen.
+     2014. MixFab: A Mixed-Reality Environment for Personal Fabrication. In Proceed­
+      ings of the SIGCHI Conference on Human Factors in Computing Systems (Toronto,
+     Ontario, Canada) (CHI ’14). Association for Computing Machinery, New York,
+     NY, USA, 3855–3864.  https://doi.org/10.1145/2556288.2557090
+[72] Karl D.D. Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin, and Mark D. Gross. 2011.
+      Interactive Fabrication: New Interfaces for Digital Fabrication. In Proceedings of
+      the Fifth International Conference on Tangible, Embedded, and Embodied Interaction
+     (Funchal, Portugal) (TEI ’11). ACM, New York, NY, USA, 69–72.  https://doi.org/
+     10.1145/1935701.1935716
+[73] Jacob O. Wobbrock, Andrew D. Wilson, and Yang Li. 2007. Gestures without Li­
+      braries, Toolkits or Training: A $1 Recognizer for User Interface Prototypes. In Pro­
+     ceedings of the 20th Annual ACM Symposium on User Interface Software and Tech­
+     nology (Newport, Rhode Island, USA) (UIST ’07). Association for Computing Ma­
+     chinery, New York, NY, USA, 159–168.  https://doi.org/10.1145/1294211.1294238
+[74]  Jie Wu, Changhu Wang, Liqing Zhang, and Yong Rui. 2014. Sketch Recognition
+     with Natural Correction and Editing. In Proceedings of the Twenty-Eighth AAAI
+     Conference on Artifcial Intelligence (Québec City, Québec, Canada) (AAAI’14).
+    AAAI Press, New York, NY, USA, 951–957.
+[75] Pan-Long Wu, Yi-Chin Hung, and Jin-Siang Shaw. 2022.   Artistic robotic
+     pencil sketching using closed-loop force control.  Proceedings of the Institu­
+      tion of Mechanical Engineers, Part C: Journal of Mechanical Engineering Sci­
+     ence 236, 17 (2022), 9753–9762.   https://doi.org/10.1177/09544062221096946
+     arXiv:https://doi.org/10.1177/09544062221096946
+[76] Jun Xie, Aaron Hertzmann, Wilmot Li, and Holger Winnemöller. 2014. PortraitS­
+     ketch: Face Sketching Assistance for Novices. In Proceedings of the 27th Annual
+   ACM Symposium on User Interface Software and Technology (Honolulu, Hawaii,
+    USA) (UIST ’14). Association for Computing Machinery, New York, NY, USA,
+     407–417.  https://doi.org/10.1145/2642918.2647399
+[77] Jun Xing, Li-Yi Wei, Takaaki Shiratori, and Koji Yatani. 2015. Autocomplete Hand-
+    Drawn Animations. ACM Trans. Graph. 34, 6, Article 169 (oct 2015), 11 pages.

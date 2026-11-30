@@ -1,0 +1,812 @@
+[page 1]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+   SimuLearn: Fast and Accurate Simulator to Support
+       Morphing Materials Design and Workflows
+ Humphrey Yang1, Kuanren Qian2, Haolin Liu2, Yuxuan Yu2, Jianzhe Gu1, Matthew McGehee3,
+                            Yongjie Jessica Zhang2, Lining Yao1
+        1HCI Institute,             2Mechanical Engineering,           3School of Design,
+   Carnegie Mellon University      Carnegie Mellon University      Carnegie Mellon University
+        {hanliny, jianzheg,         {kuanrenq, haolinl, yuxuany1,    mmcgehee@andrew.cmu.edu
+   liningy}@andrew.cmu.edu      jessicaz}@andrew.cmu.edu
+
+ABSTRACT                                                   nonlinear material properties,  it is difficult to predict the
+Morphing materials allow us to create new modalities of     performances of morphing materials design. As a result,
+interaction and  fabrication by leveraging the  materials’     conventional computer-aided design (CAD) tools often have
+dynamic behaviors. Yet, despite the ongoing rapid growth of     to make tradeoffs between speed and accuracy. In HCI, this
+computational tools within this realm, current developments     complication further poses a challenge in making design
+are bottlenecked by the lack of an effective simulation     tools because both real-time interactivity and visual fidelity
+method. As a result, existing design tools must trade-off     are desired to inform design decisions.
+between  speed  and  accuracy  to  support  a  real-time
+interactive  design  scenario.  In  response, we  introduce
+SimuLearn, a  data-driven method  that combines  finite
+element analysis and machine learning to create real-time
+(0.61  seconds) and  truthful (97%  accuracy) morphing
+material simulators. We use mesh-like 4D printed structures
+to contextualize this method and prototype design tools to
+exemplify the design workflows and spaces enabled by a fast
+and accurate simulation method. Situating this work among
+existing literature, we believe SimuLearn is a timely addition
+to the HCI CAD toolbox that can enable the proliferation of
+morphing materials.
+
+Author Keywords
+Simulation; design tool; shape-changing interface; machine
+learning; 4D printing; computational fabrication.
+
+CSS Concepts
+• Human-centered computing~Human computer
+interaction (HCI); Interactive systems and tools; User
+interface programming.
+
+INTRODUCTION
+In recent years, the HCI community has become interested
+in using morphing  materials  to enable new modes  of
+interactions. These materials allow us to  create shape-
+changing interfaces that are electricity-free and can respond
+to surrounding  stimuli  [37], the wearer’s physiological
+conditions [46], or to realize novel fabrication methods [41].
+However,  due  to  their  spatiotemporal  behaviors  and
+                                                              Figure 1. SimuLearn overview - (A) the computational theme of
+Permission to make digital or hard copies of all or part of this work for personal or     SimuLearn enables fast and high-fidelity (B) forward designclassroom use is granted without fee provided that copies are not made or distributed
+for profit or commercial advantage and that copies bear this notice and the full citation      iterations  and  (C)  inverse  design  optimizations.  These
+on the first page. Copyrights for components of this work owned by others than ACM     workflows enable design spaces that demand both simulation
+must be honored. Abstracting with credit is permitted. To copy otherwise, or republish,     speed and accuracy, such as (D) modularization (lampshade),
+toThispostworkonisserverslicensedorunderto redistributea Creative Commonsto lists, requiresAttributionpriorInternationalspecific4.0permissionLicense.  and/or afee. Request permissions from Permissions@acm.org.                           (E) material-driven parametric design (table stand), and (F)
+UIST ’20, October 20–23, 2020, Virtual Event, USA                              interlocking mechanisms (decorative joinery).
+© 2020 Copyright is held by the owner/author(s).
+ACM ISBN 978-1-4503-7514-6/20/10.                                    Existing simulation methods can be  divided  into three
+DOI: https://doi.org/10.1145/3379337.3415867                                 categories: geometrical methods, mass-spring models, and
+
+                                                 71
+
+[page 2]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+finite element analysis (FEA). Geometrical methods predict    RELATED WORK
+material performance by modeling the relationship between                                                         Simulation in Morphing Materials
+design parameters and experimental data (e.g., associating                                                          Geometrical abstraction-based simulators are often used in
+the length  [1, 41] or layer thickness [40] of a printed                                                      morphing materials design, and trade physical accuracy for
+thermoplastic actuator with  its resulting bending angle).                                                                        fast computation. While the prediction results can visualize
+While they are fast to compute, these methods often take few                                                                the transformation trend, they are not sufficiently accurate to
+if any physical parameters into account, and thus are not                                                             support  design  tasks  that  require  high  precision  like
+physically accurate. Alternatively, mass-spring models [12]                                                              modularization. In relatively small scales, Thermorph [1],
+seek to incorporate some physical factors present in the                                                               Printed Paper Actuator [39], A-line [40], and bioLogic [46]
+actuation environment, but they cannot account  for the                                                     combined parametric geometries with forward kinematics to
+complex, nonlinear physics inherent to morphing materials                                                              simulate  tree-topological  patterns,  but  this approach  is
+and are prone to diverge. Advanced methods such as elastic                                                            incompatible with more complex or larger patterns like
+rods [5,31] are also restricted to certain material properties                                              4DMesh [41] due to their omission of physical forces. To
+and shapes, thus having a limited morphing materials design                                                                  tackle more complex patterns, [32] and Geodesy [12,32]
+space. In contrast, while FEA is physically-based, their sheer                                                         used  linear  mass-spring  models  to  approximate  the
+computational cost renders them unviable  in  interactive                                                                  materials’ transformation. Still, this approach requires taking
+design tools [47]. More, morphing materials are often soft                                                            small time  steps  to avoid divergence,  leading  to long
+during transformation and have virtually infinite degrees of                                                              simulation rollout (i.e., a trial of simulation) time and cannot
+freedom, requiring high-resolution discrete models to avoid                                                                afford real-time CAD interactions and iterations. Similarly,
+divergence, which further slows down the computation.                                                            although elastic rods [31] have been used to assist the design
+While model reduction methods [2,44] can be used to                                                               of  deformable  objects,  their  limitations   (i.e.,  tradeoff
+achieve interactive FEA, they require pre- and re-processing                                                       between noncircular cross-section shapes or viscoelastic
+whenever the model geometry is changed. Therefore, they                                                                materials [5]) make them inapplicable to certain morphing
+are less ideal for supporting iterative design workflows.                                                                materials design spaces (e.g., the viscoelastic transformation
+To address the need for an effective simulation method that     of [40,41,47]). Compared to these methods, SimuLearn can
+allows an interactive design process of morphing materials,     provide more accurate predictions and support larger design
+we propose SimuLearn, a data-driven simulation technique     spaces while requiring similar or less computation time.
+that combines FEA with machine learning (ML) to make                                                        Numerical methods like FEA have also been applied to
+physically accurate predictions in real-time (Figure 1C). This                                                                  predict material transformations [8] and are often used in
+method takes FEA-generated  data  to ensure  simulation                                                              standard  commercial   systems.  These  methods  use
+accuracy and uses ML  to  generalize and achieve  fast                                                              physically-based material models and boundary conditions
+computation. W apply this concept to 4DMesh-like 2x2 grid                                                                  to produce more accurate results, and their accuracy allows
+structures [41] to demonstrate this simulation technique and                                                                   for utility beyond visualization. For instance, FEA has been
+showcase  SimuLearn’s  workflow  applicability.  Results                                                              applied  to  design  adaptive  actuators  [6],  multi-stage
+show that SimuLearn can produce high-quality simulations                                                               transformations [6,7], and self-folding structures of complex
+(97% accuracy) in real-time (0.61 seconds, over 1000 times                                                               topologies [50]. A recent work [47] also demonstrated using
+faster than state-of-the-art FEA models). While the accuracy                                         FEA as a backend engine to design robust artifacts made of
+requirements may differ between use scenarios, we show that                                                         composite materials. Yet, FEA involves establishing and
+CAD tools based on this simulator (Figure 1A) can readily                                                              solving large linear systems, making them time-consuming
+afford various modalities of design workflows (forward,                                                                  to perform even on supercomputing servers. Alternatively,
+inverse, and hybrid) and support complex design tasks that                                                            Transformative Appetite [42] produced fast simulations by
+require different levels of accuracy (in descending order:                                                              geometrically  interpolating  between  precomputed FEA
+modularization, parametric design, and exploration), which                                                                         results, but this approach can only support a limited number
+are exemplified by three design examples derived with our                                                               of design parameters. Model reduction methods have also
+CAD tool prototype. The contributions of this work include:                                                       been used to achieve interactive FEA in animation [2] or
+     1. A simulation method that combines FEA and ML     material design [44]. Although they afford two-orders faster
+         to simulate morphing materials fast and accurately.     speeds, they also require precomputing the model’s input
+                                                       motion and material modes, which leads to a delay when
+     2.  An  ML   architecture   based  on  graph                                                            launching the  editor. Changing the model’s shape also
+        convolutional network (GCN) that is adapted to                                                                 requires reprocessing, thus making them less practical to use
+         topological morphing material systems.                                                                  in the early stages of design where geometrical modifications
+     3.  an exemplary simulator development pipeline     are frequent. By contrast, SimuLearn uses abstract graphs to
+        for  2x2  grid  structures  that  comprises  data     flexibly represent shapes that follow a specific topology and
+         generation, model training, and CAD toolmaking      can take on more design variables while requiring  little
+     4.  a CAD tool prototype and design examples that     precomputation, leading to three-orders faster acceleration,
+        demonstrate the enabled design space.                   larger design spaces, and better interactivity.
+
+                                                 72
+
+[page 3]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+Data-Driven Simulation                                       of 4DMesh [41] (Figure 2). However, we constrain the grids
+Data-driven simulation methods have recently been used to     to have a 2-cell by 2-cell configuration to simplify the ML
+accelerate simulation in various ways, such as numerical     problem space, and we opt to not use even smaller grids (i.e.,
+coarsening [10], subspace dynamics modeling [13], and    1x1 grids, rectangles) due to their confined design space.
+reaction-diffusion  [21]. These  approaches  use  accurate    While the length of the beams may vary, their width and
+simulators to trade precomputation effort for better runtime     thickness are set at 7.2 mm and 4 mm, respectively. The
+performance. When  combined  with  ML,  data-driven     actuators are quarterly assigned to the beams (Figure 2C),
+methods can also make simulations more accessible in    and the maximum curvature was measured to be 1.95
+various domains like fluid dynamics [20], biomechanics     degrees/mm. We  also make  several  improvements  to
+[22,24],  and  solid  mechanics  [29].  While  ML-based    4DMesh’s printing toolpath to  facilitate FEA modeling
+techniques  require  additional  data  collection, and  their     (Figure 2A), which includes substituting the porous passive
+generalizability are limited by the dataset, they also offer     with solid (i.e., 100% infilled) constraint blocks and printing
+unique  advantages  such  as  parallelizability,  end-to-end     the joints as with alternating infill directions to minimize
+differentiability [49], and often three-orders faster speed.      their transformation.
+SimuLearn takes an identical approach and uses FEA as the
+                                                               Printed structures are fixed on an aluminum frame to remainsource of data to ensure simulation accuracy. Moreover, in
+                                                                                      still and submerged throughout actuation in an 80 °C waterorder  to  support  the  object-oriented  modeling   (i.e.,
+                                                            bath (Figure 2B). Note that the grids are glued to theconstructing design by compositing elements) of morphing
+                                                    aluminum stand at the central joint, corresponding to FEA’smaterials design, we take inspiration from the GCN in
+                                                                    fixed-joint assignments. Actuated grids are retrieved from[3,26,34] and use graphical representations in this work.
+                                                          water when the temperature drops below 60 °C, PLA’sUnlike convolutional  neural networks (CNN)  [27]  that
+                                                                     resolidification temperature. In our batch-to-batch printingrequire high-resolution voxelization/pixelization, GCN also
+                                                      and actuation consistency tests, we observe that a 150x150takes  advantage  of  the  model’s  intrinsic  topology  to
+                                          mm2 grid takes 45 minutes to print, and the diagonal span ofrepresent them with fewer yet more effective features and
+                                                                 grids may vary by 4.09% (with respect to grid dimension)make ML models easier to train.
+                                                                       after actuation. This number is regarded as the baseline
+Functional Simulation in HCI                               accuracy requirement of SimuLearn.
+Simulations have been widely used in HCI to make inverse
+design tools for various material types. For elastic materials,
+[9, 23,48] used variations of FEA to enable users to predict
+and  design  shape-changing  interfaces  with  complex
+deformation  behaviors. For  rigid  materials,  Forte  [11],
+AutoConnect [19], and [36,45] used physical simulations to
+augment design tools and produce structurally optimized
+objects.  In  architectural   scales,  TrussFab  [18],  and
+TrussFormer [17] also used interactive simulation to guide
+users to design pavilions that met structural demands.
+
+Other than design optimization, simulations also played a
+central role in computational fabrication. For instance, using
+simulation as a backend engine, Ion et al. [16] enabled users
+to create complex Metamaterial Mechanisms [15], [35,43]
+can optimally embed electronic components into 3D printed
+objects, and AutoConnect [19] empowered users to create
+                                                              Figure 2. Our 4D printing material system - (A) Grid structure
+3D printable and robust connectors. Sequential Support [28]
+                                                      and toolpath design, (B) actuation setup, and (C) quarterly
+also used simulations to harness time-dependent material
+                                                                assigned  actuators  (printed and  actuated).  Actuators  are
+dissolution as a fabrication strategy. Situated among this
+                                                                  highlighted with an orange outline in (A) and (C).
+literature, we believe that SimuLearn’s speed and accuracy
+will  allow  available CAD  tools  to  become  more     Algorithm Design
+augmentative and effective in forward and inverse design     SimuLearn’s implementation comprises two steps - dataset
+tasks. Taking inspiration from Dream Lens [25], we also     curation and ML model training. Dataset curation uses a
+believe that SimuLearn can support generative tasks and     physically-based FEA model to generate raw FEA results,
+allow users and computers to co-design morphing materials.    which is later extracted to create a dataset for ML model
+                                                                      training. Next, a GCN-based ML model learns from theOVERVIEW
+                                                                  dataset to become a generalized and accelerated simulator,
+Material System                                       which can then be used  to compose  design  tools.  In
+Our 4D printing material system is based on polylactic acid      particular,  SimuLearn  relies  on  multilayer  perceptron
+(PLA) and is identical to the bending-based printing strategy    (MLP)-based GCN models to carry out fast computations.
+
+                                                 73
+
+[page 4]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+This ML model allows us to represent the design using     simulate 4D printed PLA: the first stage corresponds to the
+coarse elements described with succinct yet critical features,     residual stress-induced transformation, and the second stage
+which drastically cuts down the number of computational     depicts PLA’s creeping under gravity. The accuracy of this
+units (Figure 3). Leveraging MLPs as nonlinear regressors,   FEA model is reported to be above 95%. We refer readers to
+SimuLearn can also simulate with large time steps without     [47]  for more  technical  details. The FEA  solvers  are
+compromising accuracy. Moreover, MLPs and GCNs are     configured to output a smooth animation of transformation
+based on rapid, vectorized computations, making SimuLearn     processes - the first stage solver outputs ten equally spaced
+faster to compute than FEA and even comparable with     frames by procedurally releasing 10% of the total residual
+geometrical methods.                                                  stress. In contrast, the second stage solver outputs only one
+                                                        frame due to relatively small deformations. Lastly, we use
+                                                     Abaqus2Matlab [30] to convert FEA results into .csv files.
+
+                                                       Data Generation
+                                     We use a parametric script to generate different grid designs
+                                                      and FEA input files. The script initializes a design as a
+                                                                regular 2x2 grid and varies  its morphing behaviors by
+                                                      randomly moving vertex positions in-plane and assigning
+                                                                 actuators (Figure 4A). As a result, the generated grids would
+                                                       have different shapes and transformation behaviors while
+                                                          being topologically consistent, allowing for using regular
+                                                              expressions during feature extraction. It is worth noting thatFigure 3. Differences between SimuLearn and FEA.
+                                                                the variance of the design parameters bounds the ML
+Figure 1A  summarizes  the  computational  theme  of     model’s generalizability, and if the ML model is presented
+SimuLearn. Given an input design, we decompose the model     with out-of-range grid design parameters,  it  is likely to
+into  coarse  elements  represented by numeric  features,     produce less accurate results. Thus, in order to produce a
+compute pairwise interactions and elementwise updates with     simulator for a targeted design space, these factors should be
+MLPs, integrate the update into the numeric features to     taken into consideration and conveyed in the design tool.
+derive the elements’ status at the next time step, and repeat
+these steps until the simulation converges (i.e., no further
+transformation). In this computational flow, each iteration of
+the steps is identical to making one simulation increment in
+FEA. We can also arrange multiple SimuLearn engines in
+sequence to tackle complex physical systems that involve
+multiple stages - such as the sequential transformation of 4D
+printed PLA due to stress-release and creeping (Figure 6A).
+
+Design Tool and Workflows
+We incorporate the trained SimuLearn model in a design tool
+to demonstrate the forward, hybrid, and inverse design
+workflows supported by a fast and accurate simulator. A                                                              Figure 4. (A) Random grid design generation procedure. (B)
+forward design workflow allows users to iteratively modify                                            FEA result of a randomly generated grid.
+and simulate the model until satisfaction (Figure 1B, 11),
+enabling them to explore design options with low latency and     Feature Extraction
+without a clear goal in mind. On the other hand, an inverse    Computed FEA trials are used for feature extraction to obtain
+design  workflow  (Figure  1C)  helps  users  to  achieve     the training dataset. We rotate and mirror the simulation
+transformation goals when target shapes are identified. A      trials in-plane to eliminate orientational biases and procure
+hybrid workflow lies in between these two design modes - it    more data points. At each timestep, a grid is represented as
+allows the design tool to automate the objective aspects (e.g.,     an abstract graph G = (A, N, E), in which the adjacency
+optimizing design parameters towards a target shape) of the     matrix A =  {Aij}i=1...Ne,  j=1...Nn describes the connectivity
+design process while enabling the users to enforce their     between joints and beams, and the node and edge feature
+subjective values (e.g., aesthetic concerns).                     matrices N = {Ni}i=1...Nn and E = {Ei}i=1...Ne encode the joints’
+                                                      and beams’ feature vectors, respectively.
+IMPLEMENTATION DETAILS
+                                                    Each edge feature vector Ei encodes the information of threeDataset Curation
+                                                                 cross-sections located at the start, center, and end of a beam.
+FEA Modeling                                       The coordinates of the four corner vertices describe the shape
+We use the analysis software Abaqus and follow [47] to     of a cross-section, and the residual stress is represented by
+establish a physically-based FEA model for our material     the stress field located at the Gaussian quadratures [33]
+system. This FEA model adopts a two-stage strategy to     around each of the corners (Figure 5A). On the other hand,
+
+                                                 74
+
+[page 5]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+Ni uses eight corner vertices to encode a joint’s cuboid shape     the FEA solver (Figure 6A). The first engine recursively
+and omits the stress field information due to the lack of active     updates the input grid ten times to capture the first FEA
+transformation (Figure 5B). In addition to the physical      stage's incremental simulation, whereas the second engine
+information, Ni and Ei also have additional feature values to     only updates once. At the next level, taking inspiration from
+describe their design (i.e., a float value to indicate beam      [34], each SimuLearn engine uses two sequentially arranged
+actuator assignments and a binary value to indicate fixed-end     interaction networks (INs) [3] to compute a grid’s update
+conditions of joints) and relative position to the fixed-end     (Figure 6B). Given Gt, a grid’s graphical representation at
+(i.e., the element’s center point). Lastly, for each adjacent     time t, the first IN allows for element-wise interactions to
+joint-beam pair, Aij uses a non-zero number to encode their     propagate throughout the grid by obtaining a latent graph Gt’
+face-to-face adjacency mode (Figure 5C).                          that abstractly describes the summed effect subjected by all
+                                                               other elements over a beam or joint’s transformation. The
+                                                        second IN then takes the concatenation of Gt and Gt’ to
+                                                     compute the input grid’s update ΔGt. Finally, the graph at the
+                                                            next timestep Gt+1 is obtained by adding ΔGt to Gt.
+
+                                                              Figure 7. Visualization of GN units’ forward computation.
+
+                                                     Algorithm 1. Interaction Network, IN
+Figure 5. The feature sampling points of (A)beams and (B)
+joints. (C) An illustration of different adjacency modes.             Input: Graph, G = (A, N, E)
+                                                                 for each Aij ≠ 0 ∈A do // edge-node-edge interaction
+                                                                  for each Akj , k ≠ i ≠ 0 ∈A do
+                                                                 Gather interaction pair Ei , Nj , Ek , Aij , Akj
+                                                        Compute interaction Ieik = ɸene(Ei , Nj , Ek , Aij , Akj )
+                                                                 for each Aji ≠ 0 ∈A do // node-edge-node interaction
+                                                                  for each Ajk , k ≠ i ≠ 0 ∈A do
+                                                                 Gather interaction pair Ni , Ej , Nk , Aji , Ajk
+                                                        Compute interaction Ieik = ɸnen(Ni , Ej , Nk , Aji , Ajk )
+                                                                 for each node Ni ∈N do // node update
+                                                             Aggregate Ini = Σj Inrj per receiver
+                                                      Compute output, Ni*= ɸn( Ni , Ini )
+                                                                 for each edge Ec ∈E do // edge update
+                                                              Aggregate Iei = Σj Ierj per receiver
+                                                      Compute output, Ei* = ɸe( Ei , Iei )
+                                                       Output: Graph, G* = ( A , N* , E* )
+
+                                                                      ɸnen : node-edge-node interaction network
+                                                                        ɸene : edge-node-edge interaction network
+Figure 6. The hierarchy of our ML model architecture. (A)     ɸn : node output network
+Using two SimuLearn engines to approximate the two-stage     ɸe : edge output network
+FEA model. (B) The double IN architecture of a SimuLearn                                                               In : latent node interaction vector
+engine. (C) The MLP layout within an IN unit.
+                                                                   Ie : latent edge interaction vector
+Machine Learning Model
+                                                      INs are the fundamental building blocks of SimuLearn.
+Model Architecture                                           Figure 6C characterizes an IN’s forward computation to
+Figure 6 provides a hierarchical overview of our ML model     obtain its output. First, the model uses two interaction MLPs
+architecture. At the top level, the complete simulator consists      (ɸnen  for  node-edge-node and  ɸene  for  edge-node-edge
+of two SimuLearn engines that correspond to each stage of      interactions) to compute the pairwise interaction vectors (In
+
+                                                 75
+
+[page 6]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+or Ie whose length is a hyperparameter), which describes a     supposedly contiguous point pairs in V. Lastly, ɑ is the
+neighbor’s influence over a receiver element. Next, for each     penalty strength and is regarded as a hyperparameter.
+element in the grid, the IN sums the interaction vectors that                                                     Model Training
+the element  is  the  receiver of  to obtain a convoluted                                                    Each MLP in our model comprises five hidden layers of
+interaction vector (Inconv or Ieconv) that represents the entire                                                                logarithmically decreasing widths (e.g., 2048, 1024, 512,
+grid’s influence over its transformation. Lastly, the element’s                                                            256, 128). Since our model contains multiple MLPs and
+corresponding output MLP (ɸn or ɸe) then takes the element’s                                                                      latent features, we train a SimuLearn engine as a deep
+feature and convoluted interaction vector to obtain their                                                        network  using  batch  gradient  descent  and  an Adam
+output (N* or E*). Figure 7 visualizes this computation flow,                                                                optimizer. To  improve  the  model’s  resilience  against
+and Algorithm 1 is a snippet of the forward computation of                                                         accumulated errors during simulation  rollout, noises are
+an IN. In an interaction pair, the first three items (Ni , Ej , Nk                                                       added to the input graphs during model training:
+or Ei , Nj , Ek) describe the sender, conduit, and receiver of
+interaction, and the last two items (Aij , Akj or Aji , Ajk) indicate
+the adjacency mode between the elements.
+                                                          Gt and G0 are a grid graphical representation at time t and 0,
+Unsupervised Data Normalization                          and Ɲ is a normal distribution with variance 𝛾. In other
+In order to reduce redundant data variance and to improve     words, the noise  is proportional to the  Gt’s cumulative
+feature quality, we statistically analyze the training dataset to     update, and 𝛾 defines the magnitude of the noise. Lastly, the
+produce normalizers for each MLP in our ML model. A     hyperparameters of our method, ɑ, 𝛾, and dataset size, are
+normalizer applies a series of transformations to a data point     determined with a hyperparameter grid-search (Figure 9).
+to form the MLP’s input, including moving the interaction    The optimal setting is identified as (a, 𝛾) = (1.0, 0.1) for their
+pairs or elements to the spatial origin to remove locational     small dislocation error.
+variance, using  principal component analysis (PCA)  to
+reduce feature dimensions, and using affine transformation
+to produce zero-mean, unit-variance inputs for MLPs. In our
+implementation, setting the PCA information cut-off to 98%
+leads to halving the feature lengths, enabling faster model
+convergence and reducing overfitting. Note that all latent
+vectors are omitted during normalization.
+
+Figure 8. Rollout results at t=10 predicted by (A) the baseline                                                              Figure 9. Hyperparameter search results for (A) noise strength
+model and (B) a model trained with the dislocation penalty.                                                      and  (B)  dislocation  penalty,  (C)  selected hyperparameter
+Loss Function                                                  combinations, and (D) dataset size.
+When training the model with mean squared loss (MSE)                                           RESULTS
+alone, the vertices located at the junction of joints and beams                                     We use the data generator to obtain 4,377 2x2 grid FEA
+are likely to become dislocated (i.e., becoming separated)                                                                                 trials. Depending on the grid size, each trial takes 8 to 14
+after simulation, which violates the grid’s topology and                                                          minutes to compute (mean: 10.35 min.) on a consumer-grade
+yields visually confusing results (Figure 8A). In, we add a                                                           desktop PC (8 core Intel i9-9900k processor at 5Ghz). The
+penalty term to our objective function to constraint the model                                                mean grid dimension (the largest span from the fixed-end to
+from producing vertex dislocation (Figure 8B):                                                       an outlying joint) is 94.44 mm (3rd and 96th percentile:
+                                                          65.64 and 124.39 mm), and the average beam length is 51.29                                                                    , where
+                                 mm (3rd percentile: 23.11 mm, 97th percentile: 80.19 mm).
+
+                                                    Performance Evaluation
+                                                                                       ,
+                                     We benchmark a simulator with 2,000 randomly drawn FEA
+                                                                              trials (1,600 for training, 400 as held-out test data). On
+The first term Lreg is the MSE between the model output     average, a single rollout takes 0.61 seconds to complete
+𝐺∗= (𝐴, 𝑁∗, 𝐸∗) and the FEA ground truth 𝐺̂ = (𝑁̂,𝐸̂), and     (including input formatting, simulation, and writing result
+                                                                                files), which is 1018x faster than using FEA on the samethe second term Ldisloc the penalty term that measures the
+                                                          machine. SimuLearn also supports parallel, near real-timesummed vertex dislocation. V={Vi }i=1...N is the set of vertices
+                                                              simulation using a GPU (1.94 seconds for 100 grids on anencoded in N* and E*, and P={(i,j)}i, j=1...N, i ≠ j indexes
+
+                                                 76
+
+[page 7]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+Nvidia RTX 2080Ti), which is difficult to achieve with FEA     report the mean error to be 2.22% for the grids shown in
+due to the sheer computational cost. When measuring vertex     Design Examples  (Figure  12),  anecdotally  implying a
+coordinate errors between SimuLearn’s predictions and FEA    97.78% accuracy with respect to the physical truth. While
+ground truths, the mean error is identified as 2.89 mm across      this number is inconclusive due to the limited number of
+all test data (Figure 10), which is 3.03% with respect to the     samples, the error is lower than the fabrication error. Thus, it
+dimension of grids (97th percentile: 6.93mm, 4.13%).               is sufficiently accurate to support design tools and tasks. In
+                                                           terms of smoothness, Figure 1C and 16B showed small
+                                                         changes in design parameters would not lead to drastic
+                                                         changes  in  simulation  results. A more  comprehensive
+                                                          experiment is also provided in the Supplementary Materials.
+
+                                                    Design Tool Implementation and Supported Workflows
+
+                                                       Forward Workflow
+                                                  The design tool is implemented as a Rhinoceros 3D and
+                                                            grasshopper script, such that users can model and simulate
+                                                                the grids in a single environment and generate fabrication
+                                                                                files. When forward-designing a 2x2 grid, users can initialize
+                                                                                  its shape by choosing from a predefined  library or by
+                                                        drawing the grid’s skeleton as polylines (Figure 13A) and
+                                                              assigning actuators to beams (Figure 13B). Simultaneously,
+Figure 10. Simulation rollout accuracy of 400 held-out data.       a  validation  subroutine  will check  the  design  against
+                                                                topological constraints imposed by the material system and
+                                                                the dataset to ensure its compatibility with the simulator
+                                                              (Figure 15). Once validated, users can then use SimuLearn
+                                                                  to predict the grids’ transformation and navigate between
+                                                         each timestep with a slide bar (Figure 13C). Users can make
+                                                            design  decisions  and manual  iterations  based on  the
+                                                              simulation results, but the design tool also has a set of
+                                                               functions to assist users in achieving desired transformations
+                                                              (Figure 14). Once completed, the tool then processes the
+                                                    model design into G-code files for fabrication (Figure 13D).
+Figure 11. Side-by-side comparison of SimuLearn, FEA, and
+physical ground truth. Grid size: 132.36 mm * 77.13 mm.
+
+Figure 12. SimuLearn accuracy versus real grids shown in the
+                                                              Figure 13. A forward design workflow - (A) initializing a grid(A) lampshade and (B) aggregated table design. (units: mm)
+                                                       by sketching its skeleton, (B) assigning actuators and fixed
+Compared to physical prototyping, SimuLearn allows users      joints, (C) simulating transformation, and (D) export print files.
+to preview a grid’s transformation x9000 faster (90 minutes                                                              Inverse and Hybrid Workflow
+for printing and triggering the grid shown in Figure 11). As                                                               In an inverse or hybrid design workflow, following the
+for accuracy, since vertex coordinates are unavailable, we                                                                        initialization of grid design, the user can specify vertex
+measure the distances between several feature point pairs and                                                              transformation goals as target points to the design tool
+
+                                                 77
+
+[page 8]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+(Figure 14A). The design tool then modifies each of the     a decorative joinery. The lampshade example demands the
+parameters (i.e., changing beam actuator assignments by ±     highest of simulation accuracy and smoothness due to the
+0.25 or moving joint positions along octagonal directions     optimization task, whereas the joinery requires the least as
+with a specified distance) to generate design variations,     simulations are only used to visualize transformations.
+batch-simulates  their transformations, and compares the                                                          Inverse Design Workflow: Modularized Lampshade
+results against the target points to rank the effectiveness of                                                        SimuLearn’s accuracy affords design tasks that require high
+design modifications. The rankings are determined by the                                                                   precision, such as patching surfaces to form larger structures
+averaged distance between target point pairs. In a hybrid                                                                    [38]. In this example, the user first creates a surface model
+design workflow, the top-five modifications are presented to                                                               of the lampshade, but its large dimension makes it difficult
+the user to choose from (Figure 14B). In contrast, the top-                                                                  to 4D print as a whole. Thus, the designer patches the surface
+ranked update is automatically applied (Figure 1C) in an                                                          with three repeating modules to make it more fabricable.
+inverse design workflow. These steps can be repeated for as                                                    Each module  is fitted with a 2x2 grid (Figure 16A) by
+many times as the user specifies, and each epoch can be                                                               specifying target points for vertices, and the design is carried
+completed in near real-time (2 seconds for simulation and                                                             out using the design tool’s inverse design function (Figure
+ranking, 8 seconds for rendering the interface). Qualitatively                                                          16B). Once optimized, the user then manually reorients the
+speaking, this gradient-free, brute-force method provides a                                                      modules back to the surface model to generate an assembly
+simple yet effective way to perform design optimization.                                                            preview. The design tool makes 22 iterations and explores
+                                                          1,958 design variations in 12 minutes to bring the mean
+                                                                           fitting error to 4.44 mm (i.e., the distance between target
+                                                               point pairs). Note that most of the computation time is used
+                                                                  to render results into the design interface and the actual
+                                                              simulation time is less than 50 seconds.
+
+Figure 14. Inverse and hybrid design workflows. (A) User
+specifying transformation goals in the design tool. (B) The
+design tool suggesting ranked design modifications for the user.
+
+Design Validation
+During the modeling step, the validation subroutine provides
+visual cues to guide users to design grids that comply with
+the material system’s intrinsic topology. The design tool
+presents two types of messages to users: errors (Figure 15A,
+B) that make the grid topologically incompatible with the
+simulator and warnings (Figure 15C, D) that may affect
+simulation  accuracy. From  a  user’s  perspective,  error
+messages  will  block  the  simulator from  running  until
+addressed, whereas warning messages will only prompt users
+to modify but do not hinder simulation.
+
+                                                              Figure 16. Lampshade design - (A) design scheme, (B) selected
+                                                                 optimization epochs (epochs labeled at the bottom), and (C)
+                                                           assembled and (D, E) illuminated lampshade.
+
+                                                            Figure 16C-E shows the printed, actuated, and assembled
+                                                       lampshade design. When comparing SimuLearn results with
+Figure 15. Validation messages showing (A) joint configuration                                                                the physical reality, the max errors are 3.95 mm (4.21%),
+error, (B) actuator length error, (C) beam length warning, and
+                                                          2.422 mm (3.30%), and 3.572 mm (3.57%) for the top,(D) grid size warning.
+                                                             middle, and bottom  piece,  respectively. The  errors  are
+DESIGN EXAMPLES                                              sufficiently small and the modules are assembled without
+We use three design examples to demonstrate the workflows    any noticeable issue. We report that the target shape  is
+enabled by SimuLearn  - inverse design of a lampshade,     unachievable using previous methods because its geometry
+hybrid design of an aggregated table, and forward design of      violates 4DMesh’s [41] algorithmic constraints. The folding-
+
+                                                 78
+
+[page 9]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+or wire-based strategy of [1,40] also cannot produce artifacts     design often requires high interactivity, and this modality of
+with sufficient structural strength. More, modularization also    morphing  materials  design   is  only  achievable  with
+helps to compartmentalize printing time and material usage,    SimuLearn as a back-end engine. Other simulation methods
+thus helps to mitigate fabrication risks. This design also     will either make the design workflow impractically slow or
+shows that a fast and accurate simulator like SimuLearn can     lack the accuracy needed by parametric design schemes.
+help us produce larger-scaled 4D printing structures, further
+advancing the fabrication flexibility of 4D printing.
+
+                                                              Figure 18. Aggregated table (A) side, (B) top, and (C) inside
+                                                           view pictures, and (D) the weaving technique detail.
+
+                                                  The final design is achieved after seven iterations over 15
+                                                              minutes, in which only less than 1 minute  is used for
+                                                                 simulations. The max error between SimuLearn predictions
+                                                      and physical prototypes are 5.22 mm (8.02%) and 3.96 mm
+                                                        (5.95%) for the grids in the unit. The table is assembled using
+                                                           a Native American off-loom bead weaving technique (Figure
+                                                                  18). The level of detail and structural overhangs make this
+                                                            design difficult to fabricate with conventional 3D printing
+                                                         methods, and it would also be uneconomical to print using
+                                                                dissolvable support materials. In total, sixty cell-units are
+                                                         used in to produce a 52.6 cm tall, 46.8 cm wide structure.
+
+                                                   Forward Design Workflow: Decorative Wood Joinery
+                                                               In this example, the designer is tasked to create a 4D printed
+                                                             diagonal support for a miter wood joint. The designer adopts
+                                                           a forward design workflow by manually modeling the grids.
+Figure 17. Aggregated table design - (A) parametric design    The  simulations  are used  to avoid  collisions,  identify
+scheme,  (B)  the hybrid  design workflow  to change  the      insertion hole placements, and predict interlocking behaviors
+aggregation’s shape, and (C) selected design variations.            (Figure 19A) between units. SimuLearn’s speed allows the
+Hybrid Design Workflow: Aggregated Table                  designer to make quick iterations and explore various design
+This structure is created by connecting multiple cell-units to     options (Figure 19B). In total, the designer produces 4 design
+create a ring and stacking several rings to form the entire     variations (4-8 iterations each) in 25 minutes (1.5 minutes for
+aggregation. A cell-unit is made of two intersecting 2x2     simulation and 22.5 minutes used for modeling).
+grids, and their tangential lines determine the contact angle θ                                                  The final design (Figure 19C-E) comprises three 2x2 grids
+of the unit, which consequently decides the curvature of the                                                                      that interlock and fasten together by sequential actuation.
+aggregation (Figure 17A). In this parametric scheme, the                                                  The centerpiece is first actuated and assembled into the wood
+designer cannot directly control the aggregation’s shape but                                                                           joint, then the two side pieces are actuated while being
+have to indirectly change the cell-unit contact angle instead                                                                  inserted into the wood panels’ slits to fasten the structure
+(Figure 17C). To do  so,  the designer uses the hybrid                                                                   together. When compared to the physical reality, the max
+workflow to specify the design tool to bring two vertices                                                              simulation errors were 2.80 mm (8.44%) and 3.09 mm
+closer or away from each other, then select from the ranked                                                        (7.90%)  for  the  center  and  side  pieces,  respectively.
+modifications to update the cell-unit. During this co-design                                                              Noticeably, due to the model’s large size, the corner joint
+process, the design tool suggests viable options based on the                                                            blocks appear distorted at the end of the simulation (Figure
+simulation  results,  and  the  designer  makes  aesthetic                                                             19F), but the prediction result  still captures the trend of
+judgements to make sure the aggregation is aesthetically                                                              transformation and an approximative shape of the actuated
+consistent throughout the structure (Figure 17B). Parametric                                                                      grid, thus satisfies the accuracy demand of this design task.
+
+                                                 79
+
+[page 10]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+                                                   Development Cost
+                                                     SimuLearn   trades  development  time   for  workflow
+                                                          conveniences by using FEA to curate large datasets for
+                                                                   training ML-based simulators. In this work, we prioritize our
+                                                               data generation for the design parameters that we deem most
+                                                                important.  To  incorporating  new  design  parameters,
+                                                            developers would have to curate new datasets to update the
+                                                                 simulator. Indeed, when targeting at a more general design
+                                                                space, methods that do not require training on any possible
+                                                           topology may appear to be more economical. Yet, the
+                                                        development cost of SimuLearn can also be easily justified
+                                                    by   its  three-orders  faster  workflow  acceleration  and
+                                                                        parallelizability, especially when the design tool is mass-
+                                                         deployed or repeatedly used. We also believe that SimuLearn
+                                                            allows developers to compose augmentative design tools for
+                                                                well-established morphing material systems like 4D printing,
+                                                              thus  contributing  to  the  democratization  of  advanced
+                                                                   fabrication technologies.
+
+                                           FUTURE WORK
+
+                                                               Generalizability and Scalability
+                                                     While this work is adapted to a specific material system,
+                                                        SimuLearn’s algorithm is also adaptable to other material
+                                                          systems by exchanging the FEA model and/or the feature
+                                                                   representation. E.g., SimuLearn can adapt to Geodesy [12]
+                                                    by describing the continuous  shells as aggregations of
+                                                                rectangular patches, which are then represented by their
+                                                             corner points, or  it can further adapt to Transformative
+                                                             Appetite [42] by swapping the FEA model from stress-
+Figure 19. Wood joinery design - (A) Forward design scheme,     release PLA to swelling gel. Existing works have also
+(B) selected design variation, (C, D) side views and (E) details     validated the  viability of ML-based physics in various
+of the assembled design, and (F) transformation process.                                                             engineering and design contexts [49].
+LIMITATIONS
+
+FEA Limitation
+SimuLearn’s accuracy is limited by the data source and is
+susceptible to the limitations of the FEA model. In this work,
+although our FEA model is physically accurate, it does not
+account for collisions during the transformation process.
+Although these phenomena are unlikely to occur in our
+material system due to their transformation capacity, future
+work may take inspiration from [3] to take account for
+collision and open new design spaces.
+
+ML Simulator Accuracy
+While  our  physical  prototyping  results  showed  that
+SimuLearn’s speed and accuracy could readily support and
+facilitate their design workflows and tasks, there is still room
+for performance improvements. For instance, our current
+                                                              Figure 20. Simulation results of topologically mutated grids -method does not use the temporality of simulation trials to
+                                                              (A) a 2x2 grid with partial removal, (B) a 2x3 grid, and (C) a
+train the model. Inspired by [34], we speculate that adopting                                                          3x3 grid. (orange: SimuLearn result, grey: FEA ground truth).
+recurrent ML models may further improve the accuracy of
+SimuLearn. Incorporating other ML techniques such as    As for scalability, GCNs intrinsically generalize to designs
+encoder/decoder,  system  identification,  or  hierarchical      that have different numbers of units and are adaptable to
+convolution [26] may also lead to improved performances.      different length scales [3], and the only limitation is dataset
+Future works may also leverage our pipeline to generate     coverage. Anecdotally, we observe that the simulator can
+larger datasets in order to mitigate the dimension issue     generalize to unseen grid topologies (i.e., having missing or
+observed in the decorative joinery design example.               extra beams) if their geometrical dimensions are within the
+
+                                                 80
+
+[page 11]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+dataset’s coverage (Figure 20). Nevertheless, SimuLearn can     conversational, educative, and accessible to the public. As
+also be trained to tackle topologically larger grids (e.g., a 4x4     the HCI community accumulates growing interests toward
+grid) by expanding the dataset to cover targeted topologies     harnessing active material behaviors, SimuLearn will likely
+and  increasing  the  degree  of  convolution  in  the ML     enrich the available design and technology toolbox and
+architecture. Note that the computation speed would remain    empower us to unfold the potentials of active, smart, and
+identical because the elementwise transformations can be     morphable  materials.  With  this  vision,  we  seek  to
+computed in  parallel. We speculate that while adapting     democratize SimuLearn by sharing  its source codes  at
+SimuLearn to larger grids would quadratically scale up the     https://github.com/morphing-matter-lab/SimuLearn.
+parameter space (i.e., elements may locate further from the                                        ACKNOWLEDGEMENT
+fixed  joint and be  subjected  to  higher magnitudes  of                                                          This  research was  supported by  the  Carnegie Mellon
+stresses), the amount of element data available for training                                                              University Manufacturing Future Initiative, made possible
+MLPs would also increase quadratically. Thus, it may be                                                    by the Richard King Mellon Foundation. We thank Angran
+possible to achieve an identical accuracy using the same                                                                     Li, Daniel Cardoso Llach, Guanyun Wang, Ardavan Bidgoli,
+amount of FEA trials — though further research is necessary                                                      and Michael Rivera  for providing feedback during the
+in order to validate this conjecture. Nonetheless, we argue                                                               conceptualization stage. We would also like to acknowledge
+that while the simulator is limited to 2x2 grids, its speed and                                                               Jesse Gonzalez, Alex Cabrera, and the reviewers’ comments
+accuracy affords users to design larger structures using a                                                                      that helped to improve the quality of this paper.
+modularization approach with even higher efficiency than
+previous work [41].                              REFERENCES
+                                                                          [1] Byoungkwon An, Ye Tao, Jianzhe Gu, Tingyu Cheng,
+SimuLearn-Based Design Agents                                                         Xiang Chen, Xiaoxiao Zhang, Wei Zhao, Youngwook
+Currently, the inverse design function optimizes the model                                                         Do, Shigeo Takahashi, Hsiang Yun Wu, Teng Zhang,
+with an unguided brute-force approach. Future works may                                                          and Lining Yao. 2018. Thermorph: Democratizing 4D
+consider using different optimization approaches to achieve                                                                      printing of self-folding materials and interfaces. In
+better results. In particular, SimuLearn’s parallelizability and                                                             Conference on Human Factors in Computing Systems -
+speed lend itself well to genetic algorithms and evolutionary                                                                Proceedings, 1–12.
+computing that require frequent performance evaluations.                                                                DOI:https://doi.org/10.1145/3173574.3173834
+More than being faster, SimuLearn also enables converting
+indifferentiable simulations  like FEA  into  differentiable      [2]  Jernej Barbič, Funshing Sin, and Eitan Grinspun. 2012.
+computations, which can be leveraged to create gradient-          Interactive editing of deformable simulations. ACM
+based optimizers. Similar methods have also been shown in         Trans. Graph. 31, 4 (2012), 1–8.
+robotics for efficient control policy-finding [4] and co-design         DOI:https://doi.org/10.1145/2185520.2185566
+[14]. Situating this concept in HCI, SimuLearn as a backend      [3]  Peter Battaglia, Razvan Pascanu, Matthew Lai, Danilo
+engine will allow CAD tools to simulate, evaluate, and         Rezende, and Koray Kavukcuoglu. 2016. Interaction
+suggest designs in real-time to inform high-quality decisions.         networks for learning about objects, relations and
+With SimuLearn’s debut, we also envision conversational          physics. In Advances in Neural Information Processing
+design agents to emerge in the shape-changing interfaces and         Systems, 4502–4510.
+morphing materials context.                                                                          [4]  Filipe de A. Belbute-Peres, Kelsey R. Allen, Kevin A.
+CONCLUSION                                                  Smith, Joshua B. Tenenbaum, and J. Zico Kolter. 2018.
+SimuLearn combines FEA and ML to enable physically         End-to-end differentiable physics for learning and
+accurate and real-time simulations for morphing materials.          control. In Advances in Neural Information Processing
+Results show that SimuLearn is nearly as accurate as state-         Systems, 7178–7189.
+of-the-art methods while being orders of magnitude faster. It                                                                          [5]  Miklós Bergou, Basile Audoly, Etienne Vouga, Max
+also enables design tools to become multimodal platforms                                                            Wardetzky, and Eitan Grinspun. 2010. Discrete viscous
+that support a broad spectrum of design workflows. Beyond                                                                       threads. ACM SIGGRAPH 2010 Pap. SIGGRAPH 2010
+the grid- and PLA-based material system presented in this                                                                   29, 4 (2010), 1–10.
+paper, we also believe that SimuLearn can generalize to other                                                                DOI:https://doi.org/10.1145/1778765.1778853
+topological patterns or morphing materials by swapping the
+representation and FEA model.                                       [6] M. Bodaghi, A. R. Damanpack, and W. H. Liao. 2016.
+                                                                  Self-expanding/shrinking structures by 4D printing.
+SimuLearn, as an enabling technology, is particularly well-        Smart Mater. Struct. 25, 10 (2016), 105034.
+suited for the HCI community. Not only because of  its         DOI:https://doi.org/10.1088/0964-1726/25/10/105034
+effectiveness  in improving  design  efficiency,  but  also
+                                                                          [7] M. Bodaghi, A. R. Damanpack, and W. H. Liao. 2018.because its interactivity allows users and computers to co-
+                                                                     Triple shape memory polymers by 4D printing. Smartdesign, paving the way for human-AI collaborations to
+                                                              Mater. Struct. 27, 6 (2018), 065010.unfold in the design field. We also believe that SimuLearn
+                                                                 DOI:https://doi.org/10.1088/1361-665X/aabc2acan augment morphing material CAD  tools  to become
+
+                                                 81
+
+[page 12]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+[8] Mahdi Bodaghi, Reza Noroozi, Ali Zolfagharian,             [17] Robert Kovacs, Alexandra Ion, Pedro Lopes, Tim
+   Mohamad Fotouhi, and Saeed Norouzi. 2019. 4D                Oesterreich, Johannes Filter, Philip Otto, Tobias Arndt,
+     printing self-morphing structures. Materials (Basel).           Nico Ring, Melvin Witte, Anton Synytsia, and Patrick
+    12, 8 (2019), 1353.                                          Baudisch. 2018. TrussFormer: 3D printing large kinetic
+    DOI:https://doi.org/10.3390/ma12081353                         structures. In UIST 2018 - Proceedings of the 31st
+                                                          Annual ACM Symposium on User Interface Software[9]  Desai Chen, David I.W. Levin, Wojciech Matusik, and
+                                                        and Technology, 113–125.   Danny M. Kaufman. 2017. Dynamics-aware numerical
+                                                                DOI:https://doi.org/10.1145/3242587.3242607    coarsening for fabrication design. ACM Trans. Graph.
+    36, (2017), 1–15.                                              [18] Robert Kovacs, Anna Seufert, Ludwig Wall, Hsiang
+    DOI:https://doi.org/10.1145/3072959.3073669                Ting Chen, Florian Meinel, Willi Müller, Sijing You,
+                                                            Maximilian Brehm, Jonathan Striebel, Yannis[10] Desai Chen, David I.W. Levin, Shinjiro Sueda, and
+                                                   Kommana, Alexande Popiak, Thomas Bläsius, and    Wojciech Matusik. 2015. Data-driven finite elements
+                                                                     Patrick Baudisch. 2017. TrussFab: Fabricating sturdy     for geometry and material design. ACM Trans. Graph.
+                                                                       large-scale structureson desktop 3D printers. In    34, 4 (2015), 1–10.
+                                                             Conference on Human Factors in Computing Systems -    DOI:https://doi.org/10.1145/2766889
+                                                                Proceedings, 2606–2616.
+[11] Xiang Chen, Ye Tao, Guanyun Wang, Runchang Kang,                                                                DOI:https://doi.org/10.1145/3025453.3026016
+    Tovi Grossman, Stelian Coros, and Scott E. Hudson.
+                                                                     [19] Yuki Koyama, Shinjiro Sueda, Emma Steinhardt,    2018. Forte: User-driven generative design. In
+                                                        Takeo Igarashi, Ariel Shamir, and Wojciech Matusik.    Conference on Human Factors in Computing Systems -
+                                                              2015. AutoConnect: Computational design of 3D-    Proceedings, 1–12.
+                                                                       printable connectors. ACM Trans. Graph. 34, 6 (2015),    DOI:https://doi.org/10.1145/3173574.3174070
+                                                              1–11. DOI:https://doi.org/10.1145/2816795.2818060
+[12] Jianzhe Gu, David E. Breen, Jenny Hu, Lifeng Zhu, Ye
+                                                                     [20] L’ubor Ladický, Sohyeon Jeong, Barbara Solenthaler,    Tao, Tyson Van De Zande, Guanyun Wang, Yongjie
+                                                     Marc Pollefeys, and Markus Gross. 2015. Data-driven     Jessica Zhang, and Lining Yao. 2019. Geodesy: Self-
+                                                                  Fluid Simulations using Regression Forests. ACM     rising 2.5D Tiles by Printing along 2D Geodesic
+                                                                 Trans. Graph. 34, 6 (2015), 1–9.    Closed Path. In Conference on Human Factors in
+                                                                DOI:https://doi.org/10.1145/2816795.2818129    Computing Systems - Proceedings, 1–10.
+    DOI:https://doi.org/10.1145/3290605.3300267               [21] Angran Li, Ruijia Chen, Amir Barati Farimani, and
+                                                             Yongjie Jessica Zhang. 2020. Reaction diffusion[13] Daniel Holden, Bang Chi Duong, Sayantan Datta, and
+                                                            system prediction based on convolutional neural    Derek Nowrouzezahrai. 2019. Subspace neural
+                                                                network. Sci. Rep. 10, 3894 (2020).    physics: Fast data-driven interactive simulation. In
+                                                                 DOI:https://doi.org/10.1038/s41598-020-60853-2    Proceedings - SCA 2019: ACM SIGGRAPH /
+    Eurographics Symposium on Computer Animation, 1–       [22] Liang Liang, Minliang Liu, Caitlin Martin, and Wei
+    12. DOI:https://doi.org/10.1145/3309486.3340245             Sun. 2018. A deep learning approach to estimate stress
+                                                                          distribution: a fast and accurate surrogate of finite-[14] Yuanming Hu, Jiancheng Liu, Andrew Spielberg,
+                                                              element analysis. J. R. Soc. Interface 15, 138 (2018),    Joshua B. Tenenbaum, William T. Freeman, Jiajun
+                                                           20170844. DOI:https://doi.org/10.1098/rsif.2017.0844   Wu, Daniela Rus, and Wojciech Matusik. 2019.
+    ChainQueen: A real-time differentiable physical              [23] Li Ke Ma, Yizhong Zhang, Yang Liu, Kun Zhou, and
+    simulator for soft robotics. In Proceedings - IEEE            Xin Tong. 2017. Computational design and fabrication
+    International Conference on Robotics and Automation.          of soft pneumatic objects with desired deformations.
+    DOI:https://doi.org/10.1109/ICRA.2019.8794333         ACM Trans. Graph. 36, 6 (2017), 1–12.
+                                                                DOI:https://doi.org/10.1145/3130800.3130850[15] Alexandra Ion, Johannes Frohnhofen, Ludwig Wall,
+    Robert Kovacs, Mirela Alistar, Jack Lindsay, Pedro          [24] Jose D. Martin-Guerrero, Maria J. Ruperez-Moreno,
+    Lopes, Hsiang Ting Chen, and Patrick Baudisch. 2016.          Francisco Martinez-Martinez, Delia Lorente-Garrido,
+    Metamaterial mechanisms. In UIST 2016 - Proceedings        Antonio J. Serrano-Lopez, Carlos Monserrat, Sandra
+     of the 29th Annual Symposium on User Interface                Martinez-Sanchis, and Marcelino Martinez-Sober.
+    Software and Technology, 529–539.                          2016. Machine Learning for Modeling the
+    DOI:https://doi.org/10.1145/2984511.2984540                Biomechanical Behavior of Human Soft Tissue. In
+                                                    IEEE International Conference on Data Mining[16] Alexandra Ion, David Lindlbauer, Philipp Herholz,
+                                                            Workshops, ICDMW, 247–253.   Marc Alexa, and Patrick Baudisch. 2019.
+                                                              DOI:https://doi.org/10.1109/ICDMW.2016.0042    Understanding metamaterial mechanisms. In
+    Conference on Human Factors in Computing Systems -      [25] Justin Matejka, Michael Glueck, Erin Bradner, Ali
+    Proceedings, 1–14.                                       Hashemi, Tovi Grossman, and George Fitzmaurice.
+    DOI:https://doi.org/10.1145/3290605.3300877                 2018. Dream lens: Exploration and visualization of
+
+                                                 82
+
+[page 13]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+     large-scale generative design datasets. In Conference         [35] Valkyrie Savage, Ryan Schmidt, Tovi Grossman,
+    on Human Factors in Computing Systems -                  George Fitzmaurice, and Björn Hartmann. 2014. A
+    Proceedings, 1–12.                                             Series of tubes: Adding interactivity to 3D prints using
+    DOI:https://doi.org/10.1145/3173574.3173943                    internal pipes. In UIST 2014 - Proceedings of the 27th
+                                                          Annual ACM Symposium on User Interface Software[26] Damian Mrowca, Chengxu Zhuang, Elias Wang, Nick
+                                                        and Technology, 3–12.    Haber, Li Fei-Fei, Joshua B. Tenenbaum, and Daniel
+                                                                DOI:https://doi.org/10.1145/2642918.2647374    L.K. Yamins. 2018. Flexible neural representation for
+    physics prediction. In Advances in Neural Information       [36] Adriana Schulz, Jie Xu, Bo Zhu, Changxi Zheng, Eitan
+    Processing Systems, 1–12.                                   Grinspun, and Wojciech Matusik. 2017. Interactive
+                                                                design space exploration and optimization for CAD[27] Zhenguo Nie, Haoliang Jiang, and Levent Burak Kara.
+                                                              models. ACM Trans. Graph. 36, 4 (2017), 1–14.    2019. Stress field prediction in cantilevered structures
+                                                                DOI:https://doi.org/10.1145/3072959.3073688    using convolutional neural networks. Proc. ASME Des.
+    Eng. Tech. Conf. 59179, (2019).                              [37] Ye Tao, Youngwook Do, Humphrey Yang, Yi Chin
+    DOI:https://doi.org/10.1115/1.4044097                        Lee, Guanyun Wang, Catherine Mondoa, Jianxun Cui,
+                                            Wen Wang, and Lining Yao. 2019. Morphlour:[28] Martin Nisser, Junyi Zhu, Tianye Chen, Katarina
+                                                                  Personalized flour-based morphing food induced by    Bulovic, Parinya Punpongsanon, and Stefanie Mueller.
+                                                                dehydration or hydration method. In UIST 2019 -    2019. Sequential support: 3D printing dissolvable
+                                                              Proceedings of the 32nd Annual ACM Symposium on    support material for time-dependent mechanisms. In
+                                                          User Interface Software and Technology, 329–340.    TEI 2019 - Proceedings of the 13th International
+                                                                DOI:https://doi.org/10.1145/3332165.3347949    Conference on Tangible, Embedded, and Embodied
+     Interaction, 669–676.                                         [38] Ye Tao, Guanyun Wang, Caowei Zhang, Nannan Lu,
+    DOI:https://doi.org/10.1145/3294109.3295630                 Xiaolian Zhang, Cheng Yao, and Fangtian Ying. 2017.
+                                                     WeaveMesh: A low-fidelity and low-cost prototyping[29] O. Kononenko and I. Kononenko. 2018. Machine
+                                                             approach for 3D models created by flexible assembly.    Learning and Finite Element Method for Physical
+                                                                   In Conference on Human Factors in Computing    Systems Modeling. arXiv [cs.CE]. Retrieved from
+                                                              Systems - Proceedings, 509–518.    http//arxiv.org/abs/1801.07337 (2018).
+                                                                DOI:https://doi.org/10.1145/3025453.3025699
+[30] George Papazafeiropoulos, Miguel Muñiz-Calvente,
+                                                                     [39] Guanyun Wang, Tingyu Cheng, Youngwook Do,    and Emilio Martínez-Pañeda. 2017. Abaqus2Matlab: A
+                                                    Humphrey Yang, Ye Tao, Jianzhe Gu, Byoungkwon     suitable tool for finite element post-processing. Adv.
+                                                         An, and Lining Yao. 2018. Printed paper actuator: A    Eng. Softw. 105, (2017), 9–16.
+                                                                 low-cost reversible actuation and sensing method for    DOI:https://doi.org/10.1016/j.advengsoft.2017.01.006
+                                                             shape changing interfaces. In Conference on Human
+[31] Jesús Pérez, Bernhard Thomaszewski, Stelian Coros,                                                               Factors in Computing Systems - Proceedings, 1–12.
+    Bernd Bickel, José A. Canabal, Robert Sumner, and                                                                DOI:https://doi.org/10.1145/3173574.3174143
+    Miguel A. Otaduy. 2015. Design and fabrication of
+                                                                     [40] Guanyun Wang, Ye Tao, Ozguc Bertug Capunaman,     flexible rod meshes. In ACM Transactions on
+                                                    Humphrey Yang, and Lining Yao. 2019. A-line: 4D    Graphics, 1–12. DOI:https://doi.org/10.1145/2766998
+                                                                     Printing Morphing Linear Composite Structures. In
+[32] Dan Raviv, Wei Zhao, Carrie McKnelly, Athina                                                             Conference on Human Factors in Computing Systems -
+    Papadopoulou, Achuta Kadambi, Boxin Shi, Shai                                                                Proceedings, 1–12.
+    Hirsch, Daniel Dikovsky, Michael Zyracki, Carlos                                                                DOI:https://doi.org/10.1145/3290605.3300656
+    Olguin, Ramesh Raskar, and Skylar Tibbits. Author
+                                                                     [41] Guanyun Wang, Humphrey Yang, Zeyu Yan, Nurcan    Correction: Active printed materials for complex self-
+                                                           Gecer Ulu, Ye Tao, Jianzhe Gu, Levent Burak Kara,    evolving deformations. Sci. Reports. 8, 15485 .
+                                                          and Lining Yao. 2018. 4DMesh: 4D printing morphing    DOI:https://doi.org/10.1038/srep07422
+                                                               non-developable mesh surfaces. In UIST 2018 -
+[33] Junuthula Narasimha Reddy. 2014. An Introduction to                                                              Proceedings of the 31st Annual ACM Symposium on
+    Nonlinear Finite Element Analysis: With Applications                                                          User Interface Software and Technology, 623–635.
+     to Heat Transfer, Fluid Mechanics, and Solid                                                                DOI:https://doi.org/10.1145/3242587.3242625
+    Mechanics. Oxford University Press, USA.
+                                                                     [42] Wen Wang, Lining Yao, Teng Zhang, Chin Yi Cheng,
+[34] Alvaro Sanchez-Gonzalez, Nicolas Heess, Jost Tobias                                                               Daniel Levine, and Hiroshi Ishii. 2017. Transformative
+    Springenberg, Josh Merel, Martin Riedmiller, Raia                                                                         appetite: Shape-changing food transforms from 2D to
+    Hadsell, and Peter Battaglia. 2018. Graph networks as                                              3D by water interaction through cooking. In
+    learnable physics engines for inference and control. In                                                             Conference on Human Factors in Computing Systems -
+    35th International Conference on Machine Learning,                                                                Proceedings, 6123–6132.
+   ICML 2018.                                                                DOI:https://doi.org/10.1145/3025453.3026019
+
+                                                 83
+
+[page 14]
+Session 2A: Shape-Change                                  UIST '20, October 20–23, 2020, Virtual Event, USA
+
+[43] Paul Worgan, Kevin Reuss, and Stefanie Mueller.            [47] Yuxuan Yu, Haolin Liu, Kuanren Qian, Humphrey
+    2019. Integrating electronic components into                 Yang, Matthew McGehee, Jianzhe Gu, Danli Luo,
+    deformable objects based on user interaction data. In            Lining Yao, and Yongjie Jessica Zhang. 2020. Material
+    TEI 2019 - Proceedings of the 13th International                 characterization and precise finite element analysis of
+    Conference on Tangible, Embedded, and Embodied               fiber reinforced thermoplastic composites for 4D
+     Interaction, 345–350.                                              printing. CAD Comput. Aided Des. 10, 1 (2020), 3894.
+    DOI:https://doi.org/10.1145/3294109.3295629                  DOI:https://doi.org/10.1016/j.cad.2020.102817
+[44] Hongyi Xu, Yijing Li, Yong Chen, and Jernej Barbič.        [48] Jonas Zehnder, Espen Knoop, Moritz Bächer, and
+    2015. Interactive material design using model                 Bernhard Thomaszewski. 2017. MetaSilicone: Design
+    reduction. ACM Trans. Graph. 34, 2 (2015), 1–14.            and fabrication of composite silicone with desired
+    DOI:https://doi.org/10.1145/2699648                         mechanical properties. ACM Trans. Graph. 36, 6
+                                                                   (2017), 1–13.[45] Jiaxian Yao, Danny M. Kaufman, Yotam Gingold, and
+                                                                DOI:https://doi.org/10.1145/3130800.3130881   Maneesh Agrawala. 2017. Interactive design and
+     stability analysis of decorative joinery for furniture.          [49] Guo Zhang, Hao He, and Dina Katabi. 2019. Circuit-
+   ACM Trans. Graph. 36, 2 (2017), 1–16.                 GNN: Graph neural networks for distributed circuit
+    DOI:https://doi.org/10.1145/3054740                            design. In 36th International Conference on Machine
+                                                                Learning, ICML 2019, 7364–7373.[46] Lining Yao, Jifei Ou, Chin Yi Cheng, Helene Steiner,
+   Wen Wang, Guanyun Wang, and Hiroshi Ishii. 2015.        [50] Quan Zhang, Kai Zhang, and Gengkai Hu. 2016. Smart
+    Biologic: Natto cells as nanoactuators for shape                 three-dimensional lightweight structure triggered from
+    changing interfaces. In Conference on Human Factors          a thin composite sheet via 3D printing technique. Sci.
+     in Computing Systems - Proceedings, 1–10.                   Rep. 6, 22431 (2016).
+    DOI:https://doi.org/10.1145/2702123.2702611                  DOI:https://doi.org/10.1038/srep22431
+
+                                                 84

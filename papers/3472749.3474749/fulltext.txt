@@ -1,0 +1,737 @@
+[page 1]
+Adroid: Augmenting Hands-on Making with a Collaborative
+                        Robot
+               Rundong Tian                                      Eric Paulos
+               University of California, Berkeley                          University of California, Berkeley
+              Berkeley, United States of America                         Berkeley, United States of America
+                    rutian@berkeley.edu                                    rutian@berkeley.edu
+
+Figure 1: Adroid allows users and robots to work collaboratively with hand-held tools. Left: The user has attached a drill to
+the robot. The user moves the drill by hand, and Adroid computationally constrains what motions are possible. Top right: A
+projection augmented reality interface overlays information about the current tool onto the workpiece. Bottom right: This
+robot is not backdrivable. A custom force-torque sensor measures the user’s forces and is used by Adroid to determine how to
+move the robot.
+
+ABSTRACT                                              complement these hands-on interactions with projected augmented
+Adroid 1 enables users to borrow precision and accuracy from a       reality for visual feedback about the state of the system. We show
+robotic arm when using hand-held tools. When a tool is mounted     how tools augmented by Adroid can support hands-on making and
+to the robot, the user can hold and move the tool directly—Adroid       discuss how it can be configured to support other tasks within and
+measures the user’s applied forces and commands the robot to     beyond fabrication.
+move in response. Depending on the tool and scenario, Adroid can
+selectively restrict certain motions. In the resulting interaction, the   CCS CONCEPTS
+robot acts like a virtual “jig” which constrains the tool’s motion,       • Human-centered computing →Human computer interac-
+augmenting the user’s accuracy, technique, and strength, while not                                                                tion (HCI); Haptic devices.
+diminishing their agency during open-ended fabrication tasks. We
+
+1Adroid is a play on “adroit” and “a droid”; it is a single robot which augments hands-on   KEYWORDS
+fabrication.
+                                                                            Digital Fabrication, Interactive Fabrication, Haptics, Robots, Projec-
+                                                                        tion AR, Lucid Fabrication
+This work is licensed under a Creative Commons Attribution International        ACM Reference Format:
+4.0 License.                                                        Rundong Tian and Eric Paulos. 2021. Adroid: Augmenting Hands-on Making
+                                                                     with a Collaborative Robot. In The 34th Annual ACM Symposium on User
+UIST ’21, October 10–14, 2021, Virtual Event, USA
+                                                                                     Interface Software and Technology (UIST ’21), October 10–14, 2021, Virtual© 2021 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-8635-7/21/10.                                                 Event, USA. ACM, New York, NY, USA, 12 pages. https://doi.org/10.1145/
+https://doi.org/10.1145/3472749.3474749                                          3472749.3474749
+
+                                                      270
+
+[page 2]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                                     Tian, et al.
+
+1  INTRODUCTION                                             particular object; instead, users reconfigure jigs as needed to sup-
+Industrial robot arms are highly versatile tools. From free-form 3D      port their making process. Adroid however, takes full advantage of
+printing [6, 25] to timber frame manufacturing [33], researchers      the digital medium. Consider some of the opportunities afforded by
+have explored many creative applications that leverage the capa-      a computationally generated “drill press”: First, the “drill press” can
+bilities of these machines. Current digital fabrication workflows      be downloaded and shared. Next, settings for the “drill press”, such
+for industrial robots share many similarities with the workflows of      as the drilling angle or depth limit, can be instantly and accurately
+more commonplace digital fabrication tools, such as 3D printers or        set, saved, or restored. The “drill press” not only constrains the
+CNC routers: a user designs the desired geometry in a computer      motion of the tool, it can also mediate forces, generating sensations
+aided design (CAD) software, develops the corresponding toolpath      such as real world snap-to-grid with haptic feedback. Because all in-
+in a computer aided manufacturing (CAM) software, and sets up       teractions are mediated through software, the “drill press” directly
+the fabrication tool to execute the toolpath [34]. Similar workflows     knows where and how holes have been created. Moreover, this
+yield similar limitations—there is enormous overhead for articu-       “drill press” can be reconfigured to become any other jig through
+lating a desired geometry to a digital fabrication tool, and that      software.
+fabrication tool is unaware of discrepancies between the real world          Collectively, this system allows us to begin incorporating capa-
+where the toolpath is executed and the simulated world where the        bilities we typically associate only with digital authoring directly
+toolpath was created.                                              within a hands-on making environment. Primarily, this work con-
+  The challenges of navigating these workflows have inspired       tributes a system embodying the concept of virtual jigs and fixtures
+many projects in Interactive Fabrication [43]. Proposed by Willis et       for hands-on fabrication. To demonstrate a range of applications,
+al. in 2011, Interactive Fabrication tools enable users to bypass con-    we showcase four tools that can be used with Adroid, each of which
+ventional workflows and control digital fabrication tools directly      highlight a specific facet of the system.
+through embodied, hands-on interactions. Many related projects
+developed systems around a single tool, such as a router [29, 47],    2  RELATED WORK
+pen [16, 44], 3D printer [25], laser cutter [20], or lathe [38]. Notably,     2.1  Virtual and physical fixtures
+similar concepts first emerged in the early 1950s with a system
+                                                        Themes around virtual fixturing were explored by early telerobotics
+called record-playback, in which a user could work directly with
+                                                                         researchers. In 1993, Rosenberg demonstrated a system in which a
+a manual machine tool (such as a lathe) to fabricate a component,
+                                                                     user controlled a robot using a haptic controller, and various virtual
+and the system could automatically fabricate replicas of that com-
+                                                               constraints—communicated through haptic feedback—assisted the
+ponent by recording and playing back how the user interacted with
+                                                                  user with spatial orientation [30]. In a similar vein, the original
+the tool [23, 24]. Adroid shares similar motivations as these other
+                                                                        instantiation of “cobots” was unable to move on its own [26]. In-
+works—how might users gain the benefits associated with digital
+                                                                             stead, it simply guided an operator’s motions by adjusting a steering
+fabrication tools while avoiding the overhead of conventional work-
+                                                        mechanism that could define a path of least resistance. Another
+flows? Instead of exploring how individual tools can be augmented,
+                                                                        early system adapted this concept for revolute joints; motors were
+we examine how the user can be augmented directly through a
+                                                                   replaced with directional clutches [40]. While these techniques
+robotic arm (Figure 1).
+                                                            have been investigated within the human robot interaction com-
+  Our approach is inspired by how jigs and fixtures support users
+                                                                     munities, we apply the concept of virtual fixtures to mediate the
+by selectively constraining the many degrees of freedom in our
+                                                                 use of hands-on fabrication tools.
+bodies. For example, a drill press constrains the motions of a drill
+                                                                      Physical fixtures are widely used in hands on fabrication as a
+along a line, and a miter box constrains a hand saw to move ac-
+                                                         means to improve the accuracy and repeatability of hand tools. For
+curately within a plane. Similarly in Adroid, no motions are pre-
+                                                          woodworking alone, a quick glance at tool retailer catalogues from
+programmed, only constraints—as the user tries to move a tool
+                                                                    Rockler or Lee Valley will reveal hundreds of different jigs that each
+mounted to the robot, Adroid generates motions on the fly in re-
+                                                                            selectively constrain the motion of a particular tool in a particular
+sponse to the user’s applied forces and the current constraint. In
+                                                                way. For example, miter boxes constrain a hand saw to move along
+effect, the robot becomes a haptic exoskeleton whose compliance
+                                                                a plane, drill guides constrain drills to move along a line, box jigs
+can be computationally tailored to the task at hand. These haptic
+                                                                      constrain routers to make successive cuts with consistent spacing.
+interactions are complemented by a projection augmented reality
+                                                                    Researchers within HCI have also explored how similar jigs can be
+interface which offers in-situ feedback about the current tool, such
+                                                                 computationally designed and fabricated on-demand [19]. While
+as its position with respect to a workpiece.
+                                                                our system can store jigs in software and “render” them on-demand,
+  As a starting point, we are interested in exploring how virtual
+                                                                               this is only part of our contribution. Most importantly, we leverage
+jigs can support intermediate and expert woodworkers in shared
+                                                                   the concept of a virtual fixture as a means to incorporate digital
+workshops. Using a tool mounted to Adroid requires expertise with
+                                                                        editing affordances directly within physical fabrication.
+the manual version of that tool. Shared workshops—in both pro-
+fessional settings and makerspaces—can democratize expensive
+                                                         2.2  Controlling industrial robots today
+machinery like robotic arms.
+  As with physical jigs, our system is useful not because it gener-     At the lowest level, users can program robot motions through man-
+ates or executes motions, but because it defines what motions are      ufacturer specific programming languages such as Kuka’s KRL
+allowable. Likewise, these jigs do not compel users to fabricate a      or ABB’s RAPID. These languages are essentially more sophisti-
+                                                                   cated versions of G-code, and allow for looping, branching, and
+
+                                                      271
+
+[page 3]
+Adroid: Augmenting Hands-on Making with a Collaborative Robot                                                UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+input/output control. When industrial robots are used in digital      has been used to communicate a desired outcome with respect to
+fabrication, their workflows closely resemble that of other digital      a digital model [28], as well as to show the correct technique for
+fabrication tools, with the primary difference being the choice of      using workshop tools [31]. Direct physical feedback has also been
+post-processor [34]. Spurred by developments in filmmaking [1],      explored. In some work, sensors and actuators actively correct the
+animation tools like Autodesk Maya have also been co-opted as a      input of the user as they are using an augmented tool [18, 29, 47],
+way to simulate and generate robotic motions [2]. However, tool-     where the target of the correction is a predefined digital model.
+paths generated through these external tools are often static—the       Alternatively, computationally designed physical jigs offer users
+robot is oblivious to discrepancies between the simulated and real      physical feedback in the context of woodworking power tools [19],
+environment.                                                          as well as wire [39] and fiber [46] wrapping. In these projects, users
+  When adding interactivity to industrial robot motions, one ap-      are not as strictly bound to a predefined result, and work by Torres
+proach is to offload computation away from the low level program-      et al. directly examines the diverging intent of similar scaffolding
+ming language of the robot by exposing an interface for controlling       [39]. Haptics has also been utilized for physical feedback—projects
+robot motions [10, 11, 32]. External computation then coordinates      have used force feedback to guide the use of pens [44], scissors [45],
+robot motions based on additional sensors, allowing for motions      hot-glue guns [18], as well as lathes [38]. Again, the same modality
+to dynamically adapt. Using these interfaces, researchers have ex-      (haptics) was used for diverging goals—for example, in [38] to
+plored algorithms for updating robot trajectories based on sensor       assist with technique and accuracy, and in [18] to guide users to a
+input, rather than relying on a pre-planned path. Reflexxes [14]      predefined model. In this work, we provide direct physical feedback
+and Quipt [9] are two notable examples from engineering and       in a way similar to physical jigs, which support users in the process
+art practice. In contrast, our work sidesteps toolpath generation      of working with physical tools. Rather than physically fabricate
+through the use of virtual fixtures. No motions are predefined, only       jigs like [19, 39, 46], our robot is programmed to become various
+constraints—toolpaths are generated on the fly as users exert forces        jigs.
+on the robot.                                                         Outside of digital fabrication, most systems facilitate the process
+                                                                       of using tools; the idea of a “correct” result in these contexts is
+2.3  Robots in fabrication and haptics                more ambiguous. As noted by [48], one especially relevant related
+                                                         domain is medicine, where numerous techniques for augmenting
+Within digital fabrication, robots have been used as a platform to
+                                                                         surgical tools have been proposed. For example, researchers have
+support 3D modeling with fast physical feedback [21, 25] as well
+                                                                  explored how teleoperated surgical systems can facilitate delicate
+as multi-axis toolpaths for 3D printing [6, 13]. Segments of a large
+                                                              motions by smoothing and magnifying a surgeon’s hand gestures
+scale fabrication task were delegated to human and robot workers in
+                                                                                [12], “steady” the patients movements by synchronizing the robotic
+[15]. Within the architecture research community, industrial robotic
+                                                            arms to the patient’s heartbeat [22], or augment a surgeon’s existing
+arms are widely used as a platform for exploring new manufacturing
+                                                                    sense of touch through haptic feedback via sensory substitution [5].
+materials and workflows [37, 41, 42]. In industry, Hilti recently
+                                                                        In contrast, other systems allow a surgeon and a robot to simultane-
+released a robotic platform that semi-autonomously drills overhead
+                                                                    ously hold a tool when performing extremely delicate surgical tasks
+holes for commercial building construction [3].
+                                                                              [36]. Though these works differ in context, they share a similar
+   Physical contact between humans and robots is often viewed
+                                                               framing—greater strength, accuracy, or performance are desired,
+as a risk to be mitigated. However, some robot manufacturers in
+                                                                 without sacrificing the unique capabilities afforded by direct hands-
+industry have begun to incorporate force sensing, which allow users
+                                                        on control.
+to “program” robot positions by directly moving the robot [4, 17].
+During these types of interactions, the robot can also communicate
+additional information through haptics, such as repelling forces    3  INTERACTING WITH ADROID
+near singularities [8]. In the context of virtual reality, researchers     With Adroid, users directly control—through touch—tools mounted
+have explored how a robot can be used as a general purpose haptic       to an industrial robot. This primary interaction mode is enabled by
+controller for rendering force feedback [7]. Rather than use physical      our force-torque sensor and software stack: the system measures
+contact only to demonstrate a motion that is ultimately meant to be      the forces that a user exerts on the tool and commands the robot to
+performed autonomously, our system utilizes continuous physical     move accordingly in response. In addition, we provide standard user
+contact to mediate the direct and collaborative use of hand-held       interface elements for visual feedback and user input. We display
+tools.                                                                         spatial information about the system’s state (such as a tool’s current
+                                                                          position) in-situ using a projector mounted to a tripod. For actions
+2.4  Mediating hand tool usage                          such as adjusting settings for a tool, the user interacts with a GUI
+                                                          on a tablet computer. We envision that these tablet interactions can
+Researchers frequently seek to augment human physical abilities
+                                                               be unified with the AR system; in our current implementation, we
+by computationally mediating the control of hand tools. These
+                                                                 use a tablet to ease how user inputs are captured.
+aspirations are shared across the domains of digital fabrication,
+robotic surgery, vehicle control, and more. In digital fabrication
+research, many variations of physical or visual feedback have been     3.1  Four prototype tools
+explored. Orthogonal to the type of assistance is the intent of the     To demonstrate a range of applications, we showcase four prototype
+assistance—does the system guide the user to a specific end result, or       tools that can be used with Adroid. Each tool highlights a specific
+facilitate the process of using the tool? For example, visual feedback       facet of the system: With the measurement probe, we show how
+
+                                                      272
+
+[page 4]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                                     Tian, et al.
+
+Figure 2: A: The top segment of the tablet GUI contains a dropdown for tool selection, and the bottom segment displays
+information specific to the current tool. The bottom segment is currently asking the user for confirmation that the probe has
+been successfully mounted. All following GUI screenshots zoom in on the bottom segment. B: When the tip of the probe
+contacts an object, the probed location is highlighted by the AR display in orange. C: The GUI for the probe contains buttonsFigure2.AshowsascreenshotofthetabletGUI.ThetopsegmentoftheGUIcontainsadropdownmenuforselectingthedesiredtool.ThebottomsegmentoftheGUIshowscontextualinformationabouteachtool.TheGUIiscurrentlyaskingtheuserforconfirmationthattheprobetoolhasbeensuccessfullyloaded.Figure2.Bshowsauserholdingontoprobingtoolaboveaworktable.Attheendofthistoolisasmalltipusedformeasuringlocationofgeometries.Projectedontotheworktableissmallorangedot,whichindicatesthepreviouslyprobedposition.Atabletcomputerisalsovisiblewithintheworkspace.Figure2.CshowsascreenshotoftheGUIthatisdisplayedonthetablet.TheGUIdisplaysthecartesianpositionoftheprobeposition,aswellasbuttonsforlocatingapoint,locatingaline,andlocatingaplane.Figure2.DshowsasimilarimageasFigure2.A.Thereisapieceofwoodmountedtothetable.ItsedgeisilluminatedinorangebytheprojectionARdisplay.
+that allow the user to locate specific types of geometries, such as a plane or an edge, which require multiple points to be probed.
+When one of these buttons is pressed, the system prompts the user to probe the necessary series of points to locate that feature.
+D: After the user has probed an edge, the AR system highlights the probed locations and the found edge in orange. The probe’s
+current location is highlighted in white.
+
+the initial correspondence between the physical and digital models       straight cuts on planar materials. With this tool, the robot holds the
+can be established. With the track saw, we show how Adroid can      intermediary—the track—rather than the saw (Fig. 3A). When the
+record a user’s fabrication process. With the drill, we show how      track is first mounted, the robot constrains the track to maintain its
+accuracy can be borrowed from an industrial robot during manual       orientation. This way, all cuts that are intended to be parallel will re-
+workflows. And with the camera rig, we show how users can define     main parallel as the user moves the track. We incorporated on-tool
+custom constraints to tailor the system.                               buttons to minimize the need for a user to switch between the GUI
+  To use any one of these tools with Adroid, the user starts by     and the tool for frequently used inputs (Fig. 3B). The first button
+selecting that tool from the dropdown menu in the tablet GUI (Fig.      allows the user to lock the track entirely when she is ready to make
+2A). Next, the GUI displays instructions to guide the user through      a cut (Fig. 3C). After making a cut, the user can press this button
+connecting the tool. Most tools can be mechanically attached to the      again to unlock the track. If angled cuts are desired, the second
+robot via a single large thumbscrew. Some tools, such as the probe,      button allows the user to toggle between controlling translation
+also need to be plugged in electronically. After the user connects the     and rotation. In the rotate mode, the system uses the user’s applied
+tool and confirms the status with the tablet GUI, Adroid activates       forces to generate rotational motions. Because all interactions are
+the corresponding constraints and user interfaces for that tool.     mediated through the system, a record of how the workpiece was
+For more fluid tool changes, we envision that future systems can      modified (the sequence of locked positions) is generated (Fig. 3F).
+automatically detect which tool is currently loaded (e.g. via its      In other words, when our user interacts with Adroid to fabricate an
+weight or electrical interface).                                                artifact in the real world, she simultaneously creates a lightweight
+  Measurement probe — The measurement probe is used to       digital model of that object.
+quickly and accurately find the stock material. After the probe has         Drill — When the drill tool is first mounted, the user can trans-
+been mounted (Fig. 2A), the user can move it about the workspace       late the drill, but its orientation is constrained by the robot to point
+by guiding it directly through touch. The probe tool is constrained     downward (Fig. 4A). The AR system projects a grid onto the work-
+by the robot to always point downwards; otherwise, the user can       piece, along with cross-hairs to indicate where the drill is pointing.
+move it freely. When the tip of the probe touches an object, the sys-     To assist with precisely positioning holes, snap-to-grid is imple-
+tem can measure the probed position (Fig. 2B). To find a geometry     mented physically (Fig. 4B). When the user moves the drill near
+which requires multiple points to be probed, such as the edge of a      the grid lines, the drill will gently snap into the position of the
+workpiece, the user can press one of the “probing routine” buttons       grid. The system supports two other types of motion for the drill—
+on the GUI (Fig. 2C). For example, when a user clicks on “locate       orientation (Fig. 4D) and drilling (Fig. 4E). Physical buttons next to
+an edge”, the GUI will prompt the user to probe two points, the      the drill allow the user to fluidly toggle between these modes, as
+locations of which will be used to calculate the position of the corre-      well as to configure the projected grid (Fig. 4C). The first button lets
+sponding edge (Fig. 2D). Unlike in traditional CNC workflows, our      the user set the current position of the drill’s tip as the new origin
+user is not locating the material in order to align it to a predefined       for the projected grid. The second button allows the user to toggle
+toolpath. Instead, she is initializing an environment in which the     between controlling translation and orientation. The last latching
+act of physically fabricating an object is simultaneously the process      button lets the user enter and exit the drill mode. When the drill
+for generating that object’s digital model.                      mode is activated, Adroid locks the current alignment of the drill
+  Track saw — A track saw is a tool in which the user guides     and will only allow users to move the tool along the axis of the drill
+a circular saw along a track, and are commonly used to make        bit. The current system does not allow for the user to configure
+
+                                                      273
+
+[page 5]
+Adroid: Augmenting Hands-on Making with a Collaborative Robot                                                UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+Figure 3: A: For clarity, the track has been outlined in green, and the workpiece in orange. The AR system projects a white
+line to indicate where the saw will cut relative to the track. B: Two buttons on the track allows the user to lock and unlock the
+track, and toggle between controlling translation and rotation. C: When the “lock/unlock" button is pressed, the robot lowers
+the track to the height of the stock material, and the AR interface toggles the saw line color from white to orange. D: With the
+track locked, the user can use the saw. E: After a cut has been made, the AR system projects the kerf compensated distance
+between track’s current position and the last cut. F: In the GUI, the user can view and navigate the history of previous cuts.
+
+Figure 4: A: For the drill, the AR system projects a grid and crosshairs onto the surface of the table. B: When the user moves
+the drill near a grid line, the drill will gently snap into the position of the grid. The current grid line is illuminated when the
+drill is “snapped to” that line. C: Physical buttons on the drill allow users to set the origin of the projected grid, toggle between
+translation (A) and orientation (D), and to ready the system for drilling (E). E: While drilling, the robot constrains the drill
+to only move along the axis of the drill bit. F: When the user is controlling the orientation, the system visualizes the current
+heading and elevation of the drill.
+
+                                                      274
+
+[page 6]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                                     Tian, et al.
+
+Figure 5: Camera rigs can also be thought of as mechanisms which selectively constrain the motion of a tool. Here, the user
+defines and uses a virtual slider. A: After moving the camera to a desired start position, the user sets that position using the
+GUI. B: The projected augmented reality view updates with the position of the configured start location (blue), as well as the
+current location of the camera (white). C and D: After setting the end position, the user can move the camera along the virtual
+slider.
+
+settings such as the drill bit diameter or the spacing of the grid.
+We envision that the tablet GUI can be used to input these types
+of settings. Though these details are important, we have currently
+focused our engineering efforts to demonstrate the core research
+contribution—programmable constraints for physical fabrication.
+  With Adroid, the user is able to leverage the accuracy of computer
+controlled manufacturing tools, but this accuracy is made accessible
+without requiring the user to numerically describe every aspect of
+controlling the drill: where to drill, how fast to drill, or how these      Figure  6: In a proposed fabrication scenario, we walk
+settings should change depending on how the cut is progressing.     through how a user leverages Adroid to create this step stool.
+Instead, the system instantiates an environment that allows the
+user to “just use a drill”, while being supported by the accuracy of a
+digital fabrication system—fluency with traditional CAM software      design in which the legs are angled outwards (Fig. 6 left). Rummag-
+is not required.                                                      ing through her scrap bin, she finds a piece of wood that is suitable
+  Camera — Documenting process is an important aspect of many       for the seat, as well as some dowels for the legs. She fixtures the
+creative practices. Though not strictly related to fabrication, pho-    wood for the seat onto her workbench. She mounts the probe tool,
+tography and videography equipment such as tripods, sliders, and     and measures the size and position of the material—the initial ge-
+cranes can be similarly recast as jigs and fixtures—mechanisms      ometry is measured, and subsequent operations are contextualized.
+which selectively restrict the movement of a tool. Adroid is capable      Next, she removes the probe tool and readies the the track saw.
+of rendering many of these physical jigs through software. As one      Using the saw, she makes a series of cuts to establish the outer
+example, we demonstrate how a user sets up a virtual slider for the      perimeter of the seat. While cutting, she can verify her dimensions
+camera tool. After the user mounts the camera tool to Adroid, the      with the projection AR interface, which shows the saw’s current
+tool can be moved freely. However, the user can further adapt the      distance relative to the last cut. No CAD model is required to work
+system such that the camera moves as if were mounted to a slider       directly with this computationally augmented tool; rather, the pro-
+(Fig. 5). Using the GUI, she can indicate if the camera’s current po-      cess of working physically with the tool generates the CAD model.
+sition should be set as the start or end location of the slider. After      Next, she sets up the drill. After quickly consulting her sketches,
+the user has defined these parameters, she can freely experiments      she orients the drill at the desired angles, and begins drilling the
+with camera positions and compositions, while the system enforces      holes for the legs. Unlike a manual drill press, software can facili-
+the constraint that she has defined. This example highlights how       tate the setup for this operation. The stool is almost complete! She
+Adroid allows the user to customize how motions are constrained.      arranges the components of her stool onto her workbench, and
+                                                        mounts her smartphone to the camera rig. She defines a virtual
+                                                                                    slider, and composes a few videos of her knolled2 components to
+                                                          document her process.
+3.2  Proposed scenario: building a step stool
+To contextualize how these tools can be leveraged during a fabrica-    4  SYSTEM ARCHITECTURE
+tion workflow, we walk through a scenario in which our user—an                                                                   Next, we discuss Adroid’s architecture and highlight elements of
+experienced woodworker—is building a wooden step stool: When                                                                   the design as they relate to goals such as safety, responsiveness,
+making a single stool which contains only a few components, she                                                           and modularity.
+works directly with the tools and materials available at hand rather
+than draft the entire design on a computer. First, she sketches out a         2 https://en.wikipedia.org/wiki/Tom_Sachs#Knolling
+
+                                                      275
+
+[page 7]
+Adroid: Augmenting Hands-on Making with a Collaborative Robot                                                UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+4.1  Industrial robot
+In the context of accurately and repeatably fabricating physical
+objects, the stiffness and accuracy of industrial robots are major
+assets. We use a Kuka Agilus KR6-R900, an industrial robot with
+a maximum reach of 900 millimeters and a maximum payload of
+six kilograms. This robot can be used in CNC applications and has                                                             Figure 8: Close up views of each of the tools: probe, ruler,
+a pose repeatability of 0.02mm. One disadvantage of using robots                                                                                drill, and camera.
+like the Kuka KR6 is that they are not inherently safe: they are
+heavy, can move quickly, and are not backdrivable. To safeguard      coupling. In this design, the contact points of the kinematic cou-
+the operator, we limit the maximum speed of the robot to 250 mm/s.      pling are utilized as rudimentary electronic switches. When the
+In addition, a safety button on the teach-pendant of the robot must      probe tip is displaced, the switches disconnect, allowing the me-
+be continuously depressed for the robot to move. If the button      chanical displacement to be electrically sensed.
+is released, or pressed too hard, the robot will immediately come    The ruler is connected to the robot through a flexural mechanism,
+to a controlled stop. If the user is operating the robot alone, one     which is designed to be compliant out of the plane (to adapt to
+hand will be occupied by the teach-pendant. To allow the use of      materials that are not perfectly co-planar with the ruler), but rigid
+both hands, we envision using a foot-pedal perform a similar safety      within the plane to ensure accurate cuts.
+check.                                              The drill consists of a battery powered drill attached to our mount-
+                                                                  ing bracket. We selected a drill that can be equipped with a side
+4.2  End effector tooling and electronics                handle, and initially designed the bracket to grip the drill where
+                                                                   the side handle would normally attach. However, because of how
+                                                                       short the gripping area was, the drill could rock slightly. We revised
+                                                                   the design and fixed the drill to the mounting bracket using the
+                                                                         existing fasteners that attach the drill’s gearbox to its body.
+                                                  The camera tool is inspired by existing camera rig designs. For
+                                                                            simplicity, we use a smartphone as the camera and utilize an off-
+                                                                          the-shelf phone mount to attach it to the rig.
+
+                                                         4.3  Designing and manufacturing a low cost,
+                                                   high resolution force torque sensor
+Figure 7: Left: A kinematic coupling allows for tools to be
+quickly and repeatably mounted. Right: A microcontroller
+attached to the robot communicates to the force-torque sen-
+sor and the end effector tools. The cable to the end effector
+tools (“I/O") is not shown.
+
+  The mechanical interface at the end of the Kuka robot is a mount-
+ing flange, which we use to attach the force-torque sensor (Figure
+7 left). In order to allow users to quickly and repeatably switch      Figure 9: (A) View of the flexure mechanism. The center disk
+between different tools, we utilize a compliant kinematic coupling      (highlighted orange) is connected to the wrist of the robot,
+as the mechanical interface between the force-torque sensor and     and the outer ring (highlighted purple) is connected to vari-
+each of our tools. Kinematic couplings are known for their high     ous end effectors. The disk and the ring are joined by thin T-
+positioning repeatability [35], but are typically ill-suited for high     shaped flexures which are designed to elastically deform. (B)
+loads. With compliant kinematic couplings, the ball bearings of the    FEA studies of the force-torque sensor helps ensure that ap-
+kinematic coupling are mounted to flexures, which bend when the      plied forces and resulting deflections are measurable by our
+coupling is tightened. As a result, the contact points of the kine-     sensors and tolerable by the material. Displacements are ex-
+matic coupling allow for alignment, but are not used to transmit      aggerated. (C) Inside view of the force torque during assem-
+loads.                                                                   bly. Each of the printed circuit boards contain a spiral induc-
+   Electronics on the end effector—e.g. the buttons next to the drill      tor for distance sensing. (D) Plot of Z-axis signal response
+and the force-torque sensor—are connected to an external micro-     with respect to applied weight.
+controller that we mount on the robot (Figure 7 right). The robot has
+two electrical connectors above its wrist: one for power/inputs/outputs     The force-torque sensor is what enables users to control tools
+and the other for an internally routed Ethernet cable that terminates     on the robot through touch. However, commercial force-torque
+at robot’s base. The microcontroller uses the former connector for      sensors can cost upwards of $5000 USD, which is nearly 20% the
+power, and the latter for communicating with the rest of the system.      cost of the entire robot. In response, we endeavored to create a
+   Next, we highlight implementation challenges and details spe-      sensor that was high resolution, easy to manufacture, and low cost.
+cific to each tool (Figure 8).                                   Our prototype sensor was fabricated at an academic makerspace for
+The touch probe’s tip is mounted to a spring-loaded kinematic      under $100 USD, and measures two axis of torque (x and y) and one
+
+                                                      276
+
+[page 8]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                                     Tian, et al.
+
+axis of force (z). We characterized the z-axis performance (Figure 9      planner is able to plan the velocities of multiple moves in advance
+right) and measured a signal noise (standard deviation of the signal       rather than coming to a stop after each move. The main server com-
+over 100 samples) of 0.1 Newton. This resolution is comparable to      municates motions to KVP directly as positions and orientations.
+existing commercial force-torque sensors today. We developed this      Inverse kinematics—solving for the corresponding joint angles—is
+sensor only as far as to support the interactions described in this      handled by the robot’s controller.
+paper, and additional refinement and characterizations are possible.      End effector electronics — The Kuka has its own general-
+   Like many existing force-torque sensors, the core of our sensor is      purpose input/output (GPIO) connectors on the arm, which can
+a compliant mechanism—a geometry designed to elastically deform      be controlled through KRL. Though it would be possible to use
+under load (Figure 9 left). By measuring how the mechanism de-      these GPIOs with KRL to monitor some of the electronics (such as
+forms, the applied forces can be calculated given the mechanism’s      the buttons on the tools), we utilize a separate microcontroller for
+stiffness (i.e. F = kx). In order to sense displacements, we use three     two reasons. First, the IO pins at the robot’s wrist are relatively
+printed circuit board (PCB) spiral inductors, whose effective induc-      limited (4 inputs and 2 output, all at 24 Volts). Second, we wanted
+tance shifts in response to their proximity to nearby metals (Figure      to offload computation away from a low level language like KRL,
+9 center right). Each PCB inductor is mounted facing a conductive     and coordinate interactions using the main server. Using a separate
+target and is monitored by a 28-bit inductance-to-digital converter       microcontroller, the main server can communicate to the electronics
+(Texas Instruments LDC1612, used in metal proximity sensing).     on the end effector directly, and additional electronics can be more
+These sensors communicate directly to the microcontroller on the       easily incorporated. The only instance where we use one of the
+wrist of the robot.                                                     robot’s GPIO pins (and KRL) is for the touch probe. We use the
+  One limitation of inductance sensors is that they are sensitive      native GPIO in order to utilize KRL’s input interrupts, which can
+to strong magnetic fields. While a magnetized screwdriver held       directly report the position at which the probe was triggered.
+directly next to the sensor will noticeably affect the sensor’s output,       Graphical user interfaces — GUIs for the tablet and projector
+it is not strongly affected by the robot’s or drill’s motors. We hy-      are implemented as web applications and communicate to the main
+pothesize that the magnetic flux within those motors are relatively      server through WebSocket connections. The tablet is connected to
+well contained compared to the open field magnet of the screw-      the main computer as an external monitor. To align the projected
+driver. Magnetic shielding with high permeability materials such    AR view with the real world, we manually calibrate homography
+as mu-metal can also be explored.                                    transforms for two planes a known distance from each other. From
+                                                                      these eight calibration points, the system can calculate a homogra-
+4.4  Choreographing interactions                    phy for any known plane within the volume.
+
+                                                         4.5  Enabling an augmented drill, software
+                                                 walkthrough
+
+Figure 10: Software architecture. The interactions are con-
+trolled by a server communicating to each of the hardware
+devices (right), as well as the user interface elements (left).
+
+                                                             Figure 11: A detailed view into the server which coordinates
+  One primary server manages communications between the robot,     the interaction: Dotted lines represent communication over
+external hardware, and user interfaces (Figure 10).                 WebSocket, solid lines represent communication over the
+   Interactive control of an industrial robot — The main server     event bus.
+communicates to the robot using KukaVarProxy3 (KVP), an open                                                            To concretize the discussion of the software stack, we step through
+source library which establishes a TCP/IP server on the robot’s con-                                                  how the main server handles the drill interactions, from tool selec-
+trol computer, and allows clients to read and write global variables.                                                                          tion to generating motions (Figure 11). (A) When a user selects the
+We define a set of variables that allow us to communicate desired                                                                                          drill tool through the GUI, front-end JavaScript sends a WebSocket
+motions. To control the robot, we run a Kuka Robot Language (KRL)                                                            message to the main server, which is (B) forwarded to finite state
+script that continuously reads the status of these variables and                                                            machine (FSM) object. (C) After the FSM object confirms that this
+moves the robot when appropriate. In our initial test, the motions                                                                         tool change can safely occur, it emits messages to the software
+generated through this scheme were jerky—the KRL script pauses                                                            modules that interface with the end effector electronics and robot,
+the robot after completing each successive motion. To improve the                                                                         in order to turn on the force-torque sensor and update the robot’s
+robot’s responsiveness, we incorporated a queue within the KRL                                                                   coordinate system. the FSM object then pauses for three seconds
+script to communicate a short sequence of desired positions. This                                                                       to tare the force torque sensor, then (D) configures the motion
+yielded significantly smoother motions because the robot’s motion                                                                         controller object to listen for force-torque messages, calculate the
+3https://github.com/ImtsSrl/KUKAVARPROXY                                 corresponding motion, and relay the appropriate motion command
+                                                                        to the robot.
+
+                                                      277
+
+[page 9]
+Adroid: Augmenting Hands-on Making with a Collaborative Robot                                                UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+5  INTERVIEWS WITH EXPERT                          requires tools that allow him to adapt the design to the needs of
+  FABRICATORS                                            the material at fabrication time.
+5.1  Procedure
+To probe reactions to our system, we conducted remote semi-     5.3  Results
+structured interviews with four expert fabricators4. Each inter-     Given the small sample size, these interviews were intended to
+view lasted between 60 and 90 minutes. In the first 30 minutes, we      surface insightful perspectives rather than comprehensive find-
+interviewed the participants about their experiences with fabrica-       ings. Overall, participants were enthusiastic about the capabilities
+tion tools, as well as the challenges that they encounter in their      supported by Adroid. Below, we discuss the various ways that par-
+practice. Next, we showed the participants videos of the proposed       ticipants saw value in our proposed system, as well as new potential
+interactions. This included an introductory video, followed by a      applications that the participants suggested.
+short video for each tool: the probe, drill, ruler, and camera5. In        Overall approach. All participants recognized the value of our
+the remaining time, we discussed their reactions to the different      high level approach—balancing the directness of manual control
+tools, their perceptions of the overall concept, as well as how they      with the precision of computer control. P2 expressed that the system
+envision the system being used in the future.                                 is not “exactly right in the middle or a compromise, but in some
+                                                           ways pulls from the best things from both areas [manual fabrication
+5.2  Participants                                        and digital fabrication].” The luthier, P3, being the most hand-tool
+We recruited individuals with significant experience across CNC       centric participant commented, “The most important thing is that
+and/or manual fabrication tools. The novelty of our system is      you’re bridging the gap between the hand and the machine. Because
+primarily within the interactions and workflow. Expert fabrica-       that’s always been a separate thing, the CNC is so far removed from
+tors are often aware of many workflows for accomplishing similar      the hand and the feedback that you can get.”
+tasks, as well as the specific challenges of each workflow. As such,        Physical jigs/virtual jigs. P1-3 all described instances in which
+they are uniquely suited to reflect on how the interactions we de-      they created custom jigs or fixtures to aid in physical fabrication or
+veloped fit within the landscape of fabrication technologies. Within      assembly tasks. When speaking to aspiring professional woodwork-
+these constraints, we wanted participants to span a diverse range       ers, P2 always emphasizes that “woodworking is all about problem
+of disciplines and perspectives for fabrication:                           solving and having an understanding of how to make jigs and fixtures,
+  P1 is a mechanical engineer with ten years of fabrication experi-      not just what’s out there but being creative. Making your own jigs,
+ence. He has worked as an engineer in a variety of contexts, from     making your own fixtures that are appropriate to your project or need.”
+underwater vehicles in research and hardware startups, to propul-    On a similar note, P3 described how the physical template and
+sion and power systems for aerospace vehicles. P2 is the director     mold for his violin designs are the “seed of the instrument, and then
+of fabrication services within a university architecture program. P2       [the violin] just grows around it”. The value of using using virtual
+has over 12 years of professional experience with fabrication, and       jigs and fixtures quickly resonated with P2 and P3 in particular,
+draws upon a rich background in sculptural and installation art, as    who work the most with woodworking tools. P3: “usually in the
+well as building and construction in the trades. P3 has worked as a      workshops, the most time that you spend is setting up machinery, and
+professional luthier for 18 years and creates instruments primarily      so when you set it up, you want to make sure that you’re making
+with traditional hand tools and techniques. He has explored CNC     many parts at the same time so you’re not wasting the setup time.
+machines for creating forms and tools, as well as for facilitating     And so having something flexible that you don’t have to set up, it’s
+repetitive tasks such as shaping the rough geometry of wood. P4      buttons on a computer instead of a physical screw that you have to
+is the owner of a contract manufacturing shop, which has been       turn, that would make everything a lot more fluid.“
+in operation for 27 years. P4’s shop is equipped with a diverse        Tools and interactions Participants were generally excited
+range of manual and digital fabrication tools, primarily catered to     by the specific interactions we developed. After seeing the video,
+metalworking.                                              P3 exclaimed, “That’s fantastic! So it’s like a snap tool, but in real
+   All participants were familiar with both CNC and manual tools.        life!” P1 and P2 also noted specific examples in which the drill tool
+P2 described a philosophy for navigating between different work-     would have come in handy, for example, drilling holes for trees or
+flows that was echoed by many of the participants: “For me, it’s      streetlamps when building architectural models (P2), or quickly
+never an either-or conversation. It’s: they’re all tools. One is not better     and accurately fabricating an instrument front panel (P1). P1 also
+than the other, it depends on the application. I don’t see it as a com-      envisioned how the probe and drill tool can be used in concert to
+petitive thing like manual or digital, to me there’s no hierarchy there.”      locate and finalize the hole diameters of cast components, and P2
+On this topic, the luthier expressed a unique but related perspec-     was excited by the possibility of faster setup time for cutting more
+tive. For him, there is no substitute for the trained hand when it     complex geometries with the track saw.
+comes to finalizing the shape of a violin, because a CNC machine         Accessibility and empowerment. As an educator, P2 expressed
+creates the wrong kind of perfect: “if you make those thicknesses      the most excitement about the possibility for more accessible hand
+very perfect mathematically, geometrically, the instrument doesn’t       tools. “This allows anybody shape, size, age, whatever the ability to
+sound that good.” To create instruments with superior timbre, P3      do these things on their own. For me, that is the most attractive sell...
+                                                                        Regardless of precision, quality, control, and all that stuff. For me it’s
+4Due to the COVID-19 pandemic, all user studies were conducted remotely.             the matter of empowering users.” When the user and robot work
+5The video supplement contains these clips combined into one video.
+
+                                                      278
+
+[page 10]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                                     Tian, et al.
+
+with the drill, the robot carries the weight of the tool, and braces       Similarly, snap-to-grid would be helpful for many tools, not just the
+against the torque generated during cutting—these elements have         drill. GUI interaction details that would allow the user to input dif-
+the potential to bring the satisfaction of working with hand tools       ferent drill bit diameters, saw blade thicknesses, or adjust the virtual
+to a broader audience.                                                   grid width have yet to be implemented. In the current version of the
+  Limitations of the approach. P2 brought up one limitation of      system, we focused our engineering efforts to demonstrate the core
+the track saw. Because Adroid only holds the intermediate track      research contribution—using a robot to programmably constrain
+rather than the saw itself, if the user is not holding the saw “tight on      user motions. In future work, we will refine the interaction details
+the fence, [it] introduces problems that could cause quality issues but      surrounding this core contribution.
+also safety concerns” that are similar to existing manual track saws.
+We separated the track and saw because the track can potentially be     6.2  Extending Adroid to new tools
+paired with many other tools, such as a router for cutting grooves
+                                                                       In order to integrate a new tool with the current version of Adroid,
+of precise depth and width, or a pencil for layout. However, because
+                                                                 a developer would need to fabricate a mechanical bracket to inter-
+the system does not mediate the position of the tool directly, the
+                                                                      face between the new tool and the kinematic coupling, wire any
+quality of the final outcome is more dependent on the user’s own
+                                                                         electronic inputs and outputs (such as buttons) to a cable that can
+skill level.
+                                                                     plug-in to the microcontroller on the robot, program new virtual
+  The examples we showed were focused on woodworking, whereas
+                                                                         constraints and the corresponding logic that will activate these con-
+P4’s practice is primarily in metalworking. As a result, P4 was less
+                                                                               straints when needed, and implement a GUI to display the relevant
+excited by the specific tools that we showed, but more enthused by
+                                                                 parameters and settings for the tool.
+how the interactions around force feedback could apply to existing
+                                                               However, we envision that Adroid can be more easily extended
+tools he has in his shop. For example, equipping his waterjet with
+                                                           by end-users. For the mechanical design of the bracket, automated
+force feedback on the nozzle so that it knows if it has snagged on
+                                                                   techniques leveraging 3D scanning can be explored. To further re-
+the workpiece, or being able to manually control a CNC milling ma-
+                                                               duce the amount of custom hardware that users need to fabricated
+chine remotely with direct force feedback. The style of interactions
+                                                                           for each new tool, off-the-shelf quick-connect robot tool changers
+we present may be less appropriate for fabricating metal.
+                                                               can also be used instead of the kinematic coupling. For the electron-
+  User proposed scenarios. Participants suggested a diverse
+                                                                                        ics, remappable physical buttons can be incorporated directly on
+range of different applications and scenarios in which this type
+                                                                     the robot’s wrist, such that they can be reused across new tools. For
+of system can be applied, such as painting (P1), carving with a
+                                                                     the constraints, users can potentially define and save them through
+router (P3), secondary operations (e.g. reaming, tapping, installing
+                                                                 a dedicated GUI. For instance, after the user has mounted the new
+threaded inserts, etc) (P1, P4), visualizing how the components of
+                                                                            tool to the robot, a GUI can prompt the user to demonstrate a series
+a design can be oriented onto the stock material with AR (P2, P4),
+                                                                         of positions of how the tool is allowed to move, and automatically
+and more. Many of these applications are natural extensions of our
+                                                                            infer the constraint using those positions. A simplified example of
+system; we highlight one envisioned scenario which conceptually
+                                                                                this is how the camera tool allows users to customize a linear slider.
+deviated the most from the interactions which we presented: P3
+                                                          To allow users to develop the logic of how buttons or a custom GUI
+suggested how this kind of system can be used to help sharpen his
+                                                          would affect the tool’s behavior, a variety of techniques from end-
+gouges (chisels with concave blades used for carving). He envisions
+                                                                     user programming, such as visual programming, can potentially be
+the robot as not only the jig which helps to maintain the same bevel
+                                                                      leveraged. Lastly, users could simply download a new virtual jig
+angle across the concave, but also the robotic assistant who finishes
+                                                             from an online community and modify it to suit their needs, much
+sharpening autonomously after he shows it the appropriate way to
+                                                                                 like how communities like Thingiverse or GrabCAD allow members
+move across the sharpening stone. P3: “if you’re making a flexible
+                                                                        to share, download, and remix mechanical designs.
+assistant for the shop, you know, there’s no limit to what you could be
+doing with it.” Adroid is driven by an actuated robot, and we have
+the flexibility to explore interactions which feel entirely manual,     6.3  Alternative configurations for Adroid
+entirely automatic, or something in between.                   Many other robots may be compatible with the interactions enabled
+                                                         by Adroid. It is not necessarily the case that the robot must have
+6  DISCUSSION                                             extremely high strength or stiffness. For example, a smaller robot
+                                                                                 like the Universal Robotics UR3, which has a 3 kg maximum payload,
+We emphasize that this technique is not meant to replace existing
+                                                 may not be able to hold a drill, but can hold a drill bushing that
+CAD software that can represent highly complex geometries, or
+                                                                            offers similar interactions such as snap-to-grid, or rapidly setting
+CAM software that can simulate and optimize toolpaths for metrics
+                                                                         angles.
+like speed or material usage. Instead, we want to create a lightweight
+                                                                             Different force-torque sensors and configurations can also be ex-
+way to engage with a set of these capabilities, without necessarily
+                                                                          plored. For example, force-torque sensing can be placed at different
+engaging with the entirety of existing workflows.
+                                                                         locations between the robot and the user. In the current version of
+                                                                     the system, the user’s applied forces are sensed at the interface be-
+6.1  Towards more comprehensive interactions       tween the robot and the tool. One downside of this approach stems
+The interactions demonstrated with each tool can be mixed and     from the mechanical compliance of force-torque sensors. Though
+matched. For example, being able to see the dimension between      the force-torque sensor only deflects minimally under load, small
+operations would be helpful for the drill as well as the track saw.      angular displacements are amplified by the distance between the
+
+                                                      279
+
+[page 11]
+Adroid: Augmenting Hands-on Making with a Collaborative Robot                                                UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+sensor and the tool’s tip. Alternatively, force sensing can be placed      workpiece has been modified; and its settings can be instantly saved,
+between the tool and the user. In this configuration, the tool will       restored, and shared. Though we where initially inspired by the
+be more rigidly coupled to the robot, and whichever force-torque      unique affordances of physical jigs and futures, this work leverages
+sensor is chosen no longer needs to structurally support the tool.      the concept of a digital jig further as a means to incorporate digital
+However, this configuration may require a separate force-torque       editing affordances directly within physical fabrication.
+sensor for each tool.
+   In terms of safety, future systems can also incorporated more   ACKNOWLEDGMENTS
+sophisticated precautions than a foot pedal. For example, additional                                            We thank the Jacobs Institute for Design Innovation for access to
+force and touch sensing can be incorporated throughout the robot,                                                                   the Kuka robots. We also thank Sarah Sterman, Molly Nicholas,
+rather purely on the wrist. Other forms of sensing, such as depth                                                                 Katherine Song, Jeremy Warner, and our interviewees for their
+cameras, can also be leveraged.                                                                            insightful feedback. Lastly, we thank the the anonymous reviewers
+                                                                           for their constructive comments.
+6.4  Cost
+The Kuka robot used in this project costs approximately $30,000   REFERENCES
+USD. This price places it alongside more expensive fabrication          [1] 2013. Box - YouTube.  Retrieved 2020-07-01 from https://www.youtube.com/
+equipment, such as large format CNC routers. In the near future,           watch?v=lX6JcybgDFo
+we envision how shared workshops, such as makerspaces, can make          [2][3] 2018.2020. IntroducingMimic.  Retrieveda new construction2020-07-01 fromrobot.https://www.mimicformaya.comHilti Jaibot for construction automa-
+these robots available to many users. Robots designed for domestic              tion of overhead drilling.  Retrieved 2020-03-25 from https://www.youtube.com/
+tasks offer a hopeful parallel in terms of future cost reductions: the           watch?v=ytpzbOtNo3w
+                                                                                                  [4] 2020. KUKA ready2_pilot.  Retrieved 2020-03-25 from https://www.youtube.
+Willow Garage PR2 robot cost around $400,000 USD in 2011, while           com/watch?v=8yGaMFDuFbE
+the recently released Hello Robot is priced at around $20,000 USD.         [5] Brian T Bethea, Allison M Okamura, Masaya Kitagawa, Torin P Fitton, Stephen M
+                                                                                           Cattaneo, Vincent L Gott, William A Baumgartner, and David D Yuh. 2004.
+                                                                                              Application of haptic feedback to robotic surgery. Journal of Laparoendoscopic &
+7 FUTURE WORK                                                     Advanced Surgical Techniques 14, 3 (2004), 191–195.
+                                                                                                  [6] Chengkai Dai, Charlie CL Wang, Chenming Wu, Sylvain Lefebvre, Guoxin Fang,
+Many of the tools and applications suggested by our interviewees           and Yong-Jin Liu. 2018. Support-free volume printing by multi-axis motion. ACM
+are fruitful avenues for future work. In addition, we want to further             Transactions on Graphics (TOG) 37, 4 (2018), 1–14.
+develop interactions that allow users to fluidly define custom virtual          [7] S Devine, K Rafferty, and D Ferguson. 2017. HapticVive—a point contact en-
+                                                                                        counter haptic solution with the HTC VIVE and Baxter robot. The 25th Inter-
+constraints in order to adapt the robot for new tasks. More broadly,             national Conference in Central Europe on Computer Graphics, Visualization and
+we are interested in exploring how this kind of system can directly           Computer Vision 2016 in co-operation with EUROGRAPHICS (2017), 17–23.
+communicate embodied tacit knowledge. Tacit knowledge, such          [8] Fotios Dimeas, Vassilis C Moulianitis, Charalampos Papakonstantinou, and Nikos                                                                                            Aspragathos. 2016. Manipulator performance constraints in cartesian admittance
+as the ability to ride a bicycle, is knowledge that is easily known             control for human-robot cooperation. In 2016 IEEE International Conference on
+but difficult to communicate [27]. Consider the tasks of learning              Robotics and Automation (ICRA). IEEE, 3049–3054.
+                                                                                                  [9] Madeline Gannon. 2015. Quipt — ATONATON.   Retrieved 2020-07-01 from
+to throw a frisbee or refining a tennis swing—what if these skills             https://atonaton.com/quipt
+can be shown directly through a software defined “jigs” that can        [10] Madeline Gannon. 2015. Robo.Op.   Retrieved 2020-07-01 from http://www.
+directly convey how the motion should feel through force feed-            madlab.cc/robo-op
+                                                                                            [11] Jose Luis García del Castillo y López. 2019. Machina. NET: A Library for Pro-
+back, rather than implicitly transmitted through verbal or visual           gramming and Real-Time Control of Industrial Robots. Journal of Open Research
+instructions? Though this research is focused heavily on direct             Software 7 (2019), 27.
+                                                                                            [12] Gary S Guthart and J Kenneth Salisbury. 2000. The IntuitiveTM telesurgery system:and hands-on interactions, it does not preclude opportunities for
+                                                                                       overview and application. In Proceedings 2000 ICRA. Millennium Conference. IEEE
+autonomous robotic control. We are particularly interested in the              International Conference on Robotics and Automation. 618–621.
+exploring the concept of reciprocal agency—how might users flu-        [13] Yijiang Huang, Juyong Zhang, Xin Hu, Guoxian Song, Zhongyuan Liu, Lei Yu,
+idly navigate between direct control, computer control, and the           and Ligang Liu. 2016. Framefab: Robotic fabrication of frame shapes. ACM                                                                                                Transactions on Graphics (TOG) 35, 6 (2016), 1–11.
+ambiguous spectrum in between? A simple example is “copy/paste”.        [14] Torsten Kröger. 2011. Opening the door to new sensor-based robot applica-
+Because all motions are mediated by through the robot, Adroid is            tions—The Reflexxes Motion Libraries. In 2011 IEEE International Conference on
+                                                                                                  Robotics and Automation. IEEE, 1–4.
+uniquely positioned to record and playback repeated tasks, such as        [15] Benjamin Lafreniere, Tovi Grossman, Fraser Anderson, Justin Matejka, Heather
+the sharpening scenario posed by the luthier.                                         Kerrick, Danil Nagy, Lauren Vasey, Evan Atherton, Nicholas Beirne, Marcelo H
+                                                                                           Coelho, et al. 2016. Crowdsourced fabrication. In Proceedings of the 29th Annual
+                                                                              Symposium on User Interface Software and Technology. 15–28.
+8  CONCLUSION                                                              [16] Thomas Langerak, Juan José Zárate, Velko Vechev, David Lindlbauer, Daniele
+                                                                                        Panozzo, and Otmar Hilliges. 2020. Optimal control for electromagnetic haptic
+Our system supports the process of hands-on fabrication through            guidance systems. In Proceedings of the 33rd Annual ACM Symposium on User
+virtual constraints rendered through a robotic arm. Through these               Interface Software and Technology. 951–965.
+constraints, users can borrow from the accuracy and precision of        [17] Nicolas Lauzier, Simon Lefrançois, David Castonguay, Louis-Alexis Allen Demers,
+                                                                                               Jean-françois Duval, Yan Drolet Mihelic, Pierre Olivier Proulx, Rachid Bekhti,
+the robot for hands-on fabrication tasks, without traversing the             Philippe Cardou, Vincent Duchaine, et al. 2017. Force/torque sensor, apparatus
+existing workflows required to engage with these tools. In this           and method for robot teaching and operation. US Patent 9,696,221.
+paper, we described the design, implementation, and usage of such        [18] Joong Han Lee. 2012. Haptic Intelligentsia.  https://vimeo.com/32538081
+                                                                                            [19] Danny Leen, Tom Veuskens, Kris Luyten, and Raf Ramakers. 2019. JigFab: Com-
+a system. Revisiting our drill example, the robotically augmented             putational Fabrication of Constraints to Facilitate Woodworking with Power
+drill is much more than a computationally generated drill press. It              Tools. In Proceedings of the 2019 CHI Conference on Human Factors in Computing
+                                                                                               Systems. 1–12.
+is imbued with snap-to-grid for easily placing accurately spaced        [20] Stefanie Mueller, Pedro Lopes, and Patrick Baudisch. 2012. Interactive construc-
+cuts; it can remember where holes have been drilled and how the               tion: interactive fabrication of functional mechanical devices. In Proceedings of the
+
+                                                      280
+
+[page 12]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                                     Tian, et al.
+
+     25th annual ACM symposium on User interface software and technology. 599–606.             310–327.
+[21] Stefanie Mueller, Anna Seufert, Huaishu Peng, Robert Kovacs, Kevin Reuss,        [36] Russell Taylor, Pat Jensen, Louis Whitcomb, Aaron Barnes, Rajesh Kumar, Dan
+     François Guimbretière, and Patrick Baudisch. 2019. FormFab: continuous inter-              Stoianovici, Puneet Gupta, ZhengXian Wang, Eugene Dejuan, and Louis Kavoussi.
+     active fabrication. In Proceedings of the Thirteenth International Conference on             1999. A steady-hand robotic system for microsurgical augmentation. The Inter-
+      Tangible, Embedded, and Embodied Interaction. 315–323.                                     national Journal of Robotics Research 18, 12 (1999), 1201–1210.
+[22] Yoshihiko Nakamura, Kousuke Kishi, and Hiro Kawakami. 2001.  Heartbeat        [37] Andreas Thoma, Arash Adel, Matthias Helmreich, Thomas Wehrle, Fabio Gra-
+     synchronization for robotic cardiac surgery. In Proceedings 2001 ICRA. IEEE             mazio, and Matthias Kohler. 2018. Robotic fabrication of bespoke timber frame
+      International Conference on Robotics and Automation (Cat. No. 01CH37164), Vol. 2.            modules. In Robotic Fabrication in Architecture, Art and Design. Springer, 447–458.
+     IEEE, 2014–2019.                                                                      [38] Rundong Tian, Vedant Saran, Mareike Kritzler, Florian Michahelles, and Eric
+[23] David F. Noble. 1986. Forces of production: a social history of industrial automation.             Paulos. 2019. Turn-by-wire: Computationally mediated physical fabrication. In
+     Oxford University Press, New York.                                                       Proceedings of the 32nd Annual ACM Symposium on User Interface Software and
+[24]  L. R. Peaslee. 1953. Tape-controlled machines. Electrical Manufacturing 52 (Nov.             Technology. 713–725.
+      1953), 102–108.                                                                        [39] Cesar Torres, Wilmot Li, and Eric Paulos. 2016. ProxyPrint: Supporting Crafting
+[25] Huaishu Peng, Jimmy Briggs, Cheng-Yao Wang, Kevin Guo, Joseph Kider, Stefanie              Practice through Physical Computational Proxies. In Proceedings of the 2016 ACM
+     Mueller, Patrick Baudisch, and François Guimbretière. 2018. RoMA: Interactive             Conference on Designing Interactive Systems. 158–169.
+      fabrication with augmented reality and a robotic 3D printer. In Proceedings of the        [40] Jocelyne Troccaz and Yves Delnondedieu. 1996. Semi-active guiding systems
+     2018 CHI conference on human factors in computing systems. 1–12.                           in surgery. A two-dof prototype of the passive arm with dynamic constraints
+[26] Michael A Peshkin, J Edward Colgate, Wit Wannasuphoprasit, Carl A Moore,           (PADyC). Mechatronics 6, 4 (1996), 399–421.
+    R Brent Gillespie, and Prasad Akella. 2001. Cobot architecture. IEEE Transactions        [41] Lauren Vasey, Ehsan Baharlou, Moritz Dörstelmann, Valentin Marshall Prado,
+     on Robotics and Automation 17, 4 (2001), 377–390.                                   Gundula Schieber, Achim Menges, Jan Knippers, et al. 2015. Behavioral design
+[27] Michael Polanyi. 1967. The tacit dimension. Routledge & K. Paul, London.                and adaptive robotic fabrication of a fiber composite compression shell with pneu-
+[28] Alec Rivers, Andrew Adams, and Frédo Durand. 2012. Sculpting by numbers.            matic formwork. In Proceedings of the 35th Annual Conference of the Association
+   ACM Transactions on Graphics (TOG) 31, 6 (2012), 1–7.                                          for Computer Aided Design in Architecture (ACADIA).
+[29] Alec Rivers, Ilan E Moyer, and Frédo Durand. 2012. Position-correcting tools for        [42] Frédéric Waimer, Riccardo La Magna, Steffen Reichert, Tobias Schwinn, Achim
+    2D digital fabrication. ACM Transactions on Graphics (TOG) 31, 4 (2012), 1–7.             Menges, and Jan Knippers. 2013. Integrated design methods for the simulation
+[30] Louis B Rosenberg. 1993. Virtual fixtures: Perceptual tools for telerobotic ma-             of fibre-based structures. (2013).
+      nipulation. In Proceedings of IEEE virtual reality annual international symposium.        [43] Karl DD Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin, and Mark D Gross. 2010.
+     IEEE, 76–82.                                                                                 Interactive fabrication: new interfaces for digital fabrication. In Proceedings of
+[31] Eldon Schoop, Michelle Nguyen, Daniel Lim, Valkyrie Savage, Sean Follmer,              the fifth international conference on Tangible, embedded, and embodied interaction.
+    and Björn Hartmann. 2016. Drill Sergeant: Supporting physical construction             69–72.
+     projects through an ecosystem of augmented tools. In Proceedings of the 2016        [44] Junichi Yamaoka and Yasuaki Kakehi. 2013. dePENd: augmented handwriting
+    CHI Conference Extended Abstracts on Human Factors in Computing Systems.            system using ferromagnetism of a ballpoint pen. In Proceedings of the 26th annual
+     1607–1614.                                                 ACM symposium on User interface software and technology. 203–210.
+[32] Günter Schreiber, Andreas Stemmer, and Rainer Bischoff. 2010. The fast research        [45] Mayu M Yamashita, Junichi Yamaoka, and Yasuaki Kakehi. 2013. Enchanted
+     interface for the kuka lightweight robot. In IEEE Workshop on Innovative Robot               scissors: A scissor interface for support in cutting and interactive fabrication. In
+     Control Architectures for Demanding (Research) Applications How to Modify and        ACM SIGGRAPH 2013 Posters. 1–1.
+     Enhance Commercial Controllers (ICRA 2010). 15–21.                                    [46] Amit Zoran. 2013. Hybrid basketry: interweaving digital practice within contem-
+[33] Martin Self and Emmanuel Vercruysse. 2017. Infinite variations, radical strategies.            porary craft. In ACM SIGGRAPH 2013 Art Gallery. 324–331.
+     In Fabricate 2017 Conference Proceedings. JSTOR, 30–35.                                [47] Amit Zoran and Joseph A Paradiso. 2013. FreeD: a freehand digital sculpting tool.
+[34] Robert Simunic. 2016. PowerMILL Robot: Simplifying the Complex Issue of              In Proceedings of the SIGCHI Conference on Human Factors in Computing Systems.
+     Robotic Programming. In Robotic Fabrication in Architecture, Art and Design 2016.            2613–2616.
+     Springer, 468–472.                                                                     [48] Amit Zoran, Roy Shilkrot, Pragun Goyal, Pattie Maes, and Joseph A Paradiso.
+[35] Alexander Slocum. 2010. Kinematic couplings: A review of design principles and             2014. The wise chisel: The rise of the smart handheld tool.  IEEE Pervasive
+      applications. International journal of machine tools and manufacture 50, 4 (2010),           Computing 13, 3 (2014), 48–57.
+
+                                                      281

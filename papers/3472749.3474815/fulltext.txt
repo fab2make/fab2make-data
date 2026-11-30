@@ -1,0 +1,831 @@
+[page 1]
+Lenticular Objects: 3D Printed Objects with Lenticular Lens
+ Surfaces That Can Change their Appearance Depending on the
+                       Viewpoint
+
+              Jiani Zeng∗               Honghao Deng∗                 Yunyi Zhu∗
+              MIT                         MIT                      MIT CSAIL
+            Cambridge, USA                     Cambridge, USA                     Cambridge, USA
+            jnzeng@mit.edu                  honghaod@mit.edu                 yunyizhu@mit.edu
+
+         Michael Wessely                 Axel Kilian                    Stefanie Mueller
+           MIT CSAIL                  MIT Architecture                  MIT CSAIL
+            Cambridge, USA                     Cambridge, USA                     Cambridge, USA
+           wessely@mit.edu                     akilian@mit.edu                  stefanie.mueller@mit.edu
+
+Figure 1: 3D printed objects with lenticular lens surfaces enable viewers to see diferent appearances from diferent viewpoints
+(a: looking down; b: looking horizontally; c: looking up). Our user interface supports designers in setting up diferent view-
+points and assigning the corresponding textures. On export, it automatically generates the fles for fabrication. Designers can
+then 3D print the object geometry, lenses, and underlying color patterns in a single pass with a multi-material 3D printer.
+
+ABSTRACT                                             To determine the best fabrication parameters for 3D printing
+In this paper, we present a method that makes 3D objects appear dif-       lenses, we printed lenses of diferent sizes and tested various post-
+ferently under diferent viewpoints. We accomplish this by 3D print-      processing techniques. To support a large number of diferent ap­
+ing lenticular lenses across the curved surface of objects. By cal-      pearances, we compute the lens geometry that has the best trade-of
+culating the lens distribution and the corresponding surface color     between the number of viewpoints and the protrusion from the
+patterns, we can determine which appearance is shown to the user      object geometry. Finally, we demonstrate our system in practice
+at each viewpoint.                                              with a range of use cases for which we show the simulated and
+  We built a 3D editor that takes as input the 3D model, and the      physical results side by side.
+visual appearances, i.e. images, to show at diferent viewpoints. Our
+3D editor then calculates the corresponding lens placements and                                      CCS CONCEPTS
+underlying color pattern. On export, the user can use ray tracing
+                                                                                    • Human-centered computing → Human computer interac­to live preview the resulting appearance from each angle. The 3D
+                                                                tion (HCI).model, color pattern, and lenses are then 3D printed in one pass on
+a multi-material 3D printer to create the fnal 3D object.
+                                  KEYWORDS
+∗authors contributed equally
+                                                                      multi-material 3D printing; optics; lenticular lenses; design tools.
+
+                                           ACM Reference Format:
+This work is licensed under a Creative Commons Attribution International                  Jiani Zeng, Honghao Deng, Yunyi Zhu, Michael Wessely, Axel Kilian, and Ste­
+4.0 License.                                                                        fanie Mueller. 2021. Lenticular Objects: 3D Printed Objects with Lenticular
+                                                                      Lens Surfaces That Can Change their Appearance Depending on the View­
+UIST ’21, October 10–14, 2021, Virtual Event, USA
+                                                                                   point. In The 34th Annual ACM Symposium on User Interface Software and
+© 2021 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-8635-7/21/10.                                             Technology (UIST ’21), October 10–14, 2021, Virtual Event, USA. ACM, New
+https://doi.org/10.1145/3472749.3474815                                             York, NY, USA, 13 pages. https://doi.org/10.1145/3472749.3474815
+
+                                                     1184
+
+[page 2]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                          Zeng et al.
+
+1  INTRODUCTION                             2  RELATED WORK
+Lenticular printing refers to the method of using lenticular lenses     Our work is related to HCI research that uses optics for novel use
+to show diferent images from diferent viewpoints [30]. It is com­      cases, especially for tangible applications; projects that fabricate
+monly applied in advertisement and arts to achieve special purpose       lenticular lenses in custom shapes and sizes; and technologies that
+efects, such as showing various images on one commercial mo­      display appearances depending on the viewpoint.
+tion card [9, 48] or creating artistic efects with the illusion of
+depth [8, 19].
+                                                         2.1  Optics in HCI for Tangible Applications   Traditionally, lenticular prints are limited to 2D. They are fabri­
+cated by placing fat lenticular sheets onto 2D color patterns, which      In HCI and graphics, innovative use of optics has led to many novel
+are composed of multiple images. Depending on the viewpoint,      technologies. While there exist a large body of work to improve
+light rays enter the lens at diferent angles and thus refect of      screen-based display technology via optics, for instance to achieve
+diferent parts of the underlying color pattern. Therefore, under      hand-held stereoscopic interfaces (HoloFlex [13]), Matusik et al.
+diferent viewpoints, a diferent part of the color pattern is visible       [32]), to create improved VR headsets (ThinVR [37], Near-eye light
+to the viewer’s eye and as a result the viewer sees only a particular      feld displays [26]), or to illuminate scenes (AnyLight [45]), we focus
+image that is contained in the color pattern.                        our review of the related work on optics embedded into tangible
+  One reason why lenticular prints do not yet exist in the form of       objects.
+3D objects is that up until recently, no fabrication process existed       To create new types of tangibles, researcher made use of dif­
+that was able to manufacture the lenticular lenses and high resolu­      ferent types of optics, such as lenses, mirrors and light fbers. For
+tion color patterns on doubly curved surfaces. However, over the       instance, WonderLens [29] enhances interaction with paper by us­
+last years, multi-material 3D printers have been developed that can      ing either mirrors to allow users to make copies of printed patterns
+print with a multitude of materials and in high-resolution color [4].      or deformable lenses to create paper animations. Lumino [3] are
+For example, the 3D printer Stratasys J55 [40] can print with optical      tangible cubes with embedded light fbers that allow interactive
+clear materials, which can be used for the lenses, as well as CMYK      tabletops to sense interactions, such as stacking and rotating of
+materials, which can be used to print the color pattern.                 cubes, through transmitted marker information. FlyEye [51] shows
+   In this paper, we explore how to leverage the recent advances    how light fbers can be used to integrate sensing into hand-held
+in multi-material 3D printing to create curved 3D objects with      objects by measuring light refected of the user’s fnger with an
+lenticular surfaces. To facilitate the creation of objects that look     image sensor. Rock-Paper-Fibers [38] builds on this and presents a
+diferent from diferent viewpoints, we provide designers with a      hand-held device in the form of a light fber bundle that can sense
+3D editor that takes as input the 3D model, the desired viewpoints,    when users rearrange it into diferent shapes. LightBundle [25],
+and the corresponding images and then computes the lens place­      fnally, provides a design space for diferent interactions with light
+ment and color pattern across the object’s surface (Figure 1). Before      fber bundles.
+fabrication, designers can preview the resulting object from each       Beyond sensing interaction, researchers also investigated how to
+viewpoint via ray tracing, and then send it to the 3D printer.           use optics to transform tangibles into displays. LightCloth [15], for
+  To determine the best fabrication parameters for 3D printing       instance, is a woven piece of cloth that consists of light fbers with
+lenses, we printed diferent lens sizes (2mm-5mm) and tested dif­     LEDs attached to each fber to create color on the surface. Similarly,
+ferent post-processing techniques (diferent types of varnishes and     FuSA2 [33] is a furry color screen made from bundled light fbers
+oil). To achieve a large number of diferent appearances on one      with one color per fber. While these works show the potential
+3D object, we computed the lens geometry that has the best trade-      of using optics to convert tangible objects into displays, they use
+of between a large number of viewpoints and avoiding protrusion      external light sources, i.e. LEDs, to create diferent appearances on
+of the lenses from the object geometry. We show that although our      the objects surface. In contrast, our work is based on ambient light.
+system can support up to 19 diferent appearances per object as       Finally, while these works show the same appearance from each
+shown by our digital ray tracing simulation, inaccuracies in current       angle, our work can display viewpoint dependent content.
+fabrication techniques do not yet allow for these results in practice.
+We demonstrate the usefulness of lenticular objects with 4 applica­
+                                                         2.2  Fabricating Lenticular Lenses
+tion examples in product design and HCI showing the simulated
+and the physical results side by side.                                    Lenticular lenses exist both as cylindrical and spherical lenses (’mi­
+   In summary, we contribute:                                             crolenses’). Cylindrical lenses are traditionally fabricated in sheets
+                                                         by melting and extruding plastic pellets into thin cylinders, and
+    • an end-to-end fabrication pipeline for printing lenticular ob­      are common commercially available products [7]. Spherical mi­
+        jects in a single pass on a multi-material 3D printer by print­      crolenses can be fabricated in labs using lithography techniques.
+      ing lenticular lenses and color patterns on doubly-curved      For instance, Jonušauskas et al. [23] fabricate microlenses using
+       object geometries;                                          femtosecond 3D laser lithography and Jonušauskas et al. [24] fabri­
+    • an interactive 3D editor plug-in that allows designers to      cated aspheric microlenses using direct laser writing. Researchers
+     defne multiple viewpoints and assign the corresponding      also investigated the use of inkjet printers in the fabrication of
+       textures and that generates the resulting fabrication fles;        microlenses. For instance, Alamán et al. [2] investigated types of
+    • four application scenarios that demonstrate lenticular objects      inks that can be used to inkjet print micro-optics and determined
+     made with our fabrication pipeline.                     how inkjet printing can be used for the pre-patterning process.
+
+                                                     1185
+
+[page 3]
+Lenticular Objects: Objects with Lenticular Lenses that Can Change their Appearance Depending on the Viewpoint         UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+  To fabricate optics of custom shapes and sizes, researchers have    3 BACKGROUND: LENTICULAR DISPLAYS
+also used digital fabrication tools, such as 3D printers and CNC      Figure 2 shows a simplifed illustration of a lenticular lens that
+milling machines. For instance, Weyrich et al. [49] mill micro-      displays a diferent appearance under each viewpoint. To create
+mirrors in a specifc arrangement so that refected directional light       this efect, the lens has a color pattern consisting of multiple col­
+forms an image. Directional Screens [35] consist of milled mir­     ored image spots underneath. Because of the magnifying efect of
+rors from an aluminum projection screen, the fabricated mirrors      the lens, it displays the color from only one of the colored image
+show image content only for users that sit in a specifc location to       spots, which is only a small portion of the entire area under the
+preserve energy.                                                        lens (Figure 2a). Because each lens only shows one image spot from
+  More closely related to our work, researchers have also      each viewpoint, the colored image spot is the equivalent to one
+3D printed optics, such as light fbers (Printed Optics [50], Papil­      pixel in a display. Which image spot the viewer sees and thus which
+lon [6]) and lenses. Sugiyama et al. [44], for instance, explore how      color the ’pixel’ has, depends on the viewpoint of the viewer due to
+to best 3D print lenses by improving lens quality through multiple      the diferent incident angles of the light hitting the lens (Figure 2b).
+print passes. To improve image quality, Content-adaptive Lentic­      Since each lens represents one pixel in the display, multiple lenses
+ular Prints [46] fabricate lenses of diferent sizes and at diferent      together form a lenticular display and collectively show an image
+heights of the backplane of fat lenticular displays. Finally, the Magic       that varies dependent on the viewpoint.
+Lens [34] prints customized lens arrays that when placed on a fat
+2D printed color pattern show diferent images when users rotate
+the lens arrays. In contrast, in our system, we 3D print lens arrays
+on top of curved 3D objects. In addition, our method changes an
+object’s appearance when the user looks at the object from diferent
+viewpoints rather than when rotating the lenses.
+
+2.3  Viewpoint Dependent Appearances
+There are several diferent techniques for creating viewpoint de­
+pendent appearances. While there exist a large body of work on
+digital techniques (e.g., via polarization of LCD screens [14, 27],
+projection on refractive surfaces [16], spatially aware displays [28],
+and frame-interleaving displays [1]), we focus our review of the
+related work on physical display methods that do not require a
+digital screen or projection.
+   Several physical display techniques have created viewpoint de­
+pendent appearances either by designing the object geometry in
+a way that makes it appear diferent from diferent viewpoints, or
+by leveraging viewpoint dependent refectance properties of colors.     Figure 2: (a) Magnifying efect of a lens: from each view­
+Hsiao et al. [18], for instance, create wire-objects that display dif­      point, the user sees only a small fraction of the underlying
+ferent contours from diferent viewpoints, while Pjanic et al. [36]      color pattern, i.e. one image spot. (b) From diferent view­
+and Sakurai et al. [39] show how to fabricate color patterns that      points, users see diferent image spots under the lens, thus
+have diferent hues when viewed from diferent viewpoints.         from each viewpoint the lens shows a diferent color.
+   Closest to our work are approaches that fabricate a color pattern
+that encodes multiple images but only shows one of them to the
+viewer. This can be done by, for instance, using parallax barriers     The quality of a lenticular display is determined by the size of the
+stereograms [20], which consist of a color pattern with an opaque      lenses and the number of image spots that ft under a lens. The
+cover with vertical barriers that shield diferent parts of the color      smaller the lens, the smaller each pixel is, and thus the more pixels
+pattern depending on the viewpoint. Lumii [17] uses a similar ap­     can ft in a given area, resulting in a higher resolution of the image.
+proach but uses two print layers and a structurally diferent barrier     The number of image spots that ft under a lens determines how
+layer through which the viewer sees the image, which allows the     many diferent colors a pixel can take on, and thereby determines
+image to be of higher resolution. Finally, instead of using barriers,    how many images the viewer can see from the overall display.
+a diferent way to show only a part of the underlying color pattern    We show later in our paper how we compute the lens geometry
+is to use lenses and their magnifying efect [30]. Since each lens      that has the best trade-of between the number of viewpoints (i.e.
+magnifes only a part of the color pattern, users only see one of the      image spots underneath the lens) and the protrusion from the object
+encoded images from a particular viewpoint. So far, this approach      geometry. In addition, we will report the results from experiments,
+has only been realized on fat or single curved surfaces (Ji et al. [22],      in which we investigated the trade-of between the size and the
+Vection Field [11]). In our work, we instead integrate the lenses       resulting quality of a lens. Before reporting on these experiments,
+onto doubly curved 3D object geometries to create 3D objects with     we will illustrate in the next section how to create 3D printed objects
+varying appearances.                                            with lenticular surfaces with our custom design tool.
+
+                                                     1186
+
+[page 4]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                          Zeng et al.
+
+4  DESIGN TOOL FOR 3D LENTICULAR             4.2  Specifying Appearances for Each
+   DISPLAYS                                       Viewpoint by Loading 3D Textures
+To support designers in creating 3D lenticular displays, we devel­      After specifying a viewpoint, designers can defne which appear­
+oped a design tool that is integrated into an existing 3D modeling      ance that the object should have from the viewpoint. In our system,
+environment (Rhino3D)1. Designers start by loading the 3D model      since we work with 3D models, an appearance is represented by a
+of the object and then defning a set of viewpoints and correspond­    3D model texture. These textures need to be prepared upfront, i.e.
+ing visual appearances. Our editor then automatically places the       either created by the designer or retrieved from a 3D model texture
+lenses on the 3D geometry and assigns the corresponding color       library. After preparing the texture, designers can assign a texture
+pattern to each lens. Before fabrication, designers can preview the      to a viewpoint by clicking the ’assign image’ button (Figure 3b).
+resulting object via ray tracing. On export, our tool provides a set     Once a texture is added to a viewpoint in the panel, the correspond­
+of fabrication fles ready for 3D printing.                             ing camera is assigned to the texture (Figure 3c). Designers can
+   In the next section, we demonstrate the functionality of our edi­      verify the texture from a specifc viewpoint by looking through it
+tor at the example of a kettlebell that guides the user into the correct     from the viewport of the camera.
+exercise pose, i.e. shows a checkmark when the user holds the ket­
+tlebell at the correct height, and an upward and downward arrow     4.3  Exporting the Fabrication Files: Generating
+when the kettlebell is being held too low or too high (Figure 1).           Lenses and Color Patterns
+                                                                    Before fabricating the object, designers can preview the appearances
+4.1  Defning Viewpoints by Placing Virtual                                                           from each viewpoint via ray tracing. To enable this, our system
+    Cameras                                                    frst creates the lenses on the object geometry and recomposes
+After loading the 3D model of the object, designers defne the      the imported 3D textures into the color pattern underneath each
+viewpoints by placing virtual cameras in the viewport at the desired      lens (Figure 4a). It then allows the designer to simulate the visual
+3D positions (Figure 3a). To do this, designers frst click the ’new       result from the diferent viewpoints using the raytracer (Figure 3b).
+viewpoint’ button, which creates a virtual camera in the viewport.
+It also adds the viewpoint to the list of all viewpoints in the panel.
+Designers can then either move the camera in the viewport or
+alternatively enter a 3D coordinate to position it. While the designer
+is moving the camera, our editor automatically orients the camera
+to always face towards the object. Designers can verify that the
+viewpoint is correctly positioned by clicking ’go to viewpoint’ in
+the panel, which shows the view from the selected virtual camera
+to the object.
+
+                                                             Figure 4: Previewing the resulting object: (a) Generating the
+                                                                lens geometry and underlying color pattern. (b) Simulating
+                                                            the optical result using ray tracing to provide an accurate
+                                                         preview of the object before fabrication.
+
+                                                                      Clicking the ’export fabrication fles’ button generates the fab­
+                                                                          rication fles for 3D printing, i.e. exports the object geometry and
+                                                                   the lenses (.vrml) and an image fle for the color pattern (.png).
+                                                               Designer can then upload the fabrication fles to the slicer and
+                                                                             after slicing fnished, send them to the 3D printer. In the next sec­
+                                                                                tion, we describe the slicing and fabrication process as well as the
+                                                                   post-processing techniques we used to fabricate the objects with
+Figure 3: Defning Viewpoints: (a) add viewpoints by placing
+                                                                            lenticular surfaces shown in this paper.
+virtual cameras, (b) assigning images to each viewpoint, (c)
+verifying the texture appears from the assigned viewpoint.
+                                               5  FABRICATION AND POSTPROCESSING
+                                            We frst explain which 3D printer and printing materials we use,
+                                                           and then detail our fabrication process, which includes slicing the
+1code available at https://github.com/yunyi-zhu/lenticular-object          3D model, 3D printing the object, and then post-processing the
+
+                                                     1187
+
+[page 5]
+Lenticular Objects: Objects with Lenticular Lenses that Can Change their Appearance Depending on the Viewpoint         UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+surface of the object. We then report on experiments investigating       (1) facing upwards, (2) facing 45◦ upwards, (3) facing sideways,
+the print quality of diferent lens sizes as well as the color pattern       (4) facing 45◦ downwards, (5) facing downwards.
+resolution of our 3D printer.                                             After printing the lenses, we aligned the backplane of each lens
+                                                              onto an ink-jet printed checkerboard with a checker size of 500
+                                                                microns (printer: Xerox Workcentre 7970, paper: HP Premium Plus
+5.1  Fabrication Process                                Photo Paper  | Soft Gloss). We took pictures from the top of the
+                                                                      lenses with a camera (model: Canon T3i, focal length: 18mm, dis-3D Printer and Printing Materials: We fabricate our objects using
+                                                                  tance from lens top: 40cm). We then compared the photos witha multi-material 3D printer that can print the object geometry,
+                                                                   the rendered image of the same lens with the same checkerboardcolor patterns, and lenses in one pass. We fabricated all the objects
+                                                                           pattern, which shows the resulting image without any print imper-in this paper using the Stratasys J55 3D printer [40], which uses
+                                                                         fections (rendering engine: LuxCoreRender [31]).polyjet technology. To print the lenses, we use the Stratasys polyjet
+                                                          To evaluate diferent post-processing methods, we comparedmaterial VeroUltraClear, a type of clear 3D printable acrylic [42]. To
+                                                                      four techniques: (1) no post-processing, (2) lenses coated with threeprint the color patterns, we use materials from the VeroVivid family
+                                                                        layers of painting varnish spray (Liquitex), (3) lenses coated with(VeroCyan-V, VeroMagenta-V, and VeroYellow-V) in combination
+                                                                    three layers of clay gloss varnish spray (Krylon) and (4) lenseswith VeroPureWhite as the base material [41], which can create
+                                                               rubbed with baby oil (Johnson). For each technique, we fabricated adiferent colors on a per-voxel basis.
+                                                    new copy of the lenses. To make sure that the post-processing efect
+Slicing: Before printing, we slice the fabrication fle that contains        is stable, we put the post-processed lenses in a room for 14 days
+the object geometry and lenses (.vrml), which was exported from      before taking photos.
+the 3D editor. To do this, we load the fabrication fle into the slicer
+GrabCAD that can be used with the Stratasys 3D printers. After
+loading the .vrml fle, we associate each part with the corresponding
+print materials in the ’print settings’. To further improve the quality
+of the printed lenses, we use the ’glossy’ fnish instead of the ’matte’
+fnish in the ’print settings’. Clicking the ’save’ button generates a
+fle in .print fle format, which we subsequently load into the 3D
+printer for fabrication.
+
+3D Printing and Removing Support Material: After 3D printing, lenses
+printed at an angle are either fully or partially covered in support
+material. To remove the support material that the Stratasys 3D
+printers use (SUP710 [43]), we used an Objet Powerblast WaterJet
+machine, which washes of the support in less than 15 minutes.
+
+Polishing the Lenses: Although we chose the ’glossy’ 3D printing
+setting for the lenses, the lenses that are in contact with support
+material will still be matte since the 3D printer cannot use the
+glossy fnish in those areas. To address this, we post-process the
+lenses by spraying 3 layers of varnish on the surface of the lenses.
+Since the 3D printing process leads to imperfections in the lenses      Figure 5: Fabricated lenses compared with rendered lenses.
+as well as in the color patterns, we ran a set of experiments to       (a) Larger lenses have better fabrication accuracy, (b) lens
+determine the print quality of diferent lens sizes and color pattern      quality varies among diferent printing directions, (c) clay
+resolutions, which we report on in the next section.                 varnish and painting varnish both improve the lens quality,
+                                                                           (d) lens quality of our chosen parameters (3mm lenses with
+                                                             painting varnish).
+5.2  Fabrication Quality of Diferent Lens Sizes
+Our preliminary experiments showed that the quality of the fab­
+                                                                               Result: Figure 5 shows the photos of the lenses compared with the
+ricated lenses depends on several diferent parameters, such as
+                                                                  rendered image from the same viewpoint. For the lens sizes, larger
+the lens size, the orientation in which the lens is printed, and the
+                                                                      lenses show an image that more closely resembles the rendered
+post-processing technique applied to the lens after fabrication. We
+                                                             image than smaller lenses. Concerning the print orientation, lenses
+therefore fabricated lenses using diferent parameters and com­
+                                                                    printed facing upwards result in the best lens surface quality be­
+pared the physical result with the rendered view of the lenses to
+                                                                   cause no support material is needed and thus all parts of the lens are
+evaluate their quality.
+                                                                     printed with glossy fnish. All other angles need support material
+Procedure: We generated four diferent lens sizes, ranging from a       in varying amounts and thus the lens quality decreases. From those
+diameter of 2mm - 5mm in 1mm increment, using the lens geometry      lenses printed with support material the best print quality was
+as determined in Section 6. Since the print orientation also impacts      45◦ upwards, followed by lenses facing downwards and 45◦ down­
+the optical quality, we 3D printed each lens size in fve orientations      wards, and the worst print quality resulted from printing lenses
+
+                                                     1188
+
+[page 6]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                          Zeng et al.
+
+sideways. For post-processing, both types of varnish improved the      pattern of 600 microns, which corresponds to the 3mm lenses, was
+glossiness of the lens surface, with the painting varnish providing      the smallest that had a good print quality with sharp edges. Thus,
+the best surface quality. In contrast, the baby oil made the lens      with our color print resolution, lenses that are 3mm or larger can
+glossy when rubbed, but the efect faded away after 14 days.           maintain the computed number of viewpoints with diferent images.
+  Which lens size to use is a trade-of between image quality and
+overall image resolution. While smaller lenses are of less print qual­    6  LENS GEOMETRY DESIGN
+ity, they provide a higher resolution, which more closely represents    We next describe how we computed the lens geometry that repre­
+the details of the input image. We found that for our application      sents the best trade-of between a large number of viewpoints and
+scenarios, 3mm lenses with post-processing preserved the impor­      avoiding protrusion of the lenses from the object geometry). We
+tant visual features of our input textures while providing sufcient      then render an example lens with the resulting lens geometry to
+visual quality. However, for one of our example applications (ear­     show that it supports the calculated number of viewpoints.
+pod case), we chose to use 2mm lenses to ft more lenses onto the
+                                                                Optimal Lens Geometry: Figure 7a shows the three parameters thatotherwise small geometry.
+                                                                 determine the geometry of a lens: (1) the diameter dbase of the lens,
+5.3  Resolution of 3D Printable Color Pattern            (2) the radius r of the top spherical surface of the lens that shapes its
+                                                                        curvature, and (3) the height hbase of the substrate (the cylindricalWe also investigated the 3D printing resolution of the color pattern,
+                                                                        base) of the lens. The overall lens geometry is determined by these
+which forms the image spots underneath the lenses. If the printable
+                                                                    three parameters, i.e. the ratio of dbase  : r  : hbase . We furthercolor pattern resolution is too low, the image spots assigned to the
+                                                          defne the width of the image spot underneath the lens as L as
+diferent viewpoints merge together on the backplane of the lens
+                                                      shown in Figure 7b.
+causing the viewer to see the wrong image from the viewpoint. The
+color pattern resolution required depends on the size of the lens,
+i.e. larger lenses have larger image spots (see Section 6).
+
+Figure 6: 3D printed dots of diferent sizes from diferent      Figure 7: (a) Basic lens parameters: lens diameter dbase , ra­
+print directions. Dots that have a 600 micron diameter are      dius r and substrate height hbase (b) image spot L: the area
+the smallest that have good print quality.                     underneath the lens that can be seen from one specifc view­
+                                                             ing angle, (c) to achieve the same image spot size, a smaller
+                                                              radius (i.e., more curvy lens), requires a smaller height.
+Procedure: To determine whether the 3D printer’s resolution can
+accurately fabricate the image spots for diferent lens sizes, we ran
+                                                          The lens geometry determines how many viewpoints each lens
+an experiment in which we 3D printed circle patterns represent­
+                                                               can support. The number of viewpoints is determined by how many
+ing the image spots of diferent lens sizes (2mm lens: 400 microns,
+                                                             image spots ft underneath each lens. There are several factors that
+3mm lens: 600 microns, 4mm lens: 800 microns, 5mm lens: 1000
+                                                               determine the size of the image spots. First, for a given lens cur­
+microns) and then analyzed their quality under a microscope. To
+                                                                         vature, the lens substrate has a specifc height at which the image
+account for diferent print orientations, we printed the circle pat­
+                                                                    spot is minimized. The more curvy the lens surface is, the smaller
+terns on the top, side and bottom surfaces of a cube with a side
+                                                                     the substrate height when it achieves its local minimum (Figure 7c).
+length equal to 10 times the circle’s diameter. We then used a mi­
+                                                                     Since the lenses are added to the object’s surface, we want to mini­
+croscope (model: inskam-316) to take photos.
+                                                              mize the height so that the lenses do not protrude too far out from
+Result: As shown in Figure 6, the larger the printed circle pattern,      the object geometry. We thus use the most curvy lens since it results
+i.e. image spot, the better the print quality. We found that the color      in the smallest height and thus least protrusion from the surface.
+
+                                                     1189
+
+[page 7]
+Lenticular Objects: Objects with Lenticular Lenses that Can Change their Appearance Depending on the Viewpoint         UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+The most curvy lens is created by using the smallest radius r, which       that we can support 19 diferent viewpoints, we created a lens with
+   dbaseis     2    .                                                         19 diferent image spots (Figure 9a) and simulated the appearances
+  With the radius r determined, we next fnd the lens substrate       this lens creates from each of the 19 viewpoints using ray tracing.
+height hbase that minimizes the width of the image spot L so that      Figure 9b shows the result, i.e. that the lens is indeed capable of
+the lens can hold the largest possible number of image spots. For      creating diferent appearances from 19 diferent viewpoints.
+this, we use diferent lens substrate heights hbase as input and plot
+the resulting image spot widths. For a given lens substrate height
+hbase , the image spot width L also depends on the viewing angle,
+i.e. if the viewer looks straight down onto the lens, the magnif­
+cation is larger and the image spot smaller than when the viewer
+looks at it from the side. We therefore plot the upper bound of the
+image spot width for each given lens substrate height. The detailed
+computation is included in the Appendix and the result is shown
+in Figure 8a. We can see that the image spot width L is minimized
+when the substrate height hbase = 0.5dbase with the image spot
+width being L = 0.2dbase .
+   In conclusion, the lens geometry that supports the highest num­
+ber of viewpoints while protruding least from the object surface
+has a lens curvature of r = 0.5dbase and a substrate height of      Figure 9: (a) Our lens geometry allows packing 19 image
+hbase = 0.5dbase . Therefore, the lens geometry we use has a ratio      spots onto the backplane of a lens and thus can support
+of dbase  : r  : hbase = 2 : 1 : 1 (Figure 8b).                         19 viewpoints with diferent images; (b) ray traced results
+                                                               of the lens showing 19 diferent colors from diferent view­
+                                                                   points.
+
+                                                          To evaluate how many diferent viewpoints can be achieved
+                                                                   considering the limitations of current fabrication technology, we
+                                                                       fabricated lenses at diferent angles (facing up, 45◦ up, sideways,
+                                                                 45◦ down, down). We printed 19 lenses per angle with each lens
+                                                                  containing a diferent number of viewpoints, ranging from 1 −
+                                                               19 viewpoints. After fabrication, we took pictures from all visible
+                                                                   viewpoints. Our results show that lenses printed facing upwards
+                                                          and downwards have the highest number of visible viewpoints,
+                                                                                                     i.e. the upward printed lens can show up to 19 viewpoints and
+                                                                   the downward printed lens can show up to 14 viewpoints. Other
+                                                                         print orientations had smaller number of view points (i.e., 45◦ up:
+Figure 8: (a) Finding the base height that minimizes the im-     12 viewpoints, 45◦ down: 9 viewpoints, sideways: 7 viewpoints).
+age spot for r = 0.5dbase ; (b) the resulting lens geometry is
+                                               7  IMPLEMENTATIONdbase  : r  : hbase = 2 : 1 : 1, which results in L = 0.2dbase .
+                                                        Our 3D editor is implemented in the 3D modeling software Rhino3D
+                                                                      as a Grasshopper plugin. Our software pipeline frst distributes the
+Viewing Range: The lens geometry results in a viewing angle range
+                                                                       lenses across the surface of the 3D model. It then maps the pixels
+of 83.6◦, i.e. the viewer can see the correct image spot when they
+                                         ◦                                          of the diferent input 3D color textures to the lens positions on the
+are no more than 46 .8◦ = 83.62  away from the upwards direction     3D model. Next, it computes for each lens how the color pixels of
+of the lens. We determined this value by tracing 20 parallel viewing                                                                   the diferent 3D textures should be arranged on the backplane of
+rays from each viewing angle and determined the viewing angle                                                                     the lens to show the correct appearance for each viewpoint. Finally,
+valid when all viewing rays from a viewing angle were refected                                                                                                     it generates the fabrication fles and exports them.
+onto the backplane where the image spot is supposed to be located
+(see Appendix).                                             7.1  Distributing Lenses Across the 3D Model
+Number of Viewpoints: As mentioned above, the width of an image     Our goal when distributing the lenses across the 3D object surface
+spot from any viewing angle is at most L = 0.2dbase . To determine        is to pack them as closely together as possible while not colliding
+the resulting number of viewpoints, we calculated the maximum      with each other. Two lenses are not colliding when the distance
+number of image spots that can ft into the lens backplane. Although     between the two lens centers is equal or greater than the diameter
+the exact image spots can have non-circular shapes, L represents the      of the lenses. Since lenses are uniform circles, an efcient way
+upper bound of the image spot width across all viewing angles. We      to pack them is hexagonal packing [54]. Hexagonal packing can
+used the Wolfram Alpha calculator’s circle packing function [52]      be achieved by frst dividing the surface into equilateral triangles
+and found that 19 image spots ft into the lens backplane. To verify     and then placing a lens at each corner of the triangle. Since lenses
+
+                                                     1190
+
+[page 8]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                          Zeng et al.
+
+should not collide, we set the edge length of the equilateral triangle
+to the lens diameter.
+  To implement this, our system frst converts the 3D model into a
+triangular mesh using the instant meshes open source library [21]
+(Figure 10a/b). Since instant meshes requires an .obj fle as input,
+our system temporarily exports the 3D model from our editor and
+uses the exported fle for the instant meshes conversion. In addition
+to the 3D model geometry in .obj format, instant meshes requires
+several parameters: frst, instant meshes requires the target face
+count, i.e. the number of faces into which the mesh should be con­
+verted. Our system determines the number of faces by dividing the
+surface area of the 3D model by the area of the corresponding equi­
+lateral triangle. Next, instant meshes requires as input the rotational
+and position symmetry. Setting them to a value of ’6’ results in a
+hexagonal-directional feld suitable for triangular packing. Once      Figure 11: Mapping color pixels onto lenses for each 3D tex­
+instant meshes fnished the conversion, our system imports the      ture: (a) Find which pixels are underneath which lens for
+converted triangular mesh back into our design tool. Our system     each texture. (b) For each texture, average the color under­
+then uses the corners of the triangles, which represent all the ver­     neath each lens. (c) Divide the space underneath each lens
+tices of the mesh, as the centers for the lenses to place the lenses     using ray-tracing and assign the averaged color of the corre­
+across the 3D surface (Figure 10c/d).                            sponding texture for each lens.
+
+                                                                   the pixel-radius distance to the lens center’s corresponding pixel
+                                                                      are mapped to the lens.
+                                                          Our system requires that all 3D textures have the same UV map­
+                                                                      ping. Thus, once the UV mapping is computed, we can reuse the
+                                                              assignment of color pixels on a 3D texture to a specifc lens posi­
+                                                                       tion on the object geometry for all viewpoints and their 3D color
+Figure 10: Placing the lenses: (a) original 3D model, (b) trian-      textures.
+gular mesh with equilateral triangles, (c) each triangle cor-
+ner (vertex) is a location for a lens center, (d) lenses placed.      7.3  Averaging Color Pixels in each Image Spot
+                                                                     Next, our system averages the colors of all pixels in an image spot
+                                                                       that belong to the same viewpoint (Figure 11b). We do not keep
+7.2  Mapping Color Pixels to Lens Locations           the individual color pixels in an image spot because when the
+                                                               viewer shifts the head slightly, they would see a diferent color
+Once our system positioned the lenses across the 3D model’s sur­
+                                                                         pixel each time, resulting in unrelated patterns even with slight
+face, it next maps the color pixels of each texture image to the lens
+                                                           head movement. In addition, the image spot is very small due to
+positions on the 3D model (Figure 11a). To know which texture
+                                                                   the magnifying efect of the lens. Thus, printing all color pixels
+pixels belongs to which lens, our system uses UV mapping, which
+                                                           from the input texture into the small image spot would require
+maps a vertex on a mesh to a 2D coordinate on the texture image.
+                                                               a print resolution beyond what our 3D printer is capable of. The
+When a 3D object with texture mapping is imported, a list of vertex-
+                                                                      smallest pixel size that our 3D printer supports is 200 microns,
+to-UV coordinate mappings is already included in the 3D model.
+                                                         which translates to only 7 pixels for the image area underneath
+For points on the surface of the 3D model that are not vertices, our
+                                                               a 3mm lens. Because of this, our system averages the color of all
+system can further compute their UV-coordinates in the texture
+                                                                          pixels in an image spot that belong to the same viewpoint.
+image using their barycentric coordinates, i.e. by fnding which face
+they are on and then interpolating them as the weighted average
+                                                         7.4  Arranging Image Spots Underneath a Lensof the vertices on the face.
+   After computing all UV coordinates, our system maps each color         According to the Viewpoint
+pixel in the 3D texture to a lens. To do this, our system frst fnds the     The previous processing step determined the average color assigned
+lens center’s pixel location in the color texture using the UV map­      to each lens for each of the input textures. Next, our system arranges
+ping. Assuming that the input geometry has an even UV-mapping,      the average colors from the diferent input textures underneath
+i.e. the distance between two points on the texture is proportional      each lens to show the correct color at each viewpoint (Figure 11c).
+to the geodesic distance between the source points on the object,        Before our system can distribute the image spots underneath
+our system then fnds the pixel-radius of each lens on the texture      the lens, it frst has to determine which area underneath the lens is
+by sampling a point on the circumference of the lens and then       visible from which viewpoint. To accomplish this, our system casts
+fnding the distance between its corresponding pixel and the lens      rays from diferent viewpoints to the top surface of the lens. When
+center’s corresponding pixel. Therefore, every pixel that is within      the various rays hit diferent points on the top surface of the lens,
+
+                                                     1191
+
+[page 9]
+Lenticular Objects: Objects with Lenticular Lenses that Can Change their Appearance Depending on the Viewpoint         UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+they enter the lens at diferent angles and thus refect of diferent
+positions at the bottom of the lens (our system approximates the
+back of the lens with a fat plane because of the small lens size).
+Since the color pattern is placed at the bottom of the lens, we know
+that the positions were the rays refect of the backplane are visible
+from the specifc viewpoint from which the ray was cast. We thus
+only keep the color of the texture that should be visible from this
+viewpoint and delete all other textures in this area.
+
+7.5  Exporting the Fabrication Files
+Finally, once the lenses are generated and the color pattern is cor­
+rectly distributed across all lenses, our system exports the fabrica­
+tion fles, i.e. the geometry fle (.vrml) with the lenses and the object
+geometry, and the color pattern image (.png) that is referenced in
+the .vrml fle. To prepare for rendering, our system also generates
+a viewpoint fle (.txt) that records the 3D coordinates of the view­
+points defned in the system, which the render environment uses
+as the locations for the render cameras. Our system renders the
+exported object using the raytracing plugin LuxCoreRenderer [31]
+in Blender [5].
+
+8  APPLICATION SCENARIOS
+Being able to design objects that look diferent from diferent view­
+points enables a wide range of novel applications in product design
+and HCI. In the following section, we highlight several application
+scenarios that focus on using 3D lenticular objects. In the scenarios,
+the objects demonstrate that our system can produce objects with:     Figure 12: Pose Guidance: this kettlebell guides the user to a
+(1) diferent geometric complexities (e.g. single and doubly curved      correct front raise pose by displaying arrows when the ket-
+surfaces), (2) image complexities (e.g. patterns, symbols and text),      tlebell is too high or too low and a check mark when the
+and (3) number of distinct images (ranging from 2 to 5).                kettlebell is at the right height.
+
+8.1  Guiding User’s Body Poses
+Our work enables the development of tangible objects that can
+guide users into placing or holding the object at a specifc body
+                                                                   user looks at it while sitting up in bed (i.e. looks at the lamp frompose. Figure 12 illustrates this at the example of a piece of exercise
+                                                                      above). This application is an example of how lenticular objectsequipment, i.e. a kettlebell. This lenticular kettlebell guides the user
+                                                                     created with our system can display text messages (’Good Night’,into the correct exercise position, i.e. a front raise, by displaying if
+                                                           ’Good Day’). The lamp was printed with 3mm lenses on a doublyit is held at the correct height. The kettlebell displays a downwards
+                                                               curved surface with two diferent viewing angles (same height asarrow if it is held too high (Figure 12a), an upwards arrow if it is
+                                                                    the lamp, above the lamp).held too low (Figure 12c), and a check mark when the user holds it
+at the correct height (Figure 12b). This can prevent the user from
+exercising at the incorrect body pose, which has been shown to lead     8.3  Dynamic Visual Efects for Product Design
+to injuries [12]. The kettlebell is an example of a lenticular object                                                When a user plays with, passes by or moves around an object, they
+that displays symbols (up/down arrow, checkmark) printed with                                                            change their viewpoint towards the object. We leverage this to
+3mm lenses on a doubly curved surface with three diferent viewing                                                                       create dynamic visual efects on products as part of the object’s
+angles (low angle, eye level, high angle). In this example, rather                                                                product design. Figure 14 shows this at the example of an earpod
+than printing the entire kettlebell, we bought a 10lb kettlebell and                                                                    case that transitions between diferent colors when it changes its
+augmented it with a 3D printed lenticular shell.                                                              viewing angle with respect to the viewer. This application is an
+                                                              example that displays a pattern (colorful stripes) printed with 2mm
+8.2  Dynamic Message According to User’s                                                                         lenses on a surface that is fat on the front and doubly curved in the
+     Position                                                  corners with fve diferent viewpoints (one for the yellow, green,
+Our work also enables objects that display dynamic message or      cyan, purple, magenta stripe pattern). The discrepancy between
+surface pattern according to the user’s position. Figure 13 shows      the fabricated and rendered earpod case in the right-most view­
+this at the example of a lampshade made for a user’s bedroom that      point results from fabrication limitations, i.e. since the earpod case
+displays "Good Night" when the users lays in bed (i.e. looks at the     was printed with 2mm lenses the printing resolution for the color
+lamp from the same height), and displays "Good Day" when the      pattern is not high enough to support the magenta sections.
+
+                                                     1192
+
+[page 10]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                          Zeng et al.
+
+                                                                     display a ’Cheer Up’ message, however, other people cannot see
+                                                                   the message and instead see a plain shoe design. This application
+                                                                                           is an example of how our system enables displaying a text message.
+                                                         The pair of shoes was printed with 3mm lenses on a doubly curved
+                                                                     surface with two diferent viewpoints (regular shoe design [47]
+                                                             from the side and ’cheer up’ message from the top). The entire shoe
+                                                                     including the lenticular lenses was printed in one piece.
+
+                                                             Figure 15: Visual designs only visible from the user’s view-
+                                                             ing angle: (a) A pair of shoes that shows a supportive
+                                                       message to the wearer looking down on the shoes, which
+                                                                           (b) other people looking from the side at the shoes cannot
+                                                                        see.
+
+Figure 13: This lampshade displays diferent greeting mes-         In summary, our four application scenarios demonstrate that our
+sages when the users looks at it from diferent heights (lay-     system can create lenticular objects with diferent geometric and
+ing down in bed vs. sitting up in bed).                         image complexities as well as diferent number of viewpoints. In
+                                                                     the next section, we will discuss limitations and future work of our
+                                                                   system.
+
+                                               9  DISCUSSION AND LIMITATIONS
+                                                        Our current implementation is subject to several limitations, which
+                                                              can be addressed in future work:
+
+                                                               Impact of Lenses on Object Geometry and Surface Haptics: In our
+                                                                    current work, we place the lenses on top of the surface of the
+                                                  3D model, which extends the geometry by a lens layer of 3mm.
+                                                            While a layer of such lenses may not be an issue for larger objects,
+                                                                     smaller objects with thin geometries will substantially increase in
+                                                                         thickness. For future work, we plan to integrate the lens substrate
+                                                                          into the object geometry to minimize protrusion from the surface. In
+                                                                           addition, covering objects with lenses changes the tactile qualities of
+Figure 14: This earpod case fickers between fve alternat-
+                                                                     the object. We hope that with future developments in 3D printing, it
+ing bright-dark stripe patterns of diferent colors as the user
+                                                                              will become possible to print lenses that are small enough that they
+handles it, creating unique aesthetics efects as part of the
+                                                          no longer change the surface haptics. This may also address another
+object’s product design.
+                                                                        challenge, which is that lenses that protrude from the surface can
+                                                                            collide when geometries are highly curved, which can happen in
+8.4  Images Only Seen by Specifc Users                our system but would no longer occur when lenses are smaller.
+Diferent viewers tend to have diferent viewing angles on the      Impact of Non-Uniform UV and UV Seams on Color Pattern: As we ex­
+same object. We can use this to create appearances that are only      plained in the implementation, we assume that the input geometry
+accessible by specifc users. Figure 15 shows this at the example of      has a uniform UV texture mapping. If the UV texture mapping is
+a visual design that is only visible from the user’s viewing angle.      uniform, the circular lens geometry refers to a circular area on the
+When the user looks down on their pair of shoes, the pair of shoes      input texture, thus the mapping in our system creates the correct
+
+                                                     1193
+
+[page 11]
+Lenticular Objects: Objects with Lenticular Lenses that Can Change their Appearance Depending on the Viewpoint         UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+result. If the UV mapping is non-uniform, the circular backplanes
+of the lenses are mapped to non-circular areas on the input tex­
+ture and thus assuming a circular-mapping may result in lenses
+being assigned to the wrong color pixels. This can be resolved by
+sampling a large number of points on the circumference of the
+lens and mapping them to the input texture to accurately represent
+the non-uniform mapping. Another problem that can occur when
+performing the UV mapping is that the lens center and the sampled
+point on the lens circumference may be on opposite sides of the
+UV texture when the lens is located on a seam. This causes the
+mapped radius to be much larger than the actual radius. We detect
+such cases by setting an upper bound for the mapped radius and
+                                                             Figure 16: Cylindrical Lenses: A container that shows infor-
+subsequently do not assign a color. For future work, we plan to
+                                                      mation only when needed: (a) the container does not show
+perform UV mapping for all points inside the lens’s backplane and
+                                                     any text when looking from an upper angle, (b) the con-
+not just the circumference so that all of the points are mapped to
+                                                                 tainer shows informative texts when held at eye level.
+the correct location on the input texture.
+
+Showing Optical Limitations in User Interface: Our current user inter­
+face supports the designer in specifying viewing angles, assigning    10  CONCLUSION
+color textures, and generating fabrication fles for the lenticular      In this paper, we presented a method to extend lenticular displays
+object. However, our current system relies on the designer to check       to 3D object geometries, enabling 3D objects to look diferent from
+in the rendering environment whether the generated result matches      diferent viewing angles. We showed how our design tool supports
+their specifed design. In cases where the defned viewpoints exceed      designers in creating 3D lenticular lens displays by enabling them
+optical limitations, e.g. a viewpoint is outside the viewing range of      to defne viewpoints and assign corresponding color textures. We
+a lens or two viewpoints are too close together, there can be cross       also provided information on the fabrication process and evaluated
+talk between diferent images. In future iterations, we will extend      the 3D printing quality of diferent lens sizes, the print resolution of
+our user interface to only support those viewing angles that are      the color pattern, as well as the efects of diferent post-processing
+valid.                                                                techniques. We discussed our implementation pipeline that auto­
+Fabricating Lenticular Objects on Consumer Level 3D Printers: While       matically computes the lens distribution across the object geometry
+                                                           and assigns the correct color pixels to each lens to achieve the de­we fabricated our lenticular objects on a high-end Stratasys J55 3D
+                                                                           sired appearance from each viewing angle. We then demonstratedprinter, it may also be possible to fabricate lenticular objects on
+                                                                   various example applications that highlight diferent geometriclow-cost 3D printers, albeit at the expense of manual assembly. For
+                                                            and image complexities as well as diferent numbers of viewpoints.instance, Formlabs 3D printers [10] have been shown to be capable
+                                                                For future work, we plan to further improve our implementationof 3D printing lenses, while the Da Vinci 3D Printer [53]) can print
+                                                         by integrating the lens substrate into the geometry of the object,the color patterns in full color. Thus, by printing the lenses as a
+                                                             improving the UV-mapping algorithm to cover non-uniform UVseparate shell, it may be possible to fabricate lenticular objects on
+                                                            mappings and seams of the UV textures, and to extend our 3D edi­consumer level 3D printers.
+                                                                           tor to consider optimal limitations. In addition, we plan to explore
+Dynamic Lens Sizes and Other Types of Lenses: In our current sys­      the use of dynamic lens sizes and other types of lenses, such as
+tem, all lenses on the object’s surface have the same size. While       cylindrical lenses.
+this is sufcient for scenarios that requires an even distribution of
+viewpoints, some scenarios might beneft from having lenses of   ACKNOWLEDGMENTS
+diferent sizes located on diferent parts of the object’s surface. For
+                                             We thank Neil Gershenfeld for granting us access to the Stratasys
+future work, we plan to improve our algorithm to support dynamic
+                                                                      J55 printer in his lab and Tom Lutz for 3D printing our models on
+lens sizes based on the required image resolution and number of
+                                                                   the 3D printer. This paper is based upon work supported by the
+viewpoints. In addition, while in this paper, we have focused on
+                                                                   National Science Foundation under Grant No. 1716413.
+spherical lenses, other lens types, such as cylindrical lenses, exist. A
+beneft of cylindrical lenses is that they have higher spatial resolu­
+                                      REFERENCES
+tion while having the drawback that diferent viewpoints can only
+                                                                                                  [1] Maneesh Agrawala, Andrew C. Beers, Ian McDowall, Bernd Fröhlich, Mark Bolas,
+change along one direction. Figure 16 shows an application of this           and Pat Hanrahan. 1997. The Two-User Responsive Workbench: Support for
+that we created manually: a minimalist product that only shows             Collaboration through Individual Views of a Shared Space. In Proceedings of
+text instructions when it is held at eyesight and is otherwise clear.             the 24th Annual Conference on Computer Graphics and Interactive Techniques                                                                            (SIGGRAPH ’97). 327–332.  https://doi.org/10.1145/258734.258875
+Compared to the text in the shoe application, the text resolution in          [2] Jorge Alamán, Raquel Alicante, Jose Ignacio Peña, and Carlos Sánchez-Somolinos.
+this minimalist design example is higher. Since the application only             2016. Inkjet Printing of Functional Materials for Optical and Photonic Applica­
+                                                                                                           tions. Materials 9, 11 (2016).  https://doi.org/10.3390/ma9110910
+needs to support one direction of movement, cylindrical lenses are          [3] Patrick Baudisch, Torsten Becker, and Frederik Rudeck. 2010. Lumino: Tangible
+sufcient to support this transition.                                                 Blocks for Tabletop Computers Based on Glass Fiber Bundles. In Proceedings of the
+                                                                                   SIGCHI Conference on Human Factors in Computing Systems (CHI ’10). 1165–1174.
+                                                                                                https://doi.org/10.1145/1753326.1753500
+
+                                                     1194
+
+[page 12]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                          Zeng et al.
+
+ [4] Patrick Baudisch and Stefanie Mueller. 2017. Personal Fabrication. Foundations        [29] Rong-Hao Liang, Chao Shen, Yu-Chien Chan, Guan-Ting Chou, Liwei Chan,
+    and Trends® in Human–Computer Interaction 10, 3–4 (2017), 165–293.  https:           De-Nian Yang, Mike Y. Chen, and Bing-Yu Chen. 2015. WonderLens: Optical
+     //doi.org/10.1561/1100000055                                                         Lenses and Mirrors for Tangible Interactions on Printed Paper. In Proceedings of
+ [5] Blender. 2021. Blender Webpage. https://www.blender.org/                                  the 33rd Annual ACM Conference on Human Factors in Computing Systems (CHI
+ [6] Eric Brockmeyer, Ivan Poupyrev, and Scott Hudson. 2013. PAPILLON: Designing                ’15). 1281–1284.  https://doi.org/10.1145/2702123.2702434
+    Curved Display Surfaces with Printed Optics. In Proceedings of the 26th Annual        [30] Gabriel Lippmann. 1908. La Photographie Integrale. Comptes-Rendus Academie
+   ACM Symposium on User Interface Software and Technology (UIST ’13). 457–462.             des Science 146 (1908), 446–451.
+     https://doi.org/10.1145/2501988.2502027                                               [31] LuxCore. 2021. LuxCore Renderer Webpage.  https://luxcorerender.org/
+ [7] Churchill Container. 2021. Lenticular Cups.  https://www.churchillcontainer.        [32] Wojciech Matusik, Clifton Forlines, and Hanspeter Pfster. 2008.  Multiview
+     com/lenticular-cups/                                                              User Interfaces with an Automultiscopic Display. In Proceedings of the Working
+ [8] Neil Dodgson. 2005. Autostereoscopic 3D Displays. Computer 38, 8 (Aug. 2005),             Conference on Advanced Visual Interfaces (Napoli, Italy) (AVI ’08). Association for
+     31–36.                                                                    Computing Machinery, New York, NY, USA, 363–366.  https://doi.org/10.1145/
+ [9] Gregory Ferenstein. 2013. An Anti-Abuse Ad with a Secret Message Only Children             1385569.1385634
+    Can See. https://techcrunch.com/2013/05/06/an-anti-abuse-ad-with-a-secret­        [33] Kosuke Nakajima, Yuichi Itoh, Takayuki Tsukitani, Kazuyuki Fujita, Kazuki
+     message-only-children-can-see/                                                      Takashima, Yoshifumi Kitamura, and Fumio Kishino. 2011. FuSA Touch Display:
+[10] FormLabs. 2021. FormLabs Webpage. https://formlabs.com/                    A Furry and Scalable Multi-Touch Display (ITS ’11). Association for Computing
+[11] Masahiro Furukawa, Hiromi Yoshikawa, Taku Hachisu, Shogo Fukushima, and             Machinery, New York, NY, USA, 35–44.  https://doi.org/10.1145/2076354.2076361
+     Hiroyuki Kajimoto. 2011. "Vection Field" for Pedestrian Trafc Control. In Pro­        [34] Marios Papas, Thomas Houit, Derek Nowrouzezahrai, Markus Gross, and Woj­
+     ceedings of the 2nd Augmented Human International Conference (Tokyo, Japan)             ciech Jarosz. 2012. The Magic Lens: Refractive Steganography. ACM Trans. Graph.
+    (AH ’11). Association for Computing Machinery, New York, NY, USA, Article 19.              31, 6, Article 186 (2012).  https://doi.org/10.1145/2366145.2366205
+     https://doi.org/10.1145/1959826.1959845                                               [35] Michal Piovarči, Michael Wessely, Michał Jagielski, Marc Alexa, Wojciech Ma­
+[12] M Gallagher. 1996. Ten most common causes of training injury. Muscle & Fitness               tusik, and Piotr Didyk. 2017.  Directional Screens. In Proceedings of the 1st
+      (1996).                                                                       Annual ACM Symposium on Computational Fabrication (SCF ’17). Article 1.
+[13] Daniel Gotsch, Xujing Zhang, Juan Pablo Carrascal, and Roel Vertegaal. 2016.             https://doi.org/10.1145/3083157.3083162
+     HoloFlex: A Flexible Light-Field Smartphone with a Microlens Array and a P­        [36] Petar Pjanic and Roger D. Hersch. 2015. Color Changing Efects with Anisotropic
+    OLED Touchscreen. In Proceedings of the 29th Annual Symposium on User Interface             Halftone Prints on Metal. ACM Trans. Graph. 34, Article 167 (Oct. 2015).  https:
+     Software and Technology (UIST ’16). Association for Computing Machinery, New             //doi.org/10.1145/2816795.2818083
+     York, NY, USA, 11.  https://doi.org/10.1145/2984511.2984524                           [37] Joshua Ratclif, Alexey Supikov, Santiago Alfaro, and Ronald Azuma. 2020.
+[14] Chris Harrison and Scott E. Hudson. 2011. A New Angle on Cheap LCDs:           ThinVR: VR Displays with Wide FOV in a Compact Form Factor. In ACM
+    Making Positive Use of Optical Distortion. In Proceedings of the 24th Annual          SIGGRAPH 2020 Emerging Technologies (SIGGRAPH ’20). Article 5.   https:
+   ACM Symposium on User Interface Software and Technology (UIST ’11). 537–540.             //doi.org/10.1145/3388534.3407302
+     https://doi.org/10.1145/2047196.2047266                                               [38] Frederik Rudeck and Patrick Baudisch. 2012. Rock-Paper-Fibers: Bringing Phys­
+[15] Sunao Hashimoto, Ryohei Suzuki, Youichi Kamiyama, Masahiko Inami, and Takeo                ical Afordance to Mobile Touch Devices. In Proceedings of the SIGCHI Con­
+      Igarashi. 2013. LightCloth: Senseable Illuminating Optical Fiber Cloth for Creating              ference on Human Factors in Computing Systems (CHI ’12). 1929–1932.  https:
+      Interactive Surfaces. In Proceedings of the SIGCHI Conference on Human Factors in             //doi.org/10.1145/2207676.2208334
+     Computing Systems (CHI ’13). 603–606.  https://doi.org/10.1145/2470654.2470739        [39] Kaisei Sakurai, Yoshinori Dobashi, Kei Iwasaki, and Tomoyuki Nishita. 2018.
+[16] Ryuji Hirayama, Hirotaka Nakayama, Atushi Shiraki, Takashi Kakue, Tomoyoshi              Fabricating Refectors for Displaying Multiple Images. ACM Trans. Graph. 37, 4,
+     Shimobaba, and Tomoyoshi Ito. 2019. Projection of multiple directional images              Article 158 (2018).  https://doi.org/10.1145/3197517.3201400
+    on a volume structure with refractive surfaces. Opt. Express 27 (Sep 2019), 27637–        [40] Stratasys. 2021. Stratasys J55 Digital Anatomy 3D Printer. https://www.stratasys.
+     27648. https://doi.org/10.1364/OE.27.027637                                              com/3d-printers/j55
+[17] Matthew Hirsch, Daniel Leithinger, and Thomas Baran. 2016. Lumii: DIY Light        [41] Stratasys. 2021. Stratasys Vero. https://www.stratasys.com/materials/search/vero
+     Field Prints. In ACM SIGGRAPH 2016 Studio (SIGGRAPH ’16). Article 3.  https:        [42] Stratasys. 2021. Stratasys VeroUltraClear. https://www.stratasys.com/materials/
+     //doi.org/10.1145/2929484.2929487                                                          search/veroultraclear
+[18] Kai-Wen Hsiao, Jia-Bin Huang, and Hung-Kuo Chu. 2018. Multi-View Wire Art.        [43] Stratasys. 2021. SUP710 Support Material. https://www.stratasys.com/explore/
+   ACM Trans. Graph. 37, 6, Article 242 (Dec. 2018).  https://doi.org/10.1145/3272127.             blog/sup710-support-material-on-the-j55
+     3275070                                                                               [44] Kei Sugiyama and Koji Tsukada. 2019. Proposal of Lens Shaping Method Using
+[19] Tunglu Hung. 2000. Fan Lihua. https://library-artstor-org/asset/ASIAARTIG_        UV Printer. In The Adjunct Publication of the 32nd Annual ACM Symposium on
+     10313977571                                                                          User Interface Software and Technology (UIST ’19). 125–127.  https://doi.org/10.
+[20] Frederic E Ives. 1903. Parallax stereogram and process of making same.                    1145/3332167.3356894
+[21] Wenzel Jakob, Marco Tarini, Daniele Panozzo, and Olga Sorkine-Hornung. 2015.        [45] Yuichiro Takeuchi, Shunichi Suwa, and Kunihiko Nagamine. 2016. AnyLight:
+     Instant Field-Aligned Meshes. ACM Transactions on Graphics 34, 6, Article 189            Programmable Ambient Illumination via Computational Light Fields. In Proceed­
+      (2015).                                                                                       ings of the 2016 ACM International Conference on Interactive Surfaces and Spaces
+[22] Chengang Ji, Guodong Zhu, Cheng Zhang, Sunghyun Nam, Qiaochu Li, Liangping               (ISS ’16). 39–48.  https://doi.org/10.1145/2992154.2992188
+     Xia, Weiguo Zhang, Debasish Banerjee, and Lingjie Jay Guo. 2017. Lenticular­        [46] James Tompkin, Simon Heinzle, Jan Kautz, and Wojciech Matusik. 2013. Content-
+     Lens-Based Colored Antiglare Dashboard Surfaces. Advanced Materials Technolo­            Adaptive Lenticular Prints. ACM Trans. Graph. 32, 4, Article 133 (2013).  https:
+      gies 2, 1 (2017), 1600177. https://doi.org/10.1002/admt.201600177                           //doi.org/10.1145/2461912.2462011
+[23] Linas Jonušauskas, Darius Gailevičius, Lina Mikoli¯unaite,˙ Danas Sakalauskas,        [47] CG  Trader.  2021.     Sports Shoe 3D Model from CGTrader.       https:
+     Simas Šakirzanovas, Saulius Juodkazis, and Mangirdas Malinauskas. 2017. Op­            //www.cgtrader.com/free-3d-models/sports/equipment/shoes-96a692c9­
+      tically Clear and Resilient Free-Form µ-Optics 3D-Printed via Ultrafast Laser            3e05-4d19-9162-6eab9495482b
+     Lithography. Materials 10, 1 (2017), 12.  https://doi.org/10.3390/ma10010012           [48] Walgreens. 2020. Lenticular Prints. https://photo.walgreens.com/store/lenticular­
+[24]  L. Jonusauskas, A. Žukauskas, P. Danilevicius, and M. Malinauskas. 2013. abri­              print-details
+      cation, replication, and characterization of microlenses for optofuidic applica­        [49] Tim Weyrich, Pieter Peers, Wojciech Matusik, and Szymon Rusinkiewicz. 2009.
+      tions. In Advanced Fabrication Technologies for Micro/Nano Optics and Photonics              Fabricating Microgeometry for Custom Surface Refectance. ACM Trans. Graph.
+      VI, Vol. 8613. International Society for Optics and Photonics, SPIE, 210–217.              28, 3, Article 32 (July 2009).  https://doi.org/10.1145/1531326.1531338
+     https://doi.org/10.1117/12.2001061                                                     [50] Karl Willis, Eric Brockmeyer, Scott Hudson, and Ivan Poupyrev. 2012. Printed
+[25] Hsin-Liu (Cindy) Kao, Meng Yee (Michael) Chuah, Michael Degen, Jason Tucker,             Optics: 3D Printing of Embedded Optical Elements for Interactive Devices. In
+    and Hiroshi Ishii. 2014. LightBundle: Grasping Light through Plant-Inspired             Proceedings of the 25th Annual ACM Symposium on User Interface Software and
+     Interactions (CHI EA ’14). 1849–1854.  https://doi.org/10.1145/2559206.2581194             Technology (UIST ’12). 589–598.  https://doi.org/10.1145/2380116.2380190
+[26] Douglas Lanman and David Luebke. 2013. Near-Eye Light Field Displays. In        [51] Raphael Wimmer. 2010. FlyEye: Grasp-Sensitive Surfaces Using Optical Fiber.
+   ACM SIGGRAPH 2013 Emerging Technologies (SIGGRAPH ’13). Article 11.  https:             In Proceedings of the Fourth International Conference on Tangible, Embedded, and
+     //doi.org/10.1145/2503368.2503379                                                  Embodied Interaction (TEI ’10). 245–248.  https://doi.org/10.1145/1709886.1709935
+[27] Douglas Lanman, Gordon Wetzstein, Matthew Hirsch, Wolfgang Heidrich, and        [52] WolframAlpha. 2021. Wolfram Alpha Circle Packing. https://www.wolframalpha.
+    Ramesh Raskar. 2011. Polarization Fields: Dynamic Light Field Display Using             com/input/?i=circle+packing
+     Multi-Layer LCDs. ACM Transactions on Graphics 30, 6 (2011), 1–10.                   [53] XYZPrinting. 2021. Da Vinci 3D Printer.  https://www.xyzprinting.com/en­
+[28] Johnny C. Lee, Scott E. Hudson, and Edward Tse. 2008. Foldable Interactive             US/product/da-vinci-color
+     Displays (UIST ’08). 287–290.  https://doi.org/10.1145/1449715.1449763                 [54] Chuanming Zong. 2014. Packing, covering and tiling in two-dimensional spaces.
+                                                                                                   Expositiones Mathematicae 32, 4 (2014), 297–364.
+
+                                                    1195
+
+[page 13]
+Lenticular Objects: Objects with Lenticular Lenses that Can Change their Appearance Depending on the Viewpoint         UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+A  FINDING LARGEST IMAGE SPOT FOR A               Step 2: Find xr using θout : As shown in Figure 17c, we can fnd xr
+   LENS GEOMETRY                                   by frst fnding the distance between x0 and xr using trigonometry.
+                                                                      In particular, xr − x0 = hray tan(θout + θn ).To achieve the maximum number of supported viewpoints, we need
+                                                                      Including lens geometry parameters, we compute that h ray =to determine the lens geometry that minimizes the width of the
+                                        q                                                                                              r 2 −( d base                                                                                                                   ) 2 + qr 2 − ximage spots on the backplane of the lens L. Minimizing L allows to     h bas e −                                                                                                                   2 and θn = arcsin xr0                                                                                                  2                                                                                                                   0
+pack more projected image spots from diferent viewpoints onto       Combining hray , θn , θout together, we compute that
+the lens backplane. To accomplish this, we need to optimize for the
+                                                d base
+lens parameters d base and hbase (while fxing r =   2    ).                 xr (x0, θ,dbase , r, hbase )
+  To accomplish this, we frst compute the largest image spot
+                 d base                                            =x 0 + hray tan(θout + θn)
+Lmax (d base , r =    2    , hbase ) for a given lens geometry d, r =
+dbase   2    , hbase at an arbitrary incident angle θ ∈ (− π2 , π2 ). By mini-            =x0 + tan  arcsin  sin θ + arcsin  x0     ·  1
+mizing over all Lmax , we can fnd the optimal lens geometry that                                                          r     1.52
+supports the largest amount of viewpoints. We frst show the steps                    s          2                                                                                                                                                                                                                                                         d                                                                                     x0                                                              q                                                                               +                                                                                                                                                r 2 −x                                                     + arcsinof   tracing         one             ray               from its intersection                                  with                                          the                                                lens                                                     to its projec-                                                                                                                                               02ª                                                                                                           r                                                                                                        2                                                                                                                                                                  · ­hbase©    −   r 2 −                                                                                                                                      ®tion    on the            lens               backplane,                        then leverage                                          to                                        a set                                                  of parallel                                                         rays                                                                                                                                                       
+that simulate a viewpoint, and fnally fnd the largest image spot                               «               d base  d base    ¬ 
+                                 d base                            The value of xr is then clipped between [−   2    ,   2   ] so that
+for the lens parameters dbase , r =   2  and hbase over all sets of         it only considers the rays that hit the backplane.
+parallel rays.
+                                                 A.2  Width of the Image Spot from a Viewpoint
+A.1  Trace One Ray
+                                                        As explained in Figure 7b, the width of the image spot is the range
+To fnd the image spot of a given viewpoint, we frst need to deter­      of xr resulting from all viewing rays generated from one viewpoint
+mine how to trace a specifc ray on a given lens geometry. When      that intersect with the entire lens. In our model, we approximate
+one input ray hits the top surface of the lens, it is frst refracted      input viewing rays from one viewpoint as a group of parallel rays
+and it then traverses the inside of the lens until it hits the lens      with the direction from the viewpoint to the center of the lens.
+backplane.                                      We can perform this approximation because the size of the lens is
+  To represent one ray that intersects with a lens, we defne two pa­      relatively small compared to the distance between the viewpoint
+rameters: (1) the direction of the ray with angle θ (radians) from the     and the lens (typically larger than 10 centimeters).
+                                                              dbase                                                                                               ,                                                                                )      We calculate the width of the image spot for a single viewpointvertical axis, and (2) the horizontal coordinate x0 ∈ (−dbase2                                                                   2
+(millimeters) of its intersection point with the lens’s top surface,     whose viewing angle is θ. The viewing rays towards the lens are
+with the center axis of the lens being the zero coordinate (Fig­     approximated as a set of rays that cover the entire surface of the
+                                                                                                                                          dbase                                                                                                                                                                        )                                                                                                                                                                                                                     ,ure 17a). To represent where the refracted ray hits the backplane,      lens with angle θ and horizontal coordinate x0 ∈ (−dbase2                                                                                                                                                 2
+we use the horizontal coordinate xr of the intersection point be­     from the surface center of the lens. The width of the image spot for
+tween the refracted ray and the lens’s backplane (Figure 17a). Our      a certain viewing angle θ is the range of xr across all input x0. In
+goal is to fnd xr with given x0, θ and lens geometry parameters.       other words,
+  To predict the behavior of the ray, we frst fnd the incident
+                                                                         L(θ, dbase , r, hbase ) =     max       xr (x0, θ, dbase , r, hbase )angle θin : the angle between the incoming ray and the normal
+                                                                                                        x0 ∈(− dbase2    , dbase2    )of the lens surface at the incident point. In Figure 17b, we show
+                        x                                                             −                                                                               min                                                                                                                  xr (x0, θ,dbase , r, hbase )      = θ         +                 arcsin(                            then                                 use the                                              refraction                                                   equationthat θin                                r ). we                                                                                                                     dbase                                                                                                           x0 ∈(− dbase                                                                                                                                                      2    ,                                                                                                                                                               2    )         =                                to                            compute                                         the                                               refracted anglesin(θin        )·nair                sin(θout                                                          θout .                          )·nlens
+Since we approximate nair = 1 and we know that nlens = 1.52, we                                              x 0      1           A.3  Largest Image Spot Size of a Lens Geometry
+can compute that θout = arcsin(sin(θ + arcsin( r )) · 1.52 ).
+                                                                     In the previous step, we determined the width of the image spot
+                                                           from one specifc viewpoint to a given lens geometry. Next, we
+                                                              need to consider the widths of image spots generated by all possible
+                                                                 viewpoints (i.e. for all θ ∈ (− π2 , π2 ). To account for the worst case
+                                                                           scenario, we fnd the maximum of all L computed and name it Lmax .
+                                                             Note that for simplicity, Lmax is also denoted as L in the main text
+                                                                      as the width of the image spot for a given lens geometry.
+                                                                        In conclusion, the upper bound of widths of the image spots
+                                                            from all viewpoints is
+                                                           Lmax (dbase , r, hbase ) =  maxπ  π (L(θ, dbase , r, hbase ))
+                                                                                                        θ ∈(− 2 , 2 )Figure 17: (a) A ray is defned with its direction θ and its
+intersection coordinate x0 with the lens surface; the goal is
+to fnd the coordinate xr where the refracted ray intersects
+with the lens’s backplane. (b) Compute the incident θin and
+refracted angle θout . (c) Find xr with θout .
+
+                                                     1196

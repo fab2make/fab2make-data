@@ -1,0 +1,755 @@
+[page 1]
+ReCompFig: Designing Dynamically Reconfigurable Kinematic
+ Devices Using Compliant Mechanisms and Tensioning Cables
+
+       Humphrey Yang                 Tate Johnson                 Ke Zhong
+     Human-Computer Interaction       School of Design, Carnegie Mellon    Department of Material Science and
+    Institute, Carnegie Mellon University                University                   Engineering, Carnegie Mellon
+          hanliny@cs.cmu.edu                tatej@andrew.cmu.edu                       University
+                                                                        kezhong@andrew.cmu.edu
+
+         Dinesh K. Patel                 Gina Olson                 Carmel Majidi
+     Human-Computer Interaction          Department of Mechanical           Department of Mechanical
+    Institute, Carnegie Mellon University      Engineering, Carnegie Mellon          Engineering, Carnegie Mellon
+       dineshpa@andrew.cmu.edu                    University                             University
+                                         golson@andrew.cmu.edu             cmajidi@andrew.cmu.edu
+
+                 Mohammad Islam                  Lining Yao
+                    Department of Material Science and      Human-Computer Interaction
+                         Engineering, Carnegie Mellon        Institute, Carnegie Mellon University
+                                   University                      liningy@cs.cmu.edu
+                      mohammad@cmu.edu
+
+Figure 1: ReCompFig overview - (A) compliant mechanisms that have multiple cable-based reconfigurable kinematic degrees
+of freedom. (B) Design tool prototype and algorithms based on the screw theory are provided to assist users. Application
+examples including (C) a multimodal input device, (D) a kinematic material display, and (E) a haptic proxy are provided to
+demonstrate the enabled interaction design space.
+
+ABSTRACT                                                   bendable rods. The additional cables function as on-demand motion
+From creating input devices to rendering tangible information, the      constraints that can dynamically lock or unlock the mechanism’s
+field of HCI is interested in using kinematic mechanisms to cre-    DOFs as they are tightened or loosened. We provide algorithms and
+ate human-computer interfaces. Yet, due to fabrication and design      a design tool prototype to help users design such kinematic devices.
+challenges, it is often difficult to create kinematic devices that are    We also demonstrate various HCI use cases including a kinematic
+compact and have multiple reconfigurable motional degrees of free-      haptic display, a haptic proxy, and a multimodal input device.
+dom (DOFs) depending on the interaction scenarios. In this work,
+we combine compliant mechanisms (CMs) with tensioning cables to   CCS CONCEPTS
+create dynamically reconfigurable kinematic mechanisms. The de-       • CCS; • Human-centered computing; • Human computer in-
+vices’ kinematics (DOFs) is enabled and determined by the layout of      teraction (HCI); • Interaction devices; • Haptic devices;
+
+                                  KEYWORDS
+                                                                  Haptic proxies, design tool, kinematic devices, wearables, compliant
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                  mechanism
+                                           ACM Reference Format:
+CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA
+                                                           Humphrey Yang, Tate Johnson, Ke Zhong, Dinesh K. Patel, Gina Olson,
+© 2022 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9157-3/22/04.                                        Carmel Majidi, Mohammad Islam, and Lining Yao. 2022. ReCompFig: De-
+https://doi.org/10.1145/3491102.3502065                                            signing Dynamically Reconfigurable Kinematic Devices Using Compliant
+
+[page 2]
+CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA                                                                          Humphrey Yang et al.
+
+Mechanisms and Tensioning Cables. In CHI Conference on Human Factors in      proposed kinematic mechanisms’ relevance to the HCI community
+Computing Systems (CHI ’22), April 29–May 05, 2022, New Orleans, LA, USA.     and the enabled design space.
+ACM, New York, NY, USA, 14 pages. https://doi.org/10.1145/3491102.3502065        While both CMs and tensioning cables are not novel concepts in
+                                                              HCI, the combination is. This work provides tools and algorithms
+1  INTRODUCTION                                           to enable their integration. It is worth noting that our method is
+The human hand is a versatile instrument that affords us to tangi-     focused on designing the kinematics of the devices (i.e., how can
+bly and dynamically interact with the environment. The resulting         it move), and their kinetics (i.e., how much can it move) is omitted
+kinematic experiences make up an essential part of perceiving the     and will be a future research opportunity. Therefore, our primary
+world around us. In HCI, we are interested in creating devices      contributions include:
+that afford these kinematic interactions to support a more natural,         • Method and principles to design multimodal and reconfig-
+intuitive, and enriched interaction experience. Along this line of             urable kinematic mechanisms.
+effort, prior works had explored creating haptic proxies for virtual         • Technical artifacts including a design tool and computational
+reality [31], displaying material properties and enabling tangible            algorithms related to multimodal kinematics design.
+interactions [5], and designing gadgets and toys [8,9]. However, as
+                                                                        In addition to the methods and tools, this paper also presents
+we push against the boundary of kinematic device design, creat-
+                                                                        studies and data as a secondary contribution:
+ing multimodal (i.e., having more than one kinematic mode) and
+                                                               • Evaluation of the designed kinematic mechanisms’ viability.reconfigurable kinematic devices remains a challenge. Specifically,
+a mechanical joint (e.g., hinge, slider) is needed for each targeted         • Application examples of multimodal and reconfigurable kine-
+degree of freedom (DOF), and their integration may require expert            matic devices.
+knowledge and skills. The footprints of the mechanical components
+also impose a size limit, making it difficult to create miniaturized    2  RELATED WORK
+and compact interactive devices. Moreover, adding reconfigurabil-
+                                                         2.1  Tangible and Kinematic Feedback in HCI
+ity to the devices also requires latching or locking mechanisms,
+further exacerbating the design and fabrication complexity. As a      In HCI, we are concerned with recreating different types of haptic
+result, existing interactive kinematic devices are often highly spe-     feedback to achieve more immersive interaction experiences. Ex-
+cialized, only possess a single kinematic mode, and cannot adapt     amples of this haptic feedback include weight or volume change
+nor reconfigure to different use scenarios.                                 [26, 40], forces [22, 32], vibrations [32], texture [19], and input
+  We address these challenges by combining compliant mecha-      kinematics [1, 30]. In particular, inForm [5] is an instrumentalized
+nisms (CMs) and tensioning cables to create multimodal and recon-      table that uses linearly actuated pins to render shapes [11, 45] or
+figurable kinematic mechanisms (ReCompFig), as seen in Fig. 1A.     kinematic feedback [5, 17, 24] on demand in a range of interac-
+Compliant mechanisms are prescribed with DOFs and kinematic       tion contexts (e.g., teleconferencing, video games, and composing).
+behaviors by making local part geometries slender and flexible (i.e.,     ReCompFig builds on top of these works and navigates a larger
+flexural elements) [7]. Compared to conventional joints made of      kinematic interaction design space (i.e., enabling linear and rota-
+hinges and sliders, CMs are mechanically simple to design and fab-      tional motions in all directions). The DOF reconfigurability also
+ricate as it involves fewer parts and thus less assembly. A CM can      enables us to recreate the haptic sensation of different materials
+also be designed to offer multiple DOFs without increasing its me-        (e.g., liquids, elastic rods, rigid objects) using a single device, making
+chanical complexity, making it a viable method to design compact         it possible to make compact and portable devices.
+and multimodal kinematic devices. However, conventional CMs
+cannot be reconfigured once fabricated. Therefore, we introduce     2.2  Haptic Proxies in Virtual reality
+tensioning cables into CMs as a way to reconfigure (i.e., temporarily    On the other hand, rendering haptic feedback is also a central topic
+lock/unlock individual) DOFs during use as well as add stretchable       in virtual or augmented reality. In addition to visual and aural cues,
+strain sensors to augment their functionalities as input devices,      prior works had also explored simulating shapes [4], weight [18],
+enabling dynamically reconfigurable kinematic behaviors for HCI      or using a combination of both to imitate the handfeel of grasping
+uses such as different haptic feedback and physical input modes.        different objects [3, 14, 15, 35, 51]. Several motor- and tendon-driven
+   In this work, we leverage and adopt recent advances in CM de-      devices were also developed for this domain [2, 33]. This work
+sign methods [6] to propose a framework to assist HCI researchers      takes a similar technical approach by using motors and cables.
+and practitioners in the design of multimodal and reconfigurable       Yet, unlike the predecessors, we use cables to tune the devices’
+kinematic devices. Our method uses the screw theory to help users      kinematic responses instead of directly providing force feedback.
+achieve two design goals - prescribing desired DOF modes and       Noticeably, recent developments in this area [31, 42] also started to
+enabling dynamic DOF tuning. The designed devices would then      explore using deformable materials and structures to create force
+afford the DOF modes as specified by the user, and the individual      feedback. ElaStick [31], for one, is a reconfigurable device that
+modes can be enabled/disabled by selectively tightening/loosening      uses rubber bands and cables to simulate the haptic feedback of
+the cables. We also developed the method into a computational tool      swinging a rigid or elastic stick. Yet, as the authors pointed out,
+to assist users in designing these kinematic mechanisms (Figure 1B).      the device relied on a pre-designed mechanical structure and had
+Finally, we present application examples including a multimodal      limited degrees of freedom. The mechanical structure based on
+input device (Figure 1C), a kinematic material display (Figure 1D),      linkage systems and motors also led to increased weight and size.
+and a miniaturized haptic proxy (Figure 1E) to demonstrate the     By contrast, the motions of ReCompFig devices are solely enabled
+
+[page 3]
+ReCompFig: Designing Dynamically Reconfigurable Kinematic Devices Using Compliant Mechanisms and
+Tensioning Cables                                                                           CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA
+
+by the structure’s flexibility and may enable us to create more
+compact and lightweight devices. Our design tool and framework
+also support users to customize devices with the desired DOFs and
+add sensing capabilities, further expanding the haptic proxy design
+space.
+
+2.3  Compliant Mechanisms in HCI
+HCI researchers have explored using complicated mechanisms
+to create interactive devices with prescribed kinematic behaviors.
+Their applications include customized action figures [36], mechani-                                                             Figure 2: The screw theory of motion - (A) a rigid body’s six
+cal computers [10], or gadgets and toys [20]. Authoring tools like                                                         motional degrees of freedom in a 3D space, (B) flexural rods
+KinetiX [27] and Metamaterial Mechanisms [8, 10] allowed users to                                                               as wrench screw vectors, and (C) motions as twist screw vec-
+construct 2D, morphing lattice grids by connecting material voxels                                                                         tors.
+with prescribed transformation behaviors. In the presence of an
+external load, the cells would move in synchrony and carry out
+certain motions. On the other hand, there are also design tools       their position and rotation along the three principal axes (Figure 2A).
+focused on the inverse design of compliant mechanisms. That is,    A mechanical system is considered to have a kinematic DOF when
+given a targeted motion path [9, 20], deformability [36], or DOFs         it is free to translate along or rotate about an axis with a small force.
+[34], the design tool will automatically generate a corresponding       Similarly, a system is deemed to have a degree of constraint when
+compliant mechanism for the user. ReCompFig enriches the exist-        it generates negligible motion along or about an axis. A device’s
+ing design toolbox by providing a framework and design tool to     DOFs and DOCs are also complementary: DOF+DOC=6 motional
+create 3D and reconfigurable compliant mechanisms. Further, Re-     freedoms in 3D space. These DOFs and DOCs can be represented by
+CompFig may be combined with transformable robots [13, 23, 39]      screw vectors (see also the Algorithm section). Given a system, any
+to create more compact devices that afford versatile kinematic func-      linear combinations of its DOFs or DOCs are also valid and would
+tions or be integrated into mechanical metamaterial designs [8, 10].      generate new motions or constraints, and the collection of all linear
+When used along with smart materials, ReCompFig may also enable      combinations are called freedom or constraint spaces, respectively.
+users to design shape-changing interfaces [25, 46, 49, 50] that have
+context-dependent and complex kinematic behaviors.               3.2  Compliant Mechanisms
+                                                             Compliant mechanisms [7] are mechanical structures that enable
+2.4  Compliant Mechanism Design Methods          motion by the flexibility of materials. These structures can be made
+In this work, we take inspiration from the freedom and constraint      monolithic (i.e., single-pieced) and are widely used across different
+topology (FACT) design method [6, 37] and adapt it to develop our       scales and domains: from microelectronics [12] to architecture [29].
+algorithms and design tools. Compared to other CM methods like    A CM comprises slender flexural elements connecting between rigid
+topological optimization [16] or pseudo rigid body replacement      bodies, and its DOFs are determined by the flexures’ layout (i.e.,
+[41, 44], FACT offers unique benefits, including computational effi-      positions and directions). Structurally speaking, flexures cannot
+ciency, and does not require a pre-designed linkage model as input,      buckle nor extend when subjected to axial loads, but they can
+thus allowing users to interactively and freely explore design oppor-     bend under lateral forces or bending moments. It is worth noting
+tunities and making it an ideal computational engine. ReCompFig      that based on this formulation, a CM’s motional freedom is only
+also makes contributions to this domain by proposing novel design      concerned with the orientation and placement of the flexures, and
+algorithms and principles. Specifically, while the FACT method was       their structural properties (e.g., diameter, stiffness) have no effect
+originally developed to analyze existing compliant mechanisms,     on its DOFs. However, these structural properties may affect the
+its mathematical principles are adapted to create assistive design      compliance and stiffness of CMs [43]. Similarly, as long as they are
+functions. We also introduce reconfigurability and multimodal kine-       sufficiently stiff, the rigid stages’ shape would not affect the CM’s
+matics as new dimensions of compliant mechanism design. On the      kinematics.
+other hand, while this work focuses on designing CM kinematics, it
+is also possible to program their force-deflection profiles as shown    4  DESIGN PRINCIPLES
+in [41]. Yet, these kinetic responses may require a physically based     4.1  Expanding Flexure Design Space Using
+simulator as a backend design engine.                            Cables
+                                                       ReCompFig comprises three building blocks: rod flexure for rigid
+3 BACKGROUND: KINEMATICS AND                                                                   support and permanent constraints, tensioning cable for DOF/DOC
+  COMPLIANT MECHANISMS                              reconfigurability, and elastic cables for sensing.
+3.1  Kinematics in 3D Space                                      4.1.1  Rod flexure. In CMs, a rod flexure typically has an aspect
+This paper evaluates and designs kinematic devices through their       ratio between 1:10 to 1:20. It has buckling strengths well above the
+motional degree of freedom (DOF) and constraint (DOC). A rigid      expected use-load and negligible tensile extensions in normal situ-
+body’s configuration in 3D space can be defined by six numbers -      ations, meaning they cannot buckle nor extend under normal use
+
+[page 4]
+CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA                                                                          Humphrey Yang et al.
+
+                                                         4.2  Designing Multimodal Kinematic
+                                               Mechanisms
+                                                         The cable-driven reconfiguration can be used to create devices with
+                                                           dynamic and distinct kinematic modes and affordances. These de-
+                                                                       vices can be analytically designed using the screw theory and a
+                                                         Venn diagram of constraint/freedom spaces in several steps (Figure
+                                                                                18). First, we can identify their corresponding constraint spaces
+                                                                given the desired DOFs for each kinematic mode. We can then
+                                                                  use these constraint spaces to determine the placement of the non-
+                                                                       reconfigurable rods - the flexural rods shared by all kinematic modes.
+                                                         At this point, the mechanism should have the combined DOFs of
+                                                                                        all kinematic modes. Next, tensioning cables are added for each
+                                                                   kinematic mode to constrain undesired DOFs, and a control scheme
+                                                                                                            (i.e., a table that matches cable group status with kinematic modes)
+                                                                                        is generated. Stretchable sensors are also optionally added to the
+                                                                   device following the tensioning cables. Finally, the model is com-
+                                                                      pleted by assigning a thickness to the rods and designing guiding
+                                                                   tubes for cables and housings for motors.
+Figure 3: Design principles of reconfigurable, sensing, and         In the following section, we will demonstrate the design process
+multimodal kinematic devices. (A) A flexural rod constrains       of a multimodal input device by following these steps. The process
+DOFs by resisting compression and extension, whereas (B)        is assisted by a design tool prototype and uses the screw theory and
+a cable only constrains extension when tightened, and (C)      the FACT method as a back-end engine. The tool takes kinematic
+an elastic cable (sensor) imposes no constraint. (D) The ten-    mode specifications as input and provides prompts and visualiza-
+sioning cables can be tightened/loosened to reconfigure the       tions that guide users through the design steps. Note that instead of
+device’s degree of freedom.                                       generating a design solution for the user, the tool suggests where
+                                                                     the flexures and cables can be placed, and the user should place the
+                                                                  elements based on the prompts. This modality of assistance allows
+                                                                     the user to make informed design decisions while leaving the room
+scenarios, therefore limiting linear motions along its longitudinal       for creativity and freedom to achieve different design goals (e.g.,
+axis (Figure 3A).                                                           aesthetics, functional considerations). The algorithms behind the
+                                                                    design tool and physical implementation are also explained in later
+4.1.2  Tensioning cables. Inelastic tensioning cables also hold simi-      sections.
+lar structural properties: they have negligible extension when sub-
+jected to tensile loads. Yet, unlike rod flexures, cables would buckle
+                                               5  RECOMPFIG WALKTHROUGH:when subjected to compressive forces due to their extreme aspect
+ratio (typically larger than 1:40) and low buckling strength, there-     MULTIMODAL INPUT DEVICE
+fore making them “half rods” in a structural sense, i.e., cables behave      This section describes the user workflow through the design of a
+like rods under tensile loads but are virtually ineffective under com-     multimodal input device (Figure 4). Figure 5 through figure 11 show
+pression (Figure 3B). Nonetheless, we can still simulate a complete      the design tool and process with slight adjustments to colors and
+rod flexure by placing a pair of cables on both sides of the mo-      fonts to promote readability. Yet, the text overlays on the model
+tional axis, such that when one buckles under compression, the      view are superimposed to explain the visualizations provided by the
+other withstands the forces in tension. Based on this property, we       tool. The device has three kinematic modes - slider, joystick, and dial
+leverage cables as an on-demand, reconfigurable flexure element     knob - that provide different interaction affordances, and the goal
+to design CMs. When controlled by a motor, the cable pair can        is to produce all these functionalities within a single CM joint. The
+be further shifted in or out of effect when tightened or loosened,      algorithms are implemented in Python, and the tool in Rhinoceros
+respectively, thus enabling reconfiguration for different interaction     3D with plugins (Grasshopper, Human UI, and CPython), and the
+scenarios without modifying its structure (Figure 3D).                  three enabled interaction modes are described later in Figure 12
+
+4.1.3   Elastic sensing cables. On the other hand, cables made of
+                                                         5.1  Step 1: Assign DOFs to Each Kinematicelastic materials hold no structural functions in a CM because their
+elasticity allows them to stretch under tension, thus cannot be       Mode
+used as flexures in any way. However, we can take advantage of     The workflow starts with modeling the two rigid stages - a fixed
+this fact and add stretchable sensors (e.g., conductive rubber cord     and a free end - of the kinematic device (Figure 4A), which were
+stretch sensors) to detect its deformations without modifying its        left plain since the cables, motor housings, and flexural rods will
+DOFs (Figure 3C). This addition allows us to identify how the user     be added in later steps. The user begins by creating three DOF
+interacts with the kinematic mechanism and use it as an input     modes for this device (Figure 5). The first mode approximates a
+device.                                                                        joystick, which allows for rotations about any axis on the x-y plane
+
+[page 5]
+ReCompFig: Designing Dynamically Reconfigurable Kinematic Devices Using Compliant Mechanisms and
+Tensioning Cables                                                                           CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA
+
+Figure 4: A multimodal input device designed using the pro-
+posed framework - (A) the design goals and (B) the resulting
+model, and (C) the assembled device.
+
+                                                             Figure 6: (A) Once the DOFs are assigned, the design tool pro-
+                                                               vides visual and textual prompts to inform the user of the
+                                                         motional freedom space. (B) The DOF goals added for each
+                                                          kinematic mode.
+
+Figure 5: After importing the input model, the user begins
+the design task by adding kinematic modes and specifying
+the DOFs of each mode.
+
+that passes through the center of the mechanism. To represent
+these freedoms, the user adds several possible rotation axes to the
+design tool, which in return visualizes the freedom space for the      Figure 7: Once the desired DOFs are specified, the design tool
+user (Figure 6A). Similarly, the user assigns a z-axis rotation to the     then prompts the user to add flexural rods that are shared
+second kinematic mode to simulate a dial knob and a translational     by all kinematic modes.
+motion along the x-axis to the third mode as a slider (Figure 6B).
+
+5.2  Step 2: Place Flexural Rods                       5.3  Step 3: Place Tensioning Cables
+Once the user specifies the DOFs of all kinematic modes, the design      Following placing the flexural rods, the design tool guides the user
+tool then proceeds to guide the user through designing the flexural      to place tensioning cables that reconfigure the kinematic device
+rods. These rods are shared by all kinematic modes and are not      (Figure 9). The tensioning cables are assigned into groups that
+reconfigurable. The constraint space visualization suggests the loca-      are actuated together, which also produces a reconfiguration plan
+tion and orientation of permitted rod placements. The user can take       for the kinematic modes. The design tool visualizes the cable’s
+this information and the textual descriptions to place the flexures      permissible placements to guide the user through placing the cables.
+iteratively until the constraint spaces are satisfied and complete    A highlight also guides the user to place the cables in the proper
+(Figure 7). In this case, the tool prompts the user to add at least two       orientation. Since the user should add cables in pairs to balance
+rods that pass through the center point and lie on the y-z plane. If       their loads, the design tool will generate the coerced twin-cable
+the user places a rod in an invalid position or orientation, the CM     whenever the user places one. The tool also prompts the user when
+will be over- and ill-constrained, and the design tool will highlight      the cable placement is invalid. All cable groups must be satisfied to
+and prompt the user to correct it (Figure 8).                         proceed to later steps.
+
+[page 6]
+CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA                                                                          Humphrey Yang et al.
+
+Figure 8: If the user adds a flexural rod in an invalid place-     Figure 10: The user has the option to add stretchable sensors
+ment, the tool will highlight the rod and inform the user to      to the kinematic device, and the design tool checks if a DOF
+remove it.                                               can be sensed given the current sensor layout.
+
+                                                             Figure 11: Once a design is completed, the user proceeds to
+                                                                      finalize the design by adding mechanical details and modu-
+                                                                    larizing the model for fabrication.
+
+                                                         5.5  Step 5: Model Flexure Elements and Rigid
+Figure 9: (A) The design tool provides visual and textual          Stages
+prompts to inform the user of valid tensioning cable place-     Once the kinematic mechanism is completed, the user should fi-
+ments. (B) The tensioning cable groups added for this de-      nalize the model by adding mechanical components and assigning
+sign.                                                               thicknesses to the flexural rods (Figure 11). The rods have a di-
+                                                             ameter of 2 mm, which is approximately 5% of their length, to
+                                                                  ensure sufficient deformability. The user has the freedom to modify
+                                                                   the rigid stages into any shapes given they are sufficiently stiff.
+                                                                     In this design, the user added guiding tubes and anchors for the5.4  Step 4: Place Sensors (Optional)
+                                                                           cables, housings for the geared motors, and insertion holes. The
+The user has the option to add stretchable sensors to the CM to                                                         mechanism was also divided into four parts for 3D printing.
+convert it into an input device, and the design tool also guides the
+user to place the sensors in appropriate orientations. The rules    6  APPLICATION EXAMPLES
+and textual prompts are similar to that of the tensioning cables.
+However, the design tool provides a panel to preview which DOF’s     6.1  Multimodal Input Device
+motion is detectable given the current setup (Figure 10). The design      Graphical user interfaces on a screen can change from one mode
+tool also tells the user which sensors are stretched along and respon-      to another in split seconds. E.g., a slider can change into a knob
+sive to a DOF, informing the circuit logic and controller firmware      with virtually no delay. However, unlike their digital counterparts,
+design. Figure 10 shows the user adding pairs of sensors to detect      physical input devices like keyboards, mice, and joysticks only have
+the deformations of each kinematic mode.                          a single input mode. Users are often required to switch between
+
+[page 7]
+ReCompFig: Designing Dynamically Reconfigurable Kinematic Devices Using Compliant Mechanisms and
+Tensioning Cables                                                                           CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA
+
+Figure 12: The multimodal input device functions as (A) a joystick to move a ball on the screen in the background, (B) a slider
+controlling the color on the screen, and (C) a twisting knob to rotate a digital dial. The leftmost images show the cable status
+under each mode (blue: loosened, orange: tightened), and the insets show zoomed-in views of the device.
+
+them for different interaction scenarios. Here, we demonstrate that
+as a multimodal interface, a ReCompFig input device can support
+various kinematic interactions at a time (Figure 12). The device can
+change between three kinematic modes on demand, each recreating
+the haptic experience of a familiar interface (i.e., joystick, slider,
+twisting knob).
+   This design has three groups of tensioning cables and six stretch-
+able sensors to detect the user’s action. The reconfiguration takes
+less than a second, achieving almost real-time modality change.
+However, based on our user experience, we report that while the
+device is qualitatively robust and supports large motion ranges (e.g.,
+>45° of rotation), it requires a relatively larger force to activate than
+conventional input devices. Future work may consider optimizing
+the flexure dimension or choosing a more deformable flexure rod
+material to achieve a more comfortable interaction. On the other
+hand, we also speculate that taking advantage of the device’s me-
+chanical simplicity, it might be possible to miniaturize the design      Figure 13: Kinematic material display - (A) unit module de-
+to embed it into commercial products (e.g., video game controllers)      sign and (B) DOFs before and after cable tightening. (C) Ar-
+and enable more dynamic interaction experiences.                   rays of kinematic modules as an array-like display. (D) The
+                                                               display conforming to a curved surface.
+6.2  Kinematic Material Display
+In this example, we leverage the compactness and reconfigurability
+of ReCompFig mechanisms to create a kinematic material device.      the device in action: when the cables are loosened, the interface
+Different from conventional displays that render images or shape      has the kinematic affordance of mud, whereas when tightened, the
+displays that physicalize geometries, this kinematic display is used      display simulates stiffdried soil.
+to tangibilize the kinematic freedoms of a piece of material. I.e., an         In this application example, we report that qualitatively speak-
+object’s deformability when touched by hands. The display com-      ing, designing kinematic devices using ReCompFig brings about
+prises a 4x4 grid of individually addressable kinematic bits (Figure       several advantages. Compared to the inForm table [5] that provides
+13A). The modules have a pair of cables to enable/disable their      kinematic response by actuating linear pins, our device affords
+translational and rotational DOFs (Figure 13B). Figure 14 shows     more kinematic motions (bending, twisting) while having a smaller
+
+[page 8]
+CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA                                                                          Humphrey Yang et al.
+
+Figure 14: Interacting with the kinematic material display,
+simulating (A) mud with four DOF and (B) stiffdried soil                                                             Figure 15: Kinematic haptic proxy - (A) its structure and (B)
+with 2 DOF.                                                          kinematic modes controlled by a pair of motors.
+
+footprint. When sewed onto a fabric substrate, the display can even
+wrap around nonplanar surfaces (Figure 13D). Future work may
+also consider incorporating actuatable tendons to further instru-
+mentalize this design.
+
+6.3  Wearable Haptic Proxy
+We demonstrate that ReCompFig mechanisms can also be used
+to create kinematic haptic proxies that simulate the handfeel of
+holding objects made of different materials (Figure 15A), similar
+to that of ElaStick [31]. The device is attached with a weight of
+80 grams, which can swing in different directions depending on
+the tensioning cable configuration (Figure 15B). Specifically, the
+weight is immobile when all cables are tightened and free to rotate
+or translate along five DOFs when fully unlocked. Partial cable
+tightening simulates unidirectional weight shift along a single axis.
+This design allows us to simulate the weight shift of holding differ-
+ent objects, including liquids, elastic sticks, and rigid bars (Figure
+16A, B, and C, respectively). It is worth noting that the mechanical
+simplicity of our design led to a substantial reduction of assembly
+demand and device weight: it consists of only three printed parts,
+two mini-motors, and weighs 101.3 g, whereas the device was de-
+signed with more than four parts, four motors, and weighs 814.4 g
+in ElaStick [31]. For this reason, we hypothesize that ReCompFig
+can enable us to create lightweight haptic proxies. Moreover, the      Figure 16: Simulating the haptic feedback of (A) liquids, (B)
+device’s design frees the user’s fingers to interact with other possi-      elastic sticks, and (C) rigid bars with the kinematic haptic
+ble interfaces (e.g., texture, vibration), or to hold a representative      proxy.
+prop object, making room for a more immersive experience. While
+not explored in this work, we believe future work can also integrate
+this design with weight-changing interfaces [26] to become a more
+versatile and immersive haptic proxy in virtual or mixed reality.
+
+[page 9]
+ReCompFig: Designing Dynamically Reconfigurable Kinematic Devices Using Compliant Mechanisms and
+Tensioning Cables                                                                           CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA
+
+7 ALGORITHM
+This section will first review the fundamentals of the screw theory
+on which our algorithms are based. Next, in the ReCompFig De-
+sign Algorithms, we will elaborate on our adaptation of the screw
+theory to design multimodal and cable-reconfigurable kinematic
+mechanisms.
+
+7.1  Screw Theory Basics
+Screw theory [38] is a generalized geometric formulation of mo-
+tional DOFs. A DOF is represented by a six-dimensional screw     Figure 17: The freedom and constraint topology of a com-
+vector that encodes the direction and position of the transla-      pliant mechanism. The spaces are linear systems (circles in
+tional/rotational axis. A screw vector T (also called a twist vector)     the figure) with one-to-one algebraic mappings (annotated
+is defined as:                                                    in dashed lines and arrows). We can visualize the space into
+                 T = [v c × v + n · v]                       (1)    3D geometric entities (models on both sides).
+
+in which v and c are 3D vectors representing the direction of and a
+point on the axis, respectively, and n is a scalar representing the       7.2.1  Constraint and Freedom Spaces of Kinematic Modes. The
+pitch (i.e., the ratio between translation and rotation) of the screw      constraint and freedom space of each kinematic mode can be cal-
+motion (Figure 2C). These vectors can also be linearly combined      culated based on the motion axis specified by the user in step 1.
+into a new motion, and the linear span of a mechanism’s DOFs [T]     The line itself creates a directional vector, and either of the end-
+is called its freedom space. In this paper, we are mainly focused on      points can be used as a reference point on the axis. Plugging these
+pure translations and rotations. For pure rotations, n = 0 and v is a     components into (Eq. 1) yields a twist vector of the desired motion.
+non-zero vector; for pure translations, they are assumed to have an      However, since the motions assigned under a kinematic mode may
+infinite pitch, and the vector has a normalized form of T = [0 v].      contain linear redundancies that may complicate the calculation,
+We refer readers to [6, 38] for more details.                                         it is important to simplify the freedom space before computing its
+                                                                                                                                                         ] that collects  The CM flexures and their corresponding DOCs can also be     complementary constraint space. Given a matrix [Ti′
+modeled using the screw theory. Take the rod flexures used in the        all twist vectors under a kinematic mode i, its non-redundant free-
+paper for example (Figure 2B), their constraining screw W - also    dom space [Ti] can be found by finding the kernel of its nullspace.
+called a wrench vector - can be represented using a scheme similar     The outcome [Ti] can then be used with (Eq. 3) to compute the
+to (Eq. 1):                                                         kinematic mode’s constraint space [Wi].
+            W = [d p × d]                           (2)                                                                                   7.2.2  Shared Flexure Placements. Given a collection of constraint
+where d is the longitudinal axis of the rod and p is a point on the      spaces associated with each kinematic mode, the shared flexure
+rod. The two parts of the wrench vector are also called the direc-      placements [Wshared] can be identified by finding their intersection
+tional and positional components, respectively. Like the DOFs, a       (Figure 18A). I.e., the wrench vectors shared by all modal constraint
+CM’s constraining screws can also be linearly combined to form       spaces. This is achieved by deriving a matrix [Tall] that contains all
+constraint spaces [W ]. Since the constraints and freedoms are com-      twist vectors under all kinematic modes and finding its correspond-
+plimentary (Figure 17), they can be solved analytically when the      ing constraint space using (Eq. 3). A device design is considered
+other is known [37]. Given a CM consisting of multiple flexures:       unviable if [Wshared] is empty or has no rod-directional compo-
+                                                                        nents.
+                   [W ] ∆[T]T = [0]                         (3)
+                                                                                     7.2.3  Detecting Over-Constraining Elements. If the current design’s
+where [W ] and [T] are the system’s constraint and freedom spaces,       axial or positional component’s rank is higher than that of the target,
+and ∆is a swap operator defined in [37], and [0] is a 6 × 6 zero      then the system is considered over-constraining, and the tool should
+matrix. A CM device design is considered complete when (Eq. 3) is     prompt the user to reduce the degree of constraints by removing
+satisfied.                                                           the respective flexural elements. Over-constraining flexural rods
+  Two algebraic concepts are frequently used in designing CMs:     can be identified by checking whether they are linearly spanned
+nullspace (also called the kernel) and rank. The nullspace of a sub-     by the target constraint space (i.e., a subset or subspace). Similarly,
+space is identical to a NOT operator in Boolean algebra. When         if the current design’s rank is lower than that of the target, the
+applied to freedom subspaces, it is identical to finding a system’s      system is under-constrained, and the tool will prompt the user to
+immobile motions. Similarly, a nullspace is the unallowed flexural     add more flexures.
+rod placements when applied to constraint subspaces. On the other
+                                                                                   7.2.4  Tensioning Cable. The tensioning cable groups can be iden-
+hand, the rank of a subspace shows how many principal vectors
+                                                                                  tified using a Venn diagram (Figure 18B). Each subset (subspace)
+(i.e., unique screw vector directions and/or positions) are needed to
+                                                                       in the diagram corresponds to a constraint space [Wcable] thatrecreate a system or a linear subspace.
+                                                              needs to be satisfied through a cable group, which is the differ-
+                                                              ence between [Wcable shared], the intersection of corresponding7.2  ReCompFig Design Algorithms
+                                                                   kinematic modes’ [Wi], and the constraint space [Wsubset ] already
+
+[page 10]
+CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA                                                                          Humphrey Yang et al.
+
+                                                             Figure 19: Tensioning cable pair placement of a translating
+                                                                          joint. (A) The cable must not be perpendicular to the trans-
+                                                                  lation axis. (B) The coerced twin of a cable can be found by
+                                                                 rotating the cable 180 degrees about the translation axis, but
+                                                                   (C) the corresponding endpoints must land on a different
+                                                                    rigid body, which leads to opposite loads when deformed.
+
+                                                                                     7.2.5   Stretchable Sensor Placement. The sensors have no constrain-
+                                                                   ing effects due to their extensibility and can thus be placed freely
+                                                                        in the device. Their twins can be found using the same method as
+                                                                     the cables. A sensor is responsive to a kinematic mode if its wrench
+                                                                      vector is not included (i.e., spanned) by the mode’s constraint space
+                                                                         [Wi].
+
+                                                                                     7.2.6   Visualization. Conceptually, a twist or wrench vector can beFigure 18: (A) Computing shared flexural rod constraint
+                                                                       visualized by decomposing them into their building componentsspace - the shared rod placement is computed by intersect-
+                                                                                     - axis vectors and reference points on axes. The axis vector is theing the constraint spaces of all kinematic modes. The dashed
+                                                                                        first half of a screw vector, and the reference point can be foundlines with arrows denote the algebraic mapping described
+                                                            by computing the cross-product of the reversed axis vector and thein Eq. 3. (B) The rods and tensioning cables’ constraint sub-
+                                                                                 latter half of the screw vector. The freedom and constraint spacesspaces are computed based on the Venn diagram using linear
+                                                              spanned by multiple screw vectors can also be visualized by linearlysubspace intersection and difference.
+                                                             combining the screw vectors within that space. We can also pivot
+                                                              our screw space visualization around a point of interest (e.g., the
+satisfied by its subset spaces. For a cable group, [Wsubset ] is found      center point of the kinematic device) by moving the reference point
+by collecting its subset spaces’ [Wcable] or [Wshared] and taking      along the directions allowed by the space.
+the kernel of its nullspace. The group’s [Wcable] can then be com-       7.2.7  Textual Prompt. The textual prompts guide users to design
+puted as the kernel of the concatenation of [W_(cable shared)]’s                                                                        flexure placements that satisfy the constraint spaces. This can be
+nullspace and [Wsubset ]. If a [Wcable] ends up empty, then it can     done by comparing the current design with the targeted constraint
+be omitted during the design process. Some resulting [Wcable] may       spaces. The directional and positional components of the constraint
+also have all-zero directional components, which, geometrically                                                                 space can be evaluated individually, and each is considered com-
+speaking, results in invalid placements (i.e., axis-less). In this case,                                                                           plete when the current design’s respective screw vector parts have
+we can take the directional components from [Wsubset ] to generate      the same rank as the targeted constraint space. Finally, the mini-
+a valid constraint space.                                                                mally needed and existing number of unique flexural rods can be
+  The cable reconfiguration plans are also generated according                                                                        calculated as the rank of the non-redundant constraint spaces.
+to the Venn diagram. To enable a kinematic mode, all of its subset
+constraint spaces (i.e., cable groups) must be tightened and the rest    8  PHYSICAL IMPLEMENTATION
+loosened. Figure 18B exemplifies a case of two kinematic modes,
+but the method is also applicable to designs with more complex     8.1  Flexure Dimension
+designs. Generally speaking, for translational constraint cables,    We acknowledge that there is currently no analytical way to de-
+their directions must not be perpendicular to the translational axis,      sign flexure dimensions. It requires numerical methods like finite
+whereas, for rotational constraints, the cables must not be parallel      element analysis to iterate the design, which is computationally
+to the rotational axis nor pass through the rotational axis.             expensive and may render the design process less interactive. More-
+  A cable’s coerced twin can be found by rotating its wrench vector       over, different application scenarios may also have different struc-
+180 degrees around the motional axis they are constraining (Figure       tural demands. For this reason, we recommend users iteratively
+19A, B). Additionally, after rotation, the corresponding endpoints       find out the ideal flexural dimensions by physical prototyping and
+in the cable pairs must land on different rigid bodies to ensure the      performance evaluation (see Validation section). As a rule of thumb,
+cables experience opposite axial forces under external loads (Figure      the flexural rods are recommended to have an aspect ratio (diam-
+19C).                                                                    eter/length) between 0.1 and 0.05. Larger aspect ratios may cause
+
+[page 11]
+ReCompFig: Designing Dynamically Reconfigurable Kinematic Devices Using Compliant Mechanisms and
+Tensioning Cables                                                                           CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA
+
+                                               9  VALIDATION
+                                                         9.1  Testing Setup
+                                              We evaluate our proposed framework’s effectiveness in prescribing
+                                                    DOFs and the cable-driven reconfiguration. Five samples were de-
+                                                                 signed using our design tool and methods. The passive CMs (i.e.,
+                                                               A1, B1, and C1) in figure 21A are used to verify the desired DOFs
+                                                                while the CMs with cables (i.e., A2 and B2) are tested for their
+                                                                           reconfigurability (Figure 22A, Figure 23A). We use a 3D-printed jig
+                                                                       to adapt our CM prototypes to the testing system (Instron 5969)
+Figure 20: The fabrication and control method using the      as shown in figure 22C and figure 23C. The samples are fixed on
+multimodal input device as an example. (A) The device was      a slider on one end and the loads are applied on the other. The
+printed in parts and assembled together. The image inset       slider ensures the point of force application stays lined up with the
+shows the reels used to control the cables. (B) The electron-      machine. A maximum tensile load of 5 N is set for all tests, and the
+ics and circuits used to operate the devices.                       loads were gradually applied at a rate of 5 mm/minute. The test
+                                                              system measures the samples’ deformations as their displacement
+                                                                   over load. For samples with rotational DOFs, the extensions can be
+                                                                        trigonometrically converted into bending angles by plugging in the
+the rod to become less compliant, whereas smaller ratios may make      distance between the load application point and the rotational axis,
+them more susceptible to buckling but more deformable.            which is part of the sample’s geometry. The tests were repeated
+                                                                               five times, and the plots were produced by averaging the results.
+
+8.2  Fabrication Method
+This paper uses a desktop 3D printer (Ultimaker S5) and off-the-     9.2  Designing Desired DOFs
+shelf filaments (Ultimaker PLA) to fabricate our prototypes. The     The test samples A1 and B2 are designed to validate that the frame-
+flexural rods and rigid stages were printed as separate parts and     work can produce the targeted rotational and translational DOF:
+assembled together to form the work prototypes (Figure 20A, Figure      they are designed with a rotation about the x-axis and a translation
+4C). Yet, generally speaking, CMs can be made using any fabrica-     along the x-axis, respectively. The mobilities along all six DOFs
+tion method and material given adequate resolution and structural     were evaluated for both samples and can be examined by their
+properties (e.g., resilience, stiffness, deformability). Other additive      deformation over load (i.e., the slope of the curves). A steep curve
+manufacturing methods like laser sintering (metal or plastics) or      suggests that the mechanism is less mobile along that direction,
+digital light processing (resin) can also be used to fabricate CMs,     whereas a more gradual curve indicates freedom. In figure 21B, C,
+potentially as a single piece and further reducing the assembly labor.    we can see that both samples are much more compliant along their
+Nylon fishing lines were used for the tensioning cables.                prescribed motional axes. Compared to their constrained motions,
+                                                                both of the samples had a 5-6x higher deformation under the same
+                                                                   load along its DOFs. Specifically, A1 had more than 30 degrees of8.3  Control and Sensing
+                                                                          rotation about its mobile x-axis, whereas the same deformation was
+The cables are modulated using geared motors (ROB-12285, Spark-                                                                almost indiscernible (smaller than 6 degrees) in other directions.
+Fun Electronics) and reel (Figure 13A, Figure 20A), which are con-                                                                              Similarly, B1 translated more than 6 mm along its mobile axis while
+trolled by an Arduino board and an H-bridge (BD62130AEFJ-E2,                                                                    the deformation was less than 0.5 mm in the other directions.
+Rohm Semiconductor). Our geared motors have a gear ratio of 298:1,                                                  On the other hand, sample C1 is designed with a rotational DOF
+and due to its high reduction ratio, the motor only requires power                                                                  along the z-axis and a translation DOF along the x-axis, and it was
+during reconfiguration, thus making them power-efficient when                                                                used to validate that the design tool can produce a single mechanism
+idle. The cables are threaded continuously through the motor reel                                                                with multiple DOFs. Based on the results, we can see that the sample
+to produce an even tightening effect between both cables. We cal-                                                                                           is much more mobile along the two prescribed DOFs than the others,
+ibrate the cables by manually and procedurally tightening them                                                                   thus proving that the sample was successfully made mobile in the
+until the corresponding DOFs become sufficiently stiff. The cables                                                          two targeted DOFs and constrained in the other four. These results
+can be modulated during operations by running the motors in the                                                       show that the proposed framework and design tool can indeed lead
+corresponding directions for a set amount of time and travel (i.e.,                                                                        to kinematic mechanisms with the desired DOFs.
+open-loop control). In our case, it takes 0.5 seconds for the motors
+to reconfigure the cables.
+  The stretch sensors (product Id: 519) are purchased from Adafruit     9.3  Reconfiguration
+and have a resistance of 350 ohms per inch and a maximum strain     The test samples A2 (Figure 22A, C) and B2 (Figure 23A, C) are de-
+of 70%. The sensor’s resistance increases as a function of its strain      signed with the same DOFs and flexural rod layout as their counter-
+and can be mapped to a CM’s deformation (Figure 20B). Yet, we       parts in the earlier experiments, A1 and B2, respectively. However,
+take a digital approach and detect deformations by checking the       their DOFs can be enabled or disabled by loosening or tightening the
+resistance deviation from the relaxed state. I.e., a signal is detected      cables placed per the design tool’s suggestions. Figure 22B shows
+if the resistance change exceeds a certain threshold.                     that under a five Newton load, the maximum rotational angle of A2
+
+[page 12]
+CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA                                                                          Humphrey Yang et al.
+
+                                                             Figure 23: Translational DOF reconfiguration test - (A) the
+                                                                        test sample, (B) results, and (C) comparisons.
+Figure 21: DOF design validation - (A) test samples and re-
+sults for (B) translational and (C) rotational DOFs.
+
+                                                                along all three principal axes [6]. However, it is still possible to
+                                                              produce such a joint serially connecting two or more joints. I.e., a
+                                                                            joint is valid as long as it has less than three translational DOFs,
+                                                           and the free end of a serial kinematic joint will have the combined
+                                                    DOFs of all joints.
+
+                                                      10.2  Mechanical Design Considerations
+                                               On the other hand, compliant mechanisms also have certain kine-
+                                                                    matics limitations. Since the flexures enable DOFs by bending, it is
+                                                                     impossible to create devices that allow continuous rotation. Transla-
+                                                                             tional CMs are also accompanied by parasitic displacements, mean-
+                                                                   ing as the free end translates in one direction, it will also creep in
+                                                               a perpendicular direction. That said, we did not find this to be a
+                                                               major concern when developing the demonstrations, and users can
+                                                           add an orthogonal translational joint to compensate for this un-
+                                                          wanted motion. Finally, structural fatigue has also been identified
+Figure 22: Rotational DOF reconfiguration test - (A) the test      as a potential pitfall of CMs [21], but we did not observe this to be
+sample, (B) results, and (C) comparisons.                      an issue even after months of repeated usage.
+
+                                                      10.3  Device Kinetics Design
+was 31.43 degrees when it was unlocked, but the mobility dropped                                                       The framework focuses on designing the DOFs behaviors of a de-
+to 2.89 degrees when the cables were tightened. B2 also showed a                                                                                vice, that is, kinematically speaking, the derivative of motions. We
+similar trend: under the same load, B2’s translation along the x-axis                                                              acknowledge that this is both an advantage and a limitation. Design-
+dropped from 6.34 mm to 0.49 mm when it was locked (Figure 23B).                                                                   ing devices through their DOFs provides both force and dynamic
+These results indicate that the cable-driven reconfiguration was                                                                 responses to the user [43]. In this work, adding a reconfigurable
+able to modulate the DOFs’ stiffness by more than a magnitude,                                                          and multimodal dimension navigates an even larger design space.
+thus showing that the design tool and method produced truthful                                                             However, the current state of the design tool and framework does
+designs.                                                                  not support other aspects of a device design, such as their kinetics -
+                                                                                 stiffness [41], motion range and trajectory [9, 20]. Designing these
+10  DISCUSSION AND LIMITATION                      properties calls for an interactive and physically based simulator,
+10.1  Kinematic Design Limitations                   and future work may consider adopting advanced or accelerated
+                                                                 numerical simulations [43, 48] to provide these functions.Although our evaluations and design examples show that the pro-
+posed framework can enable users to design a wide range of recon-
+figurable and multimodal kinematic mechanisms, certain types of     10.4  Scalability
+kinematic joints are still unproducible. For instance, it is mechani-      Practically speaking, ReCompFig works best for a hand- to body-
+cally impossible to create a single CM joint that affords translation       scale. While the design principles and algorithms are applicable
+
+[page 13]
+ReCompFig: Designing Dynamically Reconfigurable Kinematic Devices Using Compliant Mechanisms and
+Tensioning Cables                                                                           CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA
+
+across scales, the limitation comes from the material and compo-      also provided. In particular, the design tool assists users in design-
+nents. When scaling the designs, there is a tradeoffbetween the      ing two aspects of a reconfigurable CM device - its prescribed DOF
+joint’s stiffness and weight-carrying capacity. Based on the Euler-      configurability and the cables used for dynamically switching their
+Bernoulli beam theory, as a device scales up, the weight increases    DOF modes. The design tool provides procedural and open-ended
+cubically while its load-carrying capacity increases quadratically,     guidance to assist users in creating mechanisms with the desired
+creating a need to thicken the flexures. Yet, a thicker flexure is      kinematic modes and sensing capabilities. Our evaluations also
+structurally more vulnerable to deformations (scales linearly with     show that the design framework truthfully produces devices that
+the thickness). Therefore, users are advised to add more flexures     have multimodal and reconfigurable kinematic behaviors. Design
+instead while keeping the thickness constant or source for a stiffer      examples including material displays, haptic proxies, and a multi-
+material to circumvent the need to thicken the flexures. On the     modal input device are also presented to showcase the mechanisms’
+other hand, when scaling down the designs, the cables and motors       application opportunities. With this vision, we publicize the tool at
+were the bottlenecking factors as they are difficult to miniaturize      https://github.com/morphing-matter-lab/ReCompFig.
+and assemble. In this case, a novel method or material system is
+required.
+                                  ACKNOWLEDGMENTS
+                                                                This research is partially supported by Carnegie Mellon Univer-
+11 FUTURE WORK                                                 sity’s (CMU) Center for Machine Learning and Health and the
+Designing kinematic devices is challenging due to its involvement      National Science Foundation grant ID 052184116. We also thank the
+of expert mechanical knowledge, and it is even harder to design     CMU’s College of Engineering for supporting this work through
+these devices using compliant mechanisms as it involves nonlinear      the Moonshot program (4d6f6f6e73686f74). The authors also thank
+physics and topological kinematics. Yet, CMs also offer advantages      the reviewers’ and colleagues’ comments that helped improve the
+unattainable by conventional mechanisms, such as their simplicity,      paper.
+ease of fabrication, precision, and scalability. We have only explored
+and utilized some of these properties in this work, and it would
+be exciting to see future design tools that are more powerful and   REFERENCES
+enable/engage a wider range of users to adopt CMs in their de-         [1] Jason Alexander, Andrés Lucero, and Sriram Subramanian. 2012. Tilt displays:
+                                                                                             designing display surfaces with multi-axis tilting and actuation. In Proceedings of
+sign. For instance, can we produce design tools that automatically             the 14th international conference on Human-computer interaction with mobile
+generate CM designs with different aesthetic and functional quali-             devices and services - MobileHCI ’12. https://doi.org/10.1145/2371574.2371600
+ties? Can we develop intelligent fabrication software and tools that          [2] Siyeon Baik, Shinsuk Park, and Jaeyoung Park. 2020. Haptic Glove Using Tendon-
+                                                                                      Driven Soft Robotic Mechanism. Frontiers in bioengineering and biotechnology
+make CMs monolithically to reduce their fabrication complexity                8: 541105.
+and assembly demand further, making them even more accessible          [3] Inrak Choi, Heather Culbertson, Mark R. Miller, Alex Olwal, and Sean Follmer.
+                                                                                                  2017. Grabity: A Wearable Haptic Interface for Simulating Weight and Grasping
+to makers, researchers, and designers? Due to its complexity, CM              in Virtual Reality. In Proceedings of the 30th Annual ACM Symposium on User
+design tools also make a good playground for human-computer              Interface Software and Technology (UIST ’17), 119–130.
+collaboration studies.                                                                     [4] Cathy Fang, Yang Zhang, Matthew Dworman, and Chris Harrison. 2020. Wireality:
+                                                                                       Enabling Complex Tangible Geometries in Virtual Reality with Worn Multi-
+  Our demonstrations exemplified how ReCompFig devices can             String Haptics. Proceedings of the 2020 CHI Conference on Human Factors in
+be leveraged to enable haptics in artificial reality. Yet, further eval-           Computing Systems. https://doi.org/10.1145/3313831.3376470
+uations are still needed to validate their applicability. We also spec-         [5] Sean Follmer, Daniel Leithinger, Alex Olwal, Akimitsu Hogge, and Hiroshi Ishii.
+                                                                                                  2013. inFORM: dynamic physical affordances and constraints through shape and
+ulate that combining the proposed framework with other interac-             object actuation. In Uist, 2501988–2502032.
+tion design methods may provide even more diverse, immersive,          [6] Jonathan B. Hopkins and Martin L. Culpepper. 2010. Synthesis of multi-degree of
+                                                                                          freedom, parallel flexure system concepts via Freedom and Constraint Topology
+and augmentative experiences. On one hand, using the proposed            (FACT) – Part I: Principles. Precision Engineering 34, 259–270. https://doi.org/10.
+framework and compliant mechanism design methods would allow              1016/j.precisioneng.2009.06.008
+future researchers to design shape-changing interfaces that have          [7] Larry L. Howell. 2013. Introduction to compliant mechanisms. In Handbook of
+                                                                                    Compliant Mechanisms. John Wiley & Sons Ltd, Oxford, UK, 1–13.
+even more complex or dynamic tangible responses. On the other          [8] Alexandra Ion, Johannes Frohnhofen, Ludwig Wall, Robert Kovacs, Mirela Alis-
+hand, incorporating shape- or stiffness-changing materials [28, 47]                 tar, Jack Lindsay, Pedro Lopes, Hsiang-Ting Chen, and Patrick Baudisch. 2016.
+and other haptic modalities (e.g., texture [19], weight [26]) into            Metamaterial Mechanisms. In Proceedings of the 29th Annual Symposium on                                                                                      User Interface Software and Technology (UIST ’16), 529–539.
+kinematic devices may also provide more realistic and genuine sen-         [9] Alexandra Ion, David Lindlbauer, Philipp Herholz, Marc Alexa, and Patrick Baud-
+sations for artificial reality or produce perceptually and emotionally               isch. 2019. Understanding Metamaterial Mechanisms. In Proceedings of the 2019
+                                                                        CHI Conference on Human Factors in Computing Systems (CHI ’19), 1–14.
+evocative interfaces.                                                                  [10] Alexandra Ion, Ludwig Wall, Robert Kovacs, and Patrick Baudisch. 2017. Digital
+                                                                                        Mechanical Metamaterials. In Proceedings of the 2017 CHI Conference on Human
+                                                                                                 Factors in Computing Systems. Association for Computing Machinery, New York,
+12  CONCLUSION                                                      NY, USA, 977–988.
+                                                                                            [11] Hiroshi Ishii, Daniel Leithinger, Sean Follmer, Amit Zoran, Philipp Schoessler,
+This work introduces tension cables into compliant mechanisms           and Jared Counts. 2015. TRANSFORM. In Proceedings of the 33rd Annual ACM
+to create multimodal and reconfigurable kinematic mechanisms            Conference Extended Abstracts on Human Factors in Computing Systems. https:                                                                                               //doi.org/10.1145/2702613.2702969
+and devices. We develop several design principles based on the        [12] Sridhar Kota. 1999. Design of compliant mechanisms: applications to MEMS.
+screw theory of compliant mechanisms to govern and inform the            Smart Structures and Materials 1999: Smart Electronics and MEMS. https://doi.
+                                                                                              org/10.1117/12.354294
+design process. Technical contributions, including computational        [13] Robert Kovacs, Alexandra Ion, Pedro Lopes, Tim Oesterreich, Johannes Filter,
+algorithms, design tools, fabrication methods, and validation, are              Philipp Otto, Tobias Arndt, Nico Ring, Melvin Witte, Anton Synytsia, and Patrick
+
+[page 14]
+CHI ’22, April 29–May 05, 2022, New Orleans, LA, USA                                                                          Humphrey Yang et al.
+
+     Baudisch. 2018. TrussFormer: 3D Printing Large Kinetic Structures. In Proceed-        [32] Deepak Ranjan Sahoo, Timothy Neate, Yutaka Tokuda, Jennifer Pearson, Simon
+     ings of the 31st Annual ACM Symposium on User Interface Software and Tech-            Robinson, Sriram Subramanian, and Matt Jones. 2018. Tangible Drops: A Visio-
+     nology (UIST ’18), 113–125.                                                                   Tactile Display Using Actuated Liquid-Metal Droplets. In Proceedings of the
+[14] Robert Kovacs, Eyal Ofek, Mar Gonzalez Franco, Alexa Fay Siu, Sebastian Mar-            2018 CHI Conference on Human Factors in Computing Systems. Association for
+     wecki, Christian Holz, and Mike Sinclair. 2020. Haptic PIVOT: On-Demand Hand-           Computing Machinery, New York, NY, USA, 1–14.
+     helds in VR. In Proceedings of the 33rd Annual ACM Symposium on User Interface        [33]  Jeffrey A. Shank. 2008. Improvement and evaluation of three cable haptic interface.
+     Software and Technology (UIST ’20), 1046–1059.                                   Ohio University. Retrieved December 20, 2021 from https://rave.ohiolink.edu/
+[15] Andrey Krekhov, Katharina Emmerich, Philipp Bergmann, Sebastian Cmentowski,            etdc/view?acc_num=ohiou1212701403
+    and Jens Krüger. 2017. Self-Transforming Controllers for Virtual Reality First        [34] Lucas A. Shaw, Frederick Sun, Carlos M. Portela, Rodolfo I. Barranco, Julia R.
+     Person Shooters. In Proceedings of the Annual Symposium on Computer-Human              Greer, and Jonathan B. Hopkins. 2019. Computationally efficient design of direc-
+     Interaction in Play. Association for Computing Machinery, New York, NY, USA,              tionally compliant metamaterials. Nature communications 10, 1: 291.
+     517–529.                                                                              [35] Jotaro Shigeyama, Takeru Hashimoto, Shigeo Yoshida, Takuji Narumi, Tomohiro
+[16] B. S. Lazarov, M. Schevenels, and O. Sigmund. 2011. Robust design of large-            Tanikawa, and Michitaka Hirose. 2019. Transcalibur: A Weight Shifting Virtual
+     displacement compliant mechanisms. Mechanical sciences 2, 2: 175–182.                     Reality Controller for 2D Shape Rendering based on Computational Perception
+[17] Daniel Leithinger, Sean Follmer, Alex Olwal, and Hiroshi Ishii. 2014. Physical            Model. In Proceedings of the 2019 CHI Conference on Human Factors in Com-
+     telepresence: shape capture and display for embodied, computer-mediated re-            puting Systems. Association for Computing Machinery, New York, NY, USA,
+    mote collaboration. In Proceedings of the 27th annual ACM symposium on User             1–11.
+      interface software and technology (UIST ’14), 461–470.                                 [36] Mélina Skouras, Bernhard Thomaszewski, Stelian Coros, Bernd Bickel, and
+[18] Pedro Lopes, Sijing You, Lung-Pan Cheng, Sebastian Marwecki, and Patrick           Markus Gross. 2013. Computational design of actuated deformable characters.
+     Baudisch. 2017. Providing Haptics to Walls & Heavy Objects in Virtual Reality        ACM transactions on graphics 32, 4: 1–10.
+    by Means of Electrical Muscle Stimulation. In Proceedings of the 2017 CHI        [37] Frederick Sun and Jonathan B. Hopkins. 2017. Mobility and Constraint Analysis
+     Conference on Human Factors in Computing Systems. Association for Computing              of Interconnected Hybrid Flexure Systems Via Screw Algebra and Graph Theory.
+     Machinery, New York, NY, USA, 1471–1482.                                               Journal of mechanisms and robotics 9, 3. https://doi.org/10.1115/1.4035993
+[19] Qiuyu Lu, Jifei Ou, João Wilbert, André Haben, Haipeng Mi, and Hiroshi Ishii.        [38] Tao Sun, Shuofei Yang, and Binbin Lian. 2020. Finite and Instantaneous Screw
+     2019. milliMorph – Fluid-Driven Thin Film Shape-Change Materials for Inter-           Theory in Robotic Mechanism. Springer Nature.
+     action Design. In Proceedings of the 32nd Annual ACM Symposium on User        [39] Ryo Suzuki, Clement Zheng, Yasuaki Kakehi, Tom Yeh, Ellen Yi-Luen Do, Mark
+      Interface Software and Technology (UIST ’19), 663–672.                                   D. Gross, and Daniel Leithinger. 2019. ShapeBots: Shape-changing Swarm Robots.
+[20] Vittorio Megaro, Jonas Zehnder, Moritz Bächer, Stelian Coros, Markus Gross,             In Proceedings of the 32nd Annual ACM Symposium on User Interface Software
+    and Bernhard Thomaszewski. 2017. A computational design tool for compliant           and Technology (UIST ’19), 493–505.
+     mechanisms. ACM transactions on graphics 36, 4: 1–12.                                [40] C. Swindells, A. Unden, and T. Sang. 2003. TorqueBAR: an ungrounded haptic
+[21] E. G. Merriam, J. E. Jones, and S. P. Magleby. 2013. Monolithic 2 DOF fully            feedback device. of the 5th international conference on . . .. Retrieved from
+     compliant space pointing mechanism. Mechanical. Retrieved from https://ms.             https://dl.acm.org/doi/abs/10.1145/958432.958445
+     copernicus.org/articles/4/381/2013/                                                    [41] Kyler A. Tolman, Ezekiel G. Merriam, and Larry L. Howell. 2016. Compliant
+[22] Martin Murer, Bernhard Maurer, Hermann Huber, Ilhan Aslan, and Manfred             constant-force linear-motion mechanism. Mechanism and Machine Theory 106:
+      Tscheligi. 2015. TorqueScreen: Actuated Flywheels for Ungrounded Kinaesthetic             68–79.
+     Feedback in Handheld Devices. In Proceedings of the Ninth International Con-        [42] Hsin-Ruey Tsai, Jun Rekimoto, and Bing-Yu Chen. 2019. ElasticVR: Providing
+     ference on Tangible, Embedded, and Embodied Interaction (TEI ’15), 161–164.               Multilevel Continuously-Changing Resistive Force and Instant Impact Using
+[23] Ken Nakagaki, Artem Dementyev, Sean Follmer, Joseph A. Paradiso, and Hiroshi               Elasticity for VR. In Proceedings of the 2019 CHI Conference on Human Factors
+       Ishii. 2016. ChainFORM: A Linear Integrated Modular Hardware System for              in Computing Systems. Association for Computing Machinery, New York, NY,
+    Shape Changing Interfaces. In Proceedings of the 29th Annual Symposium on           USA, 1–10.
+     User Interface Software and Technology (UIST ’16), 87–96.                             [43] Omer Anil Turkkan, Venkatasubramanian Kalpathy Venkiteswaran, and Hai-Jun
+[24] Ken Nakagaki, Daniel Fitzgerald, Zhiyao (john) Ma, Luke Vink, Daniel Levine,             Su. 2018. Rapid conceptual design and analysis of spatial flexure mechanisms.
+    and Hiroshi Ishii. 2019. InFORCE. In Proceedings of the Thirteenth International           Mechanism and Machine Theory 121: 650–668.
+     Conference on Tangible, Embedded, and Embodied Interaction. https://doi.org/        [44] Venkatasubramanian Kalpathy Venkiteswaran, Omer Anil Turkkan, and Hai-
+     10.1145/3294109.3295621                                                           Jun Su. 2016. Compliant Mechanism Design Through Topology Optimization
+[25] Ryosuke Nakayama, Ryo Suzuki, Satoshi Nakamaru, Ryuma Niiyama, Yoshihiro            Using Pseudo-Rigid-Body Models. Volume 5A: 40th Mechanisms and Robotics
+     Kawahara, and Yasuaki Kakehi. 2019. MorphIO: Entirely Soft Sensing and Actua-            Conference. https://doi.org/10.1115/detc2016-59946
+     tion Modules for Programming Shape Changes through Tangible Interaction. In        [45] Luke Vink, Viirj Kan, Ken Nakagaki, Daniel Leithinger, Sean Follmer, Philipp
+     Proceedings of the 2019 on Designing Interactive Systems Conference (DIS ’19),              Schoessler, Amit Zoran, and Hiroshi Ishii. 2015. TRANSFORM as Adaptive and
+     975–986.                                                                  Dynamic Furniture. In Proceedings of the 33rd Annual ACM Conference Extended
+[26] Ryuma Niiyama, Lining Yao, and Hiroshi Ishii. 2014. Weight and volume chang-             Abstracts on Human Factors in Computing Systems (CHI EA ’15), 183.
+     ing device with liquid metal transfer. In Proceedings of the 8th International        [46] Guanyun Wang, Tingyu Cheng, Youngwook Do, Humphrey Yang, Ye Tao, Jianzhe
+     Conference on Tangible, Embedded and Embodied Interaction (TEI ’14), 49–52.            Gu, Byoungkwon An, and Lining Yao. 2018. Printed Paper Actuator: A Low-
+[27]  Jifei Ou, Zhao Ma, Jannik Peters, Sen Dai, Nikolaos Vlavianos, and Hiroshi              cost Reversible Actuation and Sensing Method for Shape Changing Interfaces.
+       Ishii. 2018. KinetiX - designing auxetic-inspired deformable material structures.             In Proceedings of the 2018 CHI Conference on Human Factors in Computing
+    Computers & graphics 75: 72–81.                                                   Systems (CHI ’18), 1–12.
+[28]  Jifei Ou, Lining Yao, Daniel Tauber, Jürgen Steimle, Ryuma Niiyama, and Hiroshi        [47] Guanyun Wang, Ye Tao, Ozguc Bertug Capunaman, Humphrey Yang, and Lining
+       Ishii. 2014. jamSheets: thin interfaces with tunable stiffness enabled by layer jam-             Yao. 2019. A-line: 4D Printing Morphing Linear Composite Structures. In Pro-
+     ming. In Proceedings of the 8th International Conference on Tangible, Embedded             ceedings of the 2019 CHI Conference on Human Factors in Computing Systems.
+    and Embodied Interaction (TEI ’14), 65–72.                                               Association for Computing Machinery, New York, NY, USA, 1–12.
+[29] Simon Poppinga, Axel Körner, Renate Sachse, Larissa Born, Anna Westermeier,        [48] Humphrey Yang, Kuanren Qian, Haolin Liu, Yuxuan Yu, Jianzhe Gu, Matthew
+     Linnea Hesse, Jan Knippers, Manfred Bischoff, Götz T. Gresser, and Thomas           McGehee, Yongjie Jessica Zhang, and Lining Yao. 2020. SimuLearn: Fast and
+     Speck. 2016. Compliant Mechanisms in Plants and Architecture. In Biomimetic            Accurate Simulator to Support Morphing Materials Design and Workflows. In
+     Research for Architecture and Building Construction: Biological Design and            Proceedings of the 33rd Annual ACM Symposium on User Interface Software
+     Integrative Structures, Jan Knippers, Klaus G. Nickel and Thomas Speck (eds.).           and Technology (UIST ’20), 71–84.
+     Springer International Publishing, Cham, 169–193.                                     [49] Lining Yao, Ryuma Niiyama, Jifei Ou, Sean Follmer, Clark Della Silva, and Hiroshi
+[30] Simon Robinson, Céline Coutrix, Jennifer Pearson, Juan Rosso, Matheus Fer-                Ishii. 2013. PneUI: pneumatically actuated soft composite materials for shape
+     nandes Torquato, Laurence Nigay, and Matt Jones. 2016. Emergeables: De-            changing interfaces. In Proceedings of the 26th annual ACM symposium on User
+     formable Displays for Continuous Eyes-Free Mobile Interaction. In Proceed-              interface software and technology (UIST ’13), 13–22.
+     ings of the 2016 CHI Conference on Human Factors in Computing Systems.        [50] Lining Yao, Jifei Ou, Chin-Yi Cheng, Helene Steiner, Wen Wang, Guanyun Wang,
+     https://doi.org/10.1145/2858036.2858097                                            and Hiroshi Ishii. 2015. BioLogic: natto cells as nanoactuators for shape changing
+[31] Neung Ryu, Woojin Lee, Myung Jin Kim, and Andrea Bianchi. 2020. ElaStick: A               interfaces. In Proceedings of the 33rd Annual ACM Conference on Human Factors
+    Handheld Variable Stiffness Display for Rendering Dynamic Haptic Response              in Computing Systems, 1–10.
+     of Flexible Object. In Proceedings of the 33rd Annual ACM Symposium on User        [51] Andre Zenner and Antonio Kruger. 2017. Shifty: A Weight-Shifting Dynamic
+      Interface Software and Technology (UIST ’20), 1035–1045.                                 Passive Haptic Proxy to Enhance Object Perception in Virtual Reality. IEEE
+                                                                                                 transactions on visualization and computer graphics 23, 4: 1285–1294.

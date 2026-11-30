@@ -1,0 +1,799 @@
+[page 1]
+Improving Programming for Exploratory Digital Fabrication with
+   Inline Machine Control and Styled Toolpath Visualizations
+
+        Jasper Tran O’Leary                Eunice Jun                 Nadya Peek
+       jaspero@cs.washington.edu           emjun@cs.washington.edu               nadya@uw.edu
+         University of Washington              University of Washington              University of Washington
+          Seattle, Washington, USA                Seattle, Washington, USA                Seattle, Washington, USA
+
+Figure 1: Programming Approaches for Exploratory Digital Fabrication. Left) workflows are commonly constructed by painstak-
+ingly importing and exporting files between discrete GUIs and scripts. Middle) computational notebooks allow more flexible
+composition, but require additional synchronization between code, machine configuration, and real-world outputs. Right)
+Verso provides a live programming environment (left), within-code GUIs that synchronize machine state with values in code
+(middle), and generation of custom visualizations projected onto the corresponding physical locations (right).
+ABSTRACT                                                example exploratory workflows for subtractive manufacturing, ma-
+Makers from increasingly diverse backgrounds use digital fabrica-       terials science, and biology.
+tion machines to explore novel design spaces. However, software
+                                      CCS CONCEPTS
+tools for fabrication are designed primarily for replication-based
+tasks; programming machines for bespoke applications while ac-       • Human-centered computing →Interactive systems and
+counting for physical contingencies remains challenging. To bet-      tools; • Applied computing →Computer-aided manufactur-
+ter support exploratory fabrication, we present Verso, a proof-of-      ing; • Software and its engineering →Domain specific lan-
+concept approach that extends concepts from computational note-     guages.
+books. Verso affords graphical control via modules that result in
+continuous feedback, letting makers fluidly view and iterate on   KEYWORDS
+their workflows. Modules also provide controlled synchronization      Exploratory digital fabrication, computational notebooks, physical-
+between code and external digital and physical processes while       digital programming
+preserving a clear flow of data. Toolpath stylesheets (TSS) translate
+                                           ACM Reference Format:
+machine instructions into task-specific visualizations that can be
+                                                                                 Jasper Tran O’Leary, Eunice Jun, and Nadya Peek. 2022. Improving Program-
+projected into the machine’s physical work space. To demonstrate
+                                                               ming for Exploratory Digital Fabrication with Inline Machine Control and
+our approach, we synthesize three design goals and propose three                                                                                Styled Toolpath Visualizations. In Symposium on Computational Fabrication
+                                                                         (SCF ’22), October 26–28, 2022, Seattle, WA, USA. ACM, New York, NY, USA,
+                                                                       12 pages. https://doi.org/10.1145/3559400.3561998
+
+This work is licensed under a Creative Commons Attribution International         1  INTRODUCTION
+4.0 License.
+                                                                            Digital fabrication machines are machines that can be programmed
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                     to create physical objects. Increasingly, makers from diverse back-
+© 2022 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9872-5/22/10.                                     grounds are pushing the limits of where these machines can be
+https://doi.org/10.1145/3559400.3561998                                         applied. Artists explore new sketching techniques with drawing
+
+                                                 Corrected Version of Record. V.1.1. Published December 3, 2022.
+
+[page 2]
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                                                                                Tran O’Leary et al.
+
+machines called plotters [He and Adar 2020; Yasu 2017], carve molds      the change. Makers cannot quickly and in real time visualize the
+using computer numerical control (CNC) mills, and even create       result of changes in their workflow before committing to them.
+data-driven ceramics with clay 3D printers [Wasp 2019]. Materi-     They must go through a series of time-consuming steps after each
+als scientists explore novel material structures through controlled       iteration. Similarly, managing workflows across separate programs
+hydrogel deposition using CNC machines [Chatterjee et al. 2019;      can lead to inconsistent state. Makers updating and exporting new
+Rivera et al. 2020; Wang et al. 2016]. Biologists pioneer automated        files must remember to manually import the new file and re-export
+high-throughput experimentation using robotic pipetting and imag-      the remaining intermediate files, which may require re-running and
+ing tools [Ouyang et al. 2021]. All these scenarios require processing      even re-writing postprocessing scripts. The length and complexity
+data from heterogeneous sources, fine-grained control and cus-      of workflows create additional effort a maker must exert to ensure
+tomization of machine movements, and a way to test and improve      consistency.
+workflows.                                         On the other hand, computational notebooks let makers coor-
+   Prior digital fabrication practice and research generally focuses      dinate several tasks, for example, connecting to, calibrating, and
+on replication-based workflows, whose goal is to faithfully repli-     running the machine, all within a single programming environ-
+cate a digital model [Baudisch and Mueller 2017]. However, recent      ment. This allows for increased coordination between different
+findings show that makers in emerging domains build bespoke,      steps of a workflow. However, notebooks are designed primarily for
+application-specific workflows, often from the ground-up [Twigg-      digital-only data tasks and pose challenges for working with phys-
+Smith et al. 2021]. They prioritize self-guided exploration over       ical data. Working with fabrication machines calls for persistent
+replication. Exploration gives rise to iteration, which requires in-       recalibration, modifying program behavior as needed to account for
+creased control over machine motion and input data sources. These      physical realities. Unlike many standalone machine-specific GUI
+makers are already programming novel workflows, but often do not       tools, code in computational notebooks is divorced from physical
+have programming tools suited for their applications.                      state. In addition, many tasks with EDF are best suited for graphical
+   For example, an artist milling a mold might want to add features,      input and direct manipulation, yet such input in notebooks remains
+but must quickly preview any additional machine movements in situ       largely out of reach. Instead, makers must both visualize machine
+with the existing cuts in the chosen material. A materials scientist      behavior and control machines with code alone.
+may want to author machine movements at the instruction level
+to control deposition of novel materials with untested physical
+                                                         1.2 How Can We Improve Programming for
+properties. A plant biologist may need to integrate camera data to
+                                          EDF Workflows?help a robot locate and move samples. These scenarios contrast
+sharply with the present prevailing goal in digital fabrication, i.e.,    We argue for extending concepts from computational notebooks to
+minimizing error and replicating idealized outputs. Instead, they       better accommodate EDF. We propose three design goals to build
+highlight the need for makers to explore cutting-edge design spaces,     on the foundation that notebooks provide:
+including the challenges of working with the material (e.g., wood,
+hydrogel, plant matter).                                                           (1) synchronize program state with physical realities,
+  We term this paradigm exploratory digital fabrication (EDF),           (2) allow graphical input without sacrificing the flexibility of
+which champions programmability, inspectability, and iteration             code, and
+with the end result that the practitioner arrives at a more holis-           (3) visualize different views of machine behavior physically in-
+tic understanding of the design space of the fabrication task. EDF                situ.
+workflows commonly involve different challenges than those found
+in replication-based fabrication, including instruction-level manip-       To test these goals, we built Verso, a proof-of-concept implemen-
+ulation, managing and processing sensor data, and adapting to       tation in a prototypical notebook environment. Verso lets makers
+physical landmarks.                                                        edit source code as the programming environment nearly immedi-
+                                                                           ately reflects changes in the program’s output. Makers can program
+1.1 Why is Exploratory Fabrication Difficult?        and share modules, which are GUIs embedded inline into the work-
+                                                                        flow’s source code that input and output data from the rest of theCurrently, makers create and manage workflows through two main
+                                                                program. Verso modules can read and write data to external appli-approaches:
+                                                                          cations, sensors, and machines in a structured manner; modules
+    (1) Most commonly, manual export and import of intermedi-                                                                   thus provide a layer of abstraction between data flow and commu-
+       ate files between GUI-based applications for manipulating                                                                       nication with the physical world.
+      data (e.g., Cura or machine-specific software suites).                                                                  Verso also facilitates rapid previewing of workflow output via
+    (2) More rarely, centralizing code in computational note-                                                             programmable and shareable toolpath stylesheets (TSS), which trans-
+     books (e.g., Jupyter notebooks).                                                                              late a final set of machine instructions into a visualization that is
+  Manual export and import works well for replication-based work-      tailored for a particular application. Verso programs, modules, and
+flows, but poses major issues for EDF. Namely, it is difficult to test     TSS code can be shared and remixed with the maker community.
+and iterate upon workflows as makers explore the design space.     Using Fogarty [2017]’s language, Verso sketches novel functionality
+Makers changing one part of the workflow—for example, editing a         (i.e., unified control over heterogeneous data sources and steps in
+model’s geometry in a CAD program—must manually import and     one live program) through a combination of existing and novel
+export back down the entire chain of software tools to propagate      techniques.
+
+[page 3]
+Verso                                                                                          SCF ’22, October 26–28, 2022, Seattle, WA, USA
+
+  To demonstrate Verso, we authored three example workflows
+based on ongoing collaborations with three makers building ex-
+perimental digital fabrication workflows. In each example, we con-
+tribute initial ideas for workflow code, modules, and TSS that could
+be helpful to makers in the given scenarios. These examples demon-
+strate how Verso efficiently represents and permits iteration of
+experimental workflows across a range of machines and scenarios.
+  To summarize, we contribute:
+
+    • A new workflows-as-live-programs paradigm for experimen-
+        tal digital fabrication
+    • A proof-of-concept programming environment for authoring
+      workflows using code and embedded user-defined GUIs to
+      encapsulate input/output to physical machines
+    • An approach for making custom visualizations (TSS) to test
+      workflows
+    • Three demonstrations that illustrate how the workflows-as-
+      live-programs approach might help makers explore fabrica-
+       tion techniques more efficiently than is currently possible.
+
+2  RELATED WORK
+
+Verso draws upon prior insights about how makers use fabrication
+machines to explore, challenges they face when digitally controlling
+physical machines, and ideas from programming environments for
+other domains.
+
+2.1  Exploratory Digital Fabrication
+
+The notion of exploratory fabrication stems from several related
+ideas in HCI research. Namely, Kim et al. introduce the concept of
+fabrication middleware in their work on compositional fabrication,
+where a machine behaves like an audio mixer and reflects changes
+to parameters in realtime [Kim et al. 2018]. They argue that this
+extends Willis et al.’s notion of interactive fabrication, where an
+interactive, but fixed, correspondence exists regarding how a ma-
+chine reacts to maker input [Willis et al. 2011]. We aim to realize
+this vision of composition at a robust level with visualizable live
+programming that supports feedback from the physical world.
+  Such exploration during digital fabrication can foster important
+discoveries. By employing a bottom-up approach—where makers
+first specify a single hair without a CAD model for their final
+outcome—makers using Cilllia can create hair arrays on flat and
+curved surfaces [Ou et al. 2016]. Defextiles leverage under-extrusion
+of plastic filament (“defects”) on unmodified machines to create
+textile patterns useful for rapidly prototyping fashion designs, for
+example [Forman et al. 2020]. To develop Cilllia, Defextiles, and
+similar approaches, makers must explore the trade-offs between
+print speed and the extrusion multiplier, which is similar to the
+materials scientist’s exploration of gel deposition. Verso aims to
+help makers, including researchers and hobbyists alike, more easily
+                                                            Figure 2: Plotter workflow demonstrates Verso’s interface.
+assess machine capabilities and materials and, ultimately, develop
+                                                      Makers load an existing workflow from the dropdown menu
+novel fabrication techniques and applications.
+                                                                      at at the top or create a new workflow. This workflow shows
+   Exploration is also common among hobbyists, such as makers on
+                                                              the plotting of a torus with an Axidraw machine. While writ-
+Twitter’s #PlotterTwitter community who experiment with plotting
+                                                             ing code in the editor, makers can add calls to module func-
+techniques and materials [Twigg-Smith et al. 2021]. Additionally,
+                                                                tions that generate associated embedded GUIs. By default,
+Li et al. [Li et al. 2020] find that artists using fabrication machines
+                                                             these GUIs are visible, but makers can minimize them to
+(1) write custom software to circumvent forms of automation that
+                                                      enhance their ability to skim workflow code.
+does not let them intervene, (2) seek multiple levels of abstraction
+
+[page 4]
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                                                                                Tran O’Leary et al.
+
+in their software tools to have more fine-grained control over aes-      benefits from each approach to provide a computational environ-
+thetics, and (3) experience workflow breakdowns when moving     ment with increased physical-digital synchronization.
+between multiple tools non-linearly. Based on these insights, Li
+                                                                                    2.3.1  Graphical Programming Tools. Live programming envisions
+et al. advocate for software that facilitates “rapid digital-physical
+                                                                  a programming environment that provides coders with continuous
+transitions.” Verso addresses this need. It lets makers preview and
+                                                                feedback as they author a program [Tanimoto 1990]. Program-
+manipulate aspects of a fabrication workflow in one unified envi-
+                                                         ming environments that support liveness can tighten the feedback
+ronment, write code at different levels of abstraction, and make
+                                                                loop between code and its effects, enabling faster iteration and
+non-linear revisions, and iterate with minimal cost in time and
+                                                                   debugging. Peek and Gershenfeld presented Mods, a live, graphical
+materials.
+                                                                         interface for composing common-case digital fabrication work-
+                                                                   flows [Peek and Gershenfeld 2018]. Verso extends Mods’ concept
+2.2  Challenges with Exploratory Fabrication
+                                                           by embedding graphical interfaces within a larger code-based pro-
+A key challenge for professionals [Yildirim et al. 2020], hobby-     gramming environment and by letting makers customize visual-
+ists [Li et al. 2020; Twigg-Smith et al. 2021], and students [Hudson      izations.Omar et al. introduced liveness in programs through user-
+et al. 2016] who use digital fabrication machines is connecting dig-      defined GUIs called livelits [Omar et al. 2021]. End-users invoke a
+ital tools to their physical counterparts. For instance, Yildrim et        livelit they previously defined by calling the function in a program,
+al. [Yildirim et al. 2020] identify that among the current challenges     which introduces a GUI in-line. Similarly, Verso provides modules
+manufacturing professionals face is how the “perfection of software     which allow for live graphical input for code, but which mediate
+would break down in the translation to real materials and tools,”      input to and output from physical machines.
+requiring makers to take copious notes of failures, source materials        Moreover, program visualizations that describe a program’s state
+differently, and seek previews of their fabrication intents before      increase code understanding and debugging [Hoffswell et al. 2018].
+committing them to production.                                         Prior work has investigated application debugging through targeted
+   Researchers have introduced techniques to address this chal-      inspection [Burg et al. 2013] and always-on visualizations [Kang
+lenge. Sensicut detects and alerts makers to material properties that     and Guo 2017; Lieber et al. 2014]; many of these contributions
+impact laser cutting and enables them to apply their knowledge of      influenced the design of state-of-the-art web developer tools. Verso
+material cutting via a GUI [Dogan et al. 2021]. As an example of this      extends such visualization and interactive debugging techniques to
+seamless integration of software controls and physical feedback,      digital-physical workflows.
+Tian et al. created a GUI to associate maker software interactions         Purely graphical systems for live programming with sensor input,
+with a physical lathe; it provides controls for specifying physical        e.g., Pure Data [Puckette 2022] and LabView [Bitter et al. 2006], let
+constraints and enables the looping of repetitive actions. In addition,     programmers build interactions around sound and instrumented
+haptic feedback helps makers become aware of the machine’s state,      testing respectively within a flow-based programming graphical
+also bridging the gulf of evaluation. Gulay and Lucero [Gulay and       editor. However, their graphical-only nature precludes building
+Lucero 2019] introduce “integrated workflows,” which are similar     more complex workflows outside of their target applications. Verso
+to Tian et al.’s vision of “lucid” fabrication workflows that blend the      seeks to integrate the benefits of graphical control and live sensor
+digital and physical [Tian et al. 2019]. Fossdal et al. extend CAD en-      control within a textual programming environment.
+vironments to encourage toolpath and material exploration [Fossdal
+                                                                                   2.3.2  Computational Notebooks for Data Science. Computational
+et al. 2021]. Focusing on machine operations rather than workflows,
+                                                                   notebooks, like Jupyter Notebook [Kluyver et al. 2016], Databricks
+Taxon provides a way to represent any fabrication machine and
+                                                             [Lakehouse 2022], and Google Colab [Bisong 2019], let program-
+reason about valid operations for it [Tran O’Leary et al. 2021]. Addi-
+                                                            mers interleave code, data, and visualizations as cells within a single
+tionally, prior work has investigated the role of augmented reality
+                                                           programming environment. They are intended for tasks that involve
+in digital fabrication, for example, copyCAD [Follmer et al. 2010],
+                                                                    purely digital data manipulation, as opposed to the physical-digital
+SPATA [Weichel et al. 2015a], ReForm [Weichel et al. 2015b], MixFab
+                                                                     data processing required in exploratory digital fabrication. Nonethe-
+[Weichel et al. 2014], AdapTutAR [Huang et al. 2021], and Maha-
+                                                                                     less, many computational notebook implementations present sig-
+patra et al.’s investigation into barriers to augmented fabrication
+                                                                          nificant pain points to data scientists, for example, loading data
+[Mahapatra et al. 2019].
+                                                             from multiple (digital) sources and re-running code after tweaking
+  While prior work has focused on supporting specific fabrication
+                                                               parameters [Chattopadhyay et al. 2020]. Coordinating code with
+interactions and techniques, Verso raises the level of abstraction
+                                                                    physical machines and materials exacerbates this issues; naively
+from a specific machine and workflow to workflows more generally.
+                                                               sending and receiving data from the physical world can lead to
+In this way, Verso complements existing research on ways to more
+                                                                       inconsistent program state and unsafe machine execution.
+smoothly support transitions between digital and physical control
+                                                      One particular notebook that addresses some of these issues is
+in digital fabrication.
+                                                                Observable [Bostock 2018] which treats notebook cells as a graph
+                                                          and re-computes any child cells when a cell is modified. It also
+2.3  Programming Exploratory Workflows
+                                                                  supports rudimentary graphical inputs that modify the value of a
+We discuss existing techniques beyond manual import and export        cell in real time [Bostock 2022].
+for programming exploratory workflows. We draw inspiration from         Building on this idea, the mage [Kery et al. 2020] system supports
+graphical tools for programming, as well as improvements to com-      graphical input in computational notebooks by directly manipulat-
+putational notebooks for data science tasks. Verso seeks to combine      ing visualizations and synthesizing resulting code changes. Like
+
+[page 5]
+Verso                                                                                          SCF ’22, October 26–28, 2022, Seattle, WA, USA
+
+mage, B2 [Wu et al. 2020] supports tighter integration of code and
+interactive data visualizations in Jupyter notebooks. A key insight
+in B2 is that manipulations to data frames are queries that can be
+used to generate visualizations, just as interactions with visualiza-
+tions are also query operations that can update and impact analysis
+code. Sketch-and-sketch also supports bidirectional authoring of
+vector graphics (SVGs) via code and direct manipulation [Hempel
+et al. 2019]. Glinda combines live programming with multimodal
+program authoring in a domain-specific language for data science
+workflows [DeLine 2021]. Symphony provides interactive compo-
+nents for machine learning tasks, such as confusion matrix and and
+3D path visualizations, that can be included in notebooks alongside
+reports and dashboards simultaneously [Bäuerle et al. 2022]. Verso
+combines live programming with graphical input through modules
+and applies these techniques to a new domain, digital fabrication.
+Our goal with Verso is to apply these techniques to previewing,                                                            Figure 3: Calibrating visualizations for a physical machine.
+writing to, and reading data from the physical world.                                               2D projections of a visualization do not initially match the
+   Finally, p5.fab provides low-level 3D printer control from a                                                         machine’s coordinate space. Using the TabletopCalibra-
+Javascript environment, letting users experiment with material                                                   tor module (not pictured), the plotter draws a ground truth
+properties using unconventional printing processes [Subbaraman                                                      bounding box (upper left). The maker uses the mouse to in-
+and Peek 2022]. Verso’s aims to build on the programmatic control                                                                  teractively draw the projected bounding box to match the
+exemplified in p5.fab by providing abstractions around machine                                                             physical one (upper right). Now that the bounding boxes
+calibration, control, and phyical previewing of execution.                                                   match (lower left), TabletopCalibrator computes a ho-
+                                                  mography to correctly map the projection to the machine
+3  VERSO SYSTEM OVERVIEW                         coordinate space so visualizations precisely match where the
+                                                                   plotter moves (lower right).
+We implemented Verso as a prototype computational notebook
+environment using Typescript and React.js with a backend written
+using Node.js. The application consists primarily of an in-browser
+editor where makers write workflow code in Javascript, a language                                                                        function. We currently implement the visualizations generated by
+accessible to many makers. As the maker types, Verso listens for                                                          TSS in Three.js [Cabello 2014]. Altogether, changes to the workflow
+input events and continuously re-evaluates the maker’s code. Verso                                                               code and to modules results in near-immediate visual feedback via
+provides a library of classes for representing common concepts in                                                                  TSS. TSS are further described in Section 5.
+digital fabrication such as Machine and Geometry.                                                                    For our current implementation, we chose to prototype Verso’s
+   In addition to raw code, makers can use modules by writing a                                                                          features as a standalone computational notebook environment. This
+module function. A module function is a function that begins with                                                                allowed us to more freely build and test ideas without worrying
+the $ symbol, such as $geometryGallery. As soon as the maker                                                               about how well they would integrate with an existing notebook
+types in a module function, Verso generates the module’s GUI imme-                                                                   system. In the future, we will implement Verso’s features in popu-
+diately below the program line containing the module function. The                                                                                 lar computational notebook systems such as Observable [Bostock
+maker can now use the module’s GUI to make graphical changes,                                                                         2018].
+which can affect the return value of the module function. As de-
+scribed further in Section 4, modules are I/O monads that handle    4  MODULES: EMBEDDED GUIS THAT
+any input-output in a separate evaluation context from the main
+                                        ENCAPSULATE PHYSICAL CONTROL
+workflow program. As a result, modules can communicate with
+the backend to perform tasks such as selecting a geometry file,      Representing digital fabrication workflows as live programs affords
+sending data over a serial connection to a machine, or guiding the      advantages but introduces additional issues. First, many tasks in dig-
+user through calibrating a projection. Deleting the module function        ital fabrication are graphical by nature. For example, selecting and
+causes the module’s associated GUI to disappear.                      processing geometries, tuning machine parameters, and previewing
+   Using raw code and modules, the maker eventually generates ma-      toolpaths require graphical interfaces for smooth experimentation.
+chine instructions, the low level commands that control a machine.     Second, makers must constantly communicate with the external
+To develop an understanding of what the machine would do if it ran       digital and physical processes, for example, writing instructions to
+a set of instructions, including any potential issues that would occur,      the physical machine over a serial connection.
+makers use TSS to translate a set of instructions into a visualization.         In many programming languages, to perform tasks like I/O, pro-
+Each TSS is designed for a specific fabrication scenario, and each     grammers write impure functions, which are functions that cause
+provides a different “view” of a set of instructions. Makers use the      side effects. Such a side effect might include logging data to the
+toolpathVisualizer module to select which TSS they would like       console, or, in Verso’s case, causing a machine to move. Verso’s live
+to use for the set of instructions currently passed into the module      environment means that functions might be called many times per
+
+[page 6]
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                                                                                Tran O’Leary et al.
+
+second. In this case, impure functions would cause many unnec-      the axidrawDriver module’s associated function takes as input
+essary and potentially unsafe side effects like repeated machine      a vector geometry and outputs a toolpath of EBB commands that
+movements. Furthermore, as noted previously, our design aims to      are understood by the Axidraw plotter. axidrawDriver communi-
+maintain a clean boundary between the flow of data in the program      cates with the open-source Axidraw driver [Mark Oskay 2022] to
+and code dedicated to I/O.                                     compute the toolpath. Our current implementation implements a
+  To solve both issues, Verso instead represents an I/O step of the      backend function that forks a process that runs the Axidraw driver.
+workflow as a pure function that defers the effectful code, which    When running this process on the the backend server, the module
+may cause side effects, away from the main workflow’s evaluation      submits an HTTP request to pass the geometry data to the server,
+context. Module functions are pure functions that generate an as-     which in turn passes it to the process and returns the resulting
+sociated GUI. While module functions may be called repeatedly      toolpath as an HTTP response. In this case, we reverse engineered
+by the live editor, effectful code is called within the module’s own      a placeholder to intercept instructions that the driver output. In
+evaluation context which is separate from the main workflow.          general, the effort needed to implement a wrapper module depends
+  Modules afford graphical control in a programmatic context     on the availability of APIs from existing software tools.
+while also providing a layer of encapsulation around effectful code.
+Modules’ functions optionally accept arguments and return values.     A module that connects to and initializes a physical machine.
+Each module’s associated GUI is rendered inline with code. When    Many machines require initialization procedures before each use,
+makers interact with the module’s GUI (e.g., scrubbing a slider), the      including homing the machine’s axes to establish absolute bounds
+output of the module function’s output changes accordingly. For     and zeroing the machine by having the end-user maker set a physi-
+example, the dispatcher module lets makers stage toolpaths to       cal point to represent the origin. Verso’s machineInitializer mod-
+send to the physical machine which are only sent once the maker       ule handles these tasks; it is parameterized over the type of machine
+clicks the “dispatch” button in the module’s GUI. To do this, the      passed in as input to the $machineInitializer function. For exam-
+$dispatcher module function accepts an array of toolpaths and        ple, for the Jubilee CNC machine [Vasquez et al. 2020], the module
+returns an empty value. At the same time, each toolpath passed to      exposes subroutines for connecting to the machine over a serial
+the module function as an argument appears in the module’s GUI.      port and sends G-Code to the machine to home its axes in the
+Once the maker clicks the “dispatch” button, only then does effect-      required order. Makers execute these subroutines using graphical
+ful code execute, and it executes within the module’s evaluation      input and can debug and edit module subroutines as needed. The
+context and not within the live workflow program. Modules reflect     $machineInitializer function returns a Machine object marked
+monadic I/O patterns from functional programming [Paul Hudak      as {initialized: true} if and only if the module has received
+et al. 1998; Wadler 1992] and build offof Omar et al. [2021]’s livelits      input from the physical machine that it was homed and zeroed
+(see discussion in subsection 2.3).                                          correctly.
+
+4.1  Example Modules                                 4.2  Implementing custom modules
+
+Verso currently supports several modules that bridge code and the     Makers can add new modules or extend existing ones as additional
+physical world. To show this, we briefly elaborate on three modules      applications arise. To create a module, they must provide a new
+for accomplishing tasks from the usage scenario’s plotter example.      class that extends the Module superclass in Verso, maintains its
+                                                  own state, and provides definitions for the following:
+  A module that calibrates a projected visualization for a machine’s
+physical space. A Verso Tabletop object represents a virtual ma-         • expand(): a method that synthesizes the module function
+chine work space along with a homography which maps the virtual             to be run in the workflow code. For example, the expand
+space to its true physical location. To calculate the homography,          method for tabletopCalibrator returns a string represen-
+makers must map four virtual points to four physical points and             tation of a function named $tabletopCalibrator which
+then solve for a 3𝑥3 matrix representing the transformation. To do              will be inserted into the workflow immediately before run-
+this, tabletopCalibrator projects a box representing a 2D projec-             time. The function takes a Tabletop object as a parameter
+tion of the machine’s work envelope, that is, the total space in which           and returns an adjusted Tabletop object as a result of the
+the machine’s tool can move. The module then prompts makers           manual calibration, as shown in Figure 3.
+                                                               • render(): a method that returns HTML for the module’sto use a mouse to drag the box’s corners to match the physical
+ground truth work envelope—e.g., the boundaries of the machine’s            GUI, including any text, buttons, and visualizations shown in
+bed or a maximal box drawn by machines without a bed. Once this            the GUI. This method shadows React.Component’s render
+routine is complete, the module calculates the homography. The as-          method and is called whenever the module’s state is updated.
+sociated $tabletopCalibrator function in the workflow returns         • handleInput() (multiple): methods that handle maker input
+Tabletop objects with this homography such that any toolpaths                 (e.g., slider scrub, button press). These methods can modify
+and visualizations generated using the Tabletop will use correct            the module’s state, which causes the module to re-render.
+physical coordinates.                                             They can also call action methods to perform I/O.
+                                                               • action() (multiple): methods for performing I/O. For exam-
+  A module that leverages existing machine toolpathing software.               ple, dispatcher accesses the serial port associated with the
+Verso can interface with current software tools because modules           machine and writes data over it. These methods can interface
+provide a thin abstraction around external processes. For example,           with a server over HTTP, as well. They also perform any
+
+[page 7]
+Verso                                                                                          SCF ’22, October 26–28, 2022, Seattle, WA, USA
+
+Require: 𝑖𝑛𝑠𝑡𝑟𝑢𝑐𝑡𝑖𝑜𝑛𝑠
+  𝑝𝑜𝑖𝑛𝑡𝑠←[   ]
+  for 𝑖𝑛𝑠𝑡𝑟𝑢𝑐𝑡𝑖𝑜𝑛in 𝑖𝑛𝑠𝑡𝑟𝑢𝑐𝑡𝑖𝑜𝑛𝑠do
+    𝑜𝑝𝑐𝑜𝑑𝑒←𝑝𝑎𝑟𝑠𝑒𝑂𝑝𝑐𝑜𝑑𝑒(𝑖𝑛𝑠𝑡𝑟𝑢𝑐𝑡𝑖𝑜𝑛)
+      if 𝑜𝑝𝑐𝑜𝑑𝑒= “G0” or 𝑜𝑝𝑐𝑜𝑑𝑒= “G1” then
+      𝑋,𝑌,𝑍, 𝐹, 𝐸←𝑝𝑎𝑟𝑠𝑒𝐴𝑟𝑔𝑠(𝑖𝑛𝑠𝑡𝑟𝑢𝑐𝑡𝑖𝑜𝑛)
+       𝑝𝑢𝑠ℎ(𝑝𝑜𝑖𝑛𝑡𝑠,𝑉𝑒𝑐𝑡𝑜𝑟3(𝑋,𝑌,𝑍))
+    end if
+  end for
+  𝑐𝑢𝑟𝑣𝑒←𝑖𝑛𝑡𝑒𝑟𝑝𝑜𝑙𝑎𝑡𝑒(𝑝𝑜𝑖𝑛𝑡𝑠)
+
+  𝑐𝑜𝑙𝑜𝑟𝑠←[   ]
+  𝑓←... {Choose a constant frequency for cycling colors.}
+  𝜙𝑟,𝜙𝑔,𝜙𝑏←... {Choose a constant phase offset per channel.}        Figure 5: Toolpath Stylesheets (TSS) can highlight salient
+  for (_,𝑖𝑛𝑑𝑒𝑥) in 𝑐𝑢𝑟𝑣𝑒do                                          details of toolpaths. Top: the geometry of a toolpath of two
+   𝑟𝑒𝑑←𝑠𝑖𝑛(𝑓× 𝑖𝑛𝑑𝑒𝑥+ 𝜙𝑟)                                        circles is shown on the left. The expected energy from laser
+   𝑔𝑟𝑒𝑒𝑛←𝑠𝑖𝑛(𝑓× 𝑖𝑛𝑑𝑒𝑥+ 𝜙𝑔)                                 cutting is shown on the right. This TSS highlights that the
+   𝑏𝑙𝑢𝑒←𝑠𝑖𝑛(𝑓× 𝑖𝑛𝑑𝑒𝑥+ 𝜙𝑏)                                 rightmost circle contains duplicate paths; excess heat applied
+     𝑝𝑢𝑠ℎ(𝑐𝑜𝑙𝑜𝑟𝑠,𝐶𝑜𝑙𝑜𝑟(𝑟𝑒𝑑,𝑏𝑙𝑢𝑒,𝑔𝑟𝑒𝑒𝑛))                          could ignite the material. Bottom: sharp corners in a toolpath
+  end for                                                    could pose problems in gel extrusion. The TSS on the bottom
+                                                                 right highlights any sharp corners below a threshold angle
+  𝑚𝑒𝑠ℎ𝑒𝑠←[   ]                                                     set by the maker.
+  for (𝑠𝑒𝑔𝑚𝑒𝑛𝑡,𝑖𝑛𝑑𝑒𝑥) in 𝑐𝑢𝑟𝑣𝑒𝑠do
+    𝑐𝑜𝑙𝑜𝑟←𝑐𝑜𝑙𝑜𝑟𝑠[𝑖𝑛𝑑𝑒𝑥]                                            of Figure 4. Formally, a TSS is an interpreter that interprets each
+    𝑚𝑒𝑠ℎ←𝑀𝑒𝑠ℎ(𝑐𝑢𝑟𝑣𝑒,𝑐𝑜𝑙𝑜𝑟)                                     toolpath instruction according to user-defined semantics. For ex-
+    𝑝𝑢𝑠ℎ(𝑚𝑒𝑠ℎ𝑒𝑠,𝑚𝑒𝑠ℎ)                                            ample, consider the G-Code instruction G1 X50 Y32 Z503 F1500.
+  end for                                                         Assuming that absolute (and not relative) coordinates are enabled
+                                                        on the machine, this instruction would cause the machine tool to
+  return 𝑚𝑒𝑠ℎ𝑒𝑠                                                     move from its current position to the coordinate (50, 32, 503) mm
+                                                                           at a maximum speed of 1500mm/s. A TSS for producing a visual-
+      Figure 4: Ordering TSS (G-Code Instruction Set)
+                                                                         ization might render a line from the current position to the new
+                                                                           position. Further, a TSS for debugging speeds might color the ren-
+                                                                dered line according to the instruction’s speed, with darker lines
+      needed calculations, such as computing the homography to
+                                                                corresponding to faster movements. Visualizing speed allows the
+       localize visualizations to visual space.
+                                                         maker to quickly detect potentially risky high speed motion. This
+5  TASK-RELEVANT VIEWS THROUGH              speed TSS provides functionality currently omitted from existing
+                                                                      toolpath visualizers. As another example, consider a common issue
+  TOOLPATH STYLESHEETS (TSS)
+                                                                with using laser cutters: overlapping geometries can produce a tool-
+  When building and iterating on workflows, makers must un-      path with many laser movements in a small area, which can lead to
+derstand what the machine will do when it executes a toolpath.      material ignition. Unfortunately, such issues can be invisible in the
+Whereas software engineers can test their programs by repeatedly      geometry; overlapping paths can easily be missed. A TSS would
+running unit tests, digital fabrication programs are time-consuming       facilitate catching such events by parsing all movement-related
+and wasteful to execute repeatedly. Instead, makers often rely on       instructions into points and binning the points into a 2D histogram
+visualizations to identify potential issues, such as whether the tool-      to obtain a rough map of the expected energy output (a heat map) of
+path is placed in the wrong location, before executing the toolpath      the toolpath. The resultant heat map would immediately highlight
+on the physical machine. Further, visualizations are vital ways to       potentially problematic areas of the toolpath, which makers can
+understand how data and materials fit together in a workflow.         then debug in their workflow. This heat map TSS is detailed in
+   Existing GUI tools typically include visualizations of digital      Figure 5 top and Figure 6.
+model geometries modified for the manufacturing technique, e.g.,       More formally, a TSS interprets machine instructions with alter-
+3D printing or milling. However, visualizations provided by state-      native visual semantics instead of physical machine action. Rather
+of-the-art tools are typically not customizable and visualize only      than attempting to simulate a physical process exactly, it offers a
+geometry, which obscures potentially crucial low-level information     way to programmatically capture important—and possibly other-
+available only at the instruction level.                              wise hard to detect—criteria of planned machine actions. Which
+  To empower makers to generate bespoke visualizations, Verso       criteria to include is chosen by the maker, enabling application-
+uses toolpath stylesheets (TSS), which translate instructions into     and task-specific visualizations. Similar to how CSS enables dif-
+visual primitives. Figure 1 shows an example TSS in the upper right       ferent views of underlying HTML, TSS enables multiple views of
+for visualizing toolpath order, corresponding to the pseudocode       instructions for visual debugging in different scenarios.
+
+[page 8]
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                                                                                Tran O’Leary et al.
+
+Require: 𝑖𝑛𝑠𝑡𝑟𝑢𝑐𝑡𝑖𝑜𝑛𝑠
+  𝑐𝑢𝑟𝑣𝑒←... {Build a curve as done in the previous TSS.}
+  𝑟𝑎𝑡𝑒←100 {E.g., 100 to sample a point every 100ms.}
+  𝑝𝑜𝑖𝑛𝑡𝑠←𝑠𝑎𝑚𝑝𝑙𝑒𝐶𝑢𝑟𝑣𝑒(𝑐𝑢𝑟𝑣𝑒,𝑟𝑎𝑡𝑒)
+
+  𝑏𝑖𝑛𝐻𝑒𝑖𝑔ℎ𝑡,𝑏𝑖𝑛𝑊𝑖𝑑𝑡ℎ←...{Choose bin sizes for the histogram.}
+  𝑔𝑟𝑖𝑑←[  ][   ]
+  𝑠𝑒𝑡𝑍𝑒𝑟𝑜𝐴𝑙𝑙(𝑔𝑟𝑖𝑑)
+  for 𝑝𝑜𝑖𝑛𝑡in 𝑝𝑜𝑖𝑛𝑡𝑠do
+                 𝑝𝑡.𝑦
+   𝑟𝑜𝑤← 𝑏𝑖𝑛𝐻𝑒𝑖𝑔ℎ𝑡
+                𝑝𝑡.𝑥
+   𝑐𝑜𝑙← 𝑏𝑖𝑛𝑊𝑖𝑑𝑡ℎ                                           Figure 7: Exploring fabrication behaviors of novel materi-
+     𝑔𝑟𝑖𝑑[𝑟𝑜𝑤][𝑐𝑜𝑙] ←𝑔𝑟𝑖𝑑[𝑟𝑜𝑤][𝑐𝑜𝑙] + 1                             als using Verso. Shown here, a custom module for exploring
+  end for                                                                     salient parameters of extruding compressible hydrogel. Left:
+                                                   The hydrogel extruded in a rectilinear pattern. Right: A mod-
+  𝑚𝑎𝑥𝐶𝑜𝑢𝑛𝑡←𝑚𝑎𝑥(𝑔𝑟𝑖𝑑)                                      ule with sliders for adjusting the amount of compressive
+  𝑚𝑒𝑠ℎ𝑒𝑠←[   ]                                                force and speed of travel. The speed of travel and extrusion
+  for (𝑟𝑜𝑤,𝑐𝑜𝑙) in 𝑔𝑟𝑖𝑑do                                       force are interdependent parameters; a tool for rapid iter-
+    𝑐𝑜𝑢𝑛𝑡←𝑔𝑟𝑖𝑑[𝑟𝑜𝑤][𝑐𝑜𝑙]                                    ation in this parameter space is valuable for the maker’s
+    𝑜𝑝𝑎𝑐𝑖𝑡𝑦←( 𝑚𝑎𝑥𝐶𝑜𝑢𝑛𝑡)3𝑐𝑜𝑢𝑛𝑡     {Exponent darkens low counts.}         exploration.
+   𝑏𝑜𝑥←𝑏𝑜𝑥𝐴𝑡(𝑟𝑜𝑤× 𝑏𝑖𝑛𝐻𝑒𝑖𝑔ℎ𝑡,𝑐𝑜𝑙× 𝑏𝑖𝑛𝑊𝑖𝑑𝑡ℎ)
+    𝑚𝑒𝑠ℎ←𝑀𝑒𝑠ℎ(𝑏𝑜𝑥,𝑜𝑝𝑎𝑐𝑖𝑡𝑦)
+    𝑝𝑢𝑠ℎ(𝑚𝑒𝑠ℎ𝑒𝑠,𝑚𝑒𝑠ℎ)
+                                                              each maker constructed their workflows, paying particular atten-
+  end for
+                                                                         tion to parts of the workflow that were difficult to coordinate with
+                                                                        existing tools. For each situation, we created a proof-of-concept
+  return 𝑚𝑒𝑠ℎ𝑒𝑠
+                                                             workflow in Verso that demonstrates how live programming, mod-
+                                                                                ules, and TSS address pain points that each maker described.                 Figure 6: Heat Map TSS
+
+                                                         6.1  Extending Toolpath Localization to
+                                                         Subtractive Manufacturing
+  Implementing a custom TSS. To implement a new TSS, makers
+write a pure function that accepts an instruction as an argument,        Use case. The artist was learning to use subtractive manufac-
+matches the instruction by its opcode (e.g., G0 for linear movement),      turing tools to create molds for sculptures. These tools cut away
+parses the instruction’s operands (e.g., X50 Y32 Z503 F1500) and      material to create a desired form. Here, the artist primarily used
+returns a visual primitive, such as a line, arrow, or square.             a Shopbot large-format CNC mill, a Roland toolchanging CNC
+  We used the THREE.js library [Cabello 2014] to produce 3D       mill, and a laser cutter. Although GUIs for CNC mills exist, they
+visual primitives. Additional libraries (such as d3.js [Bostock et al.      require extensive knowledge of milling jargon and parameters, and
+2011]) are also compatible. Figure 4 and Figure 6 show pseudocode      the generated toolpaths can be difficult to understand and mod-
+for implementing the ordering TSS (Figure 1, upper right) and the        ify. Moreover, subtractive manufacturing machines pose unique
+heat map TSS (Figure 5 top), respectively. As with modules and      challenges. First, because parts are carved out of stock material,
+workflows, TSS can be shared with the community so makers need      there is a much higher potential for waste. Second, if toolpaths are
+to write new ones only if they need functionality that existing ones     programmed improperly, the rapidly spinning end mills can break,
+lack.                                                       throw material, crash into the machine body, and catch material
+                                                        on fire.
+6  EVALUATING VERSO PROGRAMMING FOR
+                                                                     Demonstration. Using Verso, we first addressed the artist’s pri-
+  BESPOKE WORKFLOWS
+                                                        mary concern: knowing where the tool will move in physical space,
+  We designed Verso to support experimental digital fabrication.     not just in an on-screen simulation, before running the machine
+Our evaluation assesses Verso’s ability to enable explorations that     and consuming material. We again used the tabletopCalibrator
+would be difficult to conduct using existing workflow paradigms.     and projector modules to project visualizations into the machine’s
+Towards this goal, demonstrations of Verso’s abilities are an appro-      physical work envelope. As with with the plotter, the tabletop-
+priate evaluation method in toolkit research [Ledo et al. 2018].        Calibrator prompts the user to drag the corners of the projected
+  We recruited three makers from our professional contacts who     work envelope to match the physical ground-truth work envelope.
+explore unconventional fabrication workflows: an artist who cre-        It then uses the empirical positions to calculate the same homog-
+ates molds for sculptures using CNC milling and laser cutting, a     raphy to accurately map the visualizations to the true locations
+materials scientist who 3D prints structures using a novel hydrogel      in physical space. Unlike use of the plotter, the maker need only
+material, and a plant biologist who automates experiments with      drag projected corners to match the machine’s bed size without
+millimeter-scale plants. Over several sessions, we observed how        first drawing landmarks. For Shopbot, which has a relatively large
+
+[page 9]
+Verso                                                                                          SCF ’22, October 26–28, 2022, Seattle, WA, USA
+
+                                                                         material, is solid at room temperature but liquid when cooled; re-
+                                                                  search in materials science and engineering has investigated this
+                                                                  property for use in drug delivery [Shriky et al. 2020], transdermal
+                                                                therapy [Chatterjee et al. 2019], and experimental methods in bi-
+                                                               ology [Lesanpezeshki et al. 2019]. The ability to fabricate precise
+                                                                        gel structures via digital fabrication could yield important future
+                                                                        applications of Pluronic gel.
+                                                                However, digitally fabricating structures is difficult because the
+                                                                        gel is highly viscous and compressible. Extrusion requires fine
+                                                                        control (see Figure 7). Additionally, unlike 3D printing with a plastic
+                                                                          filament, the materials scientist must apply force on the gel in the
+Figure 8: Machine-collected data inform biology workflows.      syringe before it emerges from the needle, and vary the force applied
+Only healthy green duckweed plants should be transferred      depending on the velocity of the tool head, which itself varies with
+from the Petri dish to the well plate (left image). The plant     any sharp turns in the toolpath. The height of the needle offthe
+biologist can select the healthy plants that should be trans-      printing bed also impacts whether and how the gel coils as it is
+ferred from an image of the workspace using the custom      extruded due to internal stresses in the extrusion stream. Thus,
+PointPicker module (red “x” to the yellow “x” in right image).      exploration is key to helping the materials scientist eventually
+Verso facilitates gathering data from the physical world that       print the desired structure.
+can be processed by subsequent modules.
+
+                                                                     Demonstration. To help the materials scientist explore, we au-
+                                                                   thored a Verso program. First, the machineInitializer homed andbed, projector lets makers select a smaller subset of the visualiza-
+                                                                zeroed a Jubilee machine [Vasquez et al. 2020]. The machineIni-tion to show. For the Roland mill, which has a moving bed, Verso
+                                                                 tializer guides makers through sending G-code to the machine,currently supports visualization only when the bed is stationary
+                                                          and the module function does not return a Machine object that isbefore runtime; it could be extended to track bed movement using
+                                                          marked as { initialized: true } until the steps are completed.computer vision and fiducial markers and to update the projected
+                                                        To enforce initialization prior to runtime, uninitialized Machinevisualization accordingly.
+                                                                         objects cannot be used by any modules to send instructions to the   Furthermore, we proposed two new TSS that could help the
+                                                                     physical machine. Next, by calling instructionBuilder, the pro-artist visually recognize and debug issues unique to laser cutters
+                                                         gram invoked a GUI to interactively create G-code instructions withand CNC mills. First, we proposed a TSS for creating a heat map
+                                                                  varying extrusion and feed rates. Unsurprisingly, while performingof cuts resulting from the laser cutter (Figure 5). If a toolpath for a
+                                                        some test prints with dispatcher, we found that the material stalledlaser cutter cuts only a small region for an extended period, it risks
+                                                          and then “blobbed” when emerging from the needle if force waswarping, scorching, or even igniting the material there, depending
+                                                                      applied too suddenly. To address this, we added several instructionson the type of material and the toolpath’s power and speed settings.
+                                                                        of gradually increasing extrusion rates to create a “slow start” forTo generate this visualization, the heat map TSS internally plots
+                                                                       extrusion. The program also significantly reduced the velocity ofall points visited by the laser in 2D space, bins them by proximity,
+                                                                        instruction that moves the tool around corners.space, and time, and generates a rough density visualization that
+                                                            To generalize these findings, we added a function that took a startcalls attention to parts of the toolpath that have high energy density.
+                                                          and end point as inputs and output an array of instructions thatThis view lets the artist do a quick sanity check to determine if and
+                                                              implemented the “slow start” property. We added another functionwhere there might be a problem in the toolpath. Verso can then be
+                                                                          for handling velocities around curves. For both functions, outputused to edit the toolpath’s instructions directly—for example, re-
+                                                                       instructions varied the bed height by adjusting the z-coordinatesducing laser power or increasing speed at dense areas, or removing
+                                                                          of the instructions to control coiling during deposition. In contrast,extraneous paths. Second, we proposed a visualization that colors
+                                                          most conventional slicers impose deposition layers of a fixed per-toolpaths by the order in which the instructions are executed, giv-
+                                                                        layer height.ing makers a quick view of when each part of the toolpath will
+                                                                                    Finally, to make this material knowledge available in the future,be cut (Figure 1, upper right). In both cases, the artist can glean
+                                                 we created a new TSS that outputs a visualization specific to theimportant information at the instruction level, which offers more
+                                                                    Pluronic gel. The interpreter parses G-code and outputs gaps andinformation than just analyzing toolpath geometry alone, as is done
+                                                                         blobs, highlighted in red, wherever the extrusion rates in the in-in most standalone GUI tools.
+                                                                       struction increase too quickly. It also renders both the toolpath,
+6.2  Characterizing Hydrogel Deposition            whose z-coordinates may vary and a naïve prediction of the de-
+    Behavior with Instruction-Level                     posited gel that may be stretched or coiled. This TSS highlights
+                                                                        findings from empirical tests and visually previews the gel’s mate-
+    Programming
+                                                                                     rial properties. These functions and the new TSS offer first steps
+  Use case. The material scientist was exploring the possibilities       for programatically capturing material properties, which can then
+of 3D printing Pluronic F-127 thermosensitive hydrogel [National      be readily refined for future iterations by adding them to the live
+Center for Biotechnology Information 2022]. Pluronic gel, a new     program in Verso.
+
+[page 10]
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                                                                                Tran O’Leary et al.
+
+6.3  Integrating Camera Data for Handling             the program. As proposed by Omar et al., Verso would then need
+     Biological Samples                               some way to represent holes in further computation. Alternatively,
+                                                                Verso could cache computation so that only modified aspects of a
+Use case. The plant biologist cultivates duckweed (Lemna minor)
+                                                            workflow must be re-run, not the entire program.
+for large-scale, robotically automated hypothesis testing of phe-
+                                               We have shown how to interface with external tools using mod-
+notype data. Duckweed, an aquatic plant approximately 5mm in
+                                                                         ules to encapsulate I/O. Tools with programmatic APIs can be inte-
+width, consists of tiny floating fronds. The biologist cultivates the
+                                                                     grated seamlessly into module implementations, whereas complex
+duckweed en masse in a Petri dish and was attempting to transfer
+                                                                 black-box graphical tools—such as software for driving the tool
+individual plants to a well plate (Figure 8). The key challenge is that
+                                                                changing Roland CNC mill—are much more difficult to encapsulate.
+the location of the duckweed plants in the Petri dish is unknown.
+                                                                        In such difficult scenarios, before a complete module is built, makers
+Thus, off-the-shelf pipetting or pick-and-place software tools do
+                                                                   could write a preliminary module that displays a list of inputs that
+not work well for this task because they typically assume fixed
+                                                                   they manually input into an external process, as well as a way to im-
+positions to transfer all materials.
+                                                                      port results from that process. Even in this stopgap scenario, Verso
+   Demonstration. To specify this workflow in Verso, we first created
+                                                                                          is still likely to improve upon the manual import/export paradigm
+a new live program to drive a machine equipped with a camera
+                                                           by providing continuous evaluation for the rest of the workflow.
+and syringe. The code uses the imager module, which opens a
+                                                           Ongoing collaborations with makers inspired Verso and the
+GUI so the plant biologist can (1) connect to the camera and (2)
+                                                                demonstrations we chose. To date, our example workflows serve
+interactively apply a perspective transform to the camera feed so
+                                                                    as proofs-of-concept for how framing workflow construction as
+the resulting image data can precisely capture the machine’s work
+                                                                               live programming can facilitate maker exploration, even across
+surface. imager’s function output is an image with a one-to-one
+                                                                        disparate domains. In the future, we will assess Verso’s usability in
+mapping of pixel coordinates to machine coordinates.
+                                                                       studies with makers. As mentioned previously, we will also port
+  Using the pointPicker module, we clicked on a duckweed plant
+                                                                      Verso’s features to more mature computational notebook tools for
+location in the image and then clicked on its destination on the
+                                                                     increased accessibility.
+well plate, which the module function returned. As a result, Verso
+generated toolpath instructions to move the syringe to the selected
+                                               8  CONCLUSIONduckweed plant, apply slight suction with the syringe to pick up
+the plant, move it to the well plate, and deposit the plant in the     With Verso, we have demonstrated how the paradigm of workflows
+desired well.                                                           as live programs can help makers build and iterate on experimental
+  The functional nature of a Verso program helped us build on       digital fabrication workflows. The state-of-the-art in programming
+user-defined abstractions. For example, Verso lets makers write a       for fabrication machines presents numerous challenges for mak-
+function that takes an experimental protocol (i.e., a list of well plate        ers. We aimed to support three design goals—synchronize program
+locations corresponding to experimental conditions), prompt mak-       state with physical realities, allow graphical input without sacri-
+ers for a list of duckweed locations, and execute a set of duckweed       ficing the flexibility of code, and, and visualize different views of
+movements at once.                                            machine behavior physically in-situ—that could address currently
+  Our demonstrations show how Verso’s workflows-as-live-programs   known problems. To this end, we contributed: a live programming
+paradigm, interactive modules, and TSS could enable hypothetical      environment for near-immediate feedback when making changes
+workflows for experimental digital fabrication. These workflows      to workflows, modules for graphically interfacing with external
+are based on real-world makers and applications. We achieve what      processes and physical machines, and TSS for generating custom
+Ledo et al. [Ledo et al. 2018] describe to be the purpose of demon-      toolpath views from a set of machine instructions. We authored
+strations as evaluation methods: “the goal of a demonstration is to      three example workflows that show how Verso could solve chal-
+use examples and scenarios to clarify how the toolkit’s capabilities      lenges with the state of the art across disparate domains where
+enable the claimed applications. A demonstration is an existence       digital fabrication tools are beginning to play pivotal roles.
+proof showing that it is feasible to use and combine the toolkit’s       From reasoning about instruction set architectures, to handling
+components into examples that exhibit the toolkit’s purpose and      asynchronous I/O across distributed machines and systems, to cre-
+design principles.”                                                    ating bespoke data visualizations, makers—whether they realize
+                                                                                                   it or not—are becoming skilled programmers as they explore the
+7  LIMITATIONS AND FUTURE WORK               unique design spaces afforded by digital fabrication machines. To
+                                                                            this end, Verso celebrates and further encourages this emerging
+Verso provides a live programming environment for authoring dig-
+                                                         programming practice by championing persistent feedback, inte-
+ital fabrication workflows. To support liveness, it reruns the entire
+                                                                    grated control, and visualization of fine-grain machine control. By
+program every time a maker updates a program or a module’s val-
+                                                                       building workflows as live programs, we move one step closer to a
+ues. However, modules that communicate with external processes
+                                                                       future where novel production processes in art, science, and engi-
+may experience high latency, disrupting the user experience of
+                                                                 neering can be more quickly composed and more widely shared,
+immediate, continuous feedback. To improve latency, we could rep-
+                                                                   understood, and extended by a diverse community of makers.
+resent incomplete data as program holes that we propagate rather
+than block and wait for, as presented by Omar et al. [Omar et al.
+                                  ACKNOWLEDGEMENTS
+2019]. Once data is returned from the module, a hole would be
+updated and more computations propagated through the rest of    We thank the Alfred P. Sloan Foundation for supporting this work.
+
+[page 11]
+Verso                                                                                          SCF ’22, October 26–28, 2022, Seattle, WA, USA
+
+REFERENCES                                                        QC, Canada.
+Patrick Baudisch and Stefanie Mueller. 2017. Personal Fabrication. Foundations and       Gaoping Huang, Xun Qian, Tianyi Wang, Fagun Patel, Maitreya Sreeram, Yuanzhi
+   Trends® in Human–Computer Interaction 10, 3-4 (2017), 165–293.  https://doi.org/          Cao, Karthik Ramani, and Alexander J. Quinn. 2021. AdapTutAR: An Adaptive
+   10.1561/1100000055                                                                 Tutoring System for Machine Tasks in Augmented Reality. In Proceedings of the
+Ekaba Bisong. 2019. Google Colaboratory. In Building Machine Learning and Deep           2021 CHI Conference on Human Factors in Computing Systems (CHI ’21). Association
+   Learning Models on Google Cloud Platform. Apress, Berkeley, CA, 59–64.  https:           for Computing Machinery, New York, NY, USA, 1–15.  https://doi.org/10.1145/
+   //doi.org/10.1007/978-1-4842-4470-8_7                                                 3411764.3445283
+Rick Bitter, Taqi Mohiuddin, and Matt Nawrocki. 2006. LabVIEW: Advanced program-        Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understanding New-
+   ming techniques. Crc Press.                                                       comers to 3D Printing: Motivations, Workflows, and Barriers of Casual Makers. In
+                                                                                               Proceedings of the 2016 CHI Conference on Human Factors in Computing Systems (CHIMike Bostock. 2018. A Better Way to Code.  https://medium.com/@mbostock/a-
+   better-way-to-code-2b1d2876a3a0                                                                       ’16). ACM, New York, NY, USA, 384–396.  https://doi.org/10.1145/2858036.2858266
+Mike Bostock. 2022. Observable Inputs.   https://github.com/observablehq/inputs       Hyeonsu Kang and Philip J. Guo. 2017. Omnicode: A Novice-Oriented Live Program-
+   original-date: 2021-01-25T16:50:46Z.                                             ming Environment with Always-On Run-Time Value Visualizations. In Proceedings
+M. Bostock, V. Ogievetsky, and J. Heer. 2011. D3 Data-Driven Documents.  IEEE            of the 30th Annual ACM Symposium on User Interface Software and Technology
+   Transactions on Visualization and Computer Graphics 17, 12 (Dec. 2011), 2301–2309.          (UIST ’17). Association for Computing Machinery, New York, NY, USA, 737–745.
+   https://doi.org/10.1109/TVCG.2011.185 Conference Name: IEEE Transactions on           https://doi.org/10.1145/3126594.3126632
+   Visualization and Computer Graphics.                                       Mary Beth Kery, Donghao Ren, Fred Hohman, Dominik Moritz, Kanit Wongsuphasawat,
+Brian Burg, Richard Bailey, Amy J. Ko, and Michael D. Ernst. 2013. Interactive record/re-         and Kayur Patel. 2020. mage: Fluid Moves Between Code and Graphical Work
+   play for web application debugging. UIST (2013).  https://doi.org/10.1145/2501988.           in Computational Notebooks. In Proceedings of the 33rd Annual ACM Symposium
+                                                                                on User Interface Software and Technology (UIST ’20). Association for Computing   2502050
+Alex Bäuerle, Ángel Alexander Cabrera, Fred Hohman, Megan Maher, David Koski,          Machinery, New York, NY, USA, 140–151.  https://doi.org/10.1145/3379337.3415842
+   Xavier Suau, Titus Barik, and Dominik Moritz. 2022. Symphony: Composing        Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ashbrook, and
+   Interactive Interfaces for Machine Learning. In CHI Conference on Human Factors        Tom Yeh. 2018. Compositional 3D Printing: Expanding & Supporting Workflows
+   in Computing Systems (CHI ’22). Association for Computing Machinery, New York,         Towards Continuous Fabrication. In Proceedings of the 2Nd ACM Symposium on
+                                                                                    Computational Fabrication (SCF ’18). ACM, New York, NY, USA, 5:1–5:10.  https:   NY, USA, 1–14.  https://doi.org/10.1145/3491102.3502102
+Ricardo Cabello. 2014. three.js - Javascript 3D library.  https://threejs.org/                     //doi.org/10.1145/3213512.3213518
+Sudipta Chatterjee, Patrick Chi-leung Hui, Chi-wai Kan, and Wenyi Wang. 2019. Dual-      Thomas Kluyver, Benjamin Ragan-Kelley, Fernando Pérez, Brian Granger, Matthias
+   responsive (pH/temperature) Pluronic F-127 hydrogel drug delivery system for           Bussonnier, Jonathan Frederic, Kyle Kelley, Jessica Hamrick, Jason Grout, Sylvain
+   textile-based transdermal therapy. Sci Rep 9, 1 (Aug. 2019), 11658.  https://doi.org/           Corlay, Paul Ivanov, Damián Avila, Safia Abdalla, Carol Willing, and Jupyter de-
+   10.1038/s41598-019-48254-6 Number: 1 Publisher: Nature Publishing Group.              velopment team. 2016. Jupyter Notebooks – a publishing format for reproducible
+Souti Chattopadhyay, Ishita Prasad, Austin Z. Henley, Anita Sarma, and Titus Barik.          computational workflows, Fernando Loizides and Birgit Scmidt (Eds.). IOS Press,
+   2020. What’s Wrong with Computational Notebooks? Pain Points, Needs, and           87–90. https://doi.org/10.3233/978-1-61499-649-1-87
+   Design Opportunities. In Proceedings of the 2020 CHI Conference on Human Factors       Lakehouse. 2022. Databricks.  https://databricks.com/
+   in Computing Systems. Association for Computing Machinery, New York, NY, USA,       David Ledo, Steven Houben, Jo Vermeulen, Nicolai Marquardt, Lora Oehlberg, and Saul
+   1–12.  https://doi.org/10.1145/3313831.3376729                                         Greenberg. 2018. Evaluation Strategies for HCI Toolkit Research. In Proceedings
+                                                                                                     of the 2018 CHI Conference on Human Factors in Computing Systems (CHI ’18).Robert A DeLine. 2021. Glinda: Supporting Data Science with Live Programming,
+   GUIs and a Domain-specific Language. In Proceedings of the 2021 CHI Conference        ACM, New York, NY, USA, 36:1–36:17.  https://doi.org/10.1145/3173574.3173610
+   on Human Factors in Computing Systems. Association for Computing Machinery,           event-place: Montreal QC, Canada.
+  New York, NY, USA, 1–11.  http://doi.org/10.1145/3411764.3445267                       Leila Lesanpezeshki, Jennifer E. Hewitt, Ricardo Laranjeiro, Adam Antebi, Monica
+Mustafa Doga Dogan, Steven Vidal Acevedo Colon, Varnika Sinha, Kaan Akşit, and            Driscoll, Nathaniel J. Szewczyk, Jerzy Blawzdziewicz, Carla M. R. Lacerda, and
+   Stefanie Mueller. 2021. SensiCut: Material-Aware Laser Cutting Using Speckle           Siva A. Vanapalli. 2019. Pluronic gel-based burrowing assay for rapid assessment
+   Sensing and Deep Learning. In The 34th Annual ACM Symposium on User Interface           of neuromuscular health in C. elegans.  Sci Rep 9, 1 (Oct. 2019), 15246.   https:
+   Software and Technology (UIST ’21). Association for Computing Machinery, New           //doi.org/10.1038/s41598-019-51608-9 Number: 1 Publisher: Nature Publishing
+   York, NY, USA, 24–38.  https://doi.org/10.1145/3472749.3474733                         Group.
+James Fogarty. 2017. Code and contribution in interactive systems research. In Work-        Jingyi Li, Joel Brandt, Radomír Mech, Maneesh Agrawala, and Jennifer Jacobs. 2020.
+   shop HCITools: Strategies and Best Practices for Designing, Evaluating and Sharing          Supporting Visual Artists in Programming through Direct Inspection and Control
+   Technical HCI Toolkits at CHI.                                                                 of Program Execution. In Proceedings of the 2020 CHI Conference on Human Factors
+                                                                                                    in Computing Systems (CHI ’20). Association for Computing Machinery, New York,Sean Follmer, David Carr, Emily Lovell, and Hiroshi Ishii. 2010. CopyCAD: remixing
+   physical objects with copy and paste from the real world. In Adjunct proceedings of          NY, USA, 1–12.  https://doi.org/10.1145/3313831.3376765
+   the 23nd annual ACM symposium on User interface software and technology (UIST      Tom Lieber, Joel Brandt, and Rob Miller. 2014. Addressing misconceptions about code
+    ’10). Association for Computing Machinery, New York, New York, USA, 381–382.          with always-on programming visualizations. CHI (2014).  https://doi.org/10.1145/
+   https://doi.org/10.1145/1866218.1866230                                                2556288.2557409
+Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020. De-      Chandan Mahapatra, Jonas Kjeldmand Jensen, Michael McQuaid, and Daniel Ashbrook.
+    feXtiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings           2019. Barriers to End-User Designers of Augmented Fabrication. In Proceedings
+   of the 33rd Annual ACM Symposium on User Interface Software and Technology            of the 2019 CHI Conference on Human Factors in Computing Systems (CHI ’19).
+   (UIST ’20). Association for Computing Machinery, New York, NY, USA, 1222–1233.          Association for Computing Machinery, Glasgow, Scotland Uk, 1–15.  https://doi.
+   https://doi.org/10.1145/3379337.3415876                                                  org/10.1145/3290605.3300613
+Frikk Fossdal, Rogardt Heldal, and Nadya Peek. 2021. Interactive Digital Fabrication      Mark Oskay. 2022. AxiDraw.  https://github.com/evil-mad/axidraw original-date:
+   Machine Control Directly Within a CAD Environment. In Symposium on Computa-           2016-02-01T11:21:13Z.
+    tional Fabrication (SCF ’21). Association for Computing Machinery, New York, NY,        National Center for Biotechnology Information. 2022. Pluronic F-127. https://pubchem.
+   USA, 1–15.  https://doi.org/10.1145/3485114.3485120                                    ncbi.nlm.nih.gov/compound/10154203
+Emrecan Gulay and Andrés Lucero. 2019. Integrated Workflows: Generating Feedback       Cyrus Omar, David Moon, Andrew Blinn, Ian Voysey, Nick Collins, and Ravi Chugh.
+   Between Digital and Physical Realms. In Proceedings of the 2019 CHI Conference on           2021. Filling typed holes with live GUIs. In Proceedings of the 42nd ACM SIGPLAN
+  Human Factors in Computing Systems. Association for Computing Machinery, New            International Conference on Programming Language Design and Implementation.
+   York, NY, USA, 1–15.  https://doi.org/10.1145/3290605.3300290                            Association for Computing Machinery, New York, NY, USA, 511–525.  http://doi.
+Shiqing He and Eytan Adar. 2020. Plotting with Thread: Fabricating Delicate Punch           org/10.1145/3453483.3454059
+   Needle Embroidery with X-Y Plotters. In Proceedings of the 2020 ACM Designing       Cyrus Omar, Ian Voysey, Ravi Chugh, and Matthew A. Hammer. 2019. Live functional
+    Interactive Systems Conference (DIS ’20). Association for Computing Machinery, New         programming with typed holes. Proc. ACM Program. Lang. 3, POPL (Jan. 2019),
+   York, NY, USA, 1047–1057.  https://doi.org/10.1145/3357236.3395540 event-place:           14:1–14:32. https://doi.org/10.1145/3290327
+   Eindhoven, Netherlands.                                                                                   Jifei Ou, Gershon Dublon, Chin-Yi Cheng, Felix Heibeck, Karl Willis, and Hiroshi Ishii.
+Brian Hempel, Justin Lubin, and Ravi Chugh. 2019. Sketch-n-Sketch: Output-Directed            2016. Cilllia: 3D Printed Micro-Pillar Structures for Surface Texture, Actuation and
+   Programming for SVG. In Proceedings of the 32nd Annual ACM Symposium on User           Sensing. In Proceedings of the 2016 CHI Conference on Human Factors in Computing
+    Interface Software and Technology (UIST ’19). Association for Computing Machinery,          Systems (CHI ’16). Association for Computing Machinery, New York, NY, USA,
+  New Orleans, LA, USA, 281–292.  https://doi.org/10.1145/3332165.3347925                 5753–5764.  https://doi.org/10.1145/2858036.2858257
+Jane Hoffswell, Arvind Satyanarayan, and Jeffrey Heer. 2018. Augmenting Code with      Wei Ouyang, Richard W. Bowman, Haoran Wang, Kaspar E. Bumke, Joel T. Collins,
+   In Situ Visualizations to Aid Program Understanding. In Proceedings of the 2018 CHI          Ola Spjuth, Jordi Carreras-Puigvert, and Benedict Diederich. 2021. An Open-Source
+   Conference on Human Factors in Computing Systems (CHI ’18). ACM, New York, NY,         Modular Framework for Automated Pipetting and Imaging Applications.  Ad-
+   USA, 532:1–532:12.  https://doi.org/10.1145/3173574.3174106 event-place: Montreal           vanced Biology n/a, n/a (Oct. 2021), 2101063. https://doi.org/10.1002/adbi.202101063
+
+[page 12]
+SCF ’22, October 26–28, 2022, Seattle, WA, USA                                                                                                Tran O’Leary et al.
+
+   _eprint: https://onlinelibrary.wiley.com/doi/pdf/10.1002/adbi.202101063.                    York, NY, USA.
+Paul Hudak, John Peterson, and Joseph Fasel. 1998. A Gentle Introduction to Haskell:        Philip Wadler. 1992. Comprehending Monads. In Mathematical Structures in Computer
+   IO.  https://www.haskell.org/tutorial/io.html                                                   Science. 61–78.
+Nadya Peek and Neil Gershenfeld. 2018. Mods: Browser-Based Rapid Prototyping      Guanyun Wang, Lining Yao, Wen Wang, Jifei Ou, Chin-Yi Cheng, and Hiroshi Ishii.
+   Workflow Composition. In Proceedings of the 38th Annual Conference of the Associa-           2016. xPrint: A Modularized Liquid Printer for Smart Materials Deposition. In
+   tion for Computer Aided Design in Architecture (ACADIA). Mexico City, Mexico, 6.           Proceedings of the 2016 CHI Conference on Human Factors in Computing Systems.
+   http://papers.cumincad.org/cgi-bin/works/Show?acadia18_66                      ACM, San Jose California USA, 5743–5752. https://doi.org/10.1145/2858036.2858281
+Miller Puckette. 2022. Pure Data.  https://puredata.info/                              Wasp. 2019. Delta WASP 2040 Clay.  https://www.3dwasp.com/en/clay-3d-printer-
+Michael L. Rivera, Jack Forman, Scott E. Hudson, and Lining Yao. 2020. Hydrogel-          delta-wasp-2040-clay/
+   Textile Composites: Actuators for Shape-Changing Interfaces. In Extended Abstracts        Christian Weichel, Jason Alexander, Abhijit Karnik, and Hans Gellersen. 2015a. SPATA:
+   of the 2020 CHI Conference on Human Factors in Computing Systems (CHI EA ’20).           Spatio-Tangible Tools for Fabrication-Aware Design. In Proceedings of the Ninth
+   Association for Computing Machinery, New York, NY, USA, 1–9.  https://doi.org/            International Conference on Tangible, Embedded, and Embodied Interaction (TEI ’15).
+   10.1145/3334480.3382788                                               ACM, New York, NY, USA, 189–196.  https://doi.org/10.1145/2677199.2680576
+Bana Shriky, Adrian Kelly, Mohammad Isreb, Maksims Babenko, Najet Mahmoudi,        Christian Weichel, John Hardy, Jason Alexander, and Hans Gellersen. 2015b.  Re-
+   Sarah Rogers, Olga Shebanova, Tim Snow, and Tim Gough. 2020. Pluronic F127          Form: Integrating Physical and Digital Design through Bidirectional Fabrication.
+   thermosensitive injectable smart hydrogels for controlled drug delivery system           In Proceedings of the 28th Annual ACM Symposium on User Interface Software &
+   development. Journal of Colloid and Interface Science 565 (April 2020), 119–130.          Technology (UIST ’15). Association for Computing Machinery, Charlotte, NC, USA,
+   https://doi.org/10.1016/j.jcis.2019.12.096                                                 93–102.  https://doi.org/10.1145/2807442.2807451
+Blair Subbaraman and Nadya Peek. 2022. p5.fab: Direct Control of Digital Fabrication        Christian Weichel, Manfred Lau, David Kim, Nicolas Villar, and Hans W. Gellersen. 2014.
+   Machines from a Creative Coding Environment. arXiv:2205.00323 [cs] (April 2022).          MixFab: a mixed-reality environment for personal fabrication. In Proceedings of the
+   http://arxiv.org/abs/2205.00323 arXiv: 2205.00323.                                    SIGCHI Conference on Human Factors in Computing Systems (CHI ’14). Association
+Steven L. Tanimoto. 1990. VIVA: A visual language for image processing. Journal of            for Computing Machinery, Toronto, Ontario, Canada, 3855–3864.  https://doi.org/
+   Visual Languages & Computing 1, 2 (June 1990), 127–139.  https://doi.org/10.1016/           10.1145/2556288.2557090
+   S1045-926X(05)80012-6                                                              Karl D.D. Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin, and Mark D. Gross. 2011.
+Rundong Tian, Vedant Saran, Mareike Kritzler, Florian Michahelles, and Eric Paulos.            Interactive Fabrication: New Interfaces for Digital Fabrication. In Proceedings of the
+   2019. Turn-by-Wire: Computationally Mediated Physical Fabrication. In Proceedings             Fifth International Conference on Tangible, Embedded, and Embodied Interaction (TEI
+   of the 32nd Annual ACM Symposium on User Interface Software and Technology              ’11). ACM, New York, NY, USA, 69–72.  https://doi.org/10.1145/1935701.1935716
+   (UIST ’19). Association for Computing Machinery, New Orleans, LA, USA, 713–725.        Yifan Wu, Joseph M. Hellerstein, and Arvind Satyanarayan. 2020. B2: Bridging Code
+   https://doi.org/10.1145/3332165.3347918                                          and Interactive Visualization in Computational Notebooks. In Proceedings of the
+Jasper Tran O’Leary, Chandrakana Nandi, Khang Lee, and Nadya Peek. 2021. Taxon:           33rd Annual ACM Symposium on User Interface Software and Technology (UIST
+   a Language for Formal Reasoning with Digital Fabrication Machines. In The 34th              ’20). Association for Computing Machinery, New York, NY, USA, 152–165.  https:
+   Annual ACM Symposium on User Interface Software and Technology (UIST ’21).           //doi.org/10.1145/3379337.3415851
+   Association for Computing Machinery, New York, NY, USA, 691–709.  https://doi.       Kentaro Yasu. 2017. Magnetic Plotter: A Macrotexture Design Method Using Magnetic
+   org/10.1145/3472749.3474779                                                    Rubber Sheets. In Proceedings of the 2017 CHI Conference on Human Factors in
+Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek. 2021.  Tools, Tricks,         Computing Systems. ACM, Denver Colorado USA, 4983–4993.  https://doi.org/10.
+   and Hacks: Exploring Novel Digital Fabrication Workflows on #PlotterTwitter. In           1145/3025453.3025702
+   Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems       Nur Yildirim, James McCann, and John Zimmerman. 2020. Digital Fabrication Tools at
+   (CHI ’21). Association for Computing Machinery, New York, NY, USA, 1–15.  https:         Work: Probing Professionals’ Current Needs and Desired Futures. In Proceedings
+   //doi.org/10.1145/3411764.3445653                                                              of the 2020 CHI Conference on Human Factors in Computing Systems (CHI ’20).
+Joshua Vasquez, Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek. 2020.           Association for Computing Machinery, New York, NY, USA, 1–13.  https://doi.org/
+   Jubilee: An Extensible Machine for Multi-tool Fabrication. In Proceedings of the           10.1145/3313831.3376621
+   2020 CHI Conference on Human Factors in Computing Systems (CHI ’20). ACM, New

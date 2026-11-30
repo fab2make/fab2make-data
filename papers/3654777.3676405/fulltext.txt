@@ -1,0 +1,1011 @@
+[page 1]
+KODA: Knit-Program Optimization by Dependency Analysis
+
+                                Megan Hofmann
+                        Khoury College of Computer Sciences, Northeastern University
+                                             Boston, Massachusetts, USA
+
+ABSTRACT                                                with exploring the complex space of knitted structures, knit pro­
+Digital knitting machines have the capability to reliably manufac­     grammers must develop algorithms that translate these structures
+ture seamless, textured, and multi-material garments, but these       into machine-level instructions. Machine languages such as Knitout
+capabilities are obscured by limiting CAD tools. Recent innova­       [30, 31] give programmers full access to the capabilities of the ma­
+tions in computational knitting build on emerging programming      chine and a higher-level programming interface in general-purpose
+infrastructure that gives full access to the machine’s capabilities      languages such as Python and JavaScript [46] to build their knitting
+but requires an extensive understanding of machine operations and      algorithms. More recently, the KnitScript programming language
+execution. In this paper, we contribute a critical missing piece of       [15, 17] provides a more direct conduit for knit programmers to
+the knitting-machine programming pipeline–a program optimizer.      generate machine code in a domain-specifc language that conveys
+Program optimization allows programmers to focus on developing      the state of the machine and handles knitting-specifc errors.
+novel algorithms that produce desired fabrics while deferring con­         But, this is where the infrastructure ends—hardware-specifc
+cerns of efcient machine operations to the optimizer. We present      languages that assume the programmer can manage both the com­
+KODA, the Knit-program Optimization by Dependency Analysis       plexity of the space of knitted objects and the low-level hardware
+method. KODA re-orders and reduces machine instructions to re­      constraints and efciency considerations that make fabrication
+duce knitting time, increase knitting reliability, and manage boiler­       feasible. In practice, many advances in machine knitting have ex­
+plate operations that adjust the machine state. The result is a system      plored diferent approaches to efcient machine knitting [24–26],
+that enables programmers to write readable and intuitive knitting      while explorations of the novel and exciting materials these ef­
+algorithms while producing efcient and verifed programs.            fcient knitting algorithms may enable are frequently limited to
+                                                                   simple swatches and objects that cannot be combined to form more
+CCS CONCEPTS                                           advance garments and objects.
+                                                                        In this paper, we address a critical gap in knit-programming
+• Human-centered computing;
+                                                                           infrastructure: efciency. While the full space of knitted materials
+                                                                      requires various solutions and domain-specifc tools, our aim isKEYWORDS
+                                                                       to develop a unifying optimization method that reduces a set of
+Program Optimization, Machine Knitting, Digital Fabrication                                                                       knitting machine instructions into an efcient program that may
+ACM Reference Format:                                               increase the reliability of the knitting process. By optimizing low-
+Megan Hofmann. 2024. KODA: Knit-Program Optimization by Dependency       level code, our approach is compatible with a wide range of systems.
+Analysis. In The 37th Annual ACM Symposium on User Interface Software      This enables programmers to disregard efciency and focus on
+and Technology (UIST ’24), October 13–16, 2024, Pittsburgh, PA, USA. ACM,      developing tools that unlock the machine knitting’s potential.
+New York, NY, USA, 15 pages. https://doi.org/10.1145/3654777.3676405                                               We present KODA (Knit-program Optimization by Dependency
+                                                                        Analysis), a system for optimizing knitting machine code that is
+1  INTRODUCTION                                                                   compatible with the Knitout machine language [30, 31] and higher
+Despite the advanced manufacturing technologies available to tex­       level programming languages that generate knitout (e.g., [15, 46]).
+tile designers, there is still a substantial gap between what fabrics    KODA includes three components. First, we provide an expanded
+machines can make and what designers can readily create using      knitgraph representation that covers the complexity of knit objects,
+computer-aided textile design tools [54]. In the space of machine      including loop and stitch placement, foat arrangements between
+knitting, an emerging area of research is developing systems that      multiple yarns, and braided wales. Second, we develop a depen­
+give designers full access to the capabilities of these machines rather     dency graph representation of knitted programs that models the
+than limiting them to template garments (e.g., hats, socks, sweaters).      relationships between knitting operations and the knitted struc­
+With these tools, designers can knit 3D models [18, 35, 37], create ac­      tures they produce. This dependency graph is constructed through
+tuating devices [2, 11, 20, 43], and design soft sensors [1, 27, 39, 40].      a single pass through a knitting program. Third, we provide a knit-
+  However, the infrastructure for building these knitting CAD tools     program optimization method that uses dependency analysis to
+is still in its infancy. While knit designers are primarily concerned       identify an efcient program that will produce the same knitted
+                                                                           structure. We evaluate this system through a series of benchmark
+                                                                       knitting programs and demonstrate that the system produces se­
+This work is licensed under a Creative Commons Attribution International             mantically correct programs that are often substantially more ef­
+4.0 License.                                                                      cient, increase knitting reliability, and fabricate correctly.
+
+UIST ’24, October 13–16, 2024, Pittsburgh, PA, USA
+© 2024 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-0628-8/24/10
+https://doi.org/10.1145/3654777.3676405
+
+[page 2]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                     Hofmann
+
+2  RELATED WORK                                            structure that models semantically identical programs that produce
+There is growing interest in novel machine knitting techniques      those structures, and a dependency analysis method that clusters
+(e.g., [2–4, 12, 20, 27, 28]) due to emerging opportunities to create      operations into an efcient ordering of carriage passes.
+novel and impactful textile technologies such as medical devices      KODA improves the efciency of knitout programs [30] that are
+[9, 22, 33, 50], assistive technologies [44, 47], soft-robotics [21, 42,      compiled into instructions for a variety of knitting machines. KODA
+43], and wearables [7, 38, 49]. This growing interest has led to      does not optimize higher-level knitting programs (e.g., KnitScript
+the development of new programming infrastructure for automatic       [15, 17]). However, by optimizing the intermediary knitout code
+knitting machines, generalized representations of knitted structures      produced by these tools, we have created an optimizer that is com­
+[16, 37, 51], and knit-scheduling methods [24–26].                       patible with a wide range of knit-programming pipelines.
+
+2.1  Knit-Programming Infrastructure             4  EXPANDING KNITGRAPHS
+Programming, while less accessible than design tools, is a powerful     To optimize a knitting program that produces a specifc knitted
+tool for digital fabrication. Programming language concepts can       structure, we must have a complete representation of that structure.
+support diverse areas such as carpentry [48, 52], quilt patterning    We expand on the loop-based knitgraph structure defned by Hof­
+[23], and knitting self-embedded structures [53]. Unlike other do­    mann et al. [16]. As in prior work, we defne a knitgraph � (L, S)
+mains, programming is often the only way to take full advantage      as a set of loops, L, connected by the set of stitch-edges S where
+of machine knitting. Many recent advances in machine knitting      the stitch-edge ��,� indicates that the loop � is pulled through the
+rely on McCann et al.’s [31] knitting assembly language, Knitout      loop � to form a stitch. We expand on this knitgraph structure to
+[30]. Knitout is rarely written directly; usually, it is generated by      represent two missing characteristics of knitted objects. First, we
+programs written with APIs for general-purpose languages (e.g.,      adapt Lin and McCann’s [24] Artin-Braid representation of loop-
+[46]) or the domain-specifc scripting language, KnitScript [15, 17].      crossings to represent how loops are tangled and crossed to form
+Using these programming tools, we can reason about the knitting       cables and decreases. Second, we defne a new yarn representation
+process algorithmically and develop new knitted structures.            that models both loops and their relative position to foats in the
+                                                                      yarns. For convenient reference, Table 1 provides a summary of
+2.2  Program Dependency Analysis                       relevant knitting terms and the notation we use in this paper.
+Unfortunately, the most understandable and reusable code is rarely
+the most efcient. In practice, efcient code may introduce errors in     4.1  Loop and Wale Braids
+edge cases and execute in a way that wastes computing resources.
+                                                                     Knitted structures are not necessarily grid-like; crossing loops form
+Fortunately, program verifcation and optimization are mature ar­
+                                                               unique knitted structures such as decreases and cables. In knitting,
+eas of software engineering. Despite the plethora of established
+                                                               a wale refers to a series of loops connected by stitches, such as
+programming optimization methods, new domain-specifc opti­
+                                                                   the stitches that form columns in a rib pattern. Lin and McCann
+mization problems are a frequent source of innovation in domains
+                                                                demonstrated [24] that we can represent crossing wales as a braid
+that rely on domain-specifc languages (e.g., [6, 41]). While knit
+                                                         where each wale is a strand of the braid. Each strand in the braid
+programming implies novel physical constraints, it may beneft
+                                                             can cross over or under its neighboring strands. The opportunity
+from tried and true optimization methods.
+                                                                        to cross wale strands occurs at each loop along the wale.
+  One such method is dependence analysis [8, 19, 36], which mod­
+                                               We represent all of the crossings of wales in the knitgraph using
+els a program as a set of interdependent nodes in a directed graph.
+                                                                  a braid-graph �� (L, B) which includes a node for every loop in the
+For manufacturing, this graph is an acyclic graph. All programs
+                                                                 knitgraph and a set of directed edges B. A crossing edge ��,� ∈ B
+executed by following paths through this graph will produce a
+                                                                       implies that the loop � is passed to the right and crosses the loop �.
+program with the same semantics as an original. For example, de­
+                                                         The loop � can cross either over � (i.e., �+�,� ) or under � (i.e., �−�,� ). Wependence analysis has been used to optimize programs by removing
+                                                                 use the convention that edges are directed by rightward crossings.
+dead-code [13]–statements that do not afect the program execu­
+                                                          Thus an edge from �+�,� also implies that � is crossed leftward undertion. Not only would removing dead code from a knitting program
+                                                                          �, and �−�,� implies that � is crossed leftward over �.improve execution time, but it may also reduce wear and tear on
+the knit object by limiting the wear and tear on the yarn incurred
+with every operation. Similarly, dependency analysis has been used     4.2  Float
+to schedule parallel programming [5]. In the context of machine      Prior representations of knitgraphs assume only one yarn in the
+knitting, this approach may identify clusters of operations that can       structure. However, multiple yarns are required for multi-material
+be scheduled in parallel.                                                   structures. In these cases, a knitted structure is defned both by the
+                                                                     order of loops formed on the yarn and the position of loops relative
+3  SYSTEM OVERVIEW                                      to the foats between them. Modeling foats assists in managing
+To bridge the gap between the intuitive knitting algorithms and       slack [31], which constrains the placement of loops on the needle
+the efcient programs that are needed to reliably knit, we present      bed. Once a foat is formed, the length of yarn between them is fnite
+the KODA method for Knit-program Optimization by Dependency     and should those loops be transferred further away from each other
+Analysis. KODA is built on three components: an expanded knit-      the yarn may tear or bend needles. Managing slack constraints is
+graph representation of knitted structures, a dependency graph        critical to many transfer planning algorithms (e.g., [26, 32, 34]).
+
+[page 3]
+KODA: Knit-Program Optimization by Dependency Analysis                                                    UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+         Table 1: The set of notation we use to describe knitted structures and the knitgraphs that represent them.
+
+Term        Defnition                                         Example Notation                                     Section
+                                                                                                                                   � ∈ L: The loop � is in the set of loops L.
+Loop       A loop of yarn (i.e., fber) that make up a knitted structure.                � ∈ �: The loop � is formed by the yarn �.                    4
+                 Stitches are formed by pulling a loop through other loops.
+Stitch      A stitch-edge is a directed edge in a knitgraph that represents that                                                                                                    ��,� ∈ S: The loop � is pulled through the loop �.             4Edge         one loop � is pulled through another loop �.
+             The set of stitch-edges in a knitGraph is denoted S.
+          A horizontal row of stitches in a knit fabric,
+Course                                              NA                                   NA
+                 usually, but not always connected to the same yarn.
+          A wale is an ordered set of stitches where the child loop
+Wale                                               NA                                                                4.1
+                of each stitch is pulled through the next in the wale.
+                                                                                           ��,� ∈ B: the loop � crosses the loop �.
+Wale         Loops can cross over each other causing wales to cross.           �+�,� : The loop � crosses over the loop �.                         4.1
+crossing       This is modeled as crossings in a braid structure.               �−�,� : The loop � crosses under the loop �.
+          A yarn is a fber that makes up the loops in a knitted structure.
+Yarn                                                                � ∈ Y: The yarn � is in the set of yarns used in a knitgraph.    4.2
+                In a knitgraph, a yarn is a set of loops in their knitting order.
+                                                                                                               � ∈ F� : The foat � is in the set of foats on the yarn �.
+          A foat is the length of yarn between two connected loops.
+                                                                                                          ��,� : There is a foat from the loop � to the loop �.
+Float           Directed edges represent foats between loops on the same yarn.                                                                                                          ��,�+  : The set of loops that the foat from � to � crosses over.    4.2
+                  Floats, like wales, can cross over each other loops.               �−�,� : The set of loops that the foat from � to � crosses under.
+                                                                                          �� : A needle a the �th index on a needle bed.
+                                                                   N� ���� : The ordered set of needles on the front bed.
+Needle             The mechanism that forms, holds, knits and transfers loops.        N���� : The ordered set of needles on the back bed.             4.3
+               Needles are arranged on a front and back needle bed.            L� : The set of loops held on the needle �.
+                                                                                     L[�� ,�� ] : The set of loops held on needles from indices � to �.
+          A set of operations executed on the knitting machine by
+Carriage Pass                                          NA                                                                6.2
+               passing a carriage that actuates needles across the needle beds.
+
+  To capture these relationships, each knitgraph has a set of yarns,       state of the machine. We generate our knitgraph structure using
+Y, representing the yarn-wise ordering of loops. Unlike prior work,     a virtual knitting machine that models these processes. We use a
+we expand on the defnition of a yarn to model both loops and       virtual machine model from the KnitScript interpreter [15, 17].
+foats–the yarn lengths between loops. A yarn, �, is a graph with     A knitting machine consists of front and back beds of aligned
+loops as nodes (i.e., � ∈ �) and directed foat edges connecting each      needles. The set of all needles is denoted N, and we refer to the
+loop, � ∈ F� . The direction of a foat edge determines the time       front and back beds as N� ���� and N���� , respectively. Needles in
+ordering of loops. That is, if a loop � is formed with the yarn � and      each bed have increasing indices from zero on the left to the right.
+then loop � is formed with �, then there will be a foat ��,� . If there     Each needle can form, hold, and transfer the loops in the knitted
+is a path from a loop � to � along a yarn, then the loop � must be       structure. We denote the set of loops currently held on a needle �
+knit after the loop �. We refer to the frst loop formed on � as its      as L� and the set loops held on all needles over a range between
+head and the last loop formed on the yarn as its tail.               two needles �0 and �1 as � ∈ L[�0,�1 ] . The machine has a set of
+  The length of a foat is set by the distance between the needles      yarn carriers that hold and position the yarns while knitting.
+that form the loops. Float length is used to defne slack constraints.         Knitting operations orchestrate the actions of needles and yarns
+Transferring loops to new needles that are further apart than the     and can update a knitted structure in three ways: making a loop
+length of their connecting foat will stretch the foat beyond and      (algorithm 1), stitching a loop through loops on a needle (algorithm 2),
+risks tearing the yarn. Some stretch in a foat is possible, depending     and moving loops from one needle to another (algorithm 3).
+on machine settings and the fber. Thus, the original foat length and
+a stretch tolerance defne the upper limit on the distance between       4.3.1  Forming New Loops. Algorithm 1 describes the updates to
+the needles holding the loops connected by a foat.                   a knitgraph for making a new loop on a specifed needle with a
+   Just as the loops in wales can cross over each other, loops can      specifed yarn. First, the loop is formed and added to the loop set
+cross over or under foats. Careless placement of foats produces       of the knitgraph and the yarn. Next, if the yarn has prior loops, we
+unseemly colorwork with strands crossing over the desired image.     form a new foat edge between the last loop made on the yarn and
+To represent these relationships, we give each foat-edge, ��,� , two      the new loop. This foat passes over loops formed on the back bed,
+properties. First, we denote the set of loops the foat passes over as     and under loops formed on the front bed.
+��,�+  . Conversely, ��,�− denotes the set of loops the foat passes under.
+                                                                                     4.3.2   Stitching Loops. Algorithm 2 describes the updates to a knit-
+                                                               graph caused by pulling a loop through the loops on a given needle
+4.3  Forming Knitgraphs                                                       (i.e., stitching), which forms stitch edges to the given loop.
+Knitted structures are formed by executing a small set of operations
+in a knitting program. Lin et al. [25] provide a formal defnition of        4.3.3  Moving Loops. Algorithm 3 describes the updates to a knit-
+the operations of a knitting machine and each of their efects on the      graph caused by moving a loop on one needle to another needle in
+
+[page 4]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                     Hofmann
+
+ 1 Input �: The needle to form the loop on.                            position may over-stretch the yarn, violating slack constraints. If
+ 2 Input �: The yarn to form the loop at the end of.                    the distance between the new start and end needles is greater than
+ 3 Output �: The loop formed.                                        the length of a stretched foat, an error is reported to the user. If all
+ 4  � ← new tail loop on �;                                              of the loops involved in a foat are held on needles, this will shift
+ 5 add � to L� ;                                                       the foat past a new set of needles. The foat will now be positioned
+ 6 if � has a loop �� prior to � then                                        relative to the loops on those needles. Thus, we update the over-
+                                                          and under-sets of each foat using the same process that defned 7    add ��� ,� to F� ;
+                                                        them when making a loop (see algorithm 1 lines 9-10).
+ 8      if �� is currently on a needle �� then                                                                        Next, we consider the crossing of wales. Moving a loop, between           + 9           �              ��                           ,� ←{�ˆ ∈ L�� ,� } ∪ N� ���� ;                         two needles may cause it to cross loops held on needles between
+         −10           �                           ,� ←{�ˆ ∈ L�� ,� } ∪ N���� ;                               the transferring needles. Two loops can only cross if they are not              ��
+                                                                   the beginning of a wale. The prior loops in the wale will anchor
+11    end
+                                                                     the location of the wale and cause the crossing loop to form a braid.
+12 end
+                                                             That is, each crossing loop must be stitched through at least one
+13 return �;                                                                     other loop (i.e., ∃�� |��� ,� ∈ S� ). Similar to Lin and McCann [24], we
+              Algorithm 1: Make_Loop                                                                  use the convention of recording rightward crossings. Thus, moving
+                                                                  a loop rightward will create crossing edges over back bed loops and
+ 1 Input �: The loop to pull through other loops in the stitch.          under front bed loops. If the loop is moving leftward, the orientation
+ 2 Input L� : The loops on a needle to be stitched.                      of the edge is reversed. To simplify notation, we defne the cross
+ 3 Output S� : The set of stitch-edges produced.                      operator between two loops as a shorthand for determining the
+ 4 S� ←{��� ,� ∀�� ∈ L� };                                               orientation of a crossing edge between two loops (Equation 1).
+ 5 add S� to S� ;
+                                                                            �+�,�    if �� < �� and �� ∈ N���� 6 return S� ;                                                          
+             Algorithm 2: Stitch_Loops                                                                                                             �,�    if �� < �� and �� ∈ N� ����                                                                                                                                                                                                                                                                               �−                                                                 � × � =                                                                                                                                                            (1)
+                                                                            �+�,�    if �� > �� and �� ∈ N����
+                                                                          −      if �� > �� and �� ∈ N� ����an xfer or split operation. Moving loops afect both the placement                                                                            � �,�
+                                                                    of foats and the crossing of wales in the knitgraph.
+                                                                                    4.3.4   Interpreting Operations on Knitgraphs. From these three up­
+                                                                      date methods, we can interpret knitting operations (knit, tuck, xfer,
+ 1 Input �: The loop on needle � and formed on the yarn �.                                                                                      split) as updates to a knitgraph and update the state of the virtual
+ 2 Input �ˆ: The needle to place the loop on.                            knitting machine. We can render a knitgraph generated by a spe­
+ 3 Output B� : The resulting set of crossing edges.                     cifc knitting program by interpreting machine operations using
+ 4 if ∃�� ∈ L� and on �� |��� ,� ∈ F� then                              these update processes.
+       + 5       �                   ,� ←{�ˆ ∈ L�� ,� } ∪ N� ���� ;                       A tuck instruction forms a new loop on a specifed needle for each         ��
+                                                               yarn                                                                              in the                                                                             specifed                                                                                                  carrier                                                                                                                        set. Knit                                                                                                              instructions                                                                                                                             similarly                                                                                                             form                                                                                                                           a      − 6       �                   ,� ←{�ˆ ∈ L�� ,� } ∪ N���� ;         ��                                                    new loop                                                                    and                                                                              then stitch                                                                                                                                         it through                                                                                                      the                                                                                                         loops on the                                                                                                                  specifed                                                                                                                                     needle.
+ 7 end                                                  The original loops on the needle are dropped from the needle,
+ 8 if ∃�� ∈ L� and on �� |��,�� ∈ F� then                              leaving the new loops behind. Xfer operations move loops on one
+ 9       �       +  ←{�ˆ ∈ L�� ,� } ∪ N� ���� ;                                 specifed needle to a diferent specifed needle on the opposite bed.           �,��
+                                                                                  Finally, the split operation makes a new loop (like tucking), stitches
+10       �      − ←{�ˆ ∈ L�� ,� } ∪ N���� ;           �,��                                                                          that new loop through its predecessors on the needle (like knitting),
+11 end                                                           but unlike knitting, moves those predecessors to another target
+12 B� ← {};                                                       needle on the opposite bed (like transferring).
+13 if ∃�� ∈ L� |∃��� ,� ∈ S� then
+14    for  �ˆ ∈ L[�,�ˆ ] do                                                          1 Input �: The needle to tuck on.
+15          if ∃�ˆ� ∈ L� |∃��ˆ� ,�ˆ ∈ S� then                                         2 Input ��������: The set of carriers to tuck with.
+16          add � × �ˆ to B� ;                 /*see Equation 1*/             3 Output L���� : The loops formed.
+                                                                      L���� ←;17      end                                                                      4
+18    end                                                                          5 for � ∈ carriers do
+                                                                                       6       � ← Make_New_Loop(�, �);19    add B� to B� ;
+                                                                                       7    add � to L� ;20 end
+                                                                                       8    add � to L���� ;21 return B� ;
+              Algorithm 3: Move_Loop                                  9 end
+                                                                                      10 return L���� ;
+                                                                        Algorithm 4: Tuck
+   First, we consider the placement of foats. Moving a loop repo-
+sitions both the foat it ends and the foat it starts. This new foat
+
+[page 5]
+KODA: Knit-Program Optimization by Dependency Analysis                                                    UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+ 1 Input �: The needle to knit on.
+ 2 Input ��������: The set of carriers to knit with.                   has been executed. Thus, any topological ordering of the depen­
+ 3 Output L���� , S���� :The loops and stitch-edges formed.           dency graph will produce a knitted structure with the included
+ 4 L���� ←∅;                                                     dependencies. We defne a set of dependencies between knitting
+                                                                    operations based on our knitgraph representation to ensure these 5 S���� ←∅;
+                                                            dependency graphs produce a consistent knitted structure.
+ 6 L����� ← L� ;                                                               Given a program, P, with an ordered set of machine operations
+ 7 L� ←∅;                                                                         that form the knitgraph �, we create a dependency graph � (P, D)
+ 8 for � ∈ carriers do                                                         where each edge ��,� ∈ D indicates that the operation � ∈ P must
+ 9       � ← Make_Loop(�, �);                                                                occur after the operation � ∈ P. Any topological ordering of the
+10    add Stitch_Loops(�, L����� ) to S���� ;                         dependency graph, Pˆ, will produce the same knitgraph, �.
+11    add � to L� ;                                    We form a dependency graph as we execute the original program.
+12    add � to L���� ;                                           Note that each knitting operation (i.e., algorithms 5-7) returns the
+13 end                                                     components of the knitgraph that it generated or updated. As we
+14 return L���� , S���� ;                                             execute each operation in the program, we add the operation as a
+                 Algorithm 5: Knit                         node to the dependency graph and associate it with the resulting
+                                                                         structures (e.g., loops, stitches, and wale-crossings) that the opera­
+                                                                          tion created in the knitgraph. Each operation can have the following
+ 1 Input �: The needle to transfer loops from.                                                                         properties: the set of loops it formed (and the foats we can infer
+ 2 Input �ˆ: The needle to transfer loops to.                                                             from this), the set of loops it positioned either by forming or moving
+ 3 Output B� � �� : The wale crossings formed.                        (and the foats we can infer from this), the stitch-edges it created,
+ 4 B� � �� ←∅;                                              and the wale-crossings it created. Each loop in the knitgraph is
+ 5 for �� ∈ L� do                                                     associated with the operation that formed it, the last operation to
+ 6    add Move_Loop(��, �ˆ) to B����� ���� ;                              position it, and the last operation that passed a foat across it. So, for
+ 7 end                                                          each new operation, we can fnd a dependency to other operations
+ 8 L� ←∅;                                                             that involve the same loops or edges connected to those loops.
+ 9 add L����� to L�ˆ;
+10 return B� � �� ;                                                                        1 tuck - f2 y; forms loop 1
+                 Algorithm 6: Xfer                                         2 tuck - f1 y; forms loop 2           l6    l5
+                                                                                               3 knit + f1 y; forms loop 3
+ 1 Input �: The needle to split on.                                                 4 rack 1
+                                                                                               5 xfer f1 b2 ; moves loop 3 to right 2 Input �ˆ: The needle to transfer old loops to.
+                                                                                               6 rack 0 3 Input ��������: The set of carriers to split with.
+ 4 Output L����� , S����� , B����� : The loops, stitch-edges, and                7 knit + f2 y; forms loop 4
+   wale crossings formed.                                                           8 rack -1                           l4    l3
+                                                                                               9 xfer f2 b1 ; moves loop 4 to left
+ 5 L����� ←∅;
+                                                                                              10 rack 0
+ 6 S����� ←∅;                                                                                              11 xfer b1 f1 ; moves loop 4 to front
+ 7 L����� ← L� ;                                                                        12 xfer b2 f2 ; moves loop 3 to front
+ 8 B����� ← Xfer(�, �ˆ);                                                                13 knit - f2 y; forms loop 5           l2    l1
+ 9 for � ∈ carriers do                                                                 14 knit - f1 y; forms loop 6
+10       � ← Make_Loop(�, �);                                                                        (a) Twist Program                   (b) Knitgraph
+11    add Stitch_Loops(�, L����� ) to S����� ;                         Figure 1: A knitting program that twists two stitches and the
+12    add � to L� ;                                                  resulting knitgraph. Loop nodes are notated with their time-
+13    add � to L����� ;                                           order index. Blue edges represent yarn-edges between loops,
+14 end                                                 forming foats. Purple edges show stitch edges, connecting
+15 return L����� , S����� , B����� ;                                   loops together. Green edges show wale crossing edges.
+                 Algorithm 7: Split                               Consider an example illustrated in Figure 1. Suppose we execute
+                                                                  a tuck operation, �1, that returns the loop �1. We associate this loop
+                                                              with �1 and add it as a node in the dependency graph. Then we
+5  KNITTING DEPENDENCY GRAPH                  execute another tuck, �2, with the same yarn that returns �2 and
+There may be many programs that produce any given knitted struc­     forms the foat ��1,�2. We associate this new loop with the second
+ture. We use dependency graphs to represent the space of programs      tuck operation and add it to the dependency graph. Observe that
+that can produce the knitted structure created by a source program.          ��1,�2 involves the loop �1 with �1 marked as its creating operation.
+Conceptually, a dependency graph is a directed acyclic graph where     From this, we can infer a dependency from �1 to �2 and add this
+each node is a machine operation. An edge from one operation, �,     edge to the dependency graph. Next, suppose we execute a knit
+to another operation, �, implies that � cannot be executed until �      operation �3 that forms a new loop �3 and stitches it through �2 and
+
+[page 6]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                     Hofmann
+
+returns this as the stitch-edge ��2,�3 . We associate the stitch edge and                    k14    k13       k14     k13
+new loop with the operation �3 and form a dependency between �2
+and �3 that ensures that �2 forms �2 before �2 is knit by �3. Also note                                                                              x11    x12       x11     x12that because there is a path from �1 to �3, any topological ordering
+will ensure that both tucked loops are formed before knitting.
+                                                                                   x9                x9  To ensure we capture all of the features in the knitgraph, we                    x5               x5
+detect fve dependency types after executing each operation in
+the program and updating the knitgraph:Yarn-order, Loop-Position,                    k3    k7        k3      k7
+Float-Position, Stitch, andWale-Crossing dependencies.
+
+                                                                                   t2     t1         t2      t15.1  Yarn-Order Dependency
+                                                                                                               (a) Stitch        (b) Wale-Crossing
+Yarn-order dependencies ensure the loops of each yarn are formed
+                                                            Figure 3: The stitch and wale-crossing dependency graphsin the correct order. For example, the dependency created between
+                                                                 for the twist program in Figure 1a.two tuck operations that use the same yarn (e.g., �1 and �2 in Fig­
+ure 2a). When executing a program, we check for yarn-order de­     through the �1 formed by �1. Despite the many operations executed
+pendencies whenever an operation produces a new loop. We then     between them, we identify the stitch dependencies from �1 to �7.
+look to see if there is any foat in the knitgraph that leads to the
+returned loop. If there is, the proceeding loop will be associated     5.4  Wale-Crossing Dependencies
+with whatever operation created the loop. We can then create a    When an operation moves a loop, it may form a wale-crossing edge.
+yarn-order dependency between these two operations.                For example, the transfer operation �9 moves the loop �3 to the left
+                                                          and creates a wale-crossing where �4 crosses rightward under �3
+5.2  Loop-Position Dependency                                          (i.e., �−�4,�3 ). This creates a wale-crossing dependency between the
+Similar to yarn-order dependencies, we must keep track of the      operation that last placed �4, �5, and the operation �9. An example
+relationship between operations on loops and the position of those      wale-crossing dependency is shown in Figure 3b.
+loops on needles. For example, Figure 2b shows the operation �3
+forms the loop �3, and the transfer operation �5 moves this loop to     5.5  Float-Position Dependencies
+a new needle. We identify a Loop-Position dependency from �3 to        1 knit - f6 b                                                                                  l12   l13�5 because they are both operating on the loop �3. The subsequent        2 knit - f5 b                                                                        l11  l10             l14  l15
+transfer of the loop �3 by transfer �12 will only create a loop-position        3 knit - b4 b
+dependency between �5 and �12 because after executing �5 the loop        4 knit - b3 b
+�3 resets its last moving operation from �3 to �5.                               5 knit - f2 b     l10  l9     fl8,l9    l8   l7
+                                                                                              6 knit - f1 b
+5.3  Stitch Dependencies                                                  7 xfer b3 f3                l4    l3
+                                                                                              8 xfer b4 f4
+Stitch dependencies ensure stitches are formed in the wale-wise                                                                                              9 knit - f6 r      l6  l5             l2   l1
+order of the original program. The formation of a dependency                                               (b) Knitgraph
+                                                                                             10 knit - f5 r
+between �2 and �3 in Figure 3a shows how stitch dependencies are                                                                                             11 knit - f2 r      k15  k16  k17    k18  k19  k20formed. Note that these dependencies can be created even if there
+                                                                                             12 knit - f1 r
+are many intermediate steps between forming a loop and stitching
+through it. For example, �7 produces the loop �4 and stitches it       13 xfer f3 b3                  x13 x14
+                                                                                             14 xfer f4 b4
+                                                                                             15 knit + f1 b      k12  k11              k10  k9
+                                                                                             16 knit + f2 b
+           k14    k13           k14     k13                         17 knit + b3 b                 x7  x8
+                                                                                             18 knit + b4 b
+                  x12                   x12                         19 knit + f5 b      k6   k5  k4     k3  k2   k1
+           x11                  x11                                     20 knit + f6 b
+                                                                                             (a) Program                   (c) Dependency Graph
+                  x9                   x9
+           x5                  x5                         Figure 4: Colorwork rib where the red yarn foats over the
+                                                            blue purled loops. Float-position dependencies are orange.
+           k3     k7            k3      k7                   Both when a loop is formed and when it is moved, the foats
+                                                                     associated with that loop may pass over or under loops on other
+            t2     t1             t2      t1                     needles. With each of these operations, we associate the operation
+                                                              with the loops that the foat passes over. When those foats are               (a) Yarn-Order             (b) Loop-Position
+                                                                   operated on, either by stitching or moving, we create a dependency
+Figure 2: The yarn-order and loop-position dependency
+                                                           between the last operation to afect the foat and the operation
+graphs for the twist program in Figure 1a. Operation nodes
+                                                                       acting on the loop positioned either in front of or behind the foat.
+are labeled with their abbreviated operation type and line
+number (e.g., �1 for the tuck on line 1).
+
+[page 7]
+KODA: Knit-Program Optimization by Dependency Analysis                                                    UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+   Figure 4 shows a sample program that knits with two yarns         1 Input � (P, D): The dependency graph produced by
+� (blue) and � (red). The blue yarn forms a ribbed structure with          execution of the program P.
+columns of knit and purl loops (formed on the back bed). The red         2 Input X: A transfer series in the graph � that ends
+yarn passes the foat between loops �8 and �9 in front of the blue        with the operation �.
+purled loops �3 and �4. To do this, the blue purls are transferred to         3 O���� ←{� ∈ P|∃��,� ∈ D};
+the front bed (i.e., �7, �8) and then returned to the back bed to be         4 if |O���� | == 1 or � ∈ O���� is a transfer then
+knit (�13, �14). The knit operation �11 forms this foat, creating a         5    add � to X;
+foat-position dependency between the �11 and the transfers.               6      if X is invertable then
+                                                                                       7       remove X from G;
+                                                                                       8       return ∅;
+6  KNITTING DEPENDENCY ANALYSIS
+                                                                                       9     else
+A dependency graph describes the space of knit programs that will        10       return Extend_Transfer_Series(�, X);
+produce the knitted structure produced by the original program.
+                                                                                      11    end
+However, not all topological orderings of the dependency graph
+                                                                                      12 else
+will produce an efcient knit program. We provide an optimization
+                                                                                      13    return X;
+method that uses dependency analysis and leverages information
+                                                                                      14 endabout the machine knitting process to fnd an efcient program.
+                                                                 Algorithm 8: Extend Transfer Series
+This optimization process has two stages: transfer dependency reduc­
+tion and carriage-pass dependency analysis. Dependency reduction
+allows us to reduce the number of operations in a knitting program       To fnd all invertible transfer series in the dependency graph,
+without modifying the knitted structure. Carriage-pass dependency    we iterate over every transfer operation in the original program
+analysis enables us to order the remaining operations to make      execution order. Given a transfer �, we form a new transfer series
+efcient use of machine resources.                     X = {� }. We then attempt to extend the transfer series based on its
+                                                                   successor operations in the dependency graph (algorithm 8). If �
+                                                               has only one successor and it is a transfer operation, we can add
+6.1  Transfer Dependency Reduction
+                                                                        that successor to the transfer series and extend it to the following
+Given a knitting program with only tucks and knits, removing any      successors. Once we have found an invertible transfer series, we
+operation would remove a loop from the knitgraph and substantially     remove the series from the dependency graph. Series that cannot
+alter the structure. The place to look for operations that can be      be inverted are critical to the knitting program, and we retain them.
+removed is in transfer operations. It is possible to undo the efect
+of wale crossings in a knitted structure. This would have the added
+beneft of making the optimized program more reliable because
+every transfer operation risks dropping the transferred loop or
+straining and tearing the yarn. A trivial example is transferring a
+loop and then transferring it to the original needle.
+  Suppose we execute the transfer � = xfer f2 b2 and then the
+transfer � −1 = xfer b2 f2. The operation � −1 inverts wale-crossings
+formed by the � operation. Clearly, a more efcient knitting pro­
+gram would omit these two operations. However, suppose between
+� and � −1 we knit two loops to form a foat across the transferring
+needles (i.e., P = {�, �0 =knit - f4 r, �1 =knit - f1 r, � −1}. Figure 8c
+                                                                                            (a) Shift Two Needles              (b) Shift Eight Needles
+show the diferences in the loop and foat positions when these
+transfers are removed (Figure 8a) and included (Figure 8b). The     Figure 5: Two Y-shapes with the right tube shifted to the
+diference between the resulting knitted samples illustrates why it      right every four courses. These KnitScript programs were
+is critical that knitgraphs represent both wale and foat crossings     optimized with KODA. No necessary transfers were removed.
+and that these relationships are refected in the dependency graph.
+  To identify the transfer that can be removed, we defne an in­       6.1.1  Maintaining Slack. Notably, a critical change in state that can
+verted transfer series and a method for identifying them in a de­     go unnoticed is changes that afect slack constraints. If a transfer
+pendency graph. A transfer series is an ordered set of transfer       series moves foats in order to maintain slack, the xfer series cannot
+operations where only the frst transfer depends on any operations      be inverted, even if the loops arrive at the original destination. This
+outside the series, and only the last transfer is dependent on opera­       is an example of why representing foats, in addition to loops, in
+tions outside the transfer series. A transfer series can be inverted if      the knitgraph structure is critical to dependency analysis.
+all of the efects of the frst transfer in the series are undone by the        Consider how a knitter may organize transfers to spread out two
+time the last transfer in the series occurs. That is, the transfer series      connected tubes forming a Y shape (Figure 5). When shifting the
+undoes all wale and foat crossings it creates, and the transferred       right tube to the right, a naive knitter will transfer each loop on
+loops arrive at their original position. In this case, a transfer series      the front side of the tube across to the opposite bed, rack to the
+can be removed from the dependency graph.                           desired shifting distance, and then back over to the newly shifted
+
+[page 8]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                     Hofmann
+
+positions. Then, they will repeat this with the back of the tube.     A Carriage-Pass dependency graph is similar to our program
+However, if the desired shifting distance is greater than the allowed     dependency graph in that it represents the dependencies between
+slack between the front and back loops, this will stretch the yarn      operations in a program. However, instead of nodes representing
+too much. Instead, the shift must be completed in multiple smaller      individual operations, they represent carriage passes, which are a
+shifts (e.g., racking 1 or 2 needles at most). While this may appear       collection of operations that can be executed in a specifc sequence.
+to result in many redundant transfers, each transfer creates foat-      Thus, we defne a carriage pass dependency graph � (C, D) by a set
+position dependencies with their neighbors. Because these foat-      of carriage passes C and the directed dependency edges between
+position dependencies are not invertible, these critical transfers are      them, D. An edge ��,� ∈ D indicates that there is at least one
+maintained after transfer reduction.                              dependency between an operation in the carriage pass � and an
+                                                                   operation in the carriage pass �.
+
+6.2  Carriage-Pass Dependency Analysis
+                                                                                       1 Input �� (P, D� ): The dependency graph produced by
+The time a knitting program takes to execute is defned by the                                                                      execution of the program P.
+number of carriage passes that must be completed. The carriage is         2 Output �� (B, D� ): The dependency graph between
+an actuator that moves across the needle beds, actuating needles                                                                           carriage-passes that cluster the operations in P.
+in a sequence of operations. To execute a knitting program in or­        3 B���� ←∅;
+der, the carriage will move from needle to needle in one carriage                                                                                       4 for � ∈ P do
+pass until it reaches an operation on a needle the carriage has al­                                                                                       5     ������������ ← Descendent operations of � in �� ;
+ready passed. To complete the next operation, the carriage pass will
+                                                                                       6     �� ←∅;
+end, and a new carriage pass will start in the opposite direction.
+                                                                                       7    for � ∈ B���� doCarriage passes are also limited to specifc operation types. Knits
+                                                                                       8          if � can receive � and � ∩ ������������ = ∅ thenand tucks can be performed in their own pass, but splits and xfers
+                                                                                       9          add � to the end of �;must be on independent passes. The state of the machine, such
+                                                                                      10            �� ← �;as the active yarn carrier or the alignment of the beds (i.e., their
+racking), can only be changed between carriage passes. For exam­       11          Break;
+ple, the program in Figure 1a is executed in seven carriage passes:       12      end
+{�1, �2}, {�3}, {�5}, {�7}, {�9}, {�11, �12}, and {�13, �14}.                     13    end
+   Carriage passes are critical to knitting time because knitting a        14      if �� = ∅ then
+set of operations all in one carriage passes is substantially faster        15         �� ←{�};
+than knitting them in individual carriage passes. Thus, we defne        16       add �� to B���� ;
+the execution time of a knitting program by the number of carriage        17    end
+passes executed. This can vary even with a constant operation set.                                                                                      18    for �ˆ ∈ P|∃�ˆ�,� ∈ D� do
+  Given a knitting operation, �, the carriage pass � can receive � if                                                                                      19              �ˆ ← �ˆ ∈ B|�ˆ ∈ �ˆ;
+it meets three criteria. First, the racking of � must match the racking                                                                                                                               ˆ  to D� ;of � (i.e., the needles share the same alignment). While interpreting        20       add ��,�
+                                                                                      21          if ��,�ˆ   is a yarn-order dependency thena program into a dependency graph, we label each operation with
+                                                                                      22          remove �ˆ from B���� ;
+the racking at which it was executed. Second, we consider if the
+                                                                                      23      endtype of operation is compatible with �. Knit and tuck operations can
+                                                                                      24    endbe executed in the same carriage pass. However, splits can only be
+executed in carriage passes with other splits, and transfers can only       25 end
+be executed in carriage passes with other transfers. Third, � must        26 return �� (B, D� );
+continue the order of � without changing directions. Knit, tuck,         Algorithm 9: Carriage Pass Dependency Analysis
+and split operations must be knit in a specifed direction. If � has a
+specifed direction (i.e., + or -), � must operate in the same direction.      We start forming a carriage-pass dependency graph by creating
+We can only add � to � if the needle � operates on comes after     an empty set of open carriage passes. This set holds all carriage
+the needle operated on by the last operation in � in that direction.      passes that can receive new operations. We then iterate through the
+Transfer passes can freely re-order transfers, so the direction does      operations in the original program, searching for an open carriage
+not matter. By convention, we execute a transfer pass by sorting      pass to receive them. For an operation �, we greedily search for an
+from the leftmost needle to the rightmost needle.                     open-carriage pass, �, that can be extended by � without creating
+                                                               a cycle in the carriage pass dependency graph. A cycle would be
+6.2.1  Carriage-Pass Formation. To reduce the number of carriage     formed if there is a path from the operation � to any operation in
+passes produced by a knitting program, we analyze the depen­      the carriage pass � in the program dependency graph. Note that
+dencies in the dependency graph and form a new Carriage-Pass      the graph must remain acyclic to fnd a topological ordering of
+dependency graph that reduces the set of topological orderings      carriage passes. If no carriage pass can receive �, then we will
+of the program. By clustering operations into carriage passes, we       create a new open carriage pass. After � is added to a carriage pass,
+reduce the space of the program’s topological orderings and are    we update the dependencies. For each predecessor operation on
+likely to fnd a more efcient solution.                            which � depends, we fnd its carriage pass. If that predecessor is not
+
+[page 9]
+KODA: Knit-Program Optimization by Dependency Analysis                                                    UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+in �’s carriage pass, we add a dependency between the predecessor     moves in the same direction as the carriage pass that used the yarn
+and �’s carriage passes.                                                    after an inhook operation.
+   This process creates an increasingly large set of carriage passes.       The fnal program is clear of unnecessary operations, ordered to
+In the worst case, this is equal to the number of operations in the      efciently use carriage passes, handles carriers and racking, and will
+program. All transfer passes remain open and can receive new      produce the same knitgraph as the original program. In the follow­
+operations. However, a carriage pass involving a yarn (knits, tucks,      ing section, we describe a set of demonstrative knitting programs
+splits) closes when a new carriage pass is formed with a yarn-order       that we use to evaluate the efcacy of the KODA method.
+dependency between them.
+                                               7 DEMONSTRATION
+                                                 Many knitted structures are created by pairing stitch operations
+6.2.2  Managing Machine State. An experienced knit programmer      with a series of transfers that reposition the resulting loop for the
+may be wondering where in the dependency graph we introduce all      next stitch. The simplest example, as described by Lin et al. [25], is
+of the knitting operations that do not operate on needles or directly      forming a knit stitch (on the front bed) and a purl stitch (on the back
+modify the knitgraph. For example, the rack operations required       bed). To switch between knits and purls, a loop must frst be knit
+to change the alignment of needle beds before transferring or the     and then transferred to the opposite bed. More complex structures,
+carrier managing operations (e.g., inhook, outhook, releasehook)      such as decreases and cables, are formed by transferring loops to the
+that introduce and cut the yarns. After we clustered operations      opposite bed and then transferring them to the original bed at a new
+into carriage passes, we re-introduced these types of non-knitting      needle. When hand-knitting, these stitch and transfer operations
+instructions to the carriage-pass dependency graph. Essentially, we      are handled one at a time. However, the knits and transfers should
+treat the pause between carriage passes where these operations are      be clustered in carriage passes to machine knit these efciently.
+executed as another carriage-pass dependency that will infuence         In the following set of demonstrations, we describe how program­
+the topological ordering of the fnal optimized program.             mers may write programs based on this hand-knitting intuition
+  Each carriage pass is dependent on a specifc state of the knitting      while producing inefcient results. In the following section, we
+machine. Each operation in a carriage pass must be executed at the       will evaluate KODA by optimizing the programs produced in these
+same racking. So, we introduce a new racking operation that each      demonstrations for semantic correctness, fabrication correctness,
+carriage pass depends on. Next, all operations that involve yarns      manufacturing efciency, and computational complexity.
+(i.e., knit, tuck, split) require the yarn to be activated by an inhook
+operation. For each yarn, we create an inhook operation with the     7.1  Lace and Decreases
+carrier that holds that yarn and add a dependency to the carriage
+pass that holds the frst operation to form a loop with the yarn
+                                                                                              1 knit + f1 y; Pass 1
+(i.e., the yarn’s head). Inhook operations activate the yarn-inserting­
+                                                                                              2 xfer f2 b2; Pass 2          1 xfer f2 b2 ; Pass 1hook that holds the head of the yarn until it has been stabilized by
+                                                                                              3 rack 1;                             2 xfer f5 b5 ; Pass 1
+forming multiple loops. This hook blocks needles near the frst loop
+                                                                                              4 xfer b2 f3; Pass 3          3 rack 1;formed on the yarn and prevents split and transfer passes. Thus,
+                                                                                              5 rack 0;                             4 xfer b2 f3 ;  Pass 2
+when we identify a transfer pass or a pass that contains one of these
+                                                                                              6 tuck + f2 y; Pass 4        5 rack -1;blocked needles, we add a dependency to a releasehook operation
+                                                                                              7 knit + f3 y; Pass 4        6 xfer b5 f4 ; Pass 3that releases the hook and unlocks the needles. Finally, the yarns in
+                                                                                              8 xfer f5 b5; Pass 5          7 rack 0;a knitgraph must be cut free from the machine after the last loop of
+                                                                                              9 rack -1;                           8 knit + f1 y; Pass 4each yarn is formed. Thus, if a carriage pass is followed by no other
+                                                                                             10 xfer b5 f4; Pass 6          9 tuck + f2 y; Pass 4carriage passes with yarn-order dependencies, we can introduce a
+                                                                                             11 rack 0;                            10 knit + f3 y; Pass 4new dependency to an outhook operation. The outhook operation
+                                                                                             12 knit + f4 y; Pass 7       11 knit + f4 y; Pass 4
+requires the yarn-inserting-hook. So, if no releasehook was already
+                                                                                             13 tuck + f5 y; Pass 7       12 tuck + f5 y; Pass 4introduced by blocked needles, we introduce a new releasehook
+operation and make the outhook dependent on it.                                    (a) Intuitive Method               (b) Efcient Method
+  The resulting carriage-pass dependency graph describes a re­
+duced space of knitting programs that will produce the original
+knitted structure but may more efciently use carriage passes to
+cluster operations. We fnd an optimized program in this depen­
+dency graph using a topological sort. We implement our graph
+structures using the Network X Graph library in Python and use
+their topological sorting method [14, 29]. We take a fnal pass on
+this resulting program to remove redundant rack operations. Fi­
+nally, we identify each releasehook operation and attempt to shift
+it earlier in the fnal execution order. A releasehook may not be
+required until it blocks a needle, but ideally, it is released after a                                        (c) Swatch Photo
+carriage pass that forms enough loops to hold the yarn stable in the     Figure 6: Example code of a method forming two paired de­
+knitgraph (e.g., ten loops) and before the next carriage pass that      creases using an approach similar to hand knitting and an
+                                                        efcient method based on the slider algorithm [26].
+
+[page 10]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                     Hofmann
+
+    Lace patterns are made by pairing decreases and increases to         Cables are similar to lace patterns in that they introduce complex
+  create holes in the fabric. This introduces complex wale structures     wale structures. Cables braid wales by crossing them at specifc
+ where new wales start in the middle of knitting and merge at de­      locations. Figure 7c shows an example cable pattern of alternating
+  creases. Figure 6c shows an example lace pattern of alternating      leftward and rightward cables crossing two loops over a third loop.
+  left and right decreases paired with increases that form eyelets.      Like decreases, hand knitters will form cables by crossing their loops
+  Decreases are formed by moving a loop onto a neighboring loop     and then immediately knitting across them (Figure 7a). However,
+  and then knitting through the stacked loops. Hand knitters will      the transfers that rearrange these loops should be consolidated
+  complete these transfers and knits all at once and may intuitively     when knitting multiple cables in a single course (Figure 7b).
+  program them in this way (Figure 6a). However, to efciently knit     A right-leaning cable is formed in three carriage passes: trans­
+  multiple decreases in a single course of knitting–as in lace patterns–      ferring a set of loops to the opposite bed, then transferring the
+  the transfers needed to stack loops should be consolidated into        left half of the loops to the freed needles on the right side of the
+  one pass, followed by a knitting pace to complete all the decreases       cable, then transferring the right loops to the left side. Switching
+  (Figure 6b).                                                           the order of left and right transfers will switch this to a left-leaning
+    As described in Lin et al’s [26] schoolbus method, an optimal       cable. Like forming decreases, cables can be inefciently formed
+  approach to stacking loops into decreases is to consolidate transfers       (cable-by-cable) or efciently clustered into carriage passes. In the
+  across to the opposite bed and consolidate stacking transfers based      optimal case, if there are both left and right-leaning cables in a
+  on the racking. For example, leftward (r=1) and rightward (r=-1)      course, this will require fve carriage passes.
+  transfers require two separate transfer passes for stacking—-totaling
+  three transfer passes. Decreases across multiple racking magnitudes       0 1 2 3 4 5
+  will require a minimum of one transfer pass for each racking and
+  the additional holding transfer pass.
+
+                                                   0 1 2 3 4 5
+  7.2  Cables and Wale-Crossings
+                                                                                            (a) Float without Transfers      (c) Result without Transfers
+ 1 xfer f2 b2 ; Pass 2                                  0 1 2 3 4 5
+ 2 xfer f3 b3 ; Pass 2
+ 3 rack 1;                             1 xfer f2 b2 ; Pass 1
+ 4 xfer b2 f3 ; Pass 3          2 xfer f3 b3 ; Pass 1
+                                                   0 1 2 3 4 5
+ 5 rack -1;                           3 xfer f4 b4 ; Pass 1
+ 6 xfer b3 f2 ; Pass 4          4 xfer f5 b5 ; Pass 1                     (b) Float with Transfers         (d) Result with Transfers
+ 7 rack 0;                             5 rack 1;                         Figure 8: Demonstration of the efect redundant transfers
+ 8 knit + f2 y; Pass 5        6 xfer b2 f3 ;  Pass 2           have on the foat positions of yarns.
+ 9 knit + f3 y; Pass 5        7 rack -1;
+10 xfer f4 b4 ;                      8 xfer b3 f1 ; Pass 3
+11 xfer f5 b5 ; Pass 6          9 xfer b5 f4 ; Pass 3            7.3  Colorwork and Float Arrangement
+12 rack -1;                          10 rack 1;
+                                                            While lace and cable patterns introduce complexity in the wales
+13 xfer b5 f4 ; Pass 7         11 xfer b4 f5 ; Pass 4
+                                                                         of a knitted structure, colorwork introduces complexity in foat
+14 rack 1;                            12 rack 0;
+                                                                   placement. Colorwork is created using multiple yarns. The foats
+15 xfer b4 f5 ; Pass 8         13 knit + f2 y; Pass 5
+                                                            between each yarn must be carefully placed relative to the loops
+16 rack 0;                            14 knit + f3 y; Pass 5
+                                                             formed on the other yarn. A common hand-knitting colorwork
+17 knit + f4 y; Pass 9       15 knit + f4 y; Pass 5
+                                                                     technique called Fair-Isle is done by knitting needles with diferent
+18 knit + f5 y; Pass 9       16 knit + f5 y; Pass 5
+                                                                           color yarns to form intricate, detailed color patterns. While knitting,
+          (a) Intuitive Method               (b) Efcient Method                                                                    the hand knitter will pull all of the yarns through the pattern—
+                                                                    meticulously handling the placement of foats. To do this on a
+                                                                         knitting machine, a naive programmer may move the carriers in
+                                                                 tandem, transferring loops to cover foats as needed (Figure 9a).
+                                                                   Consider a rib pattern made of alternating columns of knit
+                                                                              stitches and purl stitches. Adding colorwork to these patterns can
+                                                                 be done by knitting with a second yarn only on the columns of knit
+                                                                                 stitches. However, as we show in Figure 8, the placement of the
+                                                                         pulled stitches will alter the foat placement of the fabric. Figure 9c
+                                                            shows an example of the colorwork rib pattern where the red yarn
+                                  (c) Swatch Photo                                      is only knit on front bed stitches and foats under the blue purl
+  Figure 7: Example code of a method forming two alternating                                                                                    stitches. To do this correctly, the purled stitches must frst be trans­
+  cables using an approach similar to hand knitting and an                                                                            ferred to the front bed. Then, the colored stitches can be knit on the
+  efcient method that consolidates transfers.                                                                           knit wales. After, the purled stitches can be transferred back to the
+
+[page 11]
+KODA: Knit-Program Optimization by Dependency Analysis                                                    UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+1 xfer f2 b2 ; Pass 1          1 xfer f2 b2 ; Pass 1              Thus, we provide a fnal benchmark program that randomly selects
+2 knit + b2 blue ; Pass 2   2 xfer f4 b4 ; Pass 1              a structure to apply to each cluster of six stitches.
+3 xfer b2 f2 ; Pass 3          3 knit + b2 blue ; Pass 2
+4 xfer f4 b4 ; Pass 3          4 knit + b4 blue ; Pass 2       9  EVALUATION
+5 knit + b4 blue ; Pass 4   5 xfer b2 f2 ; Pass 3
+                                              We generated swatches using both the inefcient and ground-truth
+6 xfer b4 f4 ; Pass 5          6 xfer b4 f4 ; Pass 3
+                                                           benchmarks to validate our optimizer. We then optimized each
+7 knit + f1 red ; Pass 6     7 knit + f1 red ; Pass 4
+                                                                  inefcient swatch program. We make three comparisons between
+8 knit + f3 red ; Pass 6     8 knit + f3 red ; Pass 4
+                                                               swatches to verify semantic correctness, correct fabrication, and
+9 knit + f5 red ; Pass 6     9 knit + f5 red ; Pass 4
+                                                                          carriage-pass efciency. We verify semantic correctness by compar­
+          (a) Intuitive Method               (b) Efcient Method                                                                     ing the knitgraph of the un-optimized program and the optimized
+                                                                 program. Any variation in the knitgraphs would result in diferent
+                                                                      knitted structures and violate the requirements of our optimizer.
+                                                              Samples are correctly fabricated if the ground-truth program and
+                                                                  optimized swatches are knit without torn yarns or dropped loops
+                                                             and appear identical. The inefcient swatches could not be reliably
+                                                                        knit despite multiple attempts. We measure the efciency of each
+                                                            program in carriage passes counted in the Apex 4 software [45].
+                                                We generated two data sets of swatch programs from our bench­
+                                 (c) Swatch Photo                         marks that show the efect of optimization on program efciency
+ Figure 9: Example code that forms alternating columns of      across varied swatch sizes and randomized patterns.
+ blue purls and red knits using an approach similar to hand
+ knitting and an efcient method that consolidates transfers.     9.1  Standardized Swatch Generation by Size
+                                                                 For the frst data set, we generated the standardized lace, cable,
+ back bed in preparation for continuing to knit the rib pattern. These     and colorwork patterns in a range of sizes. Each swatch is knit
+ transfers can be inefciently executed stitch-by-stitch or optimally      to be a square with the same number of stitches and courses. We
+ clustered into knitting and transfer passes (Figure 9b).                increment the size parameter by six stitches, ensuring that there is
+                                                               sufcient space for added repetitions of the lace, cable, and color
+ 8  OPTIMIZATION BENCHMARKS                  work patterns. Figure 11 shows the efect of swatch size on carriage
+                                                                    pass count. We see that size causes an exponential increase in the For our optimization method to be efective, it must meet three
+                                                       number of carriage passes for the unoptimized programs. This criteria. First, it must be semantically correct; that is, the resulting
+                                                                                         is because as the size increases, the number of lace, cable, and knitted structure should be identical to the original program’s.
+                                                                       color work structures increases exponentially. When made stitch Second, the optimized program should fabricate correctly without
+                                                          by stitch, this causes an exponential increase in transfer passes. dropping stitches or tearing yarns. Third, the optimizer should
+                                                                            Alternately, the optimized swatch programs increase their carriage reduce or maintain execution time measured by carriage passes.
+                                                                    passes linearly. This is because the optimal solution will cluster  We have produced a set of benchmark swatch programs based
+                                                                             transfers across stitch structures and the number of carriage passes on our demonstration swatches to evaluate these criteria. Each
+                                                                  only increases relative to the number of courses in the swatch. program is written in the higher-level knitting language, KnitScript
+ [15, 17]1. The width in stitches and height in the courses of the
+ swatch are parameterized. We provide three benchmark categories:     9.2  Randomized Swatch Generation
+ lace, cable, and colorwork. For each category, we have developed                                                       Our next data set uses the randomized swatch benchmarks. We
+ three programs. The frst is an inefcient, stitch-by-stitch approach                                                          fxed the size of the swatches to 82 stitches by 82 courses. When
+ to knitting these structures in a regular pattern. The second is an                                                                        optimized, most swatches of this size can be knit in under 5 minutes
+ optimal program that generates the same structure. The third is an                                                           and allow for a wide variation of knitted structures. We knit ten
+ inefcient program that generates the swatch stitch-by-stitch but                                                                 unique randomized swatches for each randomized benchmark (i.e.,
+ randomizes the placement of these structures (see Figure 10).                                                                                 lace, cable, colorwork, mixed patterns). Table 2 summarizes the
+    Additionally, we include a randomized program that uses all                                                       mean and standard deviation of carriage pass counts across each of
+ techniques (i.e., lace, cables, and colorwork) in one pattern (see                                                                      these benchmarks in the unoptimized and optimized case.
+ Figure 10d). An experienced knit programmer can defne an optimal                                                               Note that the resulting number of carriage passes was fxed af­
+ program for structure by recognizing the opportunity to cluster                                                                              ter optimization for the lace and cable work patterns. For these
+ transfer operations into carriage passes. However, combining these                                                               benchmarks, the optimizer successfully clustered the transfers re­
+ methods increases the complexity of transfer planning substantially.                                                                    quired between courses regardless of the position of decreases or
+ This demonstrates the beneft of program optimizers—they allow                                                                       cables in each course. This results from the greedy carriage pass
+ programmers to write intuitive solutions rather than efcient code.                                                                      consolidation approach. When there are multiple carriage passes
+  1KnitScript code to generate these benchmarks is available in the KODA code base at       for the multiple yarns in a course, the optimal transfer passes are
+ https://github.com/mhofmann-Khoury/koda-knitout                          sometimes split across each yarn’s carriage pass. This results in a
+
+[page 12]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                     Hofmann
+
+                                                         9.5  Efciency After Optimization
+
+                                                                                                  Lace           Cable       Colorwork
+
+                                                                                       5000
+
+                                                                                       4000
+
+      (a) Randomized Lace                   (b) Colorwork                          3000                                                                                                                                                                                                                                                                                            Passes
+
+                                                                                       2000                                                                                                                                                                                                                                                                                                                                                                                          Carriage
+                                                                                       1000
+
+                                                                                           0
+                                                                                           10    18    26    34    42    50    58    66    74    82
+
+                                                                                                     Swatch Size: Courses and Stitches
+
+              (c) Cable               (d) Mixed Lace, Cables, and Color                             (a) Un-optimized Swatch Programs
+
+                                                                                       600
+        Figure 10: Example randomized swatches.
+                                                                                       500
+
+sub-optimal program; however, there are still signifcant reductions             400                                                                                                                                                                                                                                                                                          Passes
+in carriage passes overall.                                                          300
+9.3  Semantic Correctness                                                                                                                                                                                                     Carriage 200
+For each pair of inefcient and optimized swatch programs, we             100
+compared the resulting knitgraph produced by executing the pro­               0
+                                                                                          10     18     26     34     42     50     58     66     74     82
+gram on our virtual knitting machine. Across all pairs in both data                              Swatch Size: Courses and Stitches
+sets, the resulting knitgraphs always matched exactly. This shows
+                                                                                                        (b) Optimized Swatch Programs
+that the optimizer produced semantically correct results.
+                                                                                      2000
+9.4  Fabrication Correctness
+                                                                                                                                                                                           (ms) 1500We attempted to knit the inefcient programs for each standard­
+ized benchmark with a size of 82 stitches by 82 courses. However,                        Time
+despite multiple attempts and adjustments of machine parameters             1000
+such as loop length and knitting speed, we were unsuccessful at
+producing swatches without numerous yarn tears and dropped              500                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  Optimization
+stitches. This is despite the fact that the knitted structures are valid,
+the instructions violate no machine constraints (e.g., slack con­                0
+straints), and the machine-specifc software raised no warnings.                10    18    26Swatch34Size: 42Courses50and Stitches58    66    74    82
+This demonstrates that program efciency can be critical to reli­
+                                                                                                          (c) Time to Optimize Program in milliseconds.
+able fabrication, not just a measure of manufacturing time. Instead
+of comparing the fabricated results of our optimized swatches to      Figure 11: Efect of swatch size in stitches and courses on car­
+the inefcient programs, we compared them to the fabricated re­      riage pass counts across standardized pattern benchmarks.
+sults of the ground-truth programs for standardized lace, cable, and
+colorwork.                                                   The substantial reduction in carriage passes across all generated
+  We knitted each pair of optimized and ground-truth swatches      swatches shows that the optimizer can consistently improve the
+with 82 stitches by 82 courses. We knit these swatches on a Shima      efciency of knitting programs by clustering operations in carriage
+Seiki SWG91N2 15 gauge v-bed knitting machine using Puma       passes. For the standardized benchmark patterns, the number of
+Stretch 2/28 NM yarns [10], a carriage speed of .8 m/s, and a stitch      carriage passes after optimization was often equal to the number
+size of 40. All samples were knitted without error, and we could       of carriage passes produced by the optimal ground-truth programs.
+not identify any variation between the optimized and ground-truth      This does not necessarily imply that the optimizer will always
+swatches. We knit three random samples for each benchmark in      produce an optimal program. The tendency to fnd an optimal
+our randomized data set under the same conditions. Because we     program may depend on the types of structures being knit. For
+have no ground truth for these samples and the inefcient solutions      example, we saw consistent results when optimizing lace and cable
+were not knittable, we cannot verify the fabrication correctness of      patterns but variance when knitting with colorwork. When multiple
+these samples. However, the resulting swatches were consistent in      techniques are used in one program, the optimizer performs the
+appearance and knitted without error. No loops appear dropped,     most poorly. However, most programs reduced the carriage pass
+no yarns are torn, and no foats are misplaced.                       counts by half in these cases.
+
+[page 13]
+KODA: Knit-Program Optimization by Dependency Analysis                                                    UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+         Table 2: Summary of optimization statistics across 10 randomized swatch programs for each pattern type.
+                              Unoptimized     Optimized      Percentage of    Optimization
+                     Pattern
+                                Carriage Passes  Carriage Passes  Original Program   Time (ms)
+                   Type
+                         Mean    StD   Mean    StD   Mean     StD    Mean   StD
+                   Lace         1748.0         0.0    353.8         0.6    20.24          0.04   1172.3     67.3
+                  Cable        2568.0         0.0    534.0         0.0    20.79          0.00   2340.3   349.2
+                 Colorwork    915.6       28.7    605.2       14.2    66.12          1.31   2258.7   165.7
+                 Mixed        1994.4       41.7   1009.6       24.0    50.64          1.71   3087.8   317.9
+
+9.6  Computation Time: Scalability and Usability    we cannot guarantee that it will produce the optimal results. When
+Beyond the manufacturing consequences of inefcient knitting,      clustering operations into carriage passes (see algorithm 9), we
+the principal beneft of program optimization is manufacturing     make a greedy decision to merge an operation into the frst open
+time. To be usable and useful to programmers, this beneft must be       carriage pass that we discover. This will only produce one carriage
+weighed against the computing time needed to optimize a program.      pass for operations involving a yarn. However, there may be multi­
+As shown in Figure 11c and Table 2, across all of our benchmark       ple open transfer passes that can accept the operation for transfers.
+tests, the optimizer never took longer than four seconds to optimize      Unfortunately, which transfer pass would produce the most ef­
+a knitting program. The computational complexity of our depen­      cient program cannot be determined at this stage, and the system
+dency analysis method is dependent on the number of operations in     would need to build multiple carriage pass dependencies based on
+a program (i.e., |P|) and the number of dependency edges between        all possible transfer passes that could receive the transfer. Across
+them (i.e., |D|)—� (|P|×|D|). This is shown in the exponential trend        all of these carriage pass dependency graphs, we could identify the
+in optimization times shown in Figure 11c; as the number of stitches     most efcient one because it has the fewest fnal carriage passes.
+and courses–and thus operations–increases, the optimization time    An efcient way of identifying these could involve methods from
+increases. The computational complexity increases faster for pat­      general-purpose programming optimization such as e-Graphs (e.g.,
+terns with more dependencies, such as the foat dependencies in       [52]). This remains an area for future work.
+the colorwork benchmarks. Regardless, these computation times         Transfer Dependency reduction is one way to reduce the number
+are still insignifcant compared to the gained speed in knitting–a       of open transfer passes during carriage pass consolidation. When
+mechanical and physical process, where carriage passes happen on      there are many redundant transfers, this may increase the efcacy
+an order of seconds and a reduction of carriage passes by even half       of our greedy method. However, we fnd that the benefts of transfer
+can save minutes on small samples and hours on full garments.         reduction are often limited since an entire carriage pass of transfers
+                                                           must be reduced to have an efect on the fnal manufacturing time
+10  DISCUSSION AND LIMITATIONS                     of a knitting program. Unlike carriage pass consolidation, which
+Knit program optimization is only a small part of the knit program­     can readily undo common knitting approaches used by novice pro­
+ming infrastructure needed to hasten the creation of novel knitting     grammers (e.g., transferring decreases immediately before knitting),
+CAD tools. This work exists alongside advances in domain-specifc       transfer reduction is not directly tied to common knit programming
+languages [17, 31], other approaches to transfer planning [24–26],      approaches. While not represented in our benchmarks, we expect
+and the creation of new knit structures that are not encapsulated       that transfer reduction is more benefcial when connecting multiple
+by knitgraphs. However, we aim for KODA to be a valuable tool in       transfer algorithms together. For example, Hofmann et al’s [17]
+this pipeline that enables knit programmers to focus on creating       sheet-layering algorithm, embedded in the KnitScript language [15],
+novel structures rather than writing efcient programs. This may      introduces transfer passes between knitting operations to maintain
+enable new knit programmers who are not deeply familiar with the      a programmer-defned state of foats crossings. However, it is com­
+idiosyncrasies of knitting machines to build efcient and reliable    mon to immediately undo these transfers when knitting patterns
+programs. It may also enable researchers to explore knitting algo­      that use transfer for purling, lace, and cables. Transfer reduction
+rithms where an efcient solution is unknown or too complex to      can undo these redundant operations created by using two separate
+create in a readable knit program.                                   coding techniques in one knitting program, allowing programmers
+  We identify three key limitations of the KODA system. First,      to use these tools more intuitively.
+KODA does not necessarily produce an optimal program. Second,
+our method does not encapsulate the placement of foats while
+they are on the carriers (e.g., miss instructions), which may lead     10.2  Modeling Loose Yarns
+to inefcient kickbacks. Third, KODA requires an original knit                                                      Our expanded knitgraph representation ignores the state of the
+program and does not handle machine scheduling where a knitgraph                                                                yarn until it has been fxed into the knit structure by forming a loop.
+is converted into a set of instructions.                                                             However, knit programmers often use miss operations to position
+                                                                a yarn relative to the knit structure for more precise control over
+10.1 KODA and Optimum Knitting                     foats being formed. Purposeful tangling and detangling of yarns
+Finding an optimal order of knitting operations for each knit pro­     can be done using these operations that are lost during optimization.
+gram would be ideal. KODA will produce this optimal set of oper­      Notably, this tangling is only done between active carriers, and the
+ations in many cases (e.g., lace and cable benchmarks). However,      fnal placement of foats in the knitgraph cannot be changed. Future
+
+[page 14]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                                                                     Hofmann
+
+work should incorporate the yarn-carrier dependencies in addition          [3] Lea Albaugh, Scott E Hudson, and Lining Yao. 2023. Physically Situated Tools
+to the dependencies in the knitgraph.                                                    for Exploring a Grain Space in Computational Machine Knitting. In Proceedings
+                                                                                                        of the 2023 CHI Conference on Human Factors in Computing Systems (Hamburg,
+                                                                                Germany) (CHI ’23). Association for Computing Machinery, New York, NY, USA,
+10.3  Beyond Scheduled Knitting                                         Article 736, 14 pages.  https://doi.org/10.1145/3544548.3581434
+                                                                                                  [4] Lea Albaugh, James McCann, Scott E. Hudson, and Lining Yao. 2021. Engineering
+Optimizing a given knit program (i.e., schedule) is feasible with             Multifunctional Spacer Fabrics Through Machine Knitting. In Proceedings of the
+KODA because we use the original order of operations to form a             2021 CHI Conference on Human Factors in Computing Systems (Yokohama, Japan)
+                                                                                    (CHI ’21). Association for Computing Machinery, New York, NY, USA, Article
+knitgraph and dependency graph. However, converting a given              498, 12 pages.  https://doi.org/10.1145/3411764.3445564
+knitgraph (e.g., one produced by a design tool) into an optimal          [5] Todd M. Austin and Gurindar S. Sohi. 1992. Dynamic dependency analysis of
+program without this existing schedule requires more advanced            ordinary programs. SIGARCH Comput. Archit. News 20, 2 (apr 1992), 342–351.
+                                                                                                 https://doi.org/10.1145/146628.140395
+methods for knit-scheduling. Prior work has explored this for some          [6] Tianqi Chen, Thierry Moreau, Ziheng Jiang, Lianmin Zheng, Eddie Yan, Haichen
+limited types of knit structures (e.g., 3D surfaces [37], textures [16]),            Shen, Meghan Cowan, Leyuan Wang, Yuwei Hu, Luis Ceze, Carlos Guestrin,
+but capturing the full space of knitted structures in a single knit­           and Arvind Krishnamurthy. 2018. TVM: An Automated End-to-End Optimizing
+                                                                                   Compiler for Deep Learning. In 13th USENIX Symposium on Operating Systems
+ting algorithm may not be feasible. Indeed, we did not benchmark            Design and Implementation (OSDI 18). USENIX Association, Carlsbad, CA, 578–
+KODA against the outputs of existing tools because, to make man­             594.  https://www.usenix.org/conference/osdi18/presentation/chen
+                                                                                                  [7] Tiago M. Fernández-Caramés and Paula Fraga-Lamas. 2018. Towards The In­
+ufacturing feasible, a great deal of efort has been spent to make              ternet of Smart Clothing: A Review on IoT Wearables and Garments for Cre­
+the output of these programs efcient. This highlights the value of             ating Intelligent Connected E-Textiles.  Electronics 7, 12 (2018), 405.   https:
+a system like KODA. Program optimization allows researchers to              //doi.org/10.3390/electronics7120405
+                                                                                                  [8] Jeanne Ferrante, Karl J. Ottenstein, and Joe D. Warren. 1987. The program
+search for fexible machine knitting algorithms that will serve as            dependence graph and its use in optimization. ACM Trans. Program. Lang. Syst.
+the basis for knitting CAD tools. KODA frees programmers from                9, 3 (jul 1987), 319–349.  https://doi.org/10.1145/24039.24041
+hardware-specifc constraints and efcient knitting practices.                [9] Ada  Ferri, Maria  Rosaria  Plutino, and Giuseppe  Rosace.  2019.    Re­
+                                                                                           cent  trends  in  smart  textiles:  Wearable  sensors  and  drug  release
+                                                                                           systems.     AIP  Conference  Proceedings  2145,  1  (08  2019),  020014.
+11  CONCLUSION                                                                https://doi.org/10.1063/1.5123575    arXiv:https://pubs.aip.org/aip/acp/article­
+                                                                                             pdf/doi/10.1063/1.5123575/14193705/020014_1_online.pdf
+We present KODA (Knit program Optimization by Dependency        [10] Silk City Fibers. 2024. Puma Stretch Cone Yarn, NM 2/28.    https://www.
+Analysis). KODA is a knit-program optimization method that can             silkcityfbers.com/products/puma-stretch-cone-yarn [Online; accessed 1. Apr.
+                                                                                                   2024].
+increase the efciency of a knit program written in the low-level        [11] Jack Forman, Ozgun Kilic Afsar, Sarah Nicita, Rosalie Hsin-Ju Lin, Liu Yang,
+knitout language while maintaining the original knitted structure.          Megan Hofmann, Akshay Kothakonda, Zachary Gordon, Cedric Honnet, Kristen
+KODA relies on an expanded knitgraph representation that encapsu­            Dorsey, Neil Gershenfeld, and Hiroshi Ishii. 2023. FibeRobo: Fabricating 4D
+                                                                                                  Fiber Interfaces by Continuous Drawing of Temperature Tunable Liquid Crystal
+lates the complex relationships between loops, stitches, wales, and             Elastomers. In Proceedings of the 36th Annual ACM Symposium on User Interface
+foats in a knitted structure. We can model the resulting knitgraph             Software and Technology (San Francisco, CA, USA) (UIST ’23). Association for
+                                                                             Computing Machinery, New York, NY, USA, Article 19, 17 pages.  https://doi.
+and the dependencies between operations that formed it through a                                                                                            org/10.1145/3586183.3606732
+single pass of a knitting program. By analyzing the dependencies        [12] Gozde Goncu-Berk, Burak Karacan, and Ilke Balkis. 2022. Embedding 3D Printed
+between transfer operations in the graph, we can identify redun­            Filaments with Knitted Textiles: Investigation of Bonding Parameters. Clothing
+                                                                               and Textiles Research Journal 40, 3 (2022), 171–186.   https://doi.org/10.1177/
+dant operations that can be removed. By merging operations into            0887302X20982927 arXiv:https://doi.org/10.1177/0887302X20982927
+dependent carriage passes, we can organize the knit program into        [13] Roman Haas, Rainer Niedermayr, Tobias Roehm, and Sven Apel. 2020. Is Static
+more efcient sets of operations, and from this, we can fnd an            Analysis Able to Identify Unnecessary Source Code? ACM Trans. Softw. Eng.
+                                                                                             Methodol. 29, 1, Article 6 (jan 2020), 23 pages.  https://doi.org/10.1145/3368267
+optimized instruction order. We provide four sets of benchmark        [14] Aric Hagberg, Pieter J. Swart, and Daniel A. Schult. 2008. Exploring network
+swatch programs that generate complex randomized structures and               structure, dynamics, and function using NetworkX.  https://www.osti.gov/biblio/
+conduct an evaluation that shows that KODA can reduce inef­        [15] 960616Megan Hofmann. 2023. knit-script.  https://pypi.org/project/knit-script [Online;
+cient programs into efcient solutions that are reliable for machine             accessed 1. Jul. 2023].
+knitting.                                                                                 [16] Megan Hofmann, Lea Albaugh, Ticha Sethapakadi, Jessica Hodgins, Scott E.
+                                                                                 Hudson, James McCann, and Jennifer Mankof. 2019.  KnitPicking Textures:
+                                                                               Programming and Modifying Complex Knitted Textures for Machine and Hand
+ACKNOWLEDGMENTS                                                         Knitting. In Proceedings of the 32nd Annual ACM Symposium on User Interface
+                                                                                           Software and Technology (New Orleans, LA, USA) (UIST ’19). Association for
+This work was funded by NSF Grants 2327137 and 2341880. This           Computing Machinery, New York, NY, USA, 5–16.   https://doi.org/10.1145/
+work could not have been completed without the endless patience             3332165.3347886
+of students who used KnitScript and the earliest versions of KODA        [17] Megan Hofmann, Lea Albaugh, Tongyan Wang, Jennifer Mankof, and Scott E                                                                                   Hudson. 2023. KnitScript: A Domain-Specifc Scripting Language for Advanced
+in their coursework and research.                                            Machine Knitting. In Proceedings of the 36th Annual ACM Symposium on User
+                                                                                                           Interface Software and Technology (San Francisco, CA, USA) (UIST ’23). Association
+REFERENCES                                                                       //doi.org/10.1145/3586183.3606789for Computing Machinery, New York, NY, USA, Article 21, 21 pages.  https:
+ [1] Roland Aigner, Mira Alida Haberfellner, and Michael Haller. 2022.  SpaceR:        [18] Benjamin Jones, Yuxuan Mei, Haisen Zhao, Taylor Gotfrid, Jennifer Mankof,
+     Knitting Ready-Made, Tactile, and Highly Responsive Spacer-Fabric Force Sensors           and Adriana Schulz. 2021. Computational Design of Knit Templates. ACM Trans.
+      for Continuous Input. In Proceedings of the 35th Annual ACM Symposium on            Graph. 41, 2, Article 16 (dec 2021), 16 pages.  https://doi.org/10.1145/3488006
+     User Interface Software and Technology (Bend, OR, USA) (UIST ’22). Association        [19] Ken Kennedy and John R. Allen. 2001. Optimizing compilers for modern archi­
+      for Computing Machinery, New York, NY, USA, Article 68, 15 pages.  https:               tectures: a dependence-based approach. Morgan Kaufmann Publishers Inc., San
+     //doi.org/10.1145/3526113.3545694                                                           Francisco, CA, USA.
+ [2] Lea Albaugh, Scott Hudson, and Lining Yao. 2019.   Digital Fabrication of        [20] Jin Hee (Heather) Kim, Kunpeng Huang, Simone White, Melissa Conroy, and
+      Soft Actuated Objects by Machine Knitting. In Proceedings of the 2019 CHI           Cindy Hsin-Liu Kao. 2021. KnitDermis: Fabricating Tactile On-Body Interfaces
+     Conference on Human Factors in Computing Systems (Glasgow, Scotland Uk)           Through Machine Knitting. In Designing Interactive Systems Conference 2021
+     (CHI ’19). Association for Computing Machinery, New York, NY, USA, 1–13.              (Virtual Event, USA) (DIS ’21). Association for Computing Machinery, New York,
+     https://doi.org/10.1145/3290605.3300414                                            NY, USA, 1183–1200.  https://doi.org/10.1145/3461778.3462007
+
+[page 15]
+KODA: Knit-Program Optimization by Dependency Analysis                                                    UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+[21]  Jin Hee (Heather) Kim, Shreyas Dilip Patil, Sarina Matson, Melissa Conroy, and               of the 35th Annual ACM Symposium on User Interface Software and Technology
+     Cindy Hsin-Liu Kao. 2022. KnitSkin: Machine-Knitted Scaled Skin for Locomotion.             (Bend, OR, USA) (UIST ’22 Adjunct). Association for Computing Machinery, New
+     In Proceedings of the 2022 CHI Conference on Human Factors in Computing Systems             York, NY, USA, Article 77, 3 pages.  https://doi.org/10.1145/3526114.3558656
+    (New Orleans, LA, USA) (CHI ’22). Association for Computing Machinery, New        [40] Andreas Pointner, Thomas Preindl, Sara Mlakar, Roland Aigner, and Michael
+     York, NY, USA, Article 391, 15 pages.  https://doi.org/10.1145/3491102.3502142               Haller. 2020. Knitted RESi: A Highly Flexible, Force-Sensitive Knitted Textile
+[22] Jin Hee (Heather) Kim, Joan Stilling, Michael O’Dell, and Cindy Hsin-Liu Kao.            Based on Resistive Yarns. In ACM SIGGRAPH 2020 Emerging Technologies (Virtual
+     2023. KnitDema: Robotic Textile as Personalized Edema Mobilization Device. In             Event, USA) (SIGGRAPH ’20). Association for Computing Machinery, New York,
+     Proceedings of the 2023 CHI Conference on Human Factors in Computing Systems           NY, USA, Article 21, 2 pages.  https://doi.org/10.1145/3388534.3407292
+     (Hamburg, Germany) (CHI ’23). Association for Computing Machinery, New York,        [41] Jonathan Ragan-Kelley, Andrew Adams, Sylvain Paris, Marc Levoy, Saman Ama­
+     NY, USA, Article 472, 19 pages.  https://doi.org/10.1145/3544548.3581343                    rasinghe, and Frédo Durand. 2023. Decoupling Algorithms from Schedules for
+[23] Mackenzie Leake, Gilbert Bernstein, Abe Davis, and Maneesh Agrawala. 2021.           Easy Optimization of Image Processing Pipelines. In Seminal Graphics Papers:
+   A mathematical foundation for foundation paper pieceable quilts. ACM Trans.            Pushing the Boundaries, Volume 2 (1 ed.). Association for Computing Machinery,
+     Graph. 40, 4, Article 65 (jul 2021), 14 pages.  https://doi.org/10.1145/3450626.         New York, NY, USA, Article 39, 12 pages. https://doi.org/10.1145/3596711.3596751
+     3459853                                                                               [42] Vanessa Sanchez, Kausalya Mahadevan, Gabrielle Ohlson, Moritz A. Graule,
+[24] Jenny Lin and James McCann. 2021. An Artin Braid Group Representation of             Michelle C. Yuen, Clark B. Teeple, James C. Weaver, James McCann, Katia Bertoldi,
+     Knitting Machine State with Applications to Validation and Optimization of Fab­           and Robert J. Wood. 2023. 3D Knitting for Pneumatic Soft Robotics. Advanced
+      rication Plans. In 2021 IEEE International Conference on Robotics and Automation             Functional Materials n/a, n/a (2023), 2212541.   https://doi.org/10.1002/adfm.
+     (ICRA). Institute of Electrical and Electronics Engineers, New York, NY, USA,            202212541 arXiv:https://onlinelibrary.wiley.com/doi/pdf/10.1002/adfm.202212541
+     1147–1153. https://doi.org/10.1109/ICRA48506.2021.9562113                           [43] Vanessa Sanchez, Conor J. Walsh, and Robert J. Wood. 2021.  Textile Tech­
+[25] Jenny Lin, Vidya Narayanan, Yuka Ikarashi, Jonathan Ragan-Kelley, Gilbert            nology for Soft Robotic and Autonomous Garments.  Advanced Functional
+     Bernstein, and James Mccann. 2023. Semantics and Scheduling for Machine             Materials 31, 6 (2021), 2008278.     https://doi.org/10.1002/adfm.202008278
+     Knitting Compilers. ACM Trans. Graph. 42, 4, Article 143 (jul 2023), 26 pages.             arXiv:https://onlinelibrary.wiley.com/doi/pdf/10.1002/adfm.202008278
+     https://doi.org/10.1145/3592449                                                        [44] Margaret Ellen Seehorn, Gene S-H Kim, Aashaka Desai, Megan Hofmann, and
+[26] Jenny Lin, Vidya Narayanan, and James McCann. 2018.  Efcient Transfer              Jennifer Mankof. 2022. Enhancing Access to High Quality Tangible Information
+     Planning for Flat Knitting. In Proceedings of the 2nd Annual ACM Sympo­            through Machine Embroidered Tactile Graphics. In Proceedings of the 7th Annual
+    sium on Computational Fabrication (Cambridge, Massachusetts) (SCF ’18). As­        ACM Symposium on Computational Fabrication (Seattle, WA, USA) (SCF ’22).
+     sociation for Computing Machinery, New York, NY, USA, Article 1, 7 pages.             Association for Computing Machinery, New York, NY, USA, Article 23, 3 pages.
+     https://doi.org/10.1145/3213512.3213515                                                    https://doi.org/10.1145/3559400.3565586
+[27] Yiyue Luo, Kui Wu, Tomás Palacios, and Wojciech Matusik. 2021. KnitUI: Fab­        [45] Shima Seiki. 2023. SHIMA SEIKI  | Computerized Flat Knitting Machines, Design
+      ricating Interactive and Sensing Textiles with Machine Knitting. In Proceedings            System/Software, CAD/CAM Systems.  https://www.shimaseiki.com [Online;
+      of the 2021 CHI Conference on Human Factors in Computing Systems (Yokohama,             accessed 24. Feb. 2023].
+     Japan) (CHI ’21). Association for Computing Machinery, New York, NY, USA,        [46]  textiles lab. 2023. knitout-frontend-js.  https://github.com/textiles-lab/knitout­
+     Article 668, 12 pages.  https://doi.org/10.1145/3411764.3445780                             frontend-js [Online; accessed 5. Apr. 2023].
+[28] Yiyue Luo, Kui Wu, Andrew Spielberg, Michael Foshey, Daniela Rus, Tomás        [47] Tongyan Wang, Jennifer Mankof, and Megan Hofmann. 2022.  Fabricating
+      Palacios, and Wojciech Matusik. 2022. Digital Fabrication of Pneumatic Actuators             Accessible Designs with Knitting Machines. In Proceedings of the 7th Annual
+     with Integrated Sensing by Machine Knitting. In Proceedings of the 2022 CHI        ACM Symposium on Computational Fabrication (Seattle, WA, USA) (SCF ’22). As­
+     Conference on Human Factors in Computing Systems (New Orleans, LA, USA)             sociation for Computing Machinery, New York, NY, USA, Article 25, 3 pages.
+     (CHI ’22). Association for Computing Machinery, New York, NY, USA, Article              https://doi.org/10.1145/3559400.3565584
+     175, 13 pages.  https://doi.org/10.1145/3491102.3517577                                [48] Chenming Wu, Haisen Zhao, Chandrakana Nandi, Jefrey I. Lipton, Zachary
+[29] Udi Manber. 1989. Introduction to Algorithms: A Creative Approach. Addison-              Tatlock, and Adriana Schulz. 2019. Carpentry compiler. ACM Trans. Graph. 38, 6,
+    Wesley Longman Publishing Co., Inc., United States.  https://doi.org/10.5555/              Article 195 (nov 2019), 14 pages.  https://doi.org/10.1145/3355089.3356518
+     534662                                                                                [49] Kui Wu, Marco Tarini, Cem Yuksel, James McCann, and Xifeng Gao. 2022. Wear­
+[30] James McCann. 2020. The "Knitout" (.k) File Format.  https://textiles-lab.github.             able 3D Machine Knitting: Automatic Generation of Shaped Knit Sheets to Cover
+     io/knitout/knitout.html [Online; accessed 24. Feb. 2023].                                Real-World Objects. IEEE Transactions on Visualization and Computer Graphics
+[31] James McCann, Lea Albaugh, Vidya Narayanan, April Grow, Wojciech Matusik,              28, 9 (2022), 3180–3192. https://doi.org/10.1109/TVCG.2021.3056101
+      Jennifer Mankof, and Jessica Hodgins. 2016. A Compiler for 3D Machine Knitting.        [50] Kai Yang, Beckie Isaia, Laura J.E. Brown, and Steve Beeby. 2019. E-Textiles for
+   ACM Trans. Graph. 35, 4, Article 49 (jul 2016), 11 pages.  https://doi.org/10.1145/            Healthy Ageing. Sensors 19, 20 (2019), 4463.  https://doi.org/10.3390/s19204463
+     2897824.2925940                                                                      [51] Cem Yuksel, Jonathan M. Kaldor, Doug L. James, and Steve Marschner. 2012. Stitch
+[32] James McCann, Vidya Narayanan, and Gabrielle Ohlson. 2017.  Autoknit: A           Meshes for Modeling Knitted Clothing with Yarn-Level Detail. ACM Trans. Graph.
+     Public-Domain Reimplementation of "Automatic Machine Knitting of 3D Meshes".              31, 4, Article 37 (jul 2012), 12 pages.  https://doi.org/10.1145/2185520.2185533
+      https://github.com/textiles-lab/autoknit.                                               [52] Haisen Zhao, Max Willsey, Amy Zhu, Chandrakana Nandi, Zachary Tatlock,
+[33] M. McKnight, T. Agcayazi, H. Kausche, T. Ghosh, and A. Bozkurt. 2016. Sensing              Justin Solomon, and Adriana Schulz. 2022.  Co-Optimization of Design and
+      textile seam-line for wearable multimodal physiological monitoring. In 2016 38th              Fabrication Plans for Carpentry. ACM Trans. Graph. 41, 3, Article 32 (mar 2022),
+     Annual International Conference of the IEEE Engineering in Medicine and Biology            13 pages.  https://doi.org/10.1145/3508499
+     Society (EMBC). IEEE, New York, NY, USA, 311–314.  https://doi.org/10.1109/        [53] Amy Zhu, Adriana Schulz, and Zachary Tatlock. 2023. Exploring Self-Embedded
+     EMBC.2016.7590702                                                                     Knitting Programs with Twine. In Proceedings of the 11th ACM SIGPLAN Inter­
+[34] Rahul Mitra, Erick Jimenez Berumen, Megan Hofmann, and Edward Chien. 2024.             national Workshop on Functional Art, Music, Modelling, and Design (Seattle, WA,
+     Singular Foliations for Knit Graph Design. In ACM SIGGRAPH 2024 Conference           USA) (FARM 2023). Association for Computing Machinery, New York, NY, USA,
+     Papers (Denver, CO, USA) (SIGGRAPH ’24). Association for Computing Machinery,             25–31.  https://doi.org/10.1145/3609023.3609805
+    New York, NY, USA, Article 38, 11 pages. https://doi.org/10.1145/3641519.3657487        [54] Jingwen Zhu and Hsin-Liu (Cindy) Kao. 2022. Scaling E-Textile Production: Un­
+[35] Rahul Mitra, Liane Makatura, Emily Whiting, and Edward Chien. 2023. Helix-             derstanding the Challenges of Soft Wearable Production for Individual Creators.
+     Free Stripes for Knit Graph Design. In ACM SIGGRAPH 2023 Conference Pro­             In Proceedings of the 2022 ACM International Symposium on Wearable Computers
+     ceedings (<conf-loc>, <city>Los Angeles</city>, <state>CA</state>, <coun­            (Cambridge, United Kingdom) (ISWC ’22). Association for Computing Machinery,
+     try>USA</country>, </conf-loc>) (SIGGRAPH ’23). Association for Computing         New York, NY, USA, 94–99.  https://doi.org/10.1145/3544794.3558475
+     Machinery, New York, NY, USA, Article 75, 9 pages.  https://doi.org/10.1145/
+     3588432.3591564
+[36]  S. Muchnick. 1997. Advanced Compiler Design Implementation. Morgan Kaufmann
+      Publishers, San Francisco, CA.  https://books.google.com/books?id=Pq7pHwG1_
+    OkC
+[37] Vidya Narayanan, Lea Albaugh, Jessica Hodgins, Stelian Coros, and James Mc­
+     cann. 2018. Automatic Machine Knitting of 3D Meshes. ACM Trans. Graph. 37, 3,
+     Article 35 (aug 2018), 15 pages.  https://doi.org/10.1145/3186265
+[38] Rita Paradiso, Laura Caldani, and Maria Pacelli. 2014. Chapter 3.1 - Knitted
+     Electronic Textiles. In Wearable Sensors, Edward Sazonov and Michael R. Neuman
+      (Eds.). Academic Press, Oxford, 153–174.  https://doi.org/10.1016/B978-0-12­
+     418662-0.00003-9
+[39] Andreas Pointner, Thomas Preindl, Sara Mlakar, Roland Aigner, Mira Alida Haber­
+      fellner, and Michael Haller. 2022. Knitted Force Sensors. In Adjunct Proceedings

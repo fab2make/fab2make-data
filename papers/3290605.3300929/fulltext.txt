@@ -1,0 +1,883 @@
+[page 1]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+  LASEC: Instant Fabrication of Stretchable Circuits
+               Using a Laser Cutter
+
+                   Daniel Groeger                                    Jürgen Steimle
+                    Saarland University                                      Saarland University
+                Saarland Informatics Campus                             Saarland Informatics Campus
+                   Saarbrücken, Germany                                   Saarbrücken, Germany
+                 groeger@cs.uni-saarland.de                               steimle@cs.uni-saarland.de
+
+ABSTRACT                                          1  INTRODUCTION
+
+This paper introduces LASEC, the first technique for instant      Stretchable interfaces are receiving growing attention. They
+do-it-yourself fabrication of circuits with custom stretcha-     allow designers to integrate interfaces in materials with elas-
+bility on a conventional laser cutter and in a single pass.       tic properties, such as textiles [32, 42] or human skin [44],
+The approach is based on integrated cutting and ablation     and enable novel physical interactions [38].
+of a two-layer material using parametric design patterns.       However, creating functional prototypes to explore in-
+These patterns enable the designer to customize the desired      teraction with stretchable interfaces remains difficult. Prior
+stretchability of the circuit, to combine stretchable with non-    work has relied on fabrication processes such as casting
+stretchable areas, or to integrate areas of different stretcha-    and sandwiching silicone layers with embedded conductors
+bility. For adding circuits on such stretchable cut patterns,      [26, 44, 46] or stitching conductive yarn in textiles [32, 42].
+we contribute routing strategies and a real-time routing al-    While these processes enable versatile circuit capabilities,
+gorithm. An interactive design tool assists designers by auto-     they are time-consuming and rather complex. Moreover, ex-
+matically generating patterns and circuits from a high-level      isting techniques do not support the designer in easily defin-
+specification of the desired interface. The approach is compat-     ing the desired stretchability of a circuit, or including areas of
+ible with off-the-shelf materials and can realize transparent      different stretchability. These aspects are essential for many
+interfaces. Several application examples demonstrate the ver-
+satility of the novel technique for applications in wearable
+computing, interactive textiles, and stretchable input devices.
+
+CCS CONCEPTS
+• Human-centered computing →Interactive systems
+and tools.
+
+KEYWORDS                                     a                   b
+Fabrication, stretchable circuits, rapid prototyping, laser cut-
+ting, laser ablation.
+
+ACM Reference Format:
+Daniel Groeger and Jürgen Steimle. 2019. LASEC: Instant Fabrica-
+tion of Stretchable Circuits Using a Laser Cutter. In CHI Conference
+on Human Factors in Computing Systems Proceedings (CHI 2019),
+May 4–9, 2019, Glasgow, Scotland UK. ACM, New York, NY, USA,
+14 pages. https://doi.org/10.1145/3290605.3300929                  c                   d
+
+                                                             Figure 1: The LASEC technique uses a commodity laser cut-
+                                                                     ter to fabricate stretchable circuits of custom stretchability,
+ This work is licensed under a Creative Commons Attribution-        custom shape and with desired circuitry within minutes.
+NonCommercial International 4.0 License.                                (a) A design tool auto-generates cut-and-ablation patterns
+                                                    from a high-level specification of the circuit. (b) The result-
+CHI 2019, May 4–9, 2019, Glasgow, Scotland UK
+                                                             ing stretchable circuits can include electronic components,
+© 2019 Copyright held by the owner/author(s).
+                                                                                   (c) can be transparent, and (c-d) support multiple areas ofACM ISBN 978-1-4503-5970-2/19/05.
+https://doi.org/10.1145/3290605.3300929                                  linear or omnidirectional stretchability.
+
+Paper 699                                                                                        Page 1
+
+[page 2]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+interactive applications in HCI, which may require stretch-     generates the cut-and-ablation patterns required to fabricate
+able regions for buttons to push, rigid islands for mounting      the custom design on the laser cutter.
+conventional electronic objects such as LEDs, or areas on     We present four compatible materials, including low-cost
+wearable interfaces customized for the stretchability required     DIY and off-the-shelf materials and materials for transparent
+on specific body locations.                                       stretchable circuits. We provide material recommendations
+   In this paper, we present LASEC: Laser-fabricated Stretch-      for different use cases and a tool for automatic calibration
+able Circuits, the first instant technique for fabricating stretch-     of laser settings to enable easy replication of the approach.
+able interfaces with custom circuitry and custom stretchabil-     Results from a controlled technical evaluation validate that
+ity. Inspired by work in material science [4, 11, 40], it builds    LASEC circuits enable more than 100% stretch in one dimen-
+on parametric patterns of thin slits laser cut into a flexible      sion and up to 30% in two dimensions. They are mechanically
+compound material made of a non-conductive and a conduc-    and electrically durable for at least 1000 cycles of stretch-
+tive layer. The pattern allows the surface to stretch at defined      ing. Three application examples show that LASEC enables
+areas, in defined directions and up to a desired extent. In the      rapid fabrication of stretchable circuits for a variety of proto-
+same step, a custom electrical circuit is fabricated by using     typing applications, including wearables, smart textiles, and
+the laser at a lower intensity to ablate the conductive layer     3D-printed stretchable input devices.
+at specific locations.
+  LASEC delivers instant results, as it implements a one-step
+laser ablation and cutting process to create both single-layer     2  RELATED WORK
+circuitry and desired stretchable behavior of the interface in a
+                                                 Our contribution builds on prior work on laser fabrication,
+single pass. This process overcomes the inherent limitations
+                                                              printed and stretchable electronics, and design tools.
+of multi-step approaches, which not only consume more
+time, but also partially rely on manual fabrication requiring
+expertise to achieve high-quality results. Fig. 1 illustrates
+several examples with stretchable circuits fabricated fully    Rapid fabrication using laser cutters
+automatically in less than 5 minutes, a considerable improve-    While laser cutters are commonly used for rapidly fabricat-
+ment over fabrication times of state-of-the-art related work     ing 2D shapes, recent research has investigated fabrication
+that reported one hour or multiple hours [26].                   of 2.5D and 3D structures [3, 25, 39, 48]. These approaches
+  Furthermore, the approach is accessible to a broad audi-    combine regular cutting of standard materials [25, 39, 48]
+ence, as it relies on a conventional laser cutter available in     with different laser settings to achieve effects such as bend-
+many labs, schools, and maker spaces. Lastly, the technique     ing [25] or welding multiple layers [39]. FoldEm [3] uses a
+is versatile, since it is compatible with many materials of      special multi-layer compound to fabricate foldable objects
+different properties, supporting custom circuitry and custom     with joints of varying stiffness. Somewhat similar to our ap-
+stretchability. This approach is thus suitable for a wide range      proach, this is achieved by ablating layers of different depth.
+of prototyping applications.                                    Calibration of laser settings is done manually using smoke
+  To realize LASEC, we contribute an approach for fabri-     dye that was mixed into the compound material.
+cating interfaces with one or multiple areas of customized        Laser machining is widely used for fabrication of soft
+stretchability, based on parametric cut patterns. The ap-     robots and soft electronic devices (e.g., [24, 26, 44]). Elastic
+proach is the first to support user-defined areas with de-     membranes, often silicone, are cut to the desired shapes and
+fined stretchability in one or multiple directions, seamless     sandwiched manually. Laser cutters are also commonly used
+transitions between areas, and gradients of stretchability.        for do-it-yourself fabrication of rigid Printed Circuit Boards
+  We further present the first approach to realize circuits on      (PCBs), which involves several manual etching steps. Laser
+such stretchable structures produced by cut patterns. The      cutting and ablation are also employed in industrial man-
+major challenge is routing on these structures despite the      ufacturing, e.g. to ablate a circuit design and subsequently
+bottlenecks created by the large number of cuts. We propose      cut the sample from a larger material sheet [14]. This is
+routing strategies for these structures and contribute a graph-     achieved with specialized laser devices that contain multiple
+based approach to enable real-time routing, which is crucial      laser sources of different wavelength optimized for a specific
+for instant feedback during the design step.                compound material [14].
+  To assist designers in creating a custom stretchable circuit,       Extending beyond this prior work, our approach is the first
+we contribute a computational design tool. With a simple      to create stretchable circuits using ablation and parametric
+modeling application, it allows defining custom stretchable      cut patterns. It works with standard off-the-shelf material
+areas and the desired placement of electronic components     and standard laser cutters. We further provide a procedure
+at a high level of abstraction. The tool then automatically      that calibrates the correct laser settings automatically.
+
+                                                                                                Page 2
+
+[page 3]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+Fabricating custom deformable circuits for
+                                                                                    LASECprototyping                                                                                                                                                     custom
+Custom deformable circuits for prototyping are typically                                                                                                                                                                                                                                                                                                                                            stretchable                                                    Silicone Devices [23]
+fabricated using printing techniques, e.g. inkjet printing [2,                                                                                                                                                                                                                          uniform
+15, 17, 34] and screen-printing [29], or embroidery [12, 33].
+                                                                                                 Instant inkjet [16]                     Foldio [26]
+  Research in this area has followed two major goals, as                                                                      professional
+                                                                                                                                                        ﬂexible PCB                                                                                                                                                                                                                   ﬂexible        PrintEm [2]              Sketch & Stitch [11]illustrated in Fig. 2: approaches that enable easy and rapid
+prototyping and novel techniques to extend the capabili-            ease & speed of fabrication                       circuit capabilities
+ties of do-it-yourself circuits towards those of professionally
+manufactured PCBs.                                          Figure 2: Related work on custom circuit fabrication tech-
+  The instant inkjet circuit approach by Kawahara et al. [17]     niques for prototyping.
+has demonstrated the key importance of rapid and accessible                                                       undergoes tensile strain. We draw inspiration from these
+fabrication techniques for enabling and stimulating research
+                                                                   detailed studies on the mechanical behavior of different pat-
+in a range of application domains [6, 9, 15, 17, 27, 28, 34, 41].                                                               terns in isolation and contribute the first work to support
+PrintEm [2] contributes an alternative approach that requires                                                      custom areas of different stretchability and seamless transi-
+a special material sandwich but uses regular ink instead of                                                                  tions in-between.
+special conductive ink to increase accessibility.                                                              Pioneering work in material science has started to inves-
+  Towards extended circuit capabilities, approaches based                                                                    tigate the use of cut patterns for electronic components,
+on screen-printing [29] and automated embroidery [12] have                                                                  typically at a micro-scale, for applications including super-
+enabled the fabrication of multi-layer circuits, while screen-
+                                                                 capacitors for energy storage [11], stretchable graphene and
+printing further added the ability to print displays [18, 21, 29,                                                                   metallic electrodes [1, 40], or stretchable nanocomposites as
+30, 45] and actuators [29, 47] in addition to fabricating sen-                                                         plasma electrodes [4]. Zhao et al. [51] have further proposed
+sors. This, however, comes at a cost of more time-consuming
+                                                                  to 3D print silver wires on top of Kirigami-patterned PDMS.
+processes, as well as required manual fabrication steps.
+                                                                 In contrast, our work is the first to present patterns designed
+  With a growing interest in stretchable interfaces, novel                                                                    for integrated circuits, i.e. routing paths through the stretch
+solutions are required to enable custom stretchable circuits.                                                               pattern using selective ablation.
+While initial work in this area has demonstrated how to real-
+ize stretchable sensors [32, 42, 44, 46, 49] and displays [46],                                                  Design tools for fabrication
+recent research has demonstrated a considerably advanced
+                                                       Design tools for computational fabrication have been pro-
+fabrication technique that enables multi-layer stretchable de-
+                                                       posed to ease the complexity of manually designing func-vices including off-the-shelf components [26]. The approach
+                                                                     tional objects. A variety of domains have been addressed by
+combines silicone casting with laser patterning. While such
+                                                                prior work, including laser cut mechanisms [5], 3D shapesapproaches have an advantage in offering advanced circuit
+                                                made from sheet material [3, 19], or custom interactive ob-capabilities, e.g., to produce fully integrated devices, fab-
+                                                                        jects and surfaces [27, 29, 34–36]. Our concept was inspiredricating a prototype with these techniques typically takes
+                                                    by the approach presented by Konakovic et al. [19], whichmultiple hours and requires expertise in silicone casting,
+                                                            generates a custom cut pattern that allows a sheet to wrapmanual sandwiching, or sewing.
+                                                      around a desired 3D geometry. In contrast, our approach   In contrast, LASEC contributes a novel approach address-
+                                                      and design tool address the unique challenges of stretchable
+ing two under-explored areas: It is the first rapid and accessi-
+                                                                        circuits by automatically generating a cut pattern with areas
+ble technique for prototyping stretchable circuits within min-
+                                                                 of desired 1D or 2D stretchability and routing traces on the
+utes and without expertise in manual fabrication. It enables
+                                                              cut pattern.
+design and fabrication of custom stretchability in addition to
+custom circuitry, allowing the designer to computationally
+                                                    3  INSTANT STRETCHABLE CIRCUITS WITH
+define multiple areas of custom stretchability.
+                                             LASEC
+
+                                         We present a novel fabrication technique that allows design-
+Stretchability through cut patterns                             ers, makers, and HCI researchers to fabricate stretchable
+Making flexible materials stretchable through cut patterns,      circuits rapidly and with common lab tooling. Both stretch-
+often referred to as Kirigami, has been explored in material      able behavior and electrical circuitry can be custom-designed.
+science and product design [4, 8, 10, 11, 20, 22, 40, 43]. The     Figure 1 depicts several circuits that were fabricated using
+main principle is to cut a sheet so that the material deforms,      this technique. This section presents the basic principle and
+e.g. buckles out-of-plane, at the cut locations when the sheet      gives an overview of the design tool and fabrication process.
+
+                                                                                                Page 3
+
+[page 4]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+      Ablation            Cutting        Cutting + Ablation
+
+                 conductor
+
+                                             +
+
+    base
+ a  material          b                   c               d
+
+Figure 3: The LASEC principle combines ablation of the conductive top layer (a) with cutting of both material layers for
+stretchability (b) to create stretchable circuits (c). This example shows 3 created traces (c, highlighted) to connect an LED with
+a button and battery on a stretchable circuit (d).
+
+Main Principle: Integrated Cutting and Ablation            to have extensive knowledge of the mechanical and electrical
+The LASEC fabrication process works with a deformable      properties of the material.
+two-layer compound material: a non-conductive base ma-     We contribute a design tool to make the technique accessi-
+terial is covered with a continuous conductive layer. This      ble to a wide audience. It is depicted in Fig. 4. The tool allows
+material by itself does not have to be stretchable. The key     the designer to easily specify the functional behavior at a
+idea underlying the fabrication process is to combine two     high level. Using direct manipulation, the user specifies:
+steps of subtractive fabrication that are both executed with        • the location, size, and shape of one or multiple stretch-
+a standard laser cutter in very little time (see Fig. 3): The            able areas, by drawing circles, rectangles, or 2D poly-
+deformable material is made stretchable by cutting slits into          gons
+both layers using specific parametric patterns (Fig. 3b). These        • the degree of stretchability of each area, by dragging
+slits allow the surface to stretch when tensile force is applied           a linear slider
+(Fig. 3d). By adapting parameters of the pattern, the degree        • the direction of stretchability of each area: angle of
+and direction of stretchability can be controlled. At the same             linear stretchability or stretchable in both dimensions
+time, traces of a custom stretchable circuit are created by        • the electrical circuit, by placing components from a
+selective ablation of the upper layer (Fig. 3a). During abla-            library1 via drag-and-drop and specifying which ter-
+tion, the laser operates at a lower power level to selectively           minals shall be connected by traces.
+vaporize patterns on the conductive top layer, while keeping       Based on this input specification, the tool automatically
+the underlying base layer intact. By combining cutting and      generates a custom-designed cut and ablation pattern, which
+ablation (Fig. 3c) a stretchable circuit is created (Fig. 3d).           is used as input for the laser cutter. Internally, the tool au-
+  The principle is compatible with all common laser cutters.     tomatically maps the stretchability settings to the multiple
+In fact, the approach could also work with other subtractive      low-level parameters of the cut pattern that together de-
+devices, e.g. milling machines. We use an Epilog Zing CO2      fine the stretchable properties of the respective area. The
+laser cutter, a common model available in many labs and      tool then uses our novel routing approach, presented below,
+maker spaces.                                                  to compute the routing paths and to generate the required
+  Any material compound can be used that is deformable,      ablation pattern in real-time.
+offers sufficient conductivity, and is compatible with laser cut-      The design tool employs the designer-in-the-loop approach:
+ting. Examples include commercially available ITO-coated     The generated design is instantly visualized. Also while the
+(Indium Tin Oxide) sheets or standard plastic films coated     user is dragging the stretchability slider, the generated cut
+with conductive ink or paint.                                  pattern and circuitry is continuously updated. This allows
+                                                             the user to directly inspect the generated result.
+
+Overview of the Design and Fabrication Process              2. Material selection. Next, the user chooses a compatible
+1. Digital design with design tool. The process starts with      material compound to fabricate the stretchable circuit. We
+the digital design, which is the most crucial step. Creating a      provide four material choices and recommendations on what
+manual design for cutting and ablation that defines a desired      materials to choose. A summary is provided in Table 1.
+stretchable behavior and electrical circuitry would be com-      1The tool uses the Fritzing part format, with an open source library of more
+plex and time-consuming. It would also require the designer      than 1500 components.
+
+                                                                                                Page 4
+
+[page 5]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+                                                        Compound material   Ease of use   Conductivity   Robustness
+
+                   1 draw areas                           ITO
+                                              Ag                   #     ##
+                           2 deﬁne                       PEDOT:PSS      ##             #                                       stretchability                    Carbon         ##     ##                                                                   Table 1: Overview of#compatible##materials. #
+                           3 place & connect
+                            components
+
+                                                          These coatings can be applied to a large variety of readily
+                                                                   available prototyping materials. We recommend using lami-
+                                                            nating pouches and inkjet PET film, which are inexpensive
+                                                                                           ( $0.05 and $1/A4) and result in elastic behavior with stretch-
+         4 generate cut & ablation patterns                            ability over 100% in one and up to 30% in two dimensions
+                                                                   (see Evaluation section below).
+Figure 4: The LASEC design tool allows drawing areas and       For precise ablation of a given material on a laser cutter,
+individually defining the stretchability and stretch direction     the laser settings (i.e., power and speed) have to be cali-
+of each area. Circuits can be defined by placing components     brated once per material. This can be done manually by
+from a library and connecting the required terminals. The      cutting traces on a material sample with increasing power
+tool immediately generates and visualizes the pattern pa-      until conductivity is lost. To ease this task for novice users
+rameterization and routing. To fabricate a design, it auto-    and enable quicker exploration of additional various mate-
+matically generates the cut & ablation pattern.                                                                               rials, we provide an automated calibration tool. It uses a
+                                                          simple breadboard-based resistance measuring device (mi-
+                                                                    crocontroller, Bluetooth module, and clips to connect to the
+  The most accessible and easiest to use material option is
+                                                                material sample) that can be connected to a material sample
+ITO-coated PET sheets. ITO forms a fully transparent con-
+                                                    and placed inside the laser cutter. A PC software rapidly
+ductive layer of relatively high conductivity (60Ω/□). The
+                                                            determines cutting and ablation parameters for a given com-
+compound material is available off-the-shelf (Sigma Aldrich
+                                                  pound material. Schematics, controller firmware, and cali-
+639303) and widely used in industry and DIY projects. How-
+                                                              bration software will be made available as open source for
+ever, the material has a comparably high cost (∼$15/A4 sheet)                                                           easy replication2.
+and is less mechanically robust than our other options.
+ A cheaper and more versatile approach is to DIY coat a       3. Laser cutting and ablation. The user places the material in
+base material with a conductive layer, using a spray, brush      the laser cutter and clicks on "Make" in the design tool. The
+or squeegee. A wide choice of conductive paint and inks      tool generates a vector graphics file (SVG) color coded to
+is available. If high conductivity is a key requirement, we      represent laser settings, i.e. power and speed. The file is sent
+recommend commercially available silver-nanoparticle (Ag)      to the laser cutter, which fabricates the stretchable circuit
+ink (Gwent C2131014D3). With a low sheet resistance of      fully automatically within a few minutes. The wristband and
+0.1Ω/□it is suitable for high-fidelity circuits, e.g. including     elbow patch in Fig. 5 were fabricated in 2 and 6 minutes
+I2C, serial communication, or PWM. The most robust circuits      respectively.
+can be fabricated using PEDOT:PSS, a conductive polymer
+that is intrinsically stretchable (Gwent C2100629D1), which       4. Connecting components. To finalize the device, the user
+however has a higher sheet resistance of 500 −700Ω/□. Sil-     connects wires and electronic components to the circuit,
+ver and PEDOT:PSS can be coated with a simple squeegee, a       e.g., using conductive adhesives3. Placing components on
+mayer rod, or a blade coater and cured at 80◦C for 5 and 3      "islands" in between cuts that undergo minimal deformation,
+minutes respectively. Carbon paint (MG Chemicals 838AR,     as opposed to connections, improves adhesion.
+1kΩ/□) can be easily applied by brushing, rolling, or spray-      To attach larger components, e.g. a microcontroller or a
+ing and does not need any post-processing. Despite higher      battery, the circuit can include "rigid" islands, a common
+sheet resistances, ITO, PEDOT:PSS, and carbon are still suit-     practice in stretchable circuits, that can be easily designed
+able for prototyping circuits, as has been demonstrated, e.g.,     and fabricated with LASEC as non-stretchable areas.
+for touch sensing [45, 46, 50] and EL-displays [29, 30, 46].
+Carbon and PEDOT:PSS are the cheapest options (∼$3/A4),       2https://hci.cs.uni-saarland.de/research/lasec
+with silver being slightly more expensive (∼$4/A4).            3We used 3M™Z-Axis Conductive Tape 9703 and copper tape
+
+                                                                                                Page 5
+
+[page 6]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+     1D pattern         Elasticity    2D pattern
+             αS  E1
+      Li,j                                             Li,j                a                   b       <                      Li+1,j+1                    Li+1,j+1                       S    S                            S                Figure 6: The tool allows adaptation of the stretchability of             E2           S                                        a region using a linear slider: e.g. from lower (a) to higher (b)
+       <                                    stretchability.
+         Li,j+10                                                       Li,j+9
+             E3                                                                       sufficient connected space in-between cuts for routing con-     2S                       2S          2αS                                         ductive traces. This contrasts with the common modeling
+ a                                                              of parametric cut patterns that treats connections between
+                                                           elements of the pattern as point connections without surface
+                                                              area [19].
+
+                                              1D Pattern: We base our parametric design on a pattern of
+                                                                       parallel cuts, used in [4, 10, 11, 43], for its property allowing
+                                                                  stretch in only one defined direction. Using this 1D pattern
+                                                            enables the designer to specify in which direction stretch-
+                                                                      ability is desired. The pattern is shown in Fig. 5a. It offers
+ b                        c                                                             considerable connected space for routing of circuitry, does
+                                                         not contain holes, and has been shown to support stretch
+Figure 5: Interfaces can have multiple regions of different                                                  up to 2000% in [10]. Two parameters influence the stretch-
+1D stretch and 2D stretch behavior (a). To increase stretcha-
+                                                                          ability: L and S. Decreasing S or increasing L increases the
+bility the cut ratio (L/S) is increased (from E1 to E2). To keep                                               (2L−S)3
+a minimal gap size (S −LE2), the cut ratio at E2 cannot be      stretchability, which scales with    S     , as derived in [4]
+increased further. To increase the stretchability beyond this     based on beam theory. A third parameter (α) is kept constant
+limit, a scale transition is used (S is doubled). The bottom      for alignment.
+region E3 is more stretchable than E2, while its cut ratio is
+                                              2D Pattern: To add the option of stretching in two dimen-lower (LE3/2S < LE2/S) and the gap size wider (2S −LE3 >
+                                                                   sions, we use a second pattern. This pattern is based onS −LE2). These patterns allow interaction designers to define
+the direction of stretch (b) and to adapt the stretchability of     Y-shaped cuts (as used in [40]). In contrast to the parallel
+different regions, e.g. to match stretch across joints (c).         alignment of the 1D pattern, cuts in the 2D pattern are ori-
+                                                         ented at 120 degree angles. Therefore, stress in multiple
+                                                                 directions can be distributed across cuts, enabling adjacent
+4  PARAMETRIC CUT PATTERNS FOR CUSTOM                                                              regions with stretch in perpendicular directions. Hence, cir-
+   STRETCHABILITY                                                                     cuits can stretch over doubly-curved geometries.
+This section presents parametric cut patterns that turn a       The pattern has two parameters that affect the stretchabil-
+deformable sheet into a stretchable surface. The key novelty       ity: L and S, see Fig. 5a. Increasing L or decreasing S increases
+is to allow designers to freely define custom areas of differ-     the stretchability. Increasing both L and S while keeping L/S
+ent stretchability and to support seamless transitions across      constant, i.e. scaling the entire pattern, also increases the
+areas. The patterns are chosen to be compatible with routing       stretchability. For a similar pattern, prior work has reported
+of circuits and auto-generated by the LASEC design tool.       a logarithmic reduction in spring constant with a linear in-
+                                                              crease in L/S ratio [40]. In contrast to [40], we do not vary
+Cut Patterns for Custom 1D and 2D Elastic Behavior      a third parameter w, the width of each cut, as this would
+As an initial step, we identified parametric patterns suit-     introduce holes. Instead we keep the width of cuts at the
+able to be used for circuits. Two key requirements need to    minimum of the laser cutter (<0.3mm).
+be met: First, to support routing and placement of compo-      To support designers in directly and more intuitively defin-
+nents, the pattern should leave as much material connected      ing the desired behavior, our design tool abstracts from these
+as possible. This requires narrow cuts, while cutting holes or     multiple low-level parameters. When the designer sets a
+empty spaces should be avoided. This requirement excludes      desired stretchability using the linear slider, the tool auto-
+patterns based on auxetic beam-like or linkage-based struc-     matically parameterizes the pattern accordingly (Fig. 6). We
+tures, which have considerable empty space between beams    map the slider’s value to a relative change in stretchability
+[7, 16, 31, 37]. Second, the pattern must ensure that there is     by adapting the L/S ratio of the pattern.
+
+                                                                                                Page 6
+
+[page 7]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+ a                   b
+                                               a            b               c
+
+Figure 7: Using a gradient pattern from low to high stretcha-
+                                                             Figure 8: Three routing strategies allow coping with narrowbility (a) results in interfaces that stretch progressively from
+                                                              bottlenecks to reduce a trace’s resistance and increase itshigh to low with increasing force (b).
+                                                             robustness by: (a) prioritizing areas of lower stretchability
+                                                         with wider bottlenecks (solid outline) over areas of higher
+                                                                    stretchability (dashed outline), (b) routing via multiple adja-
+Multiple Areas of Different Elasticity                       cent paths through the pattern, or (c) adapting the cut pat-
+If the design contains two adjacent areas of different stretch-     tern to increase the bottlenecks’ width (compared to dashed
+ability, alignment issues arise, as both cut patterns locally      outline in (a).
+interact at the boundary in unforeseen ways. This results
+in inconsistent stretchable behavior and may create inter-                                                             Adjacent areas of stretchability in different directions are
+secting cuts that lead to holes in the material. We contribute                                                          enabled by the 2D pattern, as illustrated in Fig. 5b. In the
+a solution to create seamless transitions between adjacent                                                          example, the 2D pattern along the wrist enables stretch-
+areas. This also allows us to support stretchability gradients,                                                            ing perpendicular to the 1D pattern, even in the top region
+where the stretchability continuously changes across an area.                                                   where the patterns are connected. A 1D pattern would be
+  Our approach keeps the grid for aligning the individual                                                            constrained by the non-stretchable edge at the connection.
+cut elements constant across areas of different stretchability.                                                                     Similarly, a 2D pattern enables stretchable regions enclosed
+We call this the global scale of the pattern, i.e. the parameter                                                          within a non-stretchable region, e.g. for a stretchable push
+S in the 1D and 2D patterns. As default we found 15mm and                                                              button. To combine a 1D and 2D pattern, a minimal space
+5mm for 1D and 2D respectively to be a good compromise                                                        with no cuts is required to avoid alignment issues. In our
+between little out-of-plane buckling and large stretchability.                                                             implementation, this space is a strip as wide as the minimum
+The stretchability of each area is then controlled by varying                                                                  trace width used for routing.
+the size of the individual cut element. We call this the local
+cut ratio, i.e. L/S.                                      5  CIRCUIT ROUTING ON CUT PATTERNS
+  However, keeping the global scale fixed has its limitations.                                                             After generating the custom cut pattern for an interface of
+On the one hand, it may become necessary to use a larger                                                              desired stretchability, the circuit is added by realizing con-
+scale, as it allows for a larger stretchability. This is easy to see:                                                             ductive traces. Contrary to common conductive surfaces
+using a constant global scale, the stretchability of the pattern                                                     and printed circuit boards, the stretchable pattern contains
+is increased by increasing the size of the cut elements. At                                                         a large number of cuts. These create serious bottlenecks
+one point, the element is as large as the grid size, preventing                                                                  for routing, which poses new challenges that were not ad-
+any further increase in size. On the other hand, it is also                                                             dressed in prior work. We address them by proposing three
+not desirable to always use a very large global scale, as this                                                            general strategies for routing circuits on cut patterns and
+would result in larger out-of-plane buckling.                                                    by contributing a novel routing algorithm that enables in-
+  Our approach is to keep the scale of the pattern constant                                                                   stant feedback while the designer is exploring design options
+and as small as possible. Only if the desired stretchability                                                                (designer-in-the-loop approach).
+exceeds the maximum stretchability supported by this scale
+is the scale increased by a factor of two. By only using mul-    Routing Strategies for Cut Patterns
+tiples of the initial scale, the elements stay in a grid of even
+                                         We propose three general strategies for routing circuits on a
+spacing for alignment (see Fig. 5a). The parameters of the
+                                                                  stretchable cut pattern. These ensure that conductive traces
+local cut ratio (L/S) are adapted such that the desired stretch-
+                                                                   of acceptable resistance can be routed between desired termi-
+ability is met. This results in overall larger cut elements but
+                                                                nal points despite the bottlenecks created by the cut pattern.
+more space in-between cuts. This approach works with both
+                                                  The strategies are implemented in our design tool:
+cut patterns. Fig. 5c shows examples generated by our de-
+sign tool that contain two directly adjacent areas of low and      Prioritize less stretchable areas. The first and simplest strat-
+high stretchability and Fig. 7 a surface with a continuous     egy is to prioritize areas with less stretchability. Those have
+stretchability gradient.                                    wider bottlenecks than areas of higher stretchability (see
+
+                                                                                                Page 7
+
+[page 8]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+                                                            This width can be enlarged without an effect on stretch-
+                                                                       ability by increasing the overall scale of the pattern, as we
+                                                        have discussed in the previous section. Our tool applies this
+                                                                 strategy if traces have a too high resistance despite applying
+                                                              the two previous strategies. Fig. 8c shows the bottlenecks to
+                                                        be 93% wider, reducing the resistance by 48%.
+                                                                   In some cases, the tool may not find a solution for routing
+ a                   b                                                                                 all traces, e.g., in a case with many conductive traces, small
+                                                                 bottlenecks, and little available space. The design tool then
+Figure 9: Comparison of routing result: our graph-based ap-                                                              automatically determines if reducing the stretchability (and
+proach (a) requires a few nodes while maze routing requires                                                                in turn reducing bottlenecks) would allow for solving this
+a high resolution grid with many cells to model cuts as ob-
+                                                                       task. Internally, it incrementally reduces the stretchability of
+stacles in sufficient detail (b).
+                                                                                   all areas and each time calculates possible routes until a solu-
+                                                                  tion is found or the stretchability cannot be further reduced.
+Fig. 8a). Wider bottlenecks allow for wider traces, hence        It then communicates to the designer that not all traces could
+reducing the resistance. For example, Fig. 8aillustrates the     be routed using the desired stretchability settings. The tool
+shortest path through a region of lower stretchability has      also indicates the reduced stretchability level for which it
+82% wider bottlenecks than the 14% longer path through a     was able to generate a solution. The designer can then accept
+region of higher stretchability (dashed outline); this reduces      the less stretchable version or adapt the terminal placement
+the resistance by 37%. It further enhances the mechanical      for routing along a different path.
+robustness by virtue of less strain expected along the path.
+Areas with higher stretchability allow for larger stretch and     Real-time Routing on a Cut Pattern
+thus may experience higher strain.                        To implement these routing strategies and to provide a fast
+  Our tool applies this strategy first, during initial routing     approach to finding routes despite the many obstacles cre-
+of all traces. For each trace, the stretchability along its path      ated by cuts, we propose a novel routing approach that runs
+in addition to its length is considered to find an optimal path.     in real time. This enables a designer-in-the-loop approach,
+To this end, our tool uses the width of the bottlenecks of each     where the designer can instantly see the effect of changes in
+area as weights in our graph representation for routing dis-      stretchability on the generated routing.
+cussed below. This allows the tool to route traces along paths        In contrast, standard routing techniques, for instance Maze
+with less stretchability and wider bottlenecks for higher dura-     routing [23] as commonly used in prior work [29, 36], are
+bility and lower resistance than shorter alternative paths.       not efficient for routing on cut patterns. For modeling the
+                                                             cut surface in sufficient detail, a very small grid size andMultipath routing. This strategy increases the conductivity
+                                                        hence a very large number of cells would be required. Even aof a connection across the cut pattern by using multiple
+                                                              small example4 would require > 1 mio. grid cells and 126msparallel paths (see Fig. 8b). Fig. 8b illustrates the resistance
+                                                           (on a 2.2GHz i7 CPU). Achieving a real-time update rate ofbetween the two indicated points is approximately divided
+                                                                   at least 10Hz for circuits with ∼10 traces would require aby two by using two parallel paths.
+                                                                    significantly shorter routing time of < 10ms per trace.  Our tool applies this strategy iteratively for all routed
+                                                     The key idea of our novel real-time approach is to leveragetraces. For every trace, the tool checks for each bottleneck
+                                                            the repetitive structure of the pattern and model its geom-along the path to determine whether the trace can be widened
+                                                               etry in a simplified graph structure, using pre-computedby adding a parallel path through adjacent bottlenecks. For
+                                                                 templates. Routes can then be calculated more efficiently ona single trace through a stretchable area, the tool widens
+                                                                      this graph using an existing graph-based routing algorithm.the trace to the maximum extent. For multiple traces, the
+tool iteratively grows each trace in turn to find a common      Step 1: Offline generation of cell templates. The graph is con-
+boundary between two adjacent traces.                          structed using offline pre-computed templates that model the
+                                                               routing-relevant properties of the pattern’s basic elements,Adapting the cut pattern. This strategy leverages the cus-
+                                                     which we call cells. For a given parametric pattern, the cutstomizability of the cut pattern and adapts it to reduce or
+                                                       form the boundary of a repeating structure of tiled cells. Theremove bottlenecks. The main limiting factor for routing
+                                                                          cell structures for our patterns are illustrated in Fig. 10a.of conductors at a bottleneck is the width of the remain-
+ing sheet’s surface between two or more cuts (compare gap                                                                 410x10cm sheet of 2D pattern (L = 4.36mm, S = 5.45mm) with three
+width S −L in Fig. 5a). This width defines the effectively       conductive traces; modeling this pattern requires a grid size of 0.1x0.1mm,
+available area for routing.                                               as in Fig. 9b.
+
+                                                                                                Page 8
+
+[page 9]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+                                                              surface through ablation. Since the entire surface is repre-
+        A      B           A       B           A 1   2 B                                                           sented by our graph and conductive connections by edges,pattern     D      C         D       C         D 3   4 C             all locations are ablated that correspond to an edge connect-
+1D
+                                                              ing a routed path to the remaining graph. The final ablation
+                                                                pattern is stored color-coded in the SVG file sent to the cutter          A  B               A   B              A    B
+                                                      1   2             for fabrication.pattern    D        C        D        C         D       C
+2D
+                               Possible           Generated        6  VALIDATION
+  a   Cell & gates    b  connections     c   template                                                    To validate the LASEC technique, we have empirically eval-
+                                                            uated the main technical properties and furthermore demon-
+Figure 10: Pattern cells with gates labeled A-D (a), possible
+                                                                  strated the practical feasibility by fabricating interfaces for
+connections betweeen gates at given trace width (b), and the
+                                                         3 application cases.
+generated template with nodes and edges (c).
+
+                                                       Technical evaluation
+A cell consists of a body (its inner area) and several gates      In three technical experiments, we investigated material com-
+(openings where it connects to adjacent cells).                     patibility and electrical behavior and durability of stretchable
+  To automatically model the cell’s routing-relevant prop-      circuits.
+erties with a minimum number of nodes during (offline)      To this end, we subjected material samples to controlled
+template creation, our algorithm computes how many con-      stretch tests. We used a custom-built automatic extensometer
+nections can be routed across the gates and between gates      that uses a linear actuator (Drive-Systems Europe DSZY1-
+inside the cell at a given minimal trace width (Fig. 10b). Note      Poti) controlled by a Teensy 3.5 microcontroller for stretching
+that this depends on the geometry of the gates and the space     the sample by a defined displacement, once or repeatedly.
+available in its body, which defines the cell’s "bottlenecks".    The setup contains a precision multimeter (Fluke 8846) for
+The algorithm creates a template that stores the number      four-point probe resistance measurement during stretching.
+of nodes to be generated for the cell, the edges to be cre-
+ated between these nodes, and the "gate" edges to be created      Material compatibility. For our initial pilot exploration of
+between these nodes and nodes of adjacent cells (Fig. 10c).      compatible materials, we collected and tested a broad selec-
+  The template is created only once. Our tool stores tem-      tion of laser-compatible prototyping materials readily avail-
+plates in a database and performs a simple look-up for the      able online or in a hardware or office supply store. These
+correct template in the next step.                              include various types of plastic foils (plastic stretch wrap,
+                                                         vapor barrier foil, laminating pouches, overhead foil, inkjet
+Step 2: Generating the routing graph. The entire graph is gen-                                               PET film), acrylic sheets (Plexiglas) and acrylic films, paper,
+erated by adding one template for each cell of the pattern and                                                              cardboard, wood veneer, leather, and cotton fabric.
+then adding edges between nodes of adjacent cells connected                                                       While many materials could be coated, cut, and ablated,
+through a gate.                                              we identified two plastics (Fellowes laminating pouches and
+   For the example from above, the routing graph has 522                                                             Mitsubishi inkjet PET film) to yield the most stretchable
+nodes and 737 edges (in contrast to >1 Mio. grid cells for                                                                         elastic deformation.
+Maze routing). Generating the graph takes 0.5ms.                                                               Next, we investigated the bounds of stretchability of the
+                                             1D and 2D patterns with different pattern parameters. WeStep 3: Calculating routes. This compact graph representation
+                                                               stretched four samples (5x10cm) of inkjet PET film in 5%then allows for efficient calculation of conductive routes
+                                                          increments to the point of rupture. The samples were cutusing a graph-based routing algorithm. Our tool uses the A*
+                                                          with the 1D patterns of low stretchability (S=44, L=10, αS=3algorithm [13] to route all traces of the circuit.
+                                            mm) and high stretchability (S=44, L=40, αS=3 mm) as well as   For the example from above, routing the three traces on
+                                                              the 2D patterns of low (S=10.9, L=7.5 mm) and high (S=10.9,the 10x10cm sheet takes 0.9ms. This is about 140 times faster
+                                                            L=9.5 mm) stretchability.than the standard maze router and enables real-time feedback
+                                                   Our results show a maximum stretch of 40% for the 1Din the design tool.
+                                                    low stretchability sample, while the 1D high stretchability
+Step 4: Generating ablation paths. When the user is satisfied      pattern remained intact at 100% stretch, the limit of our
+with the routing and clicks "Make", our tool generates the      stretch setup (20cm extension). In the 2D case, we found the
+ablation path. Since the entire sheet is one conductive layer,    low stretchability sample to rupture after 20% stretch and
+every routed trace needs to be isolated from the remaining      the high stretchability sample after 40% stretch.
+
+                                                                                                Page 9
+
+[page 10]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+                       [kΩ]                     [Ω]                       (%) 30         1D pattern                       (%) 30         2D pattern
+           Carbon        ITO      PEDOT      Ag                         20                                                       20                                                                                                                                                                                                                                                                          change                                                                                                                   change
+  Cycle   1D    2D   1D   2D   1D   2D   1D   2D                   10                                                       10
+
+                                                                                                                                  0                                                                                                                                                                                           0     0  148.5  11.2  17.9   2.6   46.5   9.4  11.4   6.5                                                       Resistance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    Resistance
+    10  148.6  11.5  18.4   3.3   46.3   9.4  11.5   6.9                     0        20       40Stretch (%)60       80Carbon   100Silver    ITO0    PEDOT5      10  Stretch15 (%) 20      25      30
+   100  148.5  12.3  19.3   5.0   46.1   9.3  11.9   9.0
+  1000  148.7  14.6  20.6  11.7  46.2   9.5  12.7  17.6       Figure 11: Relative change in resistance during stretch of 1D
+                                                              pattern (left) and 2D pattern (right).Table  2: Baseline resistance after  0, 10, 100, and 1000
+stretches.
+
+                                                              cut patterns allow elastic deformation by bending material
+                                                              out-of-plane at the connection points between cells. This
+Durability of stretchable circuits. In a dynamic durability test,      significantly reduces stress [40] on the conductive traces.
+we validated the endurance of the electrical functionality and                                                             Behavior during stretching. Fig. 11 depicts the effect of stretch
+mechanical integrity of LASEC circuits. We add to findings                                                  on resistance during a stretching cycle, for the 1D and 2D
+from prior work in material science that has used different                                                              pattern and all four conductive materials. For 1D stretch of
+materials and parameters [11, 40]. We subjected samples                                                            100%, the relative change of resistance remains below 2% for
+(5x10cm) made of four conductive materials (ITO, sprayed                                                                                 all materials. This is in line with results for other materials,
+carbon, and silver and PEDOT:PSS applied with squeegee                                                    which show a low change for stretch up to 300% [43] or
+on PET film) and cut with both patterns (1D and 2D) to 1000                                                         even 2000% [10]. This change is below tolerances of common
+repeated stretching cycles. Based on the previous results, we                                                                       resistors (5%) and thus has no significant effect on the circuit.
+selected the pattern parameters for high stretchability, which                                                            For 2D stretch of 30%, the relative resistance change remains
+represent an upper bound and thus the most challenging                                                           within a typical range for stretchable circuits (1 −30%).7
+conditions. We stretched the samples by 100% in the 1D                                                            This relatively small effect of stretch on resistance also
+and 30% in the 2D case (10% safety margin to point before                                                           holds true after the sample underwent repeated stretching
+rupture). We continuously measured the resistance.                                                     and releasing cycles. After 1000 cycles, PEDOT:PSS and car-
+  Absolute measurements of baseline resistance after 0, 10,                                                    bon show the same resistance increase of 1% and 10% respec-
+100 and 1000 stretching cycles are given in Table 2. The                                                                          tively. Silver exhibits a change below 30% for the first 100
+results show that all materials with both patterns remain                                                                 cycles and settles around 35% after ∼200 cycles. ITO shows
+functional after 1000 stretching cycles.                                                         a larger (60%) increase during initial stretching, likely due
+  PEDOT shows a very small change in baseline resistance                                                                to micro cracks forming, which decreases to ∼30% after 10
+for both patterns (∼1%), indicating high durability. This com-                                                                  cycles (as shown in Fig. 11) and settles at ∼10% after 50 cycles.
+pares favorably with the behavior of recent state-of-the-art                                                      Based on these results, we recommend initializing ITO by
+DIY solutions for stretchable devices in HCI that use liquid                                                               stretching 10 times before using it with a 2D pattern. We
+metals in silicone casts.5                                                                  further recommend PEDOT:PSS as the most robust material,
+  The other materials also achieve suitable durability, espe-                                                             as it is least affected by stretch, with a relative change of
+cially for prototyping purposes, where the range of < 100                                          < 1% in all cases.
+stretches is most relevant. Compared to related work, even
+the largest baseline drift after 1000 cycles (ITO with 2D pat-    Example applications and use cases
+tern: ∼350% increase) is an order of magnitude lower than
+                                         We validated the suitability of LASEC for prototyping stretch-
+results reported on DIY stretchable displays using conductive
+                                                               able interfaces by implementing three applications for in-
+polymer printed on silicone.6 While PEDOT:PSS also com-
+                                                                    teractive accessories, physical input devices, and interactive
+pares favorably with results of deposited metal films [40],
+                                                                    clothing. The applications demonstrate LASEC’s rapid fabri-
+the other materials may benefit from the approach of [40]. It
+                                                                 cation speed, support of circuits with high frequency signals,
+shows improved robustness for a horseshoe-style variant of
+                                                     and simple stretch sensing, alongside its capability of realiz-
+the pattern, while offering, however, only minimal surface
+                                                             ing circuits of custom stretchability.
+area to attach components.
+  This high endurance, despite brittle silver and ITO conduc-      Interactive transparent wristband. To demonstrate the fabri-
+tors, can be explained by the fact that common approaches      cation of transparent stretchable interfaces and integrating
+physically elongate the material while stretched, while our      areas of very differing stretch properties, we implemented
+
+5[26] reported a resistance increase of 5.7% after 1000 cycles at 200% strain.       7For comparison, [44] reported a 32.4% increase at 30% stretch; [26] reported
+66450% after 10 stretching cycles at 50% strain [46]                           a ∼60 −250% increase at 30 −100% stretch.
+
+                                                                                               Page 10
+
+[page 11]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+an interactive stretchable wristband using ITO, shown in
+Fig. 12b. It features an LED for output and allows the user
+to interact using two gestures: pulling on the band itself,
+which is enabled by a 2D stretchable area along the band,
+and pulling an additional orthogonal strap, which is inspired
+by a watch crown and realized with a 1D stretchable area
+(Fig. 1c). In our example application, the wristband is used as
+                                               a                   ba countdown timer for running. Pulling the strap is mapped
+to the frequent action of starting/stopping the timer. Reset-
+ting the timer is performed by pulling the band.
+  The stretchable circuit on the wristband contains four
+traces: two for controlling the LED, one for sensing pulling
+on the band, and one for sensing pulling on the orthogonal
+strap (Fig. 12a).
+  The six endpoints are tethered to a Teensy 3.5 microcon-
+troller, a voltage divider, and a battery. By measuring the      c                   d
+resistance across both sensing traces, we can detect both                                                                     30
+gestures using a simple thresholding approach.                                                                                           29
+  To explore the desired stretchability for both pulling in-                                                                            (kΩ) 28
+teractions and to ensure a comfortable fit of the wristband,                                                                     27              release             release             release
+we quickly iterated over the design. Using LASEC, adapting                                                                                                                                                                               26  bend        bend        bendthe stretchability and fabricating the design for one iteration                                                                                                                                                                                                 Resistance
+                                                                                                                                                                               25
+takes less than 2 minutes. We reached the final design after
+4 iterations (Fig. 12a) and within 10 minutes.               e                                f 24 0   2   4   6   8 time10  12(s) 14  16  18  20  22
+3D-printed stretchable game controller. LASEC circuits allow
+rapid prototyping in many scenarios where custom stretcha-     Figure 12: Example applications: wristband design with four
+                                                                 fabricated prototypes (a) and a pull gesture being performedbility is key. In this example, we are prototyping a custom
+                                                                                   (b), game controller circuit (c) and prototype being stretched
+3D-printed stretchable game controller, shown in Fig. 12c
+                                                                     state (d), and textile sensor patch on bent elbow (e) and resis-
+and d. It features two 3D-printed handles, which are con-
+                                                             tance reading for 3 bending cycles (f).
+nected with a custom stretchable circuit on silver-coated PET.
+One inertial measurement unit (IMU) in each handle allows
+inferring their relative position, while one button allows trig-                                                          a more stretchable inner area that stretches when the joint
+gering actions. The circuit also contains a commodity Teensy                                                                               is bent. A conductive trace was laid out on the stretchable
+3.2 microcontroller.                                                                surface such that it undergoes a large physical deformation
+  The 3D-printed handles themselves are passive and printed                                               when the inner area is stretched.
+on a conventional 3D printer (Objet260 Connex3). All inter-                                          We chose carbon as a conductive material due to its suit-
+active functionality is added through a single stretchable                                                               able properties (robustness and consistent change in resis-
+circuit that was fabricated using LASEC. The circuit features                                                                tance) for stretch sensing. The stretchable circuit was laser-
+two non-stretchable areas for holding the components inside                                                                fabricated within 6 minutes. A small Teensy 3.5 microcon-
+each handle, and a stretchable center area that contains four                                                                               troller, voltage divider, and a battery were connected to the
+traces for connecting the IMU in the left handle with the                                                                             circuit. Using a conservative mapping, the continuous signal
+microcontroller in the right handle using I2C.                                                                of resistance change, e.g. plotted in Fig. 12f, is mapped to
+Textile sensor patch for joint angle estimation. We imple-     one of four discrete bending states. We attached the finished
+mented a smart textile patch, worn on the elbow, that con-     patch onto the elbow region of a long-sleeve shirt. A user
+tains an integrated stretch sensor for capturing the angle     wearing the shirt can thus interact through arm gestures
+of the elbow joint (see Fig. 12e). This application demon-     that are captured using the stretchable circuit.
+strates LASEC’s support for custom-shaped designs, multi-
+ple seamlessly connected stretchable areas, and simple in-    7  LIMITATIONS
+tegrated stretch sensing. The stretchable interface features     The benefits of the LASEC approach – a considerable speed-
+two concentric, elliptical areas that are stretchable in 2D: a     up of stretchable circuit fabrication and a customizable stretch
+less stretchable outer area, where the patch is attached, and     behavior of the circuit – come with several limitations:
+
+                                                                                               Page 11
+
+[page 12]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+   First, our approach is currently restricted to single-layer       During stretch, the fabricated circuits exhibit a unique
+circuits to enable rapid and simple fabrication. In contrast,     deformation behavior due to the out-of-plane buckling for
+multi-layer approaches would require a manual multi-step      stress relief. In some cases, this may be undesirable. In these
+process. This may introduce misalignment issues because a      cases, LASEC can be a very helpful tool for rapid iterations in
+sheet needs to be removed from the laser cutter for a subse-     early prototyping, while a more time-consuming approach
+quent coating or a double-sided sheet needs to be manually        (e.g., based on silicon) may be used for the final high-fidelity
+flipped over. From our experiments, we can report anecdo-     product. Future work may be able to reduce the buckling by
+tally that VIAs for two-layer circuits can be realized using     minimizing the patterns’ scales, possibly down to the micro-
+multiple subsequent coatings. After ablating the first con-     or even nano-scale [40].
+ductive layer, a dielectric layer (GWENT D2180423D3) is        Laser ablation is used on flat materials, as the laser is fo-
+coated on top. VIA locations are then ablated in the dielectic     cused on a specific distance. This excludes materials with a
+layer and finally a second conductive layer is coated and      coarse surface structure as well as 3D-shaped objects. Future
+ablated to form the second circuit layer. In future work, we     work could investigate automatic focusing of the laser or au-
+plan to investigate this extension to multi-layer circuits and      tomatic positioning of 3D objects [25] to support fabrication
+address the resulting alignment problem, e.g., through visual      of stretchable 3D objects with LASEC.
+markers or a detachable alignment frame on the cutting bed.
+  The supported complexity of single-layer circuits with
+LASEC depends on the width of ablation paths and material     8 CONCLUSION
+conductivity. With our laser we can ablate paths of ∼mm
+                                                              In this paper, we have contributed LASEC, the first instant
+width. Silver traces down to ∼0.3mm width yield a reason-
+                 Ω                                        technique for fabricating stretchable interfaces with custom
+able resistance (3.3 cm ). This results in a minimum width                                                                   circuitry and custom stretchability. LASEC combines laser
+of ∼0.4mm per trace and makes it possible to pass multiple
+                                                                 cutting of parametric patterns for stretchability with ablation
+traces through one connecting point of the 1D pattern (as
+                                                                   for custom circuits. A design tool allows the user to specify
+illustrated in Fig. 5) or 2D pattern. As an example, we were
+                                                            the stretchable and electrical properties of the circuit and
+able to route 20 wires through the pattern of the controller
+                                                               auto-generates the files for laser cutting. We have introduced
+(Fig 12c), with a bottleneck width of 8mm. A cell between
+                                                             the technique and presented novel approaches that address
+two of such connectors could thus hold a 40-pin component
+                                                            the technical challenges to realize LASEC. These include
+with a minimum pitch of ∼0.4mm.
+                                                           generating cut patterns for multiple areas of customized
+  The minimum size of a stretchable circuit is defined by
+                                                                      stretchability and a novel approach to realize circuits on such
+the minimum width of the connecting elements required for
+                                                               cut patterns. Results from an empirical evaluation and from
+mechanically stable connections. In our case, this is 1.6mm,
+                                                         a range of application examples demonstrate the practical
+resulting in a minimum pattern spacing of S = 2.88mm at a
+                         L                                            feasibility and versatility of the approach.
+mimimum stretchability ( S = 0.6). For our selected materials,                                                                   In future work, we want to explore more diverse materials
+we fabricated circuits as small as 7x7mm (3x3 cells). The
+                                                        with the goal to further increase the maximum stretchabil-
+maximum size of a stretchable interface is limited by the
+                                                                       ity of LASEC circuits. We also plan to replicate the LASEC
+size of the laser cutter’s bed. Various approaches have been
+                                                       approach on a milling machine or a fiber laser to explore
+investigated to extend beyond this general restriction of laser
+                                                              the use of pure metallic conductors, which would further in-
+fabrication, such as side-ways sliding of the sample. These
+                                                                crease the conductivity. Future work should also investigate
+approaches are compatible with LASEC, provided they keep
+                                            how to extend the LASEC approach to enable multi-layer
+the sample at a constant distance from the laser.
+                                                                       circuits and to support 3D-shaped objects.
+  Our design tool is based on parametric models that de-
+scribe the stretchable behavior of the material. We opted
+against including a module for physical simulation because
+finite element modeling (FEM), which is required to simu-   ACKNOWLEDGMENTS
+late our 2D pattern, is too computationally intense to com-     This project received funding from the European Research
+ply with the hard real-time constraint of our designer-in-     Council (ERC) under the European Union’s Horizon 2020 re-
+the-loop modeling approach (>10Hz updates). Future work      search and innovation program (grant agreement No 714797,
+may investigate how to incorporate such a simulation, as it     StG Interactive Skin) and the Cluster of Excellence on Mul-
+could provide helpful insights into stress concentration and     timodal Computing and Interaction. We thank Sven Ehses
+material-dependent behavior.                                    for his help with the calibration tool, evaluation, and fabri-
+                                                              cation of application examples and Aditya Shekhar Nittala
+                                                     and Muhammad Hamid for their help with video editing.
+
+                                                                                               Page 12
+
+[page 13]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+REFERENCES                                                        on Systems Science and Cybernetics 4, 2 (July 1968), 100–107.  https:
+ [1] D. A. Bahamon, Zenan Qi, Harold S. Park, Vitor M. Pereira, and David K.            //doi.org/10.1109/TSSC.1968.300136
+     Campbell. 2016. Graphene kirigami as a platform for stretchable and       [14] Joe Hillman, Yefim Sukhman, and Chris Risser. 2015. Multiple Wave-
+     tunable quantum dot arrays. Phys. Rev. B 93 (Jun 2016), 235408. Issue            length Laser Processing Technology for Flexible Manufacturing. Lasers
+      23. https://doi.org/10.1103/PhysRevB.93.235408                                   in Manufacturing Conference 2015 (2015).
+ [2] Varun Perumal C and Daniel Wigdor. 2015. Printem: Instant Printed       [15] Steve Hodges, Nicolas Villar, Nicholas Chen, Tushar Chugh, Jie Qi,
+     Circuit Boards with Standard Office Printers & Inks. In Proceedings           Diana Nowacka, and Yoshihiro Kawahara. 2014. Circuit Stickers: Peel-
+                                                                                   and-stick Construction of Interactive Electronic Prototypes. In Pro-      of the 28th Annual ACM Symposium on User Interface Software &
+     Technology (UIST ’15). ACM, New York, NY, USA, 243–251.  https:            ceedings of the 32Nd Annual ACM Conference on Human Factors in
+     //doi.org/10.1145/2807442.2807511                                       Computing Systems (CHI ’14). ACM, New York, NY, USA, 1743–1746.
+ [3] Varun Perumal C and Daniel Wigdor. 2016. Foldem: Heterogeneous            https://doi.org/10.1145/2556288.2557150
+     Object Fabrication via Selective Ablation of Multi-Material Sheets. In       [16] Alexandra Ion, Johannes Frohnhofen, Ludwig Wall, Robert Kovacs,
+     Proceedings of the 2016 CHI Conference on Human Factors in Computing           Mirela Alistar, Jack Lindsay, Pedro Lopes, Hsiang-Ting Chen, and
+     Systems (CHI ’16). ACM, New York, NY, USA, 5765–5775.  https://doi.            Patrick Baudisch. 2016. Metamaterial Mechanisms. In Proceedings of
+     org/10.1145/2858036.2858135                                                     the 29th Annual Symposium on User Interface Software and Technology
+ [4] Terry C Shyu, Pablo Damasceno, Paul M Dodd, Aaron Lamoureux,           (UIST ’16). ACM, New York, NY, USA, 529–539.  https://doi.org/10.
+     Lizhi Xu, Matthew Shlian, Max Shtein, Sharon C Glotzer, and Nicholas           1145/2984511.2984540
+     Kotov. 2015. A kirigami approach to engineering elasticity in nanocom-       [17] Yoshihiro Kawahara, Steve Hodges, Benjamin S. Cook, Cheng Zhang,
+     posites through patterned defects. Nature materials 14 (06 2015).              and Gregory D. Abowd. 2013. Instant Inkjet Circuits: Lab-based Inkjet
+ [5] Stelian Coros, Bernhard Thomaszewski, Gioacchino Noris, Shinjiro            Printing to Support Rapid Prototyping of UbiComp Devices. In Pro-
+     Sueda, Moira Forberg, Robert W. Sumner, Wojciech Matusik, and Bernd            ceedings of the 2013 ACM International Joint Conference on Pervasive
+     Bickel. 2013. Computational Design of Mechanical Characters. ACM          and Ubiquitous Computing (UbiComp ’13). ACM, New York, NY, USA,
+     Trans. Graph. 32, 4, Article 83 (July 2013), 12 pages.  https://doi.org/10.           363–372.  https://doi.org/10.1145/2493432.2493486
+     1145/2461912.2461953                                                      [18] Konstantin Klamka and Raimund Dachselt. 2017. IllumiPaper: Illumi-
+ [6] Nan-Wei Gong, Jürgen Steimle, Simon Olberding, Steve Hodges,           nated Interactive Paper. In Proceedings of the 2017 CHI Conference on
+     Nicholas Edward Gillian, Yoshihiro Kawahara, and Joseph A. Paradiso.        Human Factors in Computing Systems (CHI ’17). ACM, New York, NY,
+     2014. PrintSense: A Versatile Sensing Technique to Support Multimodal          USA, 5605–5618.  https://doi.org/10.1145/3025453.3025525
+     Flexible Surface Interaction. In Proceedings of the SIGCHI Conference       [19] Mina Konaković, Keenan Crane, Bailin Deng, Sofien Bouaziz, Daniel
+    on Human Factors in Computing Systems (CHI ’14). ACM, New York,             Piker, and Mark Pauly. 2016. Beyond Developable: Computational
+    NY, USA, 1407–1410.  https://doi.org/10.1145/2556288.2557173                Design and Fabrication with Auxetic Materials. ACM Trans. Graph. 35,
+ [7] Joseph N Grima, Ruben Gatt, Andrew Alderson, and KE Evans. 2005.              4, Article 89 (July 2016), 11 pages.  https://doi.org/10.1145/2897824.
+   On the potential of connected stars as auxetic systems. Molecular           2925944
+     Simulation 31, 13 (2005), 925–935.                                          [20] Valentin Kunin, Shu Yang, Yigil Cho, Pierre Deymier, and David J.
+ [8] Joseph N. Grima, Ruben Gatt, Brian Ellul, and Elaine Chetcuti. 2010.             Srolovitz. 2016. Static and dynamic elastic properties of fractal-cut
+     Auxetic behaviour in non-crystalline materials having star or triangu-            materials. Extreme Mechanics Letters 6 (2016), 103 – 114.  https://doi.
+      lar shaped perforations. Journal of Non-Crystalline Solids 356, 37 (2010),            org/10.1016/j.eml.2015.12.003
+    1980 – 1987.  https://doi.org/10.1016/j.jnoncrysol.2010.05.074 Joint       [21] Stacey Kuznetsov, Piyum Fernando, Emily Ritter, Cassandra Barrett,
+     Conferences on Advanced Materials: Functional and Nanonstructured            Jennifer Weiler, and Marissa Rohr. 2018.  Screenprinting and TEI:
+     Materials - FNMA’09; Intermolecular and Magnetic Interactions in           Supporting Engagement with STEAM Through DIY Fabrication of
+     Matter - IMIM’09.                                                      Smart Materials. In Proceedings of the Twelfth International Conference
+ [9] Daniel Groeger, Elena Chong Loo, and Jürgen Steimle. 2016. Hot-          on Tangible, Embedded, and Embodied Interaction (TEI ’18). ACM, New
+     Flex: Post-print Customization of 3D Prints Using Embedded State            York, NY, USA, 211–220.  https://doi.org/10.1145/3173225.3173253
+    Change. In Proceedings of the 2016 CHI Conference on Human Factors       [22] Haresh Lalvani. 2011. Multi-directional and variably expanded sheet
+     in Computing Systems (CHI ’16). ACM, New York, NY, USA, 420–432.            material surfaces.
+     https://doi.org/10.1145/2858036.2858191                                    [23] C. Y. Lee. 1961. An Algorithm for Path Connections and Its Applica-
+[10] Ying-Shi Guan, Zhuolei Zhang, Yichao Tang, Jie Yin, and Shenqiang              tions. IRE Transactions on Electronic Computers EC-10, 3 (Sept 1961),
+     Ren. 2018.  Kirigami-Inspired Nanoconfined Polymer Conducting            346–365.  https://doi.org/10.1109/TEC.1961.5219222
+    Nanosheets with 2000% Stretchability.  Advanced Materials 30, 20       [24] Tong Lu, Lauren Finkenauer, James Wissman, and Carmel Majidi.
+      (2018), 1706390. https://doi.org/10.1002/adma.201706390                        2014. Rapid Prototyping for Soft-Matter Electronics. Advanced Func-
+[11] Hengyu Guo, Min-Hsin Yeh, Ying-Chih Lai, Yunlong Zi, Changsheng              tional Materials 24, 22 (2014), 3351–3356. https://doi.org/10.1002/adfm.
+    Wu, Zhen Wen, Chenguo Hu, and Zhong Lin Wang. 2016. All-in-One           201303732
+     Shape-Adaptive Self-Charging Power Package for Wearable Electron-       [25] Stefanie Mueller, Bastian Kruck, and Patrick Baudisch. 2013. LaserOr-
+      ics. ACS Nano 10, 11 (2016), 10580–10588.  https://doi.org/10.1021/            igami: Laser-cutting 3D Objects. In Proceedings of the SIGCHI Confer-
+     acsnano.6b06621 PMID: 27934070.                                            ence on Human Factors in Computing Systems (CHI ’13). ACM, New
+[12] Nur Al-huda Hamdan, Simon Voelker, and Jan Borchers. 2018.            York, NY, USA, 2585–2592.  https://doi.org/10.1145/2470654.2481358
+     Sketch&Stitch: Interactive Embroidery for E-textiles. In Proceedings       [26] Steven Nagels, Raf Ramakers, Kris Luyten, and Wim Deferme. 2018. Sil-
+      of the 2018 CHI Conference on Human Factors in Computing Systems            icone Devices: A Scalable DIY Approach for Fabricating Self-Contained
+    (CHI ’18). ACM, New York, NY, USA, Article 82, 13 pages.   https:           Multi-Layered Soft Circuits Using Microfluidics. In Proceedings of
+     //doi.org/10.1145/3173574.3173656                                              the 2018 CHI Conference on Human Factors in Computing Systems
+[13] P. E. Hart, N. J. Nilsson, and B. Raphael. 1968. A Formal Basis for the           (CHI ’18). ACM, New York, NY, USA, Article 188, 13 pages.  https:
+     Heuristic Determination of Minimum Cost Paths. IEEE Transactions            //doi.org/10.1145/3173574.3173762
+
+                                                                                               Page 13
+
+[page 14]
+CHI 2019 Paper                                          CHI 2019, May 4–9, 2019, Glasgow, Scotland, UK
+
+[27] Hyunjoo Oh, Tung D Ta, Ryo Suzuki, Mark D Gross, Yoshihiro Kawa-              ’15). ACM, New York, NY, USA, 575–582.   https://doi.org/10.1145/
+     hara, and Lining Yao. 2018. PEP (3D Printed Electronic Papercrafts):           2807442.2807512
+   An integrated approach for 3D sculpting paper-based electronic de-       [40] Nicolas Vachicouras, Christina M. Tringides, Philippe B. Campiche, and
+      vices. In Proceedings of the 2018 CHI Conference on Human Factors in            Stéphanie P. Lacour. 2017. Engineering reversible elasticity in ductile
+    Computing Systems (CHI ’18). ACM, New York, NY, USA, to appear.           and brittle thin films supported by a plastic foil. Extreme Mechanics
+[28] Simon Olberding, Nan-Wei Gong, John Tiab, Joseph A. Paradiso, and              Letters 15 (2017), 63–69.  https://doi.org/10.1016/j.eml.2017.05.005
+     Jürgen Steimle. 2013. A Cuttable Multi-touch Sensor. In Proceedings       [41] Nirzaree Vadgama and Jürgen  Steimle.  2017.    Flexy: Shape-
+      of the 26th Annual ACM Symposium on User Interface Software and           Customizable, Single-Layer, Inkjet Printable Patterns for 1D and 2D
+     Technology (UIST ’13). ACM, New York, NY, USA, 245–254.  https:            Flex Sensing. In Proceedings of the Eleventh International Conference
+     //doi.org/10.1145/2501988.2502048                                        on Tangible, Embedded, and Embodied Interaction (TEI ’17). ACM, New
+[29] Simon Olberding, Sergio Soto Ortega, Klaus Hildebrandt, and Jür-            York, NY, USA, 153–162.  https://doi.org/10.1145/3024969.3024989
+    gen Steimle. 2015.  Foldio: Digital Fabrication of Interactive and       [42] Anita Vogl, Patrick Parzer, Teo Babic, Joanne Leong, Alex Olwal, and
+    Shape-Changing Objects With Foldable Printed Electronics. In Pro-           Michael Haller. 2017. StretchEBand: Enabling Fabric-based Interactions
+     ceedings of the 28th Annual ACM Symposium on User Interface Soft-          Through Rapid Fabrication of Textile Stretch Sensors. In Proceedings
+    ware & Technology (UIST ’15). ACM, New York, NY, USA, 223–232.             of the 2017 CHI Conference on Human Factors in Computing Systems
+     https://doi.org/10.1145/2807442.2807494                                   (CHI ’17). ACM, New York, NY, USA, 2617–2627.  https://doi.org/10.
+[30] Simon Olberding, Michael Wessely, and Jürgen  Steimle.  2014.           1145/3025453.3025938
+     PrintScreen: Fabricating Highly Customizable Thin-film Touch-       [43] Zhihui Wang, Ling Zhang, Shasha Duan, Hao Jiang, Jianhua Shen,
+     displays. In Proceedings of the 27th Annual ACM Symposium on User          and Chunzhong Li. 2017. Kirigami-patterned highly stretchable con-
+     Interface Software and Technology (UIST ’14). ACM, New York, NY,           ductors from flexible carbon nanotube-embedded polymer films.  J.
+    USA, 281–290.  https://doi.org/10.1145/2642918.2647413                         Mater. Chem. C 5 (2017), 8714–8722. Issue 34. https://doi.org/10.1039/
+[31]  Jifei Ou, Zhao Ma, Jannik Peters, Sen Dai, Nikolaos Vlavianos, and          C7TC01727H
+     Hiroshi Ishii. 2018. KinetiX - designing auxetic-inspired deformable       [44] Martin Weigel, Tong Lu, Gilles Bailly, Antti Oulasvirta, Carmel Majidi,
+     material structures. Computers & Graphics (2018).  https://doi.org/10.          and Jürgen Steimle. 2015.  iSkin: Flexible, Stretchable and Visually
+     1016/j.cag.2018.06.003                                                     Customizable On-Body Touch Sensors for Mobile Computing. In Pro-
+[32] Patrick Parzer, Kathrin Probst, Teo Babic, Christian Rendl, Anita Vogl,            ceedings of the 33rd Annual ACM Conference on Human Factors in
+     Alex Olwal, and Michael Haller. 2016. FlexTiles: A Flexible, Stretchable,          Computing Systems (CHI ’15). ACM, New York, NY, USA, 2991–3000.
+     Formable, Pressure-Sensitive, Tactile Input Sensor. In Proceedings of the            https://doi.org/10.1145/2702123.2702391
+     2016 CHI Conference Extended Abstracts on Human Factors in Computing       [45] Martin Weigel, Aditya Shekhar Nittala, Alex Olwal, and Jürgen Steimle.
+     Systems (CHI EA ’16). ACM, New York, NY, USA, 3754–3757.  https:            2017. SkinMarks: Enabling Interactions on Body Landmarks Using
+     //doi.org/10.1145/2851581.2890253                                        Conformal Skin Electronics. In Proceedings of the 2017 CHI Conference
+[33] E. R. Post, M. Orth, P. R. Russo, and N. Gershenfeld. 2000. E-broidery:          on Human Factors in Computing Systems (CHI ’17). ACM, New York,
+    Design and Fabrication of Textile-based Computing. IBM Syst. J. 39,          NY, USA, 3095–3105.  https://doi.org/10.1145/3025453.3025704
+     3-4 (July 2000), 840–860.  https://doi.org/10.1147/sj.393.0840                [46] Michael Wessely, Theophanis Tsandilas, and Wendy E. Mackay. 2016.
+[34] Raf Ramakers, Kashyap Todi, and Kris Luyten. 2015. PaperPulse: An              Stretchis: Fabricating Highly Stretchable User Interfaces. In Proceedings
+     Integrated Approach for Embedding Electronics in Paper Designs. In              of the 29th Annual Symposium on User Interface Software and Technology
+     Proceedings of the 33rd Annual ACM Conference on Human Factors in           (UIST ’16). ACM, New York, NY, USA, 697–704.  https://doi.org/10.
+    Computing Systems (CHI ’15). ACM, New York, NY, USA, 2457–2466.           1145/2984511.2984521
+     https://doi.org/10.1145/2702123.2702487                                    [47] Anusha Withana, Daniel Groeger, and Jürgen Steimle. 2018. Tacttoo:
+[35] Valkyrie Savage, Sean Follmer, Jingyi Li, and Björn Hartmann. 2015.       A Thin and Feel-Through Tattoo for On-Skin Tactile Output. In Pro-
+     Makers’ Marks: Physical Markup for Designing and Fabricating Func-            ceedings of the 31st Annual ACM Symposium on User Interface Software
+     tional Objects. In Proceedings of the 28th Annual ACM Symposium on          and Technology (UIST ’18). ACM, New York, NY, USA, to appear.
+     User Interface Software & Technology (UIST ’15). ACM, New York, NY,       [48] Junichi Yamaoka, Ryuma Niiyama, and Yasuaki Kakehi. 2017. BlowFab:
+    USA, 103–108.  https://doi.org/10.1145/2807442.2807508                      Rapid Prototyping for Rigid and Reusable Objects Using Inflation of
+[36] Valkyrie Savage, Xiaohan Zhang, and Björn Hartmann. 2012. Midas:            Laser-cut Surfaces. In Proceedings of the 30th Annual ACM Symposium
+     Fabricating Custom Capacitive Touch Sensors to Prototype Interactive           on User Interface Software and Technology (UIST ’17). ACM, New York,
+     Objects. In Proceedings of the 25th Annual ACM Symposium on User          NY, USA, 461–469.  https://doi.org/10.1145/3126594.3126624
+     Interface Software and Technology (UIST ’12). ACM, New York, NY,       [49] Sang Ho Yoon, Ke Huo, Yunbo Zhang, Guiming Chen, Luis Paredes,
+    USA, 579–588.  https://doi.org/10.1145/2380116.2380189                     Subramanian Chidambaram, and Karthik Ramani. 2017. iSoft: A Cus-
+[37] F Scarpa, P Panayiotou, and G Tomlinson. 2000. Numerical and ex-            tomizable Soft Sensor with Real-time Continuous Contact and Stretch-
+     perimental uniaxial loading on in-plane auxetic honeycombs. The            ing Sensing. In Proceedings of the 30th Annual ACM Symposium on
+     Journal of Strain Analysis for Engineering Design 35, 5 (2000), 383–388.            User Interface Software and Technology (UIST ’17). ACM, New York, NY,
+     https://doi.org/10.1243/0309324001514152                               USA, 665–678.  https://doi.org/10.1145/3126594.3126654
+[38] Giovanni Maria Troiano, Esben Warming Pedersen, and Kasper Horn-       [50] Yang Zhang, Gierad Laput, and Chris Harrison. 2017. Electrick: Low-
+    bæk. 2015.  Deformable Interfaces for Performing Music. In Pro-           Cost Touch Sensing Using Electric Field Tomography. In Proceedings
+     ceedings of the 33rd Annual ACM Conference on Human Factors in             of the 2017 CHI Conference on Human Factors in Computing Systems
+    Computing Systems (CHI ’15). ACM, New York, NY, USA, 377–386.          (CHI ’17). ACM, New York, NY, USA, 1–14.  https://doi.org/10.1145/
+     https://doi.org/10.1145/2702123.2702492                                      3025453.3025842
+[39] Udayan Umapathi, Hsiang-Ting Chen, Stefanie Mueller, Ludwig Wall,       [51] Ruike Zhao, Shaoting Lin, Hyunwoo Yuk, and Xuanhe Zhao. 2018.
+    Anna Seufert, and Patrick Baudisch. 2015. LaserStacker: Fabricating           Kirigami enhances film adhesion. Soft Matter 14 (2018), 2515–2525.
+    3D Objects by Laser Cutting and Welding. In Proceedings of the 28th             Issue 13. https://doi.org/10.1039/C7SM02338C
+    Annual ACM Symposium on User Interface Software & Technology (UIST
+
+                                                                                               Page 14

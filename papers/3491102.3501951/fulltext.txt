@@ -1,0 +1,565 @@
+[page 1]
+InfraredTags: Embedding Invisible AR Markers and Barcodes
+ Using Low-Cost, Infrared-Based 3D Printing and Imaging Tools
+       Mustafa Doga Dogan           Ahmad Taka                   Michael Lu
+           MIT CSAIL                    MIT CSAIL                    MIT CSAIL
+          Cambridge, MA, USA                Cambridge, MA, USA                Cambridge, MA, USA
+            doga@mit.edu                   ahmadtak@mit.edu                  mlu0708@mit.edu
+           Yunyi Zhu                  Akshat Kumar                Aakar Gupta
+           MIT CSAIL                    MIT CSAIL                    Facebook Reality Labs
+          Cambridge, MA, USA                Cambridge, MA, USA                Redmond, WA, USA
+          yunyizhu@mit.edu                  akshat1k@mit.edu                   aakarg@fb.com
+                                           Stefanie Mueller
+                                       MIT CSAIL
+                                             Cambridge, MA, USA
+                                              stefanie.mueller@mit.edu
+
+Figure 1: InfraredTags are 2D markers and barcodes embedded unobtrusively into 3D printed objects and can be detected using
+infrared cameras (top-right images). This allows real-time applications for (a) identifying and controlling devices in AR inter­
+faces, (b) embedding metadata such as 3D model URLs into objects, and (c) tracking passive objects for tangible interactions.
+ABSTRACT                                                 gaps inside for the tag’s bits, which appear at a diferent intensity
+Existing approaches for embedding unobtrusive tags inside 3D ob­      in the infrared image.
+jects require either complex fabrication or high-cost imaging equip­     We built a user interface that facilitates the integration of com-
+ment. We present InfraredTags, which are 2D markers and barcodes    mon tags (QR codes, ArUco markers) with the object geometry
+imperceptible to the naked eye that can be 3D printed as part of      to make them 3D printable as InfraredTags. We also developed a
+objects, and detected rapidly by low-cost near-infrared cameras.      low-cost infrared imaging module that augments existing mobile
+We achieve this by printing objects from an infrared-transmitting      devices and decodes tags using our image processing pipeline. Our
+flament, which infrared cameras can see through, and by having air      evaluation shows that the tags can be detected with little near-
+                                                                       infrared illumination (0.2lux) and from distances as far as 250cm.
+                                              We demonstrate how our method enables various applications, such
+                                                                      as object tracking and embedding metadata for augmented reality
+                                                           and tangible interactions.
+This work is licensed under a Creative Commons Attribution International
+4.0 License.
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                 CCS CONCEPTS
+©  2022       Copyright                 held by the owner/author(s).                                          • Human-centered computing   Human computer interactionACM     ISBN           978-1-4503-9157-3/22/04.                                          →https://doi.org/10.1145/3491102.3501951                                         (HCI).
+
+[page 2]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                                   Dogan et al.
+
+KEYWORDS                                                       intensity in the image. The contrast in the image can be further
+unobtrusive tags; identifcation; tracking; markers; 3D printing;     improved by dual-material 3D printing the bits from an infrared-
+personal fabrication; infrared imaging; computer vision; augmented     opaque flament instead of leaving them as air gaps. Our method
+reality                                                         can embed 2D tags, such as QR codes and ArUco markers, and can
+                                                      embed multiple tags within the object, which allows for scanning
+ACM Reference Format:                                        from multiple angles while tolerating partial occlusion. To be able
+Mustafa Doga Dogan, Ahmad Taka, Michael Lu, Yunyi Zhu, Akshat Kumar,      to detect InfraredTags with conventional smartphones, we added
+Aakar Gupta, and Stefanie Mueller. 2022. InfraredTags: Embedding Invisible      near-infrared imaging functionality by building a compact module
+AR Markers and Barcodes Using Low-Cost, Infrared-Based 3D Printing and                                                                         that can be attached to existing mobile devices.Imaging Tools. In CHI Conference on Human Factors in Computing Systems                                                          To enable users to embed the tags into 3D objects, we created(CHI ’22), April 29-May 5, 2022, New Orleans, LA, USA. ACM, New York, NY,
+USA, 12 pages. https://doi.org/10.1145/3491102.3501951                    a user interface that allows users to load tags into the editor and
+                                                                      position them at the desired location. The editor then projects
+                                                                   the tags into the 3D geometry to embed them with the object
+1  INTRODUCTION                                        geometry. After fabrication, when the user is taking a photo with
+The ability to embed unobtrusive tags in 3D objects while they      our imaging module, our custom image processing pipeline detects
+are being fabricated is of increasing relevance due to its many      the tag by increasing the contrast to binarize it accurately. This
+applications in augmented and virtual reality (AR/VR), packaging,      enables new applications for interacting with 3D objects, such
+tracking logistics, and robotics.                                       as remotely controlling appliances and devices in an augmented
+   In the last decade, researchers have investigated several ways       reality (AR) environment, as well as using existing passive objects
+to insert tags that are imperceptible to the naked eye. One method      as tangible game controllers.
+to accomplish this is to leave air gaps inside the object that repre­                                                                         In summary, our contributions are as follows:sent the bits of a tag. For instance, AirCode [20] embeds air gaps
+underneath the surface of 3D printed objects and uses scattering         • A method for embedding invisible tags into physical objectsof projected structured light through the material to detect where          by 3D printing them on an of-the-shelf FDM 3D printer
+the air gaps are located. InfraStructs [34] also embeds air gaps into            using an infrared transmitting flament.
+the object but scans it in 3D using terahertz imaging, which can         • A user interface that allows users to embed the tags into thepenetrate better through material than visible light.                             interior geometry of the object.
+  While both of these methods can embed tags inside 3D objects,         • An image processing pipeline for identifying the tags em­they require complex hardware setups (e.g., a projector-camera           bedded inside 3D prints.
+setup as in AirCode), expensive equipment (e.g., a terahertz scanner         • A low-cost and compact infrared imaging module that aug­as in InfraStructs), and long imaging time on the order of minutes.           ments existing mobile devices.
+To address these issues, we propose a new method that combines         • An evaluation of InfraredTags detection accuracy based onair gaps inside the 3D printed structure with infrared transmitting         3D printing and imaging constraints.
+flament. This makes the object semitransparent, and the air gaps
+are detectable when viewed with an infrared camera. Thus, our    2  RELATED WORK
+method only requires a low-cost infrared imaging module, and                                                                     In this section, we frst explain how tags have been used in HCI,because the tag is detected from a single frame, scanning can be                                                        what kind of approaches have been proposed to make them lessachieved much faster.                                                                        obtrusive, and how infrared imaging has been used for diferent  One method that has used infrared-based 3D printing materials is                                                                purposes in existing work.LayerCode [21], which creates 1D barcodes by printing objects from
+regular resin and resin mixed with near-infrared dye. Thus, while
+the printed objects look unmodifed to humans, infrared cameras     2.1  Use Cases for Tags in HCI
+can read the codes. However, this method required a modifed SLA      Tags have been used to mark objects and enable diferent interactive
+printer with two tanks, custom frmware, and custom printing       applications with them. For instance, Printed Paper Markers [39] use
+material. In contrast, our method uses more readily available low-      diferent paper structures that conceal and reveal fducial markers
+cost materials.                                                                                   (i.e., ArUco [27]) to create physical inputs, such as buttons and
+   In this paper, we present InfraredTags, a method to embed mark­       sliders. DodecaPen [35] can transfer users’ handwriting to the digital
+ers and barcodes in the geometry of the object that does not require     environment by tracking ArUco markers attached on a passive
+complex fabrication or high-cost imaging equipment. We accom­       stylus. Cooking with Robots [30] uses detachable markers to label the
+plish this by using of-the-shelf fused deposition modeling (FDM)      real-world environment for human-robot collaboration. Position-
+3D printers and a commercially available infrared (IR) transmitting       Correcting Tools [26] scan QR code-like markers to precisely position
+flament [1] for fabrication, and an of-the-shelf near-infrared cam­    CNC tools while users cut sheets.
+era for detection. The main geometry of the object is 3D printed        Another major use case of markers in HCI is tangible interac­
+using the IR flament, while the tag itself is created by leaving air      tion on surfaces. For example, TUIC [38] enables such interaction
+gaps for the bits. Because the main geometry is semitransparent     on capacitive multi-touch devices using 2D tags with conductive
+in the IR region, the near-infrared camera can see through it and      materials that simulate fnger touches. To build haptic control in­
+capture the air gaps, i.e., the marker, which shows up at a diferent       terfaces, ForceStamps [14] uses 3D printed fducial markers and
+
+[page 3]
+InfraredTags: Embedding Invisible AR Markers and Barcodes                                             CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA
+
+                                         LayerCode [21]   LayerCode [21]                        AirCode [20]                                           InfraStructs [34]   G-ID [6]         Seedmarkers [11]  InfraredTags                                                       (multi-color)       (w/ NIR resin)
+ Tag invisible to                         ✗                                 ✓              ✗                  ✓                    Visible color    ✓          ✓                                  ✓  the naked eye                                                                                                 Subtle artifacts      Visible patterns                                                       difference
+                       ✗                                           ✗
+  Easy and cheap              Object needs to be  ✓             ✗                 Support material  ✓          ✓           ✓                                                            Needs modified                             FDM printer or  fabrication                  partitioned and    FDM printer                            inside needs to be  FDM printer                  FDM printer                                                     SLA printer                                                      laser cutter                               printed separately                                   washed away
+  Easy and affordable        ✗                                           ✗                             Large projector   ✓          ✓                      ✓          ✓           ✓  detection/sensor                                                                      Terahertz scanner                           and camera setup
+                                                                   ✗                                  ✓
+  Fast scanning/detection   ✗              ✗             ✗                             ✗                                                                                     minutes for a                     Not provided      On the order  for real-time applications     3-4 minutes       Up to 5 minutes   Up to 5 minutes   ∼2                Takes 1-2 seconds                                                                                  100x100 pixel scan                                              of milliseconds
+                                                                                   ✗              ✗
+  Carries information     ✓           ✓          ✓          ✓                Used for          Used for       ✓
+                                                                                                                          identification only   identification only
+  Allows the use of common  ✗              ✗             ✗             ✗              ✗              ✗                                                                                                   Based on          Based on       ✓ tag/marker types          Custom code       Modified barcode   Modified barcode  Custom codes                                                                                                                            slicing parameters   Voronoi structures
+                                       ✗             ✗
+  Multiple tags on the                                                                  ✗                  ✓                   Single code over    Single code over  ✓                      ✓           ✓ same object possible                                                                    One ID per object                                                   the whole object   the whole object
+
+      Table 1: A comparison of features of diferent tag embedding methods. Exact values are reported when possible.
+
+PneuModule [15] uses pneumatically-actuated infatable pin arrays.      surface texture. Because the changes are subtle, the identifers are
+CapCodes [12] and BYO* [13]suggests tangibles 3D printed with      unobtrusive to the user. LayerCode [21] makes 1D barcodes on the
+conductive flaments to enable their identifcation when touched      surface invisible to the naked eye by printing layers from either a
+or moved on a touch display. CapacitiveMarker [17] consists of      regular or an infrared resin using a modifed SLA printer. On top
+both a visual marker and a conductive pattern, allowing it to be       of requiring custom materials and hardware, this method also has
+recognized by both cameras and capacitive displays. However, all      long processing times because the barcodes projected onto the 3D
+these markers are visible to the human eye which impacts object      surface are distorted when captured by a camera, which requires
+aesthetics and may reduce the usable area on the object.            more complex image processing to extract the code.
+                                                                      Table 1 summarizes the capabilities and limitations of the difer­
+                                                                     ent unobtrusive tags. As can be seen in Table 1, InfraredTags is the
+2.2  Making Markers Less Obtrusive                     only unobtrusive approach that allows for simple fabrication of the
+Researchers have investigated two primary approaches to make      tags as well as cheap and quick scanning while using existing 2D
+markers less obtrusive: making visible tags more aesthetic [2, 11, 23,      codes (QR codes, ArUco markers) and facilitating multiple codes to
+25], embedding tags inside the object [6, 20, 34], or having tags that      be embedded within the same object. InfraredTags accomplishes
+are invisible to the human eye on the surface of the object [5, 21].        this by using infrared imaging, which we explain in the next section.
+  To make codes more aesthetic, researchers have modifed tradi­
+tional QR codes (halftoned) to look more like an aesthetic image     2.3  Near-Infrared Imaging
+(e.g., a photo) while still preserving its detectability [25]. ReacTIVi­      Near-infrared (NIR) light is a subregion of the infrared band from
+sion [2] creates fducial markers that look like amoeba to create      the electromagnetic spectrum that is just outside the range of what
+an organic look. Seedmarkers [11] are decorative markers manu­     humans can see. Today, a wide range of materials are used that en­
+factured to ft onto an object’s desired surface, such as one of the       able diferent use cases with NIR light. For example, retro-refective
+plates of a laser-cut box.                                                materials that refect NIR can be used to create markers This is used
+  Tags can also be embedded inside 3D objects so that users cannot      in common motion tracking hardware tools such as OptiTrack1
+see them. For example, AirCode [20] leaves air gaps underneath the     where individual NIR retro-refective beads can be attached to ob­
+object surface to represent the bits of the tags, and uses a camera and       jects to track them. Because the purpose of these is solely tracking,
+projector to decode them. However, this method takes 3-4 minutes      they do not carry any data. In miniStudio [19], Kim et al. project
+to decode the code because it requires to sweep the projection pat­     imagery on tangible miniatures by tracking IR refective stickers
+tern multiple times over the code to reduce noise. InfraStructs [34]      attached to them, which were augmented with fducial markers
+encodes information inside objects by leaving air gaps inside the      using screen printing. Silapasuphakornwong et al. [29] use a cus­
+object and detecting these by using a Terahertz scanner. However,     tom flament that fuoresces under near-infrared illumination to
+this scanner needs multiple minutes to capture an image.            embed patterns inside 3D objects, however, the contrast is not high
+   Finally, tags can also be embedded unobtrusively on the sur­     enough to create 2D tags such as QR codes. In HideOut [33], Willis
+face of 3D objects by making them invisible to users. G-ID [6],
+for instance, varies the slicing parameters to modify an object’s        1https://optitrack.com/
+
+[page 4]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                                   Dogan et al.
+
+Figure 2: Material composition of the tags for a sample ArUco marker. We modify the interior of the object to embed the tag
+based on (a) single- or (b) multi-material printing. (c) The transmission spectrum of the IR PLA and regular PLA.
+
+et al. create hidden IR markers from IR absorbing ink to project     IR Translucency: Since the manufacturer does not provide data
+digital imagery on physical paper, however, a spray gun is needed     on the light transmission characteristics for diferent wavelengths,
+to evenly coat the paper surface. In another project, SidebySide [32],    we manually measured it using a UV/VIS/NIR spectrophotometer
+they use a custom projector to project NIR markers onto walls in      (PerkinElmer Lambda 1050). The transmission spectra for both the
+order to enable ad-hoc multi-user portable projector games. Pun­      IR PLA and comparable regular black PLA flament are given in
+pongsanon et al. [24] measure deformation of elastic materials by      Figure 2c. Both spectra are for 1mm thick 3D printed samples.
+tracking dots painted with IR ink, which are invisible to humans.      Because the regular PLA has close to 0% transmission in both visible
+  There are also materials that let NIR light through but block     and near-infrared regions, it always appears opaque. In contrast,
+visible light [7, 18]. They appear opaque to humans, but can be used      the IR PLA transmits near-infrared at a much higher rate (∼45%)to enclose electronics that transmit NIR light, such as TV remotes. In     compared to visible light (0%-15%), and thus appears translucent in
+this project, we leverage this property of NIR-translucent materials      the IR region and mostly opaque in the visible light region.
+to embed invisible codes that carry information inside 3D objects.
+                                                         3.2  Choosing an Infrared Camera
+3  INFRAREDTAGS                                  To choose the image sensor and flter that can see infrared light
+InfraredTags are embedded such that the objects appear opaque and     and thus can read the tag, we considered the following:
+unmodifed under visible light but reveal the tag under near-infrared                                                                            Filter: Almost all commercial cameras have an infrared cut-of flter
+light. We accomplish this by 3D printing the main geometry of the                                                                       to make camera images look similar to human vision. This flter
+object using an infrared-transmitting flament, while the tag itself is                                                                  thus prevents near-infrared light from reaching the image sensor.
+created by leaving air gaps for the bits. Because the main geometry                                                                   Since for our purposes, we want to capture the infrared light, we
+is semitransparent in the infrared region, the near-infrared camera                                                             can either buy a camera that has this flter already removed, e.g.,
+can see through it and capture the air gaps, i.e., tag, which shows                                                                   the Raspberry Pi NoIR camera module, or remove the embedded
+up at a diferent intensity in the image. We refer to the infrared-                                                                           flter from a camera manually.
+transmitting flament as infrared flament or IR flament in the
+remainder of the paper.                                    Image Sensor: Diferent cameras’ sensors have diferent sensitivity
+   In the next sections, we describe the properties of the IR flament       for diferent parts of the light spectrum. To best detect the markers,
+and the appropriate infrared camera, and then discuss how the IR      the sensor should have a high sensitivity in the maximum peak
+flament can be used either as a standalone single-material print or      of the material’s near-infrared transmission. However, as can be
+together with another flament to create markers inside the object.      seen in Figure 2c, since the transmission is similar across the entire
+                                                                        infrared-region, all cameras that can detect light in the IR region
+                                                         would work for our purposes. For instance, of-the-shelf cheap
+3.1  Infrared Filament                                      cameras, such as the Raspberry Pi NoIR ($20), can detect up to 800­
+We acquired the IR flament from manufacturer 3dk.berlin [1] (ca.     850nm in the near-infrared range according to several vendors2.
+$5.86/100g). It is made out of polylactic acid (PLA), the most com­
+mon FDM printing flament, and can be used at regular 3D printing
+extrusion temperatures. To the naked eye, the flament has a slightly
+                                                                                    2This module has an Omnivision 5647 sensor. https://www.arducam.com/product/
+translucent black color, however, when 3D printed in multiple layers       arducam-ov5647-noir-m12x0-5-mount-camera-board-w-raspberry-pi/
+it looks opaque.                                                                        https://lilliputdirect.com/pinoir-raspberry-pi-infrared-camera
+
+[page 5]
+InfraredTags: Embedding Invisible AR Markers and Barcodes                                             CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA
+
+More expensive IR cameras that have sensitivity beyond the near-
+infrared range, such as FLIR ONE Pro3, can detect up to 14,000nm but
+may cost more than $400. However, since the infrared transmission
+does not increase much with higher infrared wavelengths, the low-
+cost camera is sufcient for our purposes.
+
+3.3  Composition of the Tags and Materials
+To create InfraredTags, we need to create two geometries with dif­
+ferent IR transmission properties that form the object. The diferent
+IR transmission properties will cause the two geometries to appear
+with diferent intensities in the resulting infrared image. We found
+that there are two ways to accomplish this.
+Single-Material Print (IR PLA): Our frst method uses the IR
+flament for the main geometry of the object, air gaps for the outside
+bits of the marker, and IR flament for the inside bits of the marker
+as shown in Figure 2a. The contrast between the bits arises from
+the fact that the IR light transmission reduces by ∼45% per mm ofIR flament (Section 3.1). Under IR illumination, the light rays frst
+penetrate the IR flament walls of the 3D printed object and then
+hit the air gap inside the object or the flled interior area. When the
+object is imaged by an IR camera, the light intensity reduces for     Figure  3: Determining the shell thickness for a multi-
+each pixel diferently depending on whether it is located on an air      material print with white PLA. As tshell  increases, the
+gap or not. The rays that go through the air gaps lead to brighter     checkerboard pattern becomes less visible in both the (a) vis­
+pixels since they penetrate through less material than the other      ible camera and (b) IR camera image. Thus, it gets more chal­
+rays. This intensity diference in the resulting image is sufcient to     lenging to (d) identify the contrast in the pattern for humans
+convert the detected air gaps and flled areas into the original tag.     and to (c, e) binarize it correctly from the IR view.
+Multi-Material Print (IR PLA + Regular PLA): We explored
+multi-material 3D printing to further improve the contrast of the      inside the object (Figure 3a). Thus, for the lower bound of tshell ,
+marker in the image. This second approach uses IR PLA for the      our goal is to fnd a value that achieves a contrast in the image
+main geometry of the object, regular PLA for the outside bits of the      smaller than 5% when the image is taken with a regular camera
+marker, and air gaps for the inside bits of the marker, as shown in          (i.e., with an IR cut-of flter). The image taken with regular camera
+Figure 2b. When the user takes an image, the IR rays penetrate the      represents the visible light region sensitivity, i.e., that of human
+IR flament walls of the 3D printed object, and then either hit the air       vision. We chose 5% because this is the contrast value at which
+gap inside the object or the regular PLA. The air gaps will appear as     humans cannot diferentiate contrast anymore [3].
+brighter pixels since they transmit IR light, whereas the regular PLA      On the opposite side, the larger tshell  is, the more IR light it
+flament will appear as darker pixels since it is nearly completely      absorbs, and thus the darker the overall image becomes, reducing
+opaque in the IR region (Figure 2c). This leads to a higher contrast      the contrast of the code in the IR region (Figure 3b). Thus, for the
+than the previously discussed single-material prints.                 upper bound for tshell , our goal is to fnd the value at which the
+  We also considered flling the air gaps with IR flament to avoid      code is no longer detectable in the IR camera image.
+empty spaces inside the object geometry. However, this requires       To determine these bounds, we 3D printed a checkerboard pat­
+frequent switches between the two material nozzles for regular      tern as an InfraredTag with a shell of varying thickness (range:
+PLA and IR flament within short time frames, which can lead to     0mm-6mm). As shown in Figure 3 for a multi-material print with
+smearing. We therefore kept the air gaps for objects that we printed      white PLA, we captured the pattern with both a visible light cam­
+with the dual-material approach (Figure 2b).                          era and an IR camera. In Figure 3d, we plot the contrast between
+                                                                   the "white" and "black" parts of the checkerboard as a function of
+Code Geometry: When embedding the code (i.e., the 2D tag) into       shell thickness in the visible light camera image. We see that the
+the geometry of the object, the code and the geometry surrounding                                                                               visible light camera contrast drops to 5% at approximately 1.32mm
+it (i.e., the shell) need to have a certain thickness.                                                                         thickness, which defnes the lower bound, i.e., the minimum thick­
+Shell Thickness: The shell thickness tshell should be large enough      ness needed so that the tag is invisible to humans. On the other
+to create sufcient opaqueness so that the user cannot see the code      hand, Figure 3c shows the binarized version of the IR camera im­
+with their eyes, but small enough to ensure detectability of the code      age (Figure 3b). In Figure 3e, we show how the binarization of the
+with the IR camera.                                               checkerboard deteriorates as shell thickness increases. The graph
+   Since the IR flament is slightly translucent to the naked eye,     shows that a shell thickness of up to 3.5mm could be used to achieve
+with small tshell , it becomes possible for the user to see the code     90% binarization accuracy, which defnes the upper bound. How­
+                                                                               ever, for the sake of maximum detectability, we use the lower bound
+3https://www.fir.com/products/fir-one-pro/                                    values when fabricating the objects.
+
+[page 6]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                                   Dogan et al.
+
+   For multi-material 3D printing, diferent flament colors can be
+used for the regular PLA part (i.e., the code). Each color requires a
+diferent shell thickness to prevent users from seeing the code. For
+instance, because the IR flament appears black in the visible light
+region, it blends more easily with black or blue PLA, thus requiring
+a thinner top layer to hide the resulting code than when the code is
+printed in white PLA. Table 2 shows the minimum shell thickness
+needed to make codes fabricated from diferent colors unobtrusive.
+Code Thickness: While the shell thickness afects the overall contrast
+of the image in the visible region, the code thickness tcode deter­
+mines the contrast between the individual bits of the embedded
+code in the IR region. If the code layer is too thin, there might not
+be enough contrast between the "white" and "black" bits, and thus
+the code will not be detectable.
+  We conducted a test similar to the one shown in Figure 3 in
+which we varied the tcode instead of tshell to determine which
+values provide enough contrast. The values are summarized in
+Table 2. Going below the values listed makes the material too thin
+                                                                    Figure 4: InfraredTags embedding interface.such that the IR light starts going through the code bits, which
+reduces the contrast in IR view and thus detectability. Going above
+this value is possible but does not improve the contrast further.                                                              code around in the viewport and scale it to place it in the desired
+                                                                        location on the 3D object.
+                           Shell thickness tshel l   Code thickness tcod e
+  Single-material      1.08 mm             2.00 mm                  Select Printing Method: In the user interface, users can then
+   (IR PLA)                                                                    select the printing method, i.e., if they want to fabricate the object
+  Multi-material      1.32 mm             0.50 mm                 with single material (IR-PLA only) or dual-material printing (IR-PLA
+   (IR PLA + white PLA)                                        + regular PLA). As a result, the user interface generates the geometry
+  Multi-material      1.08 mm             0.50 mm                   to accommodate the selected printing method. For example, for
+   (IR PLA + black PLA)                                                    dual-material printing, it generates two .stl fles, one for the main
+  Multi-material      1.20 mm             0.50 mm                geometry and one for the embedded tag. The UI ensures that the
+   (IR PLA + blue PLA)                                                     tag is accurately spaced from the surface of the object (Table 2). The
+                                                                     user can then slice both fles with the 3D printer’s slicing software
+  Table 2: Thickness values for the shell and code layers.       and print the object.
+   Lastly, an important observation we made is that IR flament     4.2  IR Imaging Module for Reading the Tags
+spools ordered from the same manufacturer [1] at diferent times                                                                     InfraredTags can be read with digital devices that have an infraredshowed slightly diferent transmission characteristics. This is likely                                                             camera attached to them. Even conventional USB webcams for per­linked to the possibility that the manufacturer may have adjusted                                                                      sonal computers can be used for this purpose by manually removingthe amount of IR-translucent dye used to make the spools. We                                                                            their infrared cut-of flter4.suggest that users conduct a similar contrast analysis as shown in                                                                      Today, several recent smartphones already come with an IR cam­Figure 3 to determine the optimal values for each new IR spool.                                                                      era either on the front (Apple iPhone X) or the rear (OnePlus 8 Pro),
+                                                                 however, the phones’ APIs may not allow developers to access these4 EMBEDDING AND READING                                                                         for non-native applications. Furthermore, not all mobile phones
+  INFRAREDTAGS                                         contain such a camera at the moment. To make our method com­
+We next explain how users can embed codes into 3D objects using       patible independent of the platform, we built an additional imaging
+our user interface and then discuss our custom add-on for mobile      add-on that can easily be attached to existing mobile phones.
+devices and the corresponding image processing pipeline for tag
+                                                           Attaching the IR camera module: As shown in Figure 5, our add-detection.
+                                                       on contains an infrared camera (model: Raspberry Pi NoIR). This
+4.1  User Interface for Encoding InfraredTags        camera can see infrared light since it has the IR cut-of flter removed                                                                       that normally blocks IR light in regular cameras. Additionally, to
+Import and Position Tags: The user starts by loading the 3D     remove the noise from visible light and improve detection, we
+model (.stl fle) into our user interface, which is a custom add-on     added a visible light cut-of flter5, as well as 2 IR LEDs (940nm)
+to an existing 3D editor (Rhinoceros 3D). Next, users import the     which illuminate the object when it is dark. This add-on has two 3D
+tag as a 2D drawing (.svg) into the editor, which loads the marker                                                                                        4https://publiclab.org/wiki/webcam-flter-removal
+into the 3D viewport. The marker is then automatically projected        5https://www.edmundoptics.com/p/1quot-x-1quot-optical-cast-plastic-ir-longpass­
+onto the surface of the 3D geometry (Figure 4). Users can move the        flter/5421/
+
+[page 7]
+InfraredTags: Embedding Invisible AR Markers and Barcodes                                             CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA
+
+                                                                            Single-Material: Our software frst projects the tag onto the curved
+                                                                      surface of the mesh and then translates it along the inverted clos­
+                                                                           est mesh normal (i.e., pointing it towards the mesh) by the shell
+                                                                    thickness (tshell , see Table 2). We then extrude the tag along the
+                                                                       inverted normal by the code thickness (tcode ), which creates a new
+                                                      mesh inside the object representing the air gaps inside the 3D ge­
+                                                                   ometry. To subtract the geometry that represents the air gaps from
+                                                                   the overall geometry of the 3D object, we frst invert the normals
+                                                                        of the air gap mesh and then use a Boolean join mesh function to
+                                                           add the holes to the overall object geometry. This results in the
+                                                              completed mesh with the code, i.e., air gaps, embedded that the
+                                                                    user can export as a single printable STL fle.
+Figure 5: Infrared imaging module. (a) The module is at­
+tached onto a fexible case that can be 3D printed based on      Multi-Material: For multi-material prints, our software generates
+the user’s mobile device. (b) The module’s hardware compo­     two meshes as illustrated in Figure 2b: one for the tag (printed in
+nents.                                                                regular PLA) and one for the shell (printed in IR PLA). We start by
+                                                                     following the steps described for the single-material approach, i.e.,
+                                                                          project the path representing the tag’s bits onto the curved surface,
+printed parts: a smartphone case from fexible TPU flament that                                                                           translate it inwards, and extrude it to generate the tag mesh. Next,
+can be reprinted based on the user’s phone model, and the imaging                                                  we fnd the bounding box of the this mesh, invert its normals, and
+module from rigid PLA flament that can be slid into this case. The                                                                         join it with the main object’s mesh. This creates a new mesh (i.e.,
+imaging module has a Raspberry Pi Zero board and a battery and                                                                     the IR PLA shell), which once printed will have space inside where
+weighs 132g.                                                                    the regular PLA tag can sit.
+Detecting the Tag: To detect the tag, users open the InfraredTags
+detection application on their mobile phones and point the camera     5.2  Mobile IR Imaging
+to their object. The application shows the phone camera’s view,                                                       The mobile application used for capturing the tags is Web-based
+which is what the user sees with their eyes instead of the IR view                                                            and has been developed using JavaScript. It uses Socket.IO8 to com­
+(Figure 1a). This way, more information can be overlaid on top of                                                               municate with a server that runs the image processing pipeline for
+the regular view for AR applications. Under the hood, the imaging                                                                      tag detection explained in Section 5.3.
+module continuously streams the images to our image processing                                                         The image processing server receives the images from the live
+server. If the server detects any tags, it sends the location and the                                                                 stream shared by the microprocessor (Raspberry Pi Zero W ) on the
+encoded message to the smartphone app to show to the user.                                                              imaging module and constantly runs the detection algorithm. If a
+                                                                       tag is detected, the server sends the tag’s location and the decoded
+5 SOFTWARE IMPLEMENTATION                    message to the Web application, and shows it subsequently to the
+In this section, we explain how we implemented the code embed­       user. Because the imaging module does not use the resources of the
+ding user interface, as well as our infrared imaging module and       user’s personal device and is Web-based, it is platform-independent
+image processing pipeline.                                     and can be used with diferent mobile devices.
+5.1  UI Implementation                                                         5.3  Image Processing Pipeline
+Our embedding user interface is based on Rhinoceros 3D CAD soft­      InfraredTags are identifed from the images captured by the IR cam­
+ware6 (referred to as Rhino) and Grasshopper7 which is a visual      era on the mobile phone or attached imaging module. Although the
+programming language that runs within Rhino.                         tags are visible in the captured images, they need further processing
+Importing the Tag & the 3D Model: After the user loads an STL       to increase the contrast to be robustly read. We use OpenCV [4] to
+fle representing the 3D object, our software converts it into a mesh      perform these image processing steps as shown in Figure 6.
+utilizing a Python subprocess function call. The script then centers                                                              Pre-processing the Image: We frst convert the image to
+the mesh along its center of mass. When the user imports a tag as                                                                       grayscale and apply a contrast limited adaptive histogram equaliza­
+an SVG fle, it creates a plane that contains the paths that represent                                                                          tion (CLAHE) flter [22] to improve the local contrast (clipLimit =
+its bits, i.e., the air gaps. While the user is positioning the code, our                                                                               20, tileGridSize = (8,8)). For our pipeline, CLAHE is more appro­
+software always orients the plane of the code to face the mesh’s                                                                            priate than a standard histogram equalization as it redistributes the
+surface. For this, it uses the normal on the mesh that is closest to                                                                          pixel intensity values based on distinct sections of the image [10].
+the plane that holds the code.                                                         To reduce the high-frequency noise that arises due to CLAHE, we
+Embedding the Tag into the Object: Depending on the type     smooth the image with a Gaussian blur flter. We then binarize the
+of embedding selected (i.e., single-material or multi-material 3D     image using Gaussian adaptive thresholding to obtain black-and­
+printing), the tag is projected into the object in one of two ways:       white pixels that contain the code (constantSubtracted=4).
+6https://www.rhino3d.com/
+7https://www.grasshopper3d.com/                                                              8https://socket.io/
+
+[page 8]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                                   Dogan et al.
+
+                                                                      increase the number of flter parameter combinations to improve
+                                                                    the accuracy further at the expense of detection time.
+
+                                               6  APPLICATIONS
+                                            We demonstrate how InfraredTags enable diferent use cases for
+                                                                       interactions with objects and devices, storing data in them, and
+                                                                     tracking them for sensing user input.
+Figure 6: Image processing to read the tags. (a) Infrared cam­
+era view. (b) Individual processing steps needed to decode
+the QR code message: "HCI_IR_TEST".
+                                                         6.1  Distant Augmented Reality (AR)
+                                                          Interactions with Physical Devices
+Code Extraction: Once the binary image is generated, it is used to      InfraredTags can be embedded into physical devices and appliances
+read the respective code using existing libraries, such as Dynamsoft9       to identify them individually through the embedded unique IDs
+or ZBar10. On average, it takes 6ms to decode a 4x4 ArUco marker     and show the corresponding device controls that can be directly
+and 14ms to decode a 21x21 QR code from a single original frame.     manipulated by the user.
+The images we use as input are 512x288 pixels; in the future, the         In the application shown in Figure 7a and b, a user points their
+detection could be made even faster by downsampling the image     smartphone camera at the room and smart home appliances are
+to a dimension optimal for both readability and speed.                 identifed through their InfraredTags, which are imperceptible to
+                                                                     the human eye. A control menu is shown in the AR view, where theThe Efect of Tag Distance: The readability of the binarized tag
+                                                                    user can adjust the volume of the speaker or set a temperature fordepends on the parameters used for the pre-processing flters. More
+                                                                     the thermostat. InfraredTags could also allow multiple appliances ofspecifcally, we found that a diferent Gaussian kernel for the blur
+                                                                     the same model (e.g., multiple smart speakers or lamps) in the room(ksize) and block size for the adaptive threshold (blockSize) need
+                                                                       to be identifed individually, which is not possible with standardto be used depending on the size of the tag in the captured image,
+                                                            computer vision-based object classifcation approaches.i.e., the distance between the tag and the camera. This is especially
+important for QR codes since they generally have more and smaller         Multiple tags on a single object for spatial awareness: Further­
+bits that need to be correctly segmented.                           more, InfraredTags enable multiple tags to be embedded in the
+  One strategy to increase detection accuracy is to iterate through     same object. This enables diferent applications. For instance, when
+diferent combinations of the flter parameters. To identify the efect     an object is partially occluded, multiple tags in the object can allow
+of the number of flter parameter combinations on detection accu­      the capture of tags from diferent angles. Another application is to
+racy, we ran the following experiment: We captured 124 images of a      enable spatially aware AR controls where diferent settings appear
+21x21 QR code from diferent distances (15-80cm from the camera).       at diferent locations within the same object. For example, Figure 7c
+We then generated 200 diferent flter parameter combinations and       illustrates how the front, side, and top faces of a WiFi router only
+used them separately to process the captured images. We then eval­     have its network name (SSID) information, whereas its bottom also
+uated which flter parameters correctly binarized the QR code. We     shows the password information, which can automatically pair the
+found that even with a small number of flter combinations, we can      router to the phone. This enables quick pairing and authentication
+have sufcient detection results comparable to existing QR code      with devices without users having to type out complex character
+detection algorithms. For instance, three diferent flter combina­       strings, while maintaining the physical use metaphors, such as the
+tions (Table 3) achieve an accuracy up to 79.03% (existing QR code      paper slip containing the password typically attached to the base
+readers achieve <57% for blurred tags11). It is possible to further       of the router. While we demonstrate this application for mobile AR,
+                                                                    InfraredTags could also enable lower friction, distant interactions
+9https://www.dynamsoft.com/barcode-reader/overview/                         with physical devices for head-mounted AR glasses.
+10http://zbar.sourceforge.net/
+11Peter Abeles. 2019. Study of QR Code Scanning Performance in Diferent Environ­
+ments. V3. https://boofcv.org/index.php?title=Performance:QrCode
+                                                         6.2  Embedding Metadata about Objects
+                                                                         Spatially embedding metadata or documentation information           Filter combinations        Accuracy
+                                                                 within the object itself can provide richer contextualization and           (ksize=3, blockSize=23)        56.45%
+                                                                 allow information sharing [8]. For example, we can embed the           (ksize=3, blockSize=23),       70.97%
+                                                                           object’s fabrication/origin link (e.g., a shortened Thingiverse URL)           (ksize=1, blockSize=37)
+                                                                    as an InfraredTag for users to look up in case they would like to           (ksize=3, blockSize=23),       79.03%                                                                      get more information from its creator or 3D print it themselves as           (ksize=1, blockSize=37),
+                                                       shown in Figure 8. Other types of metadata that could be embedded           (ksize=3, blockSize=21)
+                                                                    include user manuals, expiry dates, date of fabrication, materials
+Table 3: Filter combinations and QR code detection accuracy      used to fabricate the object, weight, or size information.
+
+[page 9]
+InfraredTags: Embedding Invisible AR Markers and Barcodes                                             CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA
+
+Figure 7: Controlling appliances using a mobile AR application. The user points at (a) the home speakers to adjust its volume,
+and the (b) thermostat to adjust the temperature. The infrared camera in the phone’s case identifes the appliances by reading
+the embedded QR codes. (c) Pairing a phone with a WiFi router, whose SSID is visible from all sides but the password is visible
+only from its bottom.
+
+6.3  Tangible Interactions: Use Anything as a          cameras. Such an application scenario could be particularly suitable
+   Game Controller                                           for headsets like HoloLens 2, which comes with an integrated in­
+                                                                        frared camera [31] that could be utilized for InfraredTag detectionBecause fducial markers can be embedded as InfraredTags, they
+                                                                          in the future. Even though the tag would be facing the user, it wouldcan be used to track the object’s movement. Thus, any passive
+                                                                 not be visible to the user but can still be identifed by the headset.object can be used as a controller that can be held by users when
+playing video games.
+   Figure 9 shows a 3D printed wheel with no electronics, being    7  EVALUATION OF THE DETECTION
+used as a game controller. The wheel contains an ArUco marker      In this section, we evaluate how InfraredTag detection is afected
+InfraredTag which is used to track the wheel’s location and orienta­     by fabrication- and environment-related factors.
+tion. Even though the wheel is rotationally symmetric, the infrared
+                                                       Marker size: By following a test procedure similar to the onecamera can see the square marker inside and infer the wheel’s posi­                                                       shown in Figure 3, we determined that the smallest detectable 4x4tion and orientation. Our method does not require any electronics                                                      ArUco marker printable is 9mm wide for single-material printsas opposed to other approaches [37].                                                           and 6mm wide for multi-material prints. The resolution for multi-  While we demonstrate an application where the user faces a                                                                       material prints is better than single-material ones because the largescreen with a camera behind it, this could be used to enable passive                                                                     transmission diference between the two distinct materials makes itobjects to serve as controllers for AR/VR headsets with egocentric                                                                            easier for the image sensor to resolve the border between the marker
+                                                                                         bits. On the other hand, in single-material prints, the luminosity of
+                                                           an air gap resembles a 2D Gaussian distribution, i.e., the intensity
+
+                                                             Figure 9: Using passive objects (a) as a game controller.
+Figure 8: Embedded metadata about the object itself: The       (b) This wheel is black under visible light and has no elec-
+user is redirected to the Thingiverse model that was used to      tronic components. (c) The fducial marker embedded inside
+fabricate the object.                                                       is only visible to an infrared camera.
+
+[page 10]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                                   Dogan et al.
+
+                                                               Print Resolution: In this project, we used FDM printers, whose
+                                                                        printing resolution is restricted by the size of its nozzle that extrudes
+                                                                     the material, and a low-cost camera that has an 8MP resolution. In
+                                                                     the future, even smaller InfraredTags can be fabricated by applying
+                                                                our method to printing technologies with higher resolution, such as
+                                                                     stereolithography (SLA). Correspondingly, higher-resolution cam­
+                                                                        eras with better aperture can be used to identify these smaller details
+                                                                                                (e.g., Samsung’s latest 200MP smartphone camera sensor [28]). This
+                                                          would allow embedding more information in the same area.
+Figure 10: Detection evaluation. (a) Maximum detection dis­     Discoverability vs. Unobtrusiveness: For InfraredTags to be de­
+tance for single- and multi-material ArUco markers. (b)       tected, the user should orient the near-infrared camera such that
+Cases where the IR LED and visible cut-of flter improve      the embedded marker is in the frame. However, similar to related
+detection.                                                            projects such as AirCode [20] and InfraStructs [34], this might be
+                                                                   challenging since the marker is invisible to users and thus they
+                                                            might not know where exactly on the object to point the camera
+                                                                                       at. For objects with fat surfaces, this can be compensated for by
+gets higher towards the center. Thus, larger bits are needed to     embedding a marker on each face (e.g., on the six faces of a cube).
+discern the borders between a single-material marker’s bits.           This way, at least one marker will always be visible to the camera.
+                                                                       Similar to how a QR code printed on a sheet of paper is detectable  Distance: To test the limits of our detection method, we mea­                                                           from diferent angles, the fat InfraredTag will maintain its shapesured the maximum distance tags of diferent sizes can be detected.                                                    when viewed from diferent angles (e.g., the router Section 6.1c).This was done for both single-material (IR PLA) and multi-material                                                              However, detection of codes on curved objects poses a bigger(IR PLA + regular black PLA) prints. The marker size range we eval­                                                                         challenge. This is because a 2D code projected onto a curved surfaceuated was 10-80mm for 4x4 ArUco markers, which would translate                                                                                            (e.g., the mug in Section 6.2) has a warped outline when viewedto a range for 42-336mm for 21x21 QR codes (can store up to 25                                                             from an angle far away from its center. As a solution, we plan to padnumeric characters). The results are given in Figure 10a, which                                                                   the whole object surface with the same code, similar to ChArUcoshows that multi-material codes can be detected from further away                                                                                (a combination of ArUcos and chessboard patterns) [16], so that atthan single single-material ones. The results are given for the flter                                                                             least one of the codes appears undistorted in the captured image.parameters with the best detection outcome (Section 5.3).                                                                      Also, for curved objects, other tag types that are more robust to
+  Lighting conditions: For InfraredTags to be discernible in NIR      deformations could be used [36] in the future. Alternatively, a small
+camera images, there has to be enough NIR illumination in the       visible or tactile marker in the form of a notch could be added to the
+scene. We measured the minimum NIR intensity needed to detect      surface of the object (corresponding to where the code is embedded)
+4x4 ArUco markers using a lux meter which had a visible light       to help guide the user to the marker.
+cut-of flter (720nm) attached. We found that just a tiny amount                                                        Other Color and Materials: While we only used black IR PLAof NIR is sufcient for this, i.e., that at least 1.1 lux is needed for                                                                       in this project, manufacturers could produce flaments of othersingle-material prints, and 0.2 lux for multi-material prints.                                                                         colors that have similar transmission characteristics to create more  Because sunlight also contains NIR wavelengths, the tags are                                                                customized or multi-material prints in rigid and fexible forms [9].detectable outdoors and also in an indoor areas that have windows                                              We also plan to combine the IR PLA flament with IR retro-refectiveduring daytime. We also noticed that many lamps used for indoor                                                                       printing flaments to increase the marker contrast even more.lighting emit enough NIR to detect the codes at nighttime (e.g., 1.5
+lux in our ofce). Furthermore, the IR LEDs on our imaging module
+(Section 4.2) provide high enough intensity to sufciently illuminate    9  CONCLUSION
+multi-material markers even in complete darkness (Figure 10b). In                                                                     In this paper, we presented InfraredTags, a low-cost method tothe future, brighter LEDs can be added to support single-material                                                                          integrate commonly used 2D tags into 3D objects by using infraredprints in such difcult detection scenarios.                                                                    transmitting flaments. We explained how this flament can be  The visible light-cut of flter used on our IR imaging module                                                              used by adding air gaps inside the object or by combining it withalso improves detection in spite of challenging lighting conditions.                                                                           regular, opaque flaments, which increases the tag contrast evenFor instance, the last two columns in Figure 10b shows how certain                                                                 more. We discussed what kind of camera is appropriate for detectingprint artifacts on the object’s surface might create noise in the IR                                                                   InfraredTags and what kind of code geometry should be used forcamera image, which is reduced when the cut-of flter is added.                                                                      best detection, while ensuring unobtrusiveness to the naked eye.This is particularly helpful for single-material prints, which are                                                                   After introducing our tag embedding user interface and mobilemore challenging to identify.                                                                         infrared imaging module, we presented a wide range of applications
+                                                                         for identifying devices and interacting with them in AR, storing
+8  DISCUSSION                                              information in physical objects, and tracking them for interactive,
+In this section, we discuss the limitations of our approach and how       tangible games. Finally, we evaluated our method in terms of marker
+it could be further developed in future research.                             size, detection distance, and lighting conditions.
+
+[page 11]
+InfraredTags: Embedding Invisible AR Markers and Barcodes                                             CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA
+
+ACKNOWLEDGMENTS                                               Augmented Human International Conference. ACM, Singapore Singapore, 225–226.
+                                                                                                 https://doi.org/10.1145/2735711.2735783
+We would like to thank Raul Garcia-Martin for ofering insights        [18] Infrared  Training  Institute.  2019.      Infrared  Transparent  Materials.
+into image processing approaches for near-infrared imaging and             https://infraredtraininginstitute.com/thermograpahy-information/infrared­
+Mackenzie Leake for proofreading our manuscript. We also thank             transparent-materials/                                                                                            [19] Han-Jong Kim, Ju-Whan Kim, and Tek-Jin Nam. 2016. miniStudio: Designers’
+the anonymous authors for their constructive feedback. This work            Tool for Prototyping Ubicomp Space with Interactive Miniature. In Proceedings
+was supported by an Alfred P. Sloan Foundation Research Fellow­              of the 2016 CHI Conference on Human Factors in Computing Systems. ACM, San
+ship.                                                                                      [20] JoseDingzeyuCaliforniaLi, AvinashUSA, 213–224.S Nair, Shreehttps://doi.org/10.1145/2858036.2858180K Nayar, and Changxi Zheng. 2017. AirCode.
+                                                                                              Proceedings of the 30th Annual ACM Symposium on User Interface Software and
+REFERENCES                                                                    [21] TechnologyHenrique Teles- UISTMaia,’17 Dingzeyu(2017). https://doi.org/10.1145/3126594.3126635Li, Yuan Yang, and Changxi Zheng. 2019. Layer-
+ [1] 3dk.berlin. 2021. PLA Filament IR-Black.  https://3dk.berlin/en/special/115-pla­            Code: optical barcodes for 3D printed shapes. ACM Transactions on Graphics 38,
+     flament-ir-black.html                                                              4 (July 2019), 112:1–112:14.  https://doi.org/10.1145/3306346.3322960
+ [2] R. Bencina, M. Kaltenbrunner, and S. Jorda. 2005. Improved Topological Fiducial        [22] Stephen M. Pizer, E. Philip Amburn, John D. Austin, Robert Cromartie, Ari
+     Tracking in the reacTIVision System. In 2005 IEEE Computer Society Conference             Geselowitz, Trey Greer, Bart ter Haar Romeny, John B. Zimmerman, and Karel
+     on Computer Vision and Pattern Recognition (CVPR’05) - Workshops, Vol. 3. IEEE,             Zuiderveld. 1987. Adaptive histogram equalization and its variations. Computer
+     San Diego, CA, USA, 99–99.  https://doi.org/10.1109/CVPR.2005.475                          Vision, Graphics, and Image Processing 39, 3 (Sept. 1987), 355–368.  https://doi.
+ [3]  P. Bijl, J.J. Koenderink, and A. Toet. 1989. Visibility of blobs with a gaussian             org/10.1016/S0734-189X(87)80186-X
+     luminance profle. Vision Research 29, 4 (Jan. 1989), 447–456.  https://doi.org/10.        [23] William Preston, Steve Benford, Emily-Clare Thorn, Boriana Koleva, Stefan
+     1016/0042-6989(89)90008-4                                                            Rennick-Egglestone, Richard Mortier, Anthony Quinn, John Stell, and Michael
+ [4] Gary Bradski. 2000. The OpenCV Library. Dr. Dobb’s Journal of Software Tools           Worboys. 2017. Enabling Hand-Crafted Visual Markers at Scale. In Proceedings
+      (2000).                                                                                              of the 2017 Conference on Designing Interactive Systems. ACM, Edinburgh United
+ [5] Mustafa Doga Dogan, Steven Vidal Acevedo Colon, Varnika Sinha, Kaan Akşit,           Kingdom, 1227–1237.  https://doi.org/10.1145/3064663.3064746
+     and Stefanie Mueller. 2021. SensiCut: Material-Aware Laser Cutting Using Speckle        [24] Parinya Punpongsanon, Daisuke Iwai, and Kosuke Sato. 2015. Projection-based
+     Sensing and Deep Learning. In Proceedings of the 34th Annual ACM Symposium              visualization of tangential deformation of nonrigid surface by deformation
+     on User Interface Software and Technology. ACM, Virtual Event USA, 15.  https:             estimation using infrared texture.  Virtual Reality 19, 1 (March 2015), 45–56.
+     //doi.org/10.1145/3472749.3474733                                                         https://doi.org/10.1007/s10055-014-0256-y
+ [6] Mustafa Doga Dogan, Faraz Faruqi, Andrew Day Churchill, Kenneth Friedman,        [25] Siyuan Qiao, Xiaoxin Fang, Bin Sheng, Wen Wu, and Enhua Wu. 2015. Structure-
+     Leon Cheng, Sriram Subramanian, and Stefanie Mueller. 2020. G-ID: Identifying            aware QR Code abstraction. The Visual Computer 31, 6-8 (June 2015), 1123–1133.
+    3D Prints Using Slicing Parameters. In Proceedings of the 2020 CHI Conference             https://doi.org/10.1007/s00371-015-1107-x
+     on Human Factors in Computing Systems (CHI ’20). Association for Computing        [26] Alec Rivers, Ilan E. Moyer, and Frédo Durand. 2012. Position-correcting tools for
+     Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/3313831.3376202          2D digital fabrication. ACM Transactions on Graphics 31, 4 (July 2012), 88:1–88:7.
+ [7]  ePlastics. 2021. Plexiglass Sheets Infrared Transmitting.  https://www.eplastics.             https://doi.org/10.1145/2185520.2185584
+      com/plexiglass/acrylic-sheets/ir-transmitting                                          [27] Francisco Romero-Ramirez, Rafael Muñoz-Salinas, and Rafael Medina-Carnicer.
+ [8] Omid Ettehadi, Fraser Anderson, Adam Tindale, and Sowmya Somanath. 2021.             2018. Speeded Up Detection of Squared Fiducial Markers. Image and Vision
+    Documented: Embedding Information onto and Retrieving Information from           Computing 76 (June 2018).  https://doi.org/10.1016/j.imavis.2018.05.004
+    3D Printed Objects. In Proceedings of the 2021 CHI Conference on Human Factors        [28] Samsung.  2021.    ISOCELL  HP1: Samsung  Brings Advanced  Ultra-Fine
+      in Computing Systems. ACM, Yokohama Japan, 1–11.  https://doi.org/10.1145/              Pixel Technologies to New Mobile Image Sensors.   Technical Report. Ko­
+     3411764.3445551                                                                                  rea.  https://news.samsung.com/global/samsung-brings-advanced-ultra-fne­
+ [9] Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020.            pixel-technologies-to-new-mobile-image-sensors
+      DefeXtiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings        [29] Piyarat Silapasuphakornwong, Hideyuki Torii, Kazutake Uehira, and Siravich
+      of the 33rd Annual ACM Symposium on User Interface Software and Technology.           Chandenduang. 2020. Embedding Information in 3D Printed Objects with Curved
+    ACM, Virtual Event USA, 1222–1233.  https://doi.org/10.1145/3379337.3415876              Surfaces Using Near Infrared Fluorescent Dye. (2020), 5.
+[10] Raul Garcia-Martin and Raul Sanchez-Reillo. 2020. Vein Biometric Recognition        [30] Yuta Sugiura, Diasuke Sakamoto, Anusha Withana, Masahiko Inami, and Takeo
+    on a Smartphone. IEEE Access 8 (2020), 104801–104813.  https://doi.org/10.1109/              Igarashi. 2010. Cooking with robots: designing a household system working in
+     ACCESS.2020.3000044 Conference Name: IEEE Access.                               open environments. In Proceedings of the 28th international conference on Human
+[11] Christopher Getschmann and Florian Echtler. 2021. Seedmarkers: Embeddable               factors in computing systems - CHI ’10. ACM Press, Atlanta, Georgia, USA, 2427.
+     Markers for Physical Objects. In Proceedings of the Fifteenth International Con­             https://doi.org/10.1145/1753326.1753693
+      ference on Tangible, Embedded, and Embodied Interaction (TEI ’21). Association        [31] Dorin Ungureanu, Federica Bogo, Silvano Galliani, Pooja Sama, Xin Duan, Casey
+      for Computing Machinery, New York, NY, USA, 1–11.  https://doi.org/10.1145/           Meekhof, Jan Stühmer, Thomas J. Cashman, Bugra Tekin, Johannes L. Schön­
+     3430524.3440645                                                                            berger, Pawel Olszta, and Marc Pollefeys. 2020. HoloLens 2 Research Mode
+[12] Timo Götzelmann and Daniel Schneider. 2016. CapCodes: Capacitive 3D Printable             as a Tool for Computer Vision Research.  arXiv:2008.11239 [cs] (Aug. 2020).
+     Identifcation and On-screen Tracking for Tangible Interaction. In Proceedings              http://arxiv.org/abs/2008.11239 arXiv: 2008.11239.
+      of the 9th Nordic Conference on Human-Computer Interaction. ACM, Gothenburg        [32] Karl D.D. Willis, Ivan Poupyrev, Scott E. Hudson, and Moshe Mahler. 2011.
+     Sweden, 1–4.  https://doi.org/10.1145/2971485.2971518                                   SideBySide: ad-hoc multi-user interaction with handheld projectors. In Pro­
+[13] Sebastian Günther, Martin Schmitz, Florian Müller, Jan Riemann, and Max             ceedings of the 24th annual ACM symposium on User interface software and
+     Mühlhäuser. 2017. BYO*: Utilizing 3D Printed Tangible Tools for Interaction on             technology - UIST ’11. ACM Press, Santa Barbara, California, USA, 431.  https:
+      Interactive Surfaces. In Proceedings of the 2017 ACM Workshop on Interacting with             //doi.org/10.1145/2047196.2047254
+     Smart Objects. ACM, Limassol Cyprus, 21–26.  https://doi.org/10.1145/3038450.        [33] Karl D. D. Willis, Takaaki Shiratori, and Moshe Mahler. 2013. HideOut: mobile
+     3038456                                                                                     projector interaction with tangible objects and surfaces. In Proceedings of the 7th
+[14] Changyo Han, Katsufumi Matsui, and Takeshi Naemura. 2020. ForceStamps: Fidu­              International Conference on Tangible, Embedded and Embodied Interaction - TEI
+       cial Markers for Pressure-sensitive Touch Surfaces to Support Rapid Prototyping                ’13. ACM Press, Barcelona, Spain, 331.  https://doi.org/10.1145/2460625.2460682
+      of Physical Control Interfaces. In Proceedings of the Fourteenth International Con­        [34] Karl D. D. Willis and Andrew D. Wilson. 2013. InfraStructs: fabricating informa­
+      ference on Tangible, Embedded, and Embodied Interaction. ACM, Sydney NSW              tion inside physical objects for imaging in the terahertz region. ACM Transactions
+      Australia, 273–285.  https://doi.org/10.1145/3374920.3374924                           on Graphics 32, 4 (July 2013), 1–10.  https://doi.org/10.1145/2461912.2461936
+[15] Changyo Han, Ryo Takahashi, Yuchi Yahagi, and Takeshi Naemura. 2020. Pneu-        [35] Po-Chen Wu, Robert Wang, Kenrick Kin, Christopher Twigg, Shangchen Han,
+     Module: Using Infatable Pin Arrays for Reconfgurable Physical Controls on           Ming-Hsuan Yang, and Shao-Yi Chien. 2017. DodecaPen: Accurate 6DoF Tracking
+     Pressure-Sensitive Touch Surfaces. In Proceedings of the 2020 CHI Conference on              of a Passive Stylus. In Proceedings of the 30th Annual ACM Symposium on User
+    Human Factors in Computing Systems. ACM, Honolulu HI USA, 1–14.  https:               Interface Software and Technology. ACM, Québec City QC Canada, 365–374. https:
+     //doi.org/10.1145/3313831.3376838                                                         //doi.org/10.1145/3126594.3126664
+[16] Danying Hu, Daniel DeTone, and Tomasz Malisiewicz. 2019. Deep ChArUco: Dark        [36] Mustafa B. Yaldiz, Andreas Meuleman, Hyeonjoong Jang, Hyunho Ha, and Min H.
+    ChArUco Marker Pose Estimation. In 2019 IEEE/CVF Conference on Computer            Kim. 2021. DeepFormableTag: end-to-end generation and recognition of de­
+     Vision and Pattern Recognition (CVPR). IEEE, Long Beach, CA, USA, 8428–8436.            formable fducial markers. ACM Transactions on Graphics 40, 4 (Aug. 2021), 1–14.
+     https://doi.org/10.1109/CVPR.2019.00863                                                   https://doi.org/10.1145/3476576.3476619
+[17] Kohei Ikeda and Koji Tsukada. 2015. CapacitiveMarker: novel interaction method        [37] Junichi Yamaoka, Mustafa Doga Dogan, Katarina Bulovic, Kazuya Saito, Yoshihiro
+     using visual marker integrated with conductive pattern. In Proceedings of the 6th            Kawahara, Yasuaki Kakehi, and Stefanie Mueller. 2019. FoldTronics: Creating 3D
+
+[page 12]
+CHI ’22, April 29-May 5, 2022, New Orleans, LA, USA                                                                                   Dogan et al.
+
+     Objects with Integrated Electronics Using Foldable Honeycomb Structures. In            Computing Systems. ACM, Vancouver BC Canada, 2995–3004.  https://doi.org/10.
+     Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems.            1145/1978942.1979386
+     Association for Computing Machinery, New York, NY, USA, 1–14.  https://doi.        [39] Clement Zheng, Peter Gyory, and Ellen Yi-Luen Do. 2020. Tangible Interfaces
+     org/10.1145/3290605.3300858                                                         with Printed Paper Markers. In Proceedings of the 2020 ACM Designing Interactive
+[38] Neng-Hao Yu, Li-Wei Chan, Seng Yong Lau, Sung-Sheng Tsai, I-Chun Hsiao,            Systems Conference. ACM, Eindhoven Netherlands, 909–923.  https://doi.org/10.
+     Dian-Je Tsai, Fang-I Hsiao, Lung-Pan Cheng, Mike Chen, Polly Huang, and             1145/3357236.3395578
+     Yi-Ping Hung. 2011. TUIC: enabling tangible interaction on capacitive multi-
+     touch displays. In Proceedings of the SIGCHI Conference on Human Factors in

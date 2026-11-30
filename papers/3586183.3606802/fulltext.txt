@@ -1,0 +1,1095 @@
+[page 1]
+Dynamic Toolchains: Sofware Infrastructure for Digital
+                    Fabrication Workflows
+
+            Hannah Twigg-Smith                          Nadya Peek
+                   htwigg@uw.edu                                   nadya@uw.edu
+                  University of Washington                                 University of Washington
+                     Seattle, Washington, USA                                       Seattle, Washington, USA
+
+Figure 1: Dynamic Toolchains are datafow programs for digital fabrication. 1) A demonstration toolchain with modules for
+creating cellular automata designs and translating them to machine knitting instructions 2) Modules can easily be reused in
+other workfows, for example here with cellular automata computer-controlled wood milling. 3) We include modules for live
+machine control, supporting workfow development such as iterating on watercolor brushstroke styles.
+
+ABSTRACT                                                           stateful modules. We contribute a browser-based datafow envi­
+New digital fabrication workfows require both software develop­     ronment for running Dynamic Toolchains, a library of fabrication-
+ment and digital/physical material exploration. To support digital      oriented front- and back-end modules for design and machine con­
+fabrication workfow development, we contribute infrastructure        trol, and a development framework for building custom modules.
+that prioritizes extensibility and iteration. Dynamic Toolchains are      Furthermore, we show how our infrastructure supports uncon­
+datafow programs with event-driven feedback between interactive,      ventional fabrication workfows with demonstrations that include
+                                                                         interactive watercolor painting, map plotting, machine knitting,
+                                                                audio embroidery, textured 3d printing, and computer-controlled
+                                                                          milling. These demonstrations show how our infrastructure sup­
+                                                                     ports multiple kinds of engagement including reuse, remix, and
+                                                                        extension. Finally, we discuss how this work contributes to broader
+                                                                     conversations in HCI on creativity across the digital/physical divide.
+
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                 CCS CONCEPTS
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                          • Human-centered computing → Interactive systems and
+©  2023       Copyright                 held by the owner/author(s).
+                                                                          tools; • Software and its engineering → Integrated and visualACM     ISBN           979-8-4007-0132-0/23/10.
+https://doi.org/10.1145/3586183.3606802                                development environments.
+
+[page 2]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                           Twigg-Smith and Peek
+
+KEYWORDS                                   We designed our system to encourage modifcation and exten­
+Digital Fabrication, Computer-Controlled, CAD/CAM, Workfow,      sion [3, 36, 59] rather than prioritizing seamless control. Specif­
+Datafow, Creativity Support Tools                                           cally, Dynamic Toolchains is designed to be portable, extensible,
+                                                          and compatibility-forward. New modules can be readily added to
+ACM Reference Format:                                         our module library and used to build toolchains in our browser
+Hannah Twigg-Smith and Nadya Peek. 2023. Dynamic Toolchains: Software       interface. Modules can be built with existing Python and Javascript
+Infrastructure for Digital Fabrication Workfows. In The 36th Annual ACM
+                                                                                  libraries, enabling the integration of diverse feature sets. Our sys­
+Symposium on User Interface Software and Technology (UIST ’23), October
+                                                          tem handles event-driven datafow between modules, streamlining
+29–November 01, 2023, San Francisco, CA, USA. ACM, New York, NY, USA,
+                                                            communication across domains.20 pages. https://doi.org/10.1145/3586183.3606802
+                                                                       Instead of designing for user personas with assumed skill sets,
+                                                 we adopted a task-oriented approach when designing our system.
+1  INTRODUCTION                            We focused on supporting three diferent forms of user engagement
+Digital fabrication processes rely on computer-controlled machines       [44]: 1) Customization, where a user explores the design space of­
+that carry out instructions to create physical objects. Each object is       fered by an existing Dynamic Toolchain, 2) Integration, where a user
+made with a specifc software and hardware workfow: a series of      confgures their own Dynamic Toolchains from others’ modules,
+steps taken from design intent to physical product. Unlike with tra­     and 3) Extension, where a user may develop their own modules
+ditional manufacturing, these workfows enable the customization       that can be used to build new Dynamic Toolchains. Figure 1 shows
+of physical outcomes just by editing code. As a result, digital fabri­     examples of each task type: 1) customizing an existing toolchain
+cation workfows encompass a wide and varied range of software.      for designing and knitting a scarf, 2) integrating the scarf design
+  Some workfows are well-established and robustly supported by      toolchain into a CNC milling toolchain for making wood tiles, and
+dedicated software. For example, an FDM 3D printing workfow       3) extending the toolchain with modules specifc to interactive
+might use the STL fle format, Cura as a slicer, and an Ender 3      watercolor and plotting. These three forms of user engagement
+printer with PLA flament [4]. In contrast, new workfows that aim     do not clearly map to levels of expertise; for example, an existing
+to capture less well-explored design spaces require process proto­      toolchain could be complex with many interdependent input pa­
+typing, tuning, and calibration, often requiring low-level software      rameters while authoring a simple new module may not need more
+development and iterative material testing [7, 9, 12, 26, 70].            than a few lines of code.
+  HCI systems research has developed many novel digital fabri­         In summary, our contributions are:
+cation workfows, including for exploring new materials [28, 43]        (1) The Dynamic Toolchains software infrastructure which com­
+and structures [45, 55, 61]. Developing novel workfows is of broad       prises (1) the toolchain datafow environment in which toolchains
+interest in and beyond HCI, whether driven by aesthetics [26, 70],      are built and run, and (2) a module development framework for
+material performance [5, 20, 31], or ease of use [27]. We believe that      adding new modules to the module library.
+we have only begun to glimpse the landscape of possible digital        (2) A library of modules for digital fabrication including data in­
+fabrication workfows, and seek to support their development.          put, fow control, visualization, manipulation, transforms, machine
+  However, developing software for new digital fabrication work­     communication, and fle export.
+fows can involve complicated and tedious tasks such as wrangling        (3) Six demonstration Dynamic Toolchains for digital fabrication
+fle formats, deciphering proprietary machine languages, and ne­     workfows across diferent machines (knitting machines, CNC routers,
+gotiating a digital/physical divide. Even a slight divergence from      embroidery machines, 3D printers, and plotters), materials (paint,
+established workfows involves signifcant time invested to tailor      yarn, thread, wood, PLA flament), and interaction types.
+software for new use cases [10]. For example, adapting a robot arm       Our code is open-source and freely available at https://github.
+to carve 3D scans for furniture production took an experienced      com/machineagency/toolchains. It can be installed on the three
+engineer a year of “building, hacking, tweaking, and writing code”     major operating systems and runs in the browser. A hosted version
+before the machine could reliably be used in practice [9]. We suspect        is available at https://machineagency.github.io/toolchains/. It was
+that this difculty in customization stems from how digital fabri­       built with a minimal-dependency Python implementation and on
+cation workfows rely on connecting tools and techniques from a      top of modern web standards. We describe our system implemen­
+wide range of domains, including materials science, computational       tation in detail in Section 5 and demonstrate example toolchains
+geometry, and machine control. Integrating concepts across diverse       in depth in Section 6. Finally, we discuss how Dynamic Toolchains
+domains takes time and ingenuity.                                     fts into a broader landscape of HCI research on fabrication, work­
+  We argue that to lower the threshold to developing digital fabri­    fow development, and material exploration, outlining key areas of
+cation workfows, we need to facilitate system integration across      future work.
+domains. Towards this goal, we contribute infrastructure for devel­
+oping digital fabrication software: Dynamic Toolchains. Dynamic
+                                               2  MOTIVATING EXAMPLE: A WORKFLOWToolchains (which we also refer to as “toolchains”) are programs
+built from interactive modules such as fow controllers, visualiz­     FOR PLOTTING MAPS
+ers, data translators, and machine communication interfaces. We      In this section, we describe a motivating example of drawing geo­
+adopted the term “toolchain” because we felt it was an apt descrip­      graphic maps with a plotter. This workfow comprises: 1) selecting
+tion for programs where small modules (“tools”) are connected     which geographic area and features to map, 2) converting that in­
+("chained") in order to support a specifc use case.                     formation into a format understood by the plotter, and 3) running
+
+[page 3]
+Dynamic Toolchains                                                                         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+Figure 2: Dynamic Toolchains makes integrating existing libraries and APIs into a modular workfow straightforward. In
+this map plotting toolchain (left) there are modules for interactive map selection, geographic feature specifcation, toolpath
+preview, and machine output. The plotted map (right) shows transportation routes in diferent colors.
+
+the machine. There is no of-the-shelf solution for this; we describe      of features such as real-time feedback and state management. To
+developing this custom software with Dynamic Toolchains.             further illustrate this, we have included our code for the AxiDraw
+   Plotters are popular computer-controlled machines that can draw     and Mapbox modules in Appendices B and C.
+vectors with pens and other drawing implements [8, 25, 70, 76].       Modules are connected into toolchains in our browser-based
+Current interactive mapping interfaces such as OpenStreetMap     datafow interface. Modules are live as soon as they are added to the
+or Google Maps store map data in plotter-unfriendly geospatial      environment, meaning that there is no compilation step required to
+formats (e.g., SHP, GML, or GeoJSON). To plot this data, one could      execute a toolchain. Crucially, because our system handles commu­
+trace a screenshot of a browser-rendered map in a vector graphics       nication between JavaScript and Python modules, developers do not
+program such as Adobe Illustrator and export the image as an      need to implement a communication protocol specifc to this work­
+SVG. However, this approach is both imprecise and limiting—vector      fow. As our datafow environment supports event-driven feedback
+tracing introduces an approximation error, and mapping interfaces      across the toolchain, downstream modules update automatically as
+limit customization of feature visibility (i.e. showing/hiding location      they receive new data.
+names, waterways, or elevation contours) despite having access to         In our example map plotting toolchain, these features make it
+this data. Furthermore, this workfow is highly manual—static fles      easy to quickly explore diferent designs—a crucial way to support
+must be manually transferred between programs. This means that       creative exploration of a design space [29, 32, 56]. Here interacting
+making a small change early in the workfow (such as changing the      with the map display and changing the feature query allows us to
+size of the map’s bounding box) requires manual repetition of the      explore many diferent maps, some of which are shown in Figure 3.
+entire process. Feedback is received slowly and therefore tedious
+to act on.
+  Our implementation of a map-plotting toolchain (Figure 2) fea­
+tures an interactive zoom/pan map display, customization of geo­
+graphic feature visibility via a JSON query, translation from map to
+vector format, plotter design positioning and scaling, toolpath pre­
+view, and machine communication. Each of these features is already
+well-supported by existing JavaScript and Python libraries. The core
+strength of Dynamic Toolchains is providing infrastructure that
+supports live interaction across these disparate codebases. We can
+(re)use code and software from external sources in an event-driven
+                                                            Figure 3: By using the map plotting Dynamic Toolchain
+environment and rapidly iterate on designs.
+                                                  shown in Figure 2, we can quickly iterate and explore the plot­
+   For the map-plotting toolchain, we developed custom modules
+                                                             ted map design space. Shown here are example plots using
+to interact with the following popular existing libraries: 1) Mapbox,
+                                                           diferent papers/inks with a variety of geographic features
+which provides a map display and API for querying map features,
+                                                                     selected.
+2) CodeMirror, a confgurable text editor, 3) D3 [6], for translating
+geospatial data formats into SVG, and 4) the AxiDraw Python API
+for toolpath previewing and plotter control. With our module tem­        Toolchains can easily be saved to/loaded from a JSON format and
+plate, we only had to write a small amount of code to take advantage      shared. This supports code reuse and portability. Our approach dif­
+                                                                               fers from that of other datafow systems (e.g. Grasshopper, MaxMSP,
+
+[page 4]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                           Twigg-Smith and Peek
+
+PureData) because our execution environment supports event-      as opposed to geometry, enables a user to elicit a wide range of
+driven communication between modules that are heterogeneous       aesthetic outcomes from machines that would not be otherwise
+(JavaScript or Python) and interactive. Other approaches prioritize       possible with modern CAM software. We build of of this work by
+development of standard abstraction sets that are highly tailored      bringing similar parametric complexity to a live machine control
+to specifc domains. We think that digital fabrication’s diversity      environment, where it can be used in combination with human
+defes easy categorization under a unifed abstraction layer, and      input to quickly iterate on custom machine behavior. Unlike prior
+that attempting to develop one risks constraining future develop­      approaches, we provide a browser-based environment for design­
+ers. We argue that to support the development of digital fabrica­      ing fabrication processes, enabling us to easily extend our module
+tion workfows, we should instead prioritize clear paths to exten­     ecosystem with existing JavaScript and Python libraries.
+sion. Therefore, we contribute infrastructure for communication          Finally, researchers have explored ways of representing and ma­
+across heterogeneous domains. Dynamic Toolchains’ key features,      nipulating entire fabrication workfows as programs. Most similar
+as demonstrated in this map-plotting example, are its combination       to our work is Mods, a system for representing and sharing modular
+of interoperability, extension, and real-time execution.             workfows [53]. Our framework expands on Mods’ approach by
+                                                                  demonstrating how interactive feedback loops can be incorporated
+3  RELATED WORK                                           into a similar parametric, event-driven workfow creation inter­
+                                                                              face. Another example of workfows as programs is AdaCAD. ByWe build on prior work that has contributed computational ab­
+                                                                  bringing together abstractions from two very diferent domainsstractions for digital fabrication. We further contribute to work
+                                                                (weaving and electronics) into a parametric programming environ­that has explored how to enable humans and machines to work
+                                                                 ment, AdaCAD enables users to design drafts for e-textile weaving,interactively and collaboratively. In this section, we discuss how
+                                                                  a workfow which had no dedicated design tools [21]. By represent­our work bridges and extends these two streams of research.
+                                                                  ing fabrication processes as modular toolchains, our framework
+                                                                    supports development of interfaces where diferent domain specifc
+3.1  Computational Abstractions for Digital                                                                      abstractions are combined for niche applications. With this, we
+     Fabrication                                              support future development of novel tools for other exciting niche
+Abstractions for low-level machine behavior enable developers of       applications.
+fabrication systems to explore niche application domains. For ex­
+ample, machine knitting has seen a surge of research in recent
+years where researchers have contributed reusable abstractions
+for knitting processes, including transfer planning algorithms [39],     3.2  Alternative Fabrication Interfaces
+compilers [42], and simulation techniques [77]. Building of these       Interactive fabrication systems enable humans to control machines
+abstractions, researchers have been able to explore interfaces that      via live, collaborative interaction rather than a predetermined set
+enable humans to harness unique properties of knit objects, such as      of instructions [74]. Under this interaction paradigm, human and
+interactive textiles [41], spacer fabrics [2], and actuated objects [1].     machines can work collaboratively to produce something that nei­
+Dynamic Toolchains provides a framework that enables abstrac­      ther could in isolation. Position correcting tools [58] use human-
+tions, such as knitting design primitives, to be reused and combined      controlled macro positioning together with machine-controlled
+in a live environment. Additionally, Dynamic Toolchains’ built-in      micro positioning to produce very large artifacts with a small ma­
+support for companion graphical interfaces enables abstractions to       chine. Lucid fabrication systems mediate human and machine activ­
+be bundled with appropriate visualizations, further aiding devel­       ity during job execution to enhance manual machine control with
+opment of interfaces that use them by lessening development time      features such as haptic feedback [64, 65]. With FreeD [80], artists
+focused on integration.                                     work with a handheld CNC tool to use machine precision while
+   Further work has explored computational generation of machine-      maintaining some aesthetic control. These collaborative approaches
+specifc toolpaths in addition to domain-specifc abstractions. En­      to machine control are an exciting area for HCI researchers to ex­
+hancing fabrication processes with programming concepts enables      plore [33]. However, implementing these alternative approaches
+machine users to create highly customized designs that would not      requires non-trivial engineering. Our system supports further re­
+be possible to create in conventional CAD/CAM tools. Codeable      search on interactive fabrication systems, as the live interfaces built
+Objects [32] accomplished this by providing a fabrication-specifc      with Dynamic Toolchains can take advantage of parametric module
+extension to the Processing programming language. Extruder Tur­      relationships to further customize how machines respond to human
+tle [55] brings LOGO-inspired turtle graphics to machine control       intervention, even while the machine is operating. Toolchains could
+by directly generating G-code that can be used to 3D print the path      be considered an implementation of Compton’s notion of gener­
+of a programmable drawing turtle. Recent work has enhanced this       ative pipelines [11], an organized series of data transformations
+approach by also providing a live machine control interface. P5.fab      through which someone can explore a possibility space. Dynamic
+(an extension of P5.js, the JavaScript version of Processing) enables      Toolchains broadens this possibility space beyond on-screen inter­
+users to control a 3D printer directly from a creative coding envi­      action into the physical world, supporting future exploration of
+ronment [61]. Other work has demonstrated direct machine control      novel applications for human-machine collaboration.
+from a CAD environment by implementing custom components in      CNC machine languages like G-code are used in autonomous
+Grasshopper, a parametric programming environment [18]. These      manufacturing environments where a full instruction set is gen­
+contributions demonstrate how direct control of machine behavior,      erated before machine execution. Because interactive fabrication
+
+[page 5]
+Dynamic Toolchains                                                                         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+systems cannot rely on a predetermined instruction set, develop­     4.2  Features Across the Digital/Physical Divide
+ers end up implementing system logic in higher-level languages       Digital fabrication is characterized by its crossing of the digital/physical
+and converting it back to machine code at runtime (e.g. as seen      divide—translating design intent into machine actions. Errors can be
+in implementation descriptions of [18, 34, 46, 54, 61]). By encapsu­      costly (in terms of time and material waste) and dangerous (in terms
+lating machine communication code into modules with a generic       of human safety). Supporting human oversight of digital/physical
+control interface, Dynamic Toolchains can provide fexible support       translation has been identifed as a priority for future HCI fabrica­
+for event-driven machine communication without requiring devel­      tion system development [27, 33, 34, 50]. Towards this goal, we will
+opers to work directly with languages such as G-code for every      include the following three features: 1) state management to keep
+new application.                                                     track of progressive changes to the real world, 2) visualization to
+  Beyond one-human-one-machine interaction, HCI researchers      display information for human verifcation and inspection, and 3)
+are also exploring the forms of collaboration and interaction in       real-time feedback to respond to real-world events or human input
+digital fabrication. This includes exploring negotiations of agency      during machine execution.
+[13], developing forms of craft and embodied knowledge [3], and
+collaborating across sites and types of machines [23]. As digital
+                                               5  SYSTEM IMPLEMENTATION
+fabrication is adopted in new contexts, users of fabrication systems
+must contend with ill-suited machines, [36], limited resources [14],     Our system implementation comprises 1) the toolchain datafow
+and non-human participants [40]. This requires development of     environment and 2) a module development framework. In this
+new systems and approaches, and we are inspired by and seek to      section we describe the technical implementation of our datafow
+support these explorations with our work.                         environment and show how our module development framework
+                                                              can be used to contribute custom modules. Dynamic Toolchains is
+                                                         open source and available at https://github.com/machineagency/
+4  SYSTEM DESIGN GOALS
+                                                                        toolchains. A hosted version of the system with example tool-
+In this section, we outline the design goals that guided our imple­                                                                   chains and the module library is at https://machineagency.github.
+mentation. Our approach draws on recommendations from creativ­      io/toolchains/.
+ity support [56], toolkit development [24, 51], and metadesign [16].
+The primary objective of our work is to support development of
+                                                         5.1  Toolchain Datafow Environmentsoftware for fabrication workfows. One way to accomplish this
+could be to develop a set of reusable abstractions which remove     The toolchain datafow environment consists of 1) a Python backend
+low-level implementation burdens from application developers and     which manages the toolchain data structure and available modules,
+let them focus on their own creative designs [24, 72]. While power­      2) a browser-based interface, and 3) a server that handles Web-
+ful, prioritizing development of a unifed abstraction layer also runs      Socket communication between them by intercepting changes to
+the risk of limiting the space of applications that can be built by     module port and state proxy objects. We adopted this full-stack
+end users [47, 48]. We think this is a particularly relevant concern      approach as Python provides better support for direct access to a
+for digital fabrication systems because they rely on integration       local operating system (which is typically required for USB-serial
+of low-level concepts across disparate domains. Instead, Fischer      or integration with desktop applications) along with a robust ex­
+et al. [16] suggests “underdesigning” systems as a way to encour­       isting ecosystem of useful fabrication libraries. JavaScript is better
+age emergent behavior. Drawing from these recommendations, our      suited for graphical interface implementation and visualization.
+main design goals are 1) supporting multiple forms of engagement     Our plotted map toolchain demonstrates the beneft of being able
+and 2) features that support bridging the digital/physical divide.        to use these two languages together: it enables us to take advantage
+                                                                        of existing libraries in their native languages (e.g. PyAxiDraw for
+                                                             machine control, and MapBox (JS) for the graphical map interface).4.1  Multiple Forms of Engagement
+Supporting many paths and styles of working with creative tools        5.1.1  Execution model. Toolchains follow an event-driven “push”
+broadens both the accessibility to end-users and the array of designs      execution model where individual modules push data to their ports
+that can be produced [56]. Mørch [44] outlines three levels of end-       (to then be received by any connected modules). The push-triggering
+user tailoring: customization, integration, and extension. We aim to      events depend on module implementation; they could include user
+support these three forms of engagement. With customization, we       input, notifcations from background processes, or a push event
+aim to support using existing toolchains. Exploring a toolchain’s      from a prior module. Modules can use threads or service workers to
+design space should be quickly accessible through easy parame­     manage their own background processes (such as computationally
+terization and iteration. Toolchains should also be easily portable      intensive tasks), but downstream modules will only receive new
+across diferent computers. With integration, we aim to support      data when it is pushed by a prior module. Other details can also
+adaptation and remixing of existing toolchains. Reconfguring a      be managed through module implementation. We allow for many
+toolchain should be made straightforward with a common interface      types of modules, but being un-opinionated about permissible mod­
+for a diverse library of modules. Finally, with extension, we aim to      ules has drawbacks. For example, users could add modules that
+support creating new modules. We support modules in multiple      “block” the fow of a toolchain by never pushing new data.
+programming languages, require only a small amount of code to
+add to the module library, and limit restrictions on implementation        5.1.2  Python Backend. The backend consists of the toolchain man­
+patterns.                                                          ager and the module library.
+
+[page 6]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                           Twigg-Smith and Peek
+
+Figure 4: This fgure uses a trivial Dynamic Toolchain for picking and visualizing a color as an example to illustrate our system
+architecture. Toolchains are constructed in our browser interface by connecting module ports via pipes. Datafow is handled
+in the Python backend. Our server creates a websocket connection between each module’s Python class and web component.
+Changes to a module’s port or state data are intercepted by their respective proxy objects and communicated over the socket
+connection.
+
+  The toolchain manager handles creation of the toolchain data      also sets up WebSocket routes that synchronize data between a
+structure and manages inter-module datafow. It provides methods      module’s front- and back-ends as new modules are added to a
+for adding and removing modules, connecting and disconnecting      toolchain. This is accomplished by storing module state and port
+module ports, and saving and loading toolchains from JSON. The      data in JavaScript and Python proxy objects, which trigger callbacks
+toolchain data structure is a directed graph where pipes connect     whenever changes to the data are made in either the front- or back-
+module ports, depicted in Figure 4. A toolchain graph can contain     end of a module. For example, a module frontend can set a new
+multiple unconnected subgraphs. It can also be cyclic, meaning that      value for a state variable, which is intercepted and transmitted over
+it is possible to set up feedback loops between modules. To save and      the module’s WebSocket route to the module’s backend where it
+load a toolchain, its current shape (graph confguration) and state       triggers the state_updated method. Changes to an outport’s proxy
+(contained data) are serialized to and from a JSON representation.      object triggers the toolchain manager to run any connected mod­
+  The module library manages the collection of modules. It scans a       ules’ inports_updated method with the new data. This proxying
+directory of module defnitions, which are folders containing a mod­      behavior is handled automatically and does not require a module
+ule’s Python class, JSON confguration fle, and optional JavaScript      developer to understand or implement the data communication
+web component (described in subsection 5.2). The module library       protocol, although it can be customized using the lifecycle methods
+imports modules that have their dependencies met at runtime and      provided by our module development framework. This feature is
+provides a list of available modules to the toolchain manager.          core to how our infrastructure enables real-time datafow between
+                                                                heterogenous modules.
+5.1.3  Browser Interface. The browser interface renders a toolchain’s
+graph structure, where module ports are connected by pipes repre­
+senting datafow connections. Each module interface is rendered
+inside a draggable frame component which displays the module’s     5.2  Module Development Framework
+ports, a toolbar with “collapse” and “delete” buttons, and (option­
+                                          A module has three components:
+ally) an expandable panel that shows the current module state. The
+                                                                                       (1) a JSON confguration which defnes the module name, ports,
+browser interface and custom module interfaces are defned as
+                                                                and initial state variables,
+web components, a modern standard that encapsulates document
+                                                                                       (2) a Python class which customizes how the module receives
+structure (HTML), styles (CSS), and behavior (JavaScript) into one
+                                                                and sends data, and
+reusable element. Web components are supported across all modern
+                                                                                       (3) an optional JavaScript web component which is rendered by
+browsers, meaning that our interface can be accessed across many
+                                                                          the browser interface.platforms, including mobile. We use the Lit library to handle UI
+                                                        As an example of how to use our module development frame­
+templating, rendering, and updating.
+                                                      work for authoring new modules, we implement a color-picking
+5.1.4  Flask Server, WebSockets, and Proxy Objects. We provide a      module. This example demonstrates that integrating existing func­
+minimal Python Flask server that handles WebSocket connections       tionality (in this case, the browser’s color-picking interface) into
+between the browser interface and the Python backend. The server      our real-time datafow environment requires only a small amount
+
+[page 7]
+Dynamic Toolchains                                                                         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+of framework-specifc code. Color-picking is not specifc to fabri­       5.2.2  Python Class. A module developer extends the base Python
+cation, but the module’s implementation is short enough that we     ToolModule class in order to customize module behavior. Follow­
+can show the code here in its entirety. Implementations of more      ing a pattern similar to component frameworks such as React, the
+complex modules are included in Appendix B.                        base class provides a number of lifecycle, port, and state manage­
+                                                         ment methods. By overriding these methods, developers can specify
+5.2.1  JSON Configuration. A module’s JSON confguration fle                                                   how modules should respond to or trigger events. For example, the
+serves as a description of its API, which our datafow environment                                                           setup() method can be used to specify what should happen when
+uses to connect modules into a toolchain graph. The Color Picker                                                                a module is added to a toolchain. Our Color Picker example (List­
+module’s JSON confguration (Listing 1) defnes one outport (hex)                                                                  ing 2) uses the setup() lifecycle method to send the initial value
+and one state variable (color) which is initialized to a dark gray                                                                       of the color state variable to the hex outport when the module
+(#545454).                                                                                         is instantiated. A developer might initialize a machine connection
+                                                                 using this method (shown in the AxidrawPlot module in Appen­
+{                                                                    dix B). The Color Picker also updates the hex outport on changes
+    "displayName": "Color Picker",                               to the color state variable. Values stored in the state are saved and
+    "inports": {},                                               reloaded with the parent toolchain.
+    "outports": {
+        "hex": {                                           class ColorPicker(ToolModule):
+            "displayName": "hex"                               def state_updated(self, key):
+        }                                                          self.outports["color"] = self.state["color"]
+    },
+    "state": {                                                 def setup(self):
+        "color": "#545454"                                         self.outports["color"] = self.state["color"]
+    }
+}                                                                  Listing 2: The Python implementation for a ColorPicker mod­
+                                                               ule notifes connected tools of updates to the color state.
+Listing 1: The JSON confguration for the Color Picker mod­
+ule defnes one outport called hex that other modules can
+accept as input.                                                               5.2.3   JavasScript web component. Module developers can option­
+                                                                                ally extend our framework’s JavaScript ToolModule class to specify
+                                                               a module’s interface as a web component. The base ToolModule
+
+          Class                    Function                     Modules Implemented
+
+           Basic Input                  Input components that may be     Number Slider, Text, File Upload, JSON Editor,
+                                    used across many workfows        Color Picker, Binary, Boolean
+
+         Flow Control               Enable management of module       Gate, Conditionals, Toggle Switch, Event
+                                   communication by intercepting      Queue, Data Collector, Signal Button
+                                    messages and sending them
+
+          Data Visualization           Provide visualization of various    SVG Viewer, Image Viewer, JSON Viewer,
+                                       data formats                       Color Viewer
+
+          Data Transformation        Perform conversion between       GeoJSON to SVG, SVG to PES, SVG to G-code,
+                                       diferent data formats and            Extract SVG PathData, 2D Array to BMP, 2D
+                                          structures                        Array to SBP, MP3 to SVG, Raster to Vector
+
+          Data Manipulation          Perform manipulations inside one   D3 SVG Transform, 2D array, Image Resizer
+                                       data format (such as scaling or
+                                          positioning)
+
+          Design Specifcation         Create geometry from various       Path Input, Cellular Automata, Pixel Art,
+                                           sources, such as direct specifcation   Interactive Map, Webcam
+
+         Machine Communication     Serial communication interface to    AxidrawPlot, AxidrawInteractive,
+                                   machines                          Marlin-based machines
+
+           Basic Output               Save data to specifed fle format      File Download
+                                                   (e.g. G-code, BMP, SVG, SBP, PES)
+                                    Table 1: Dynamic Toolchains Module Library
+
+[page 8]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                           Twigg-Smith and Peek
+
+Figure 5: Left: a dynamic toolchain is used to create a toolpath for watercolor painting from human drawing input, visualize
+the toolpath, and interactively send commands to the machine. Right: the resulting painting, where dripped colors on a brush
+creates a colorful gradient.
+
+class integrates module-specifc code with the web components
+standard, This means modules can integrate built-in browser APIs,
+events, and interface elements, such as the native HTML color in­
+put. Our Color Picker example (Listing 3) uses an HTML template
+literal to provide an initial value to the HTML color input’s value
+attribute. This example also demonstrates how an event callback
+that updates the module’s color state variable is attached to the
+HTML color input element’s input event. Our datafow environ­
+ment then intercepts this change to the state proxy object and runs
+the backend state_updated method with the new color data.
+
+class ColorPicker extends ToolModule {
+  render() {
+    return html`
+      <input
+        type="color"
+        value=${this.state.color}
+        @input=${(e) => {
+          this.state.color = e.target.value;
+        }}
+      />`;
+  }
+}
+
+Listing 3: The Color Picker module’s JavaScript web compo­
+nent renders an HTML template literal.
+
+  As part of our contribution, we include a library of modules     Figure 6: Even simple geometry does not have a clear map­
+we developed for digital fabrication which are listed in Table 1.     ping between digital design and physical form. To build an
+We demonstrate how these modules can be used in toolchains in      anticipation of outcomes, we engaged in an iterative practice.
+Section 6.                                                    Here, we use a module for manipulating vector paths to in­
+                                                          crementally tweak the path a plotter will follow to paint a
+6 DEMONSTRATING DYNAMIC TOOLCHAINS       star. A simple continuous toolpath (left) results in a poor ap­
+We developed six demonstration toolchains for fabrication tasks     proximation of the geometry. By exaggerating the toolpath
+which are not currently supported by of-the-shelf software. Specif­     geometry (adding twists to the star’s corners) or manipulat­
+ically, we show 1) software development with Dynamic Toolchains     ing the locations of brush up (red) and down (blue) we can
+in diferent programming languages and with various existing li­      fabricate more satisfying outcomes.
+braries, 2) various ways of interacting with machines including
+interactive control and generated instructions, and 3) a variety of
+
+[page 9]
+Dynamic Toolchains                                                                         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+Figure 7: Toolchains help us use diverse input formats to control many kinds of machines. For example, MP3 audio could be
+used to control an embroidery machine.
+
+fabrication outcomes (e.g., embroidery, watercolor, woodwork, 3D       libraries that ofer a confgurable way to convert between diferent
+printing). We list the modules and libraries used in the demonstra­      data formats. However, using these tools typically requires inter­
+tion toolchains in Appendix A. These demonstrations provide an      mediate fle import/export steps, which slows down iteration on
+evaluation of our system [38].                              new designs and exploration of the design space. Here we sought
+                                                                        to support the digital tweaking of data.
+6.1  Material Explorations: Interactive              We demonstrate how Dynamic Toolchains supports unconven­
+    Watercolor Painting                                         tional input/outputs by building a toolchain for embroidering audio
+                                                          waveforms (Figure 7). This shows event-driven datafow between
+Plotters are simple machines conventionally used for drawing vec­
+                                                           modules with diverse data types. This toolchain uses two custom
+tor paths with a pen. By swapping the pen for a paintbrush, a
+                                                               modules: one which uses a JavaScript MP3-to-SVG waveform li­
+plotter artist can use machine precision to manipulate materials
+                                                                    brary to produce an SVG from an MP3 fle, and another which uses
+such as watercolor paints. Current software for controlling plot­
+                                                                    the library PyEmbroidery to convert the SVG into a format under­
+ters assumes that they will be used with a pen, and generates the
+                                                                   stood by an embroidery machine (in this case, PES). The toolchain
+machine’s instruction set from a vector graphics format (typically
+                                                                        also uses standard modules for uploading and downloading fles,
+SVG). However, painting is a fundamentally diferent process than
+                                                               a number slider for controlling the number of waveform steps,
+drawing: the brush bends and twists, it must be periodically rinsed
+                                                          and an SVG preview to provide intermediate visualization. When
+and pick up new paint, paint can pool and layer, etc. Further, the
+                                                               connected in the live toolchain environment, these modules work
+aesthetics of the resulting painting are highly dependent on in situ
+                                                                   together to generate embroidery instructions from an audio fle
+variables such as the kinds of paints, brushes, and paper used, the
+                                                               with no intermediate importing and exporting. This toolchain can
+z-travel distance of the brush, pigment density, and more. This
+                                                                            easily be saved, shared, and run by others.
+ultimately means that we lack knowledge for computer-controlled
+watercolor. We sought explore the possibilities and limitations of
+watercolor and plotters through iteration [36, 59].                  6.3  Combining Multiple Levels of Abstraction:
+  We built multiple toolchains to help us investigate the mapping         Milled Automata Panels
+between digital vector paths and physical brushstrokes through
+                                                 Many fabrication tasks are conceptually simple but would be te­
+quick feedback directly in the material (Figure 5, Figure 6). These
+                                                                  dious to accomplish with existing machine control software. We
+toolchains include modules for drawing and manipulating toolpaths
+                                                               can have fner control over machine execution by directly building
+and a module for real-time machine connection. Here, Dynamic
+                                                                a machine’s toolpath with code [55, 61]. Here, we wrote a Python
+Toolchains functions directly as the machine controller. Machine
+                                                                            script to mill a decorative wooden panel with a ShopBot CNC by
+execution can be paused, re-homed, or tweaked at any time. This
+                                                                             drilling holes at diferent depths according to a 2D array of pixel
+way, the artist can quickly test the physical outcomes of diferent
+                                                                      values (Figure 8). This script only requires basic programming con­
+brushstroke toolpaths. This demonstrates how Dynamic Toolchains
+                                                                               structs: a nested for-loop and string manipulation. With Dynamic
+facilitates quick iteration in material explorations.
+                                                                    Toolchains, implementing this Python script as a module lets us
+                                                               connect it to higher-level modules which can provide varied and
+6.2  Connecting Diverse Inputs and Outputs:                                                                         interactive design input. Here we use a one-dimensional cellular
+    Embroidered Audio                                 automata module to provide the design input. Changing the au­
+Managing data- and fle format translation is a signifcant challenge      tomata rule or starting state will automatically run our script, which
+in digital fabrication. Yet, using unconventional, non-geometric      produces machine code that can be downloaded and run on the
+data formats to control machines can open up new expressive di­      machine. This again speeds up the process of iteration, as the script
+mensions [12, 49, 70]. There are a plethora of existing tools and      does not need to be run manually each time.
+
+[page 10]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                           Twigg-Smith and Peek
+
+Figure 8: Toolchains can be used to create lightweight parametric design systems. For example, primitive input modules (integer,
+string, boolean, binary) can be used as inputs to a cellular automata generator to quickly explore diferent patterns. Here, this
+functionality is used as part of a toolchain for milling a decorative wood panel by drilling holes at diferent depths.
+
+Figure 9: A toolchain for designing knit scarves is built from primitive input modules (integer, string, boolean, binary), a cellular
+automata generator, a BMP translator, and a fle download module. 2) The downloaded BMP is imported into software for a
+digitally-controlled knitting machine. 3) As the machine’s carriage is moved, it selects which needles should knit according to
+the bitmap values. 4) A selection of automata knits created via this toolchain.
+
+6.4  Flexibility When Adapting Software:              than all-in-one systems, this also makes it easier to modify their
+    Automata Knits                                       underlying implementation. We tweaked the automata module’s
+                                                                 implementation to add confgurable color by adding two inports to
+Toolchain modularity ofers clear entry points for future adaptation
+                                                                     the module’s JSON confguration and editing two lines of its HTML
+to new use cases, which can be accomplished through development
+                                                                        template. By using a color picker input to choose colors resembling
+of new modules, changes to existing modules, or reconfguration of
+                                                              our available yarns, we were able to create a lightweight simula­
+modules within a toolchain. In this example, we adapt the automata
+                                                                       tion of the fnal knitted piece. This demonstrates how Dynamic
+milling toolchain (Figure 8) to instead produce a fle appropriate for
+                                                                  Toolchains provides fexibility when adapting software.
+knitting with a knitting machine (in this case, a BMP fle). Instead
+of building an entirely new system to generate design fles for
+the knitting machine, we instead write one new module that uses     6.5  3D Toolpath Generation: Velocity Printing
+Python’s Pillow library to convert a 2D array of pixels into a BMP     Dynamic toolchains are not limited to 2-dimensional machine work­
+format. Connecting our new module in place of the milling toolpath     fows. Controlling 3D printing toolpaths at a low level allows us
+generator lets us now make automata knits (Figure 9).                  to create fexible and textured materials [17, 45, 61, 63]. To demon­
+  While the existing black-and-white automata functioned as a de­      strate 3D toolpath control, we wrote a module for 3D-printing
+sign tool, it didn’t let us preview the result of knitting the patterns     where the printer’s velocity is controlled by the grayscale value of
+with diferent colors of yarn. Because modules are smaller in scope       pixels from an input 2D pixel array (Figure 10). This allows us to
+                                                                       pattern 3D prints with a method known as velocity painting [71, 73].
+
+[page 11]
+Dynamic Toolchains                                                                         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+Figure 10: This toolchain generates code for a 3D printer where the printer velocity, and therefore extrusion rate, is determined
+by the gray-scale value of pixels of an input image. This results in a patterned 3D print that is impossible to create with
+conventional slicer software.
+
+This module uses a custom script which directly modifes G-code.     more with machines. HCI research often approaches this goal by pri­
+By implementing this script as a module, it can be used alongside       oritizing usability, seamless systems, and no- or low-code interfaces
+existing modules in our module library. In this case, we did not       [15, 30]. These values are refected in fabrication research, where
+need to do additional implementation work to create a GUI for fle      often the focus has been on developing “push-to-print” systems
+I/O or image previewing. This toolchain demonstrates the ease of      that enable new or novice user groups to engage with digital fab­
+creating easy-to-use and portable software for novel workfows.        rication processes. This highlights a limitation that our approach
+                                                                           will always have—many toolchains will be considered less user
+                                                                           friendly than push-to-print systems if evaluated under a traditional
+6.6  Integrating Libraries Across Languages:
+                                                                   “walk-up-and-use” metric that assumes all potential users have lim­
+     Plotted Maps                                                 ited training [51]. However, novel digital fabrication workfows
+Our fnal demonstration is described in depth in our illustrative        all start as niche explorations with perhaps only one user [22, 70].
+example in Section 2 (shown in Figures 2 and 3). With it, we demon­      Exploratory work is a necessary precursor to the discovery, devel­
+strate the ease of using external libraries and codebases with Dy­     opment, replication, and refnement of new technologies. Recent
+namic Toolchains. Any system which is implemented across lan­     HCI research indicates we have only just begun to understand what
+guages must implement a standard communication protocol, which        is possible with machines and materials [1, 20, 31, 35, 75], indicating
+can be a substantial development hurdle. Dynamic Toolchains au­      that supporting future development of novel workfows will greatly
+tomatically handles communication between modules written in      beneft the feld.
+Python or JavaScript, supporting ease of development of novel       Our interest in supporting novel workfows extends beyond new
+digital fabrication workfows.                                      hardware, software, and materials to new collaborations between
+                                                        humans and machines. Researchers have already demonstrated that
+                                                                systems for collaborative human-machine fabrication ofer a com­
+7  DISCUSSION
+                                                                           pelling way of amplifying human creativity with machine precision,
+Our example toolchains demonstrate the key contributions of our      enabling humans and machines to fabricate artifacts that neither
+system: that the toolchain environment is fexible and responsive      could in isolation [34, 46, 64, 74]. The terms researchers have chosen
+for handling datafow between modules, that new module devel­      to describe this line of inquiry vary (including collaborative, inter­
+opment requires minimal custom code, and fnally that the library       active, lucid, compositional, and incremental fabrication), which
+contains many useful modules for digital fabrication workfows.      represents the nuanced ways in which it can be approached. How­
+With our task-oriented approach to the design of our system, we       ever, their technical implementations must tackle similar problems,
+sought to support 1) customization, through tweaking parameters,     such as real-time machine control, human intervention, state man­
+2) integration, through module reuse and reconfguration, and 3)     agement, timescales, and feedback, and existing HCI theories do
+extension, via our module development framework. Together, these      not necessarily extend to a digital-physical environment.
+three types of tasks represent the diversity of work that goes into         Concretely, digital-physical processes have irreversible side ef­
+developing digital fabrication systems, which we argue are built by       fects. They use and modify material, take a non-trivial amount
+integrating perspectives, tools, concepts, and practices from many      of time, require human intervention and confguration, and come
+domains. With Dynamic Toolchains, we sought to build an infras­     with real safety concerns. Consequently, interfaces that manage
+tructure which supports and actively encourages this diversity.         digital-physical fabrication processes cannot directly follow con­
+   Stepping back, an overarching goal we share with HCI fabrica­      ventional user interface design guidelines. We were confronted
+tion research (and the broader feld of HCI) is to help humans do
+
+[page 12]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                           Twigg-Smith and Peek
+
+with this when considering the addition of a humble “undo” button.         [2] Lea Albaugh, James McCann, Scott E. Hudson, and Lining Yao. 2021. Engineering
+Just as we cannot un-bake a cake, we cannot un-paint a brushstroke             Multifunctional Spacer Fabrics Through Machine Knitting. In Proceedings of the
+                                                                                         2021 CHI Conference on Human Factors in Computing Systems. Association for
+or un-drill a hole. “Undo” and other ubiquitous UI best practices           Computing Machinery, New York, NY, USA, 1–12.
+(copy/paste, search/replace) take on an entirely new meaning in          [3] Kristina Andersen, Ron Wakkary, Laura Devendorf, and Alex McLean. 2019.
+interfaces that manage the physical world.                                              Digital Crafts-Machine-Ship: Creative Collaborations with Machines. Interactions
+                                                                                                         27, 1 (Dec. 2019), 30–35.  https://doi.org/10.1145/3373644
+   In the future, we are excited to see how people will explore the          [4] Gabrielle Benabdallah, Sam Bourgault, Nadya Peek, and Jennifer Jacobs. 2021.
+control of digital-physical processes from a live environment using           Remote Learners, Home Makers: How Digital Fabrication Was Taught Online
+                                                                                   During a Pandemic. In Proceedings of the 2021 CHI Conference on Human Factors
+our contributions. Beyond open questions of interfaces that cross              in Computing Systems (CHI ’21). Association for Computing Machinery, New
+the digital/physical divide, we imagine our infrastructure will be             York, NY, USA, 1–14.  https://doi.org/10.1145/3411764.3445450
+useful for discovery of emergent material forms which are difcult          [5] Yvan Bonnassieux, Christoph J Brabec, Yong Cao, Tricia Breen Carmichael,
+                                                                                       Michael L Chabinyc, Kwang-Ting Cheng, Gyoujin Cho, Anjung Chung, Corie L
+or impossible to represent in a virtual environment [66–68, 78],            Cobb, Andreas Distler, Hans-Joachim Egelhaaf, Gerd Grau, Xiaojun Guo, Ghaz­
+for combining new design representations [20, 61] with new ma­            aleh Haghiashtiani, Tsung-Ching Huang, Muhammad M Hussain, Benjamin
+terials [37, 43, 57] and machines [18, 19, 52], and for many other              Iniguez, Taik-Min Lee, Ling Li, Yuguang Ma, Dongge Ma, Michael C McAlpine,                                                                                     Tse Nga Ng, Ronald Österbacka, Shrayesh N Patel, Junbiao Peng, Huisheng
+explorations [60, 62, 69, 79]. We argue that iterative exploration of            Peng, Jonathan Rivnay, Leilai Shao, Daniel Steingart, Robert A Street, Vivek
+new domains is critical for developing the formal design primitives,            Subramanian, Luisa Torsi, and Yunyun Wu. 2021. The 2021 Flexible and Printed
+                                                                                                Electronics Roadmap. Flexible and Printed Electronics 6, 2 (June 2021), 023001.
+tools, and techniques needed to advance fabrication research. Dy­             https://doi.org/10.1088/2058-8585/abf986
+namic Toolchains’s open-source codebase, live environment, and          [6] Michael Bostock, Vadim Ogievetsky, and Jefrey Heer. 2011. D3 Data-Driven
+extensible architecture makes it well-positioned to support this           Documents. IEEE Transactions on Visualization and Computer Graphics 17, 12
+                                                                                               (Dec. 2011), 2301–2309.  https://doi.org/10.1109/TVCG.2011.185
+future work.                                                                                 [7] Samuelle Bourgault, Pilar Wiley, Avi Farber, and Jennifer Jacobs. 2020. CoilCAM:
+   Ultimately, we argue that developing software that manipulates            Enabling Parametric Design for Clay 3D Printing Through an Action-Oriented
+physical machines and materials is a highly nuanced, situated, and            Toolpath Programming System. In Proceedings of the 2023 CHI Conference on
+                                                                     Human Factors in Computing Systems (Hamburg, Germany) (CHI ’23). Association
+iterative process. We sought to contribute a system that not only              for Computing Machinery, New York, NY, USA, 16 pages.  https://doi.org/10.
+eases traditional development burdens, but also helps people build             1145/3544548.3580745
+insight and expertise to actively engage in creative exploration          [8] Alexandra W.D. Bremers. 2022. A Computer That Sketches along with You. In                                                                                                      Creativity and Cognition (C&C ’22). Association for Computing Machinery, New
+across the digital/physical divide.                                                      York, NY, USA, 669–673.  https://doi.org/10.1145/3527927.3533732
+                                                                                                  [9] Amy Cheatle and Steven J. Jackson. 2015. Digital Entanglements: Craft, Computa­
+                                                                                                    tion and Collaboration in Fine Art Furniture Production. In Proceedings of the 18th
+8  CONCLUSION                                        ACM Conference on Computer Supported Cooperative Work & Social Computing
+We presented Dynamic Toolchains, infrastructure for scafolding          (CSCW ’15). Association for Computing Machinery, New York, NY, USA, 958–968.                                                                                                 https://doi.org/10.1145/2675133.2675291
+software development for digital fabrication workfows. Dynamic        [10] James Coleman, Craig Long, Andrew Manto, and Trygve Wastvedt. 2016. Lots of
+Toolchains are event-driven datafow programs built from modules               Parts, Lots of Formats, Lots of Headache. XRDS: Crossroads, The ACM Magazine
+                                                                                                            for Students 22, 3 (April 2016), 54–57.  https://doi.org/10.1145/2893501
+such as data translators, machine interaction interfaces, and visu­        [11] Kate Compton and Michael Mateas. 2017. A Generative Framework of Genera­
+alizers. At a high level, the infrastructure consists of 1) a datafow                tivity. In Thirteenth Artifcial Intelligence and Interactive Digital Entertainment
+environment in which toolchains are built and run and 2) a module              Conference.
+                                                                                            [12] Audrey Desjardins and Timea Tihanyi. 2019. ListeningCups: A Case of Data
+development framework. Through six demonstration toolchains,              Tactility and Data Stories. In Proceedings of the 2019 on Designing Interactive
+we show how Dynamic Toolchains support digital fabrication work­            Systems Conference. ACM, San Diego CA USA, 147–160.  https://doi.org/10.1145/
+fows that use a wide range of fabrication techniques (plotting, CNC             3322276.3323694                                                                                            [13] Laura Devendorf and Kimiko Ryokai. 2015. Being the Machine: Reconfguring
+milling, knitting, 3D printing, and embroidery), design sources           Agency and Control in Hybrid Fabrication. In Proceedings of the 33rd Annual
+(manual path input, geographic data, cellular automata, raster im­        ACM Conference on Human Factors in Computing Systems (CHI ’15). Association
+                                                                                                     for Computing Machinery, New York, NY, USA, 2477–2486.  https://doi.org/10.
+ages), and interaction modalities (interactive and autonomous fabri­            1145/2702123.2702547
+cation). Ultimately, we see Dynamic Toolchains as a way of reveal­        [14] Kristin N. Dew, Samantha Shorey, and Daniela Rosner. 2018. Making within
+ing the complexity of working across the digital/physical divide              Limits: Towards Salvage Fabrication. In Proceedings of the 2018 Workshop on
+                                                                                Computing within Limits (LIMITS ’18). Association for Computing Machinery,
+such that we can explore the rich design spaces that machines and         New York, NY, USA, 1–11.  https://doi.org/10.1145/3232617.3232626
+materials create.                                                                       [15] Paul Dourish. 2019. User experience as legitimacy trap. Interactions 26, 6 (2019),
+                                                                                            46–49.
+                                                                                            [16] Gerhard Fischer, Kumiyo Nakakoji, and Yunwen Ye. 2009. Metadesign: Guidelines
+ACKNOWLEDGMENTS                                                          for Supporting Domain Experts in Software Development. IEEE Software 26, 5
+                                                                                                         (Sept. 2009), 37–44.  https://doi.org/10.1109/MS.2009.134
+We would like to thank Afroditi Psarra for sharing her expertise        [17] Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020.
+on computer controlled embroidery and knitting machines. We              DefeXtiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings
+would like to also thank Jasper Tran O’Leary for his assistance with               of the 33rd Annual ACM Symposium on User Interface Software and Technology                                                                                                        (Virtual Event, USA) (UIST ’20). Association for Computing Machinery, New York,
+ShopBot communication. Finally, special thanks to Leo McElroy           NY, USA, 1222–1233.  https://doi.org/10.1145/3379337.3415876
+and Quentin Bolsée for their thoughtful feedback. This research is        [18] Frikk Fossdal, Rogardt Heldal, and Nadya Peek. 2021. Interactive Digital Fabrica­
+                                                                                                tion Machine Control Directly Within a CAD Environment. In Symposium on
+supported by the NSF through awards 2007045 and 2024435.                   Computational Fabrication (SCF ’21). Association for Computing Machinery, New
+                                                                                               York, NY, USA, 1–15.  https://doi.org/10.1145/3485114.3485120
+REFERENCES                                                                    [19] FrikkHelgesen,H. Fossdal,RogardtJensHeldal,Dyvik, andJakobNadyaAndersPeek.Nilsson,2020.JonFabricatableNordby, TorbjørnMachines:NordvikA
+ [1] Lea Albaugh, Scott Hudson, and Lining Yao. 2019. Digital Fabrication of Soft              Toolkit for Building Digital Fabrication Machines. In Proceedings of the Fourteenth
+     Actuated Objects by Machine Knitting. In Proceedings of the 2019 CHI Conference              International Conference on Tangible, Embedded, and Embodied Interaction (TEI
+     on Human Factors in Computing Systems. Association for Computing Machinery,                ’20). Association for Computing Machinery, Sydney NSW, Australia, 411–422.
+    New York, NY, USA, 1–13.
+
+[page 13]
+Dynamic Toolchains                                                                         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+     https://doi.org/10.1145/3374920.3374929                                               [37] Eldy S. Lazaro Vasquez, Netta Ofer, Shanel Wu, Mary Etta West, Mirela Alistar, and
+[20] Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya Peek.            Laura Devendorf. 2022. Exploring Biofoam as a Material for Tangible Interaction.
+     2023. Vespidae: A Programming Framework for Developing Digital Fabrication              In Proceedings of the 2022 ACM Designing Interactive Systems Conference (Virtual
+    Workfows. In Proceedings of the 2023 ACM Designing Interactive Systems Confer­             Event, Australia) (DIS ’22). Association for Computing Machinery, New York, NY,
+     ence (Pittsburgh, PA, USA) (DIS ’23). Association for Computing Machinery, New           USA, 1525–1539.  https://doi.org/10.1145/3532106.3533494
+     York, NY, USA, 2034–2049.  https://doi.org/10.1145/3563657.3596106                   [38] David Ledo, Steven Houben, Jo Vermeulen, Nicolai Marquardt, Lora Oehlberg,
+[21] Mikhaila Friske, Shanel Wu, and Laura Devendorf. 2019. AdaCAD: Crafting           and Saul Greenberg. 2018. Evaluation Strategies for HCI Toolkit Research. In
+     Software For Smart Textiles Design. In Proceedings of the 2019 CHI Conference             Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems
+     on Human Factors in Computing Systems (CHI ’19). Association for Computing            (CHI ’18). Association for Computing Machinery, New York, NY, USA, 1–17.
+     Machinery, New York, NY, USA, 1–13.                                                 [39] Jenny Lin, Vidya Narayanan, and James McCann. 2018. Efcient Transfer Plan­
+[22] Bruna Goveia da Rocha, Kristina Andersen, and Oscar Tomico. 2022. Portfolio            ning for Flat Knitting. In Proceedings of the 2nd ACM Symposium on Computational
+     of Loose Ends. In Designing Interactive Systems Conference. ACM, Virtual Event              Fabrication (SCF ’18). Association for Computing Machinery, New York, NY, USA,
+      Australia, 527–540.  https://doi.org/10.1145/3532106.3533516                               1–7.  https://doi.org/10.1145/3213512.3213515
+[23] Bruna Goveia da Rocha, Johannes M. L. van der Kolk, and Kristina Andersen.        [40] Jen Liu, Daragh Byrne, and Laura Devendorf. 2018. Design for Collaborative
+     2021. Exquisite Fabrication: Exploring Turn-taking between Designers and Digital              Survival: An Inquiry into Human-Fungi Relationships. In Proceedings of the 2018
+     Fabrication Machines. In Proceedings of the 2021 CHI Conference on Human Factors           CHI Conference on Human Factors in Computing Systems (CHI ’18). Association
+     in Computing Systems (CHI ’21). Association for Computing Machinery, New              for Computing Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/
+     York, NY, USA, 1–9.  https://doi.org/10.1145/3411764.3445236                             3173574.3173614
+[24] Saul Greenberg. 2007. Toolkits and Interface Creativity. Multimedia Tools and        [41] Yiyue Luo, Kui Wu, Tomás Palacios, and Wojciech Matusik. 2021. KnitUI: Fabri­
+      Applications 32, 2 (Feb. 2007), 139–159.  https://doi.org/10.1007/s11042-006-0062­             cating Interactive and Sensing Textiles with Machine Knitting. In Proceedings of
+    y                                                                                             the 2021 CHI Conference on Human Factors in Computing Systems. Number 668 in
+[25] Shiqing He and Eytan Adar. 2020. Plotting with Thread: Fabricating Delicate          CHI ’21. Association for Computing Machinery, New York, NY, USA, 1–12.
+    Punch Needle Embroidery with X-Y Plotters. In Proceedings of the 2020 ACM        [42] James McCann, Lea Albaugh, Vidya Narayanan, April Grow, Wojciech Matusik,
+     Designing Interactive Systems Conference (DIS ’20). Association for Computing              Jennifer Mankof, and Jessica Hodgins. 2016. A Compiler for 3D Machine Knitting.
+     Machinery, New York, NY, USA, 1047–1057.  https://doi.org/10.1145/3357236.        ACM Transactions on Graphics 35, 4 (July 2016), 49:1–49:11.  https://doi.org/10.
+     3395540                                                                              1145/2897824.2925940
+[26] Mare Hirsch, Gabrielle Benabdallah, Jennifer Jacobs, and Nadya Peek. 2023.        [43] Mako Miyatake, Koya Narumi, Yuji Sekiya, and Yoshihiro Kawahara. 2021. Flower
+     Nothing Like Compilation: How Professional Digital Fabrication Workfows Go                Jelly Printer: Slit Injection Printing for Parametrically Designed Flower Jelly. In
+    Beyond Extruding, Milling, and Machines. ACM Trans. Comput.-Hum. Interact.             Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+      (jul 2023).  https://doi.org/10.1145/3609328 Just Accepted.                              (CHI ’21). Association for Computing Machinery, New York, NY, USA, 1–10.
+[27] Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understanding              https://doi.org/10.1145/3411764.3445346
+    Newcomers to 3D Printing: Motivations, Workfows, and Barriers of Casual        [44] Anders Mørch. 1997. Three Levels of End-User Tailoring: Customization, Integra­
+     Makers. In Proceedings of the 2016 CHI Conference on Human Factors in Computing               tion, and Extension. In Computers and Design in Context. MIT Press, Cambridge,
+     Systems (CHI ’16). Association for Computing Machinery, San Jose, California,         MA, USA, 51–76.
+    USA, 384–396.  https://doi.org/10.1145/2858036.2858266                               [45] Stefanie Mueller, Sangha Im, Serafma Gurevich, Alexander Teibrich, Lisa Pfsterer,
+[28] Scott E. Hudson. 2014. Printing Teddy Bears: A Technique for 3D Printing of Soft             François Guimbretière, and Patrick Baudisch. 2014. WirePrint: 3D Printed Pre­
+      Interactive Objects. In Proceedings of the SIGCHI Conference on Human Factors in            views for Fast Prototyping. In Proceedings of the 27th Annual ACM Symposium on
+     Computing Systems (CHI ’14). Association for Computing Machinery, New York,             User Interface Software and Technology (UIST ’14). Association for Computing Ma­
+     NY, USA, 459–468.  https://doi.org/10.1145/2556288.2557338                                 chinery, New York, NY, USA, 273–280.  https://doi.org/10.1145/2642918.2647359
+[29] Scott E. Hudson and Jennifer Mankof. 2014. Concepts, Values, and Methods for        [46] Stefanie Mueller, Pedro Lopes, and Patrick Baudisch. 2012. Interactive Construc­
+     Technical Human–Computer Interaction Research. In Ways of Knowing in HCI,               tion: Interactive Fabrication of Functional Mechanical Devices. In Proceedings
+     Judith S. Olson and Wendy A. Kellogg (Eds.). Springer New York, New York, NY,              of the 25th Annual ACM Symposium on User Interface Software and Technology.
+     69–93.  https://doi.org/10.1007/978-1-4939-0378-84                                       Association for Computing Machinery, New York, NY, USA, 599–606.
+[30] Sarah Inman and David Ribes. 2019. "Beautiful Seams": Strategic Revelations and        [47] Brad Myers, Scott E. Hudson, and Randy Pausch. 2000. Past, Present, and Future of
+     Concealments. In Proceedings of the 2019 CHI Conference on Human Factors in            User Interface Software Tools. ACM Transactions on Computer-Human Interaction
+     Computing Systems. ACM, Glasgow Scotland Uk, 1–14.  https://doi.org/10.1145/                7, 1 (March 2000), 3–28.  https://doi.org/10.1145/344949.344959
+     3290605.3300508                                                                      [48] Bonnie A. Nardi. 1993. A Small Matter of Programming: Perspectives on End User
+[31] Alexandra Ion, Johannes Frohnhofen, Ludwig Wall, Robert Kovacs, Mirela Alis-            Computing. MIT Press, Cambridge, MA.
+       tar, Jack Lindsay, Pedro Lopes, Hsiang-Ting Chen, and Patrick Baudisch. 2016.        [49] Bettina Nissen and John Bowers. 2015. Data-Things: Digital Fabrication Situated
+     Metamaterial Mechanisms. In Proceedings of the 29th Annual Symposium on User             within Participatory Data Translation Activities. In Proceedings of the 33rd Annual
+      Interface Software and Technology (UIST ’16). Association for Computing Machin­        ACM Conference on Human Factors in Computing Systems (CHI ’15). Association
+      ery, New York, NY, USA, 529–539.  https://doi.org/10.1145/2984511.2984540                  for Computing Machinery, New York, NY, USA, 2467–2476.  https://doi.org/10.
+[32] Jennifer Jacobs and Leah Buechley. 2013. Codeable Objects: Computational             1145/2702123.2702245
+     Design and Digital Fabrication for Novice Programmers. In Proceedings of the        [50] Behnaz Norouzi, Marianne Kinnula, and Netta Iivari. 2021. Making Sense of
+     SIGCHI Conference on Human Factors in Computing Systems. ACM, Paris France,         3D Modelling and 3D Printing Activities of Young People: A Nexus Analytic
+     1589–1598.  https://doi.org/10.1145/2470654.2466211                                         Inquiry. In Proceedings of the 2021 CHI Conference on Human Factors in Computing
+[33] Jeeeun Kim, Haruki Takahashi, Homei Miyashita, Michelle Annett, and Tom            Systems (CHI ’21). Association for Computing Machinery, New York, NY, USA,
+     Yeh. 2017.  Machines as Co-Designers: A Fiction on the Future of Human-             1–16.  https://doi.org/10.1145/3411764.3445139
+     Fabrication Machine Interaction. In Proceedings of the 2017 CHI Conference Ex­        [51] Dan R. Olsen. 2007. Evaluating User Interface Systems Research. In Proceedings
+     tended Abstracts on Human Factors in Computing Systems (CHI EA ’17). As­              of the 20th Annual ACM Symposium on User Interface Software and Technology
+     sociation for Computing Machinery, New York, NY, USA, 790–805.   https:            (UIST ’07). Association for Computing Machinery, New York, NY, USA, 251–258.
+     //doi.org/10.1145/3027063.3052763                                                          https://doi.org/10.1145/1294211.1294256
+[34] Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ashbrook,        [52] Nadya Peek, James Coleman, Ilan Moyer, and Neil Gershenfeld. 2017. Cardboard
+    and Tom Yeh. 2018. Compositional 3D Printing: Expanding & Supporting Work­           Machine Kit: Modules for the Rapid Prototyping of Rapid Prototyping Machines.
+    fows towards Continuous Fabrication. In Proceedings of the 2nd ACM Symposium             In Proceedings of the 2017 CHI Conference on Human Factors in Computing Sys­
+     on Computational Fabrication (SCF ’18). Association for Computing Machinery,              tems. ACM, Denver Colorado USA, 3657–3668.  https://doi.org/10.1145/3025453.
+    New York, NY, USA, 1–10.  https://doi.org/10.1145/3213512.3213518                      3025491
+[35] Marion Koelle, Madalina Nicolae, Aditya Shekhar Nittala, Marc Teyssier, and        [53] Nadya Peek and Neil Gershenfeld. 2018. Mods: Browser-Based Rapid Prototyping
+     Jürgen Steimle. 2022. Prototyping Soft Devices with Interactive Bioplastics. In          Workfow Composition. In Proceedings of the 38th Annual Conference of the Asso­
+     Proceedings of the 35th Annual ACM Symposium on User Interface Software and              ciation for Computer Aided Design in Architecture (ACADIA). ACADIA, Mexico
+     Technology (Bend, OR, USA) (UIST ’22). Association for Computing Machinery,              City, Mexico, 6.
+    New York, NY, USA, Article 19, 16 pages. https://doi.org/10.1145/3526113.3545623        [54] Huaishu Peng, Rundong Wu, Steve Marschner, and François Guimbretière. 2016.
+[36] Sophie Landwehr Sydow, Martin Jonsson, and Jakob Tholander. 2022. Modding            On-The-Fly Print: Incremental Printing While Modelling. In Proceedings of the
+     the Pliable Machine: Unpacking the Creative and Social Practice of Upkeep            2016 CHI Conference on Human Factors in Computing Systems. ACM, San Jose
+      at the Makerspace. In Creativity and Cognition (C&amp;C ’22). Association for              California USA, 887–896.  https://doi.org/10.1145/2858036.2858106
+    Computing Machinery, New York, NY, USA, 220–233.  https://doi.org/10.1145/        [55] Franklin Pezutti-Dyer and Leah Buechley. 2022. Extruder-Turtle: A Library for
+     3527927.3532804                                                     3D Printing Delicate, Textured, and Flexible Objects. In Sixteenth International
+                                                                                              Conference on Tangible, Embedded, and Embodied Interaction (TEI ’22). Association
+
+[page 14]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                           Twigg-Smith and Peek
+
+     for Computing Machinery, New York, NY, USA, 1–9.  https://doi.org/10.1145/        [72] Eric von Hippel and Ralph Katz. 2002. Shifting Innovation to Users via Toolkits.
+     3490149.3501312                                                             Management Science 48, 7 (July 2002), 821–833.  https://doi.org/10.1287/mnsc.48.
+[56] Mitchel Resnick, Brad Myers, Kumiyo Nakakoji, Ben Shneiderman, Randy Pausch,             7.821.2817
+    Ted Selker, and Mike Eisenberg. 2006. Design Principles for Tools to Support        [73] Mark Wheadon and Guillaume Vigneron. 2022. Velocity Painting: 3D Printing in
+     Creative Thinking. International Journal of Human–Computer Interaction 20, 2                style. https://www.velocitypainting.xyz/blog/, accessed 2023.
+    (May 2006), 61–77.                                                                    [74] Karl D.D. Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin, and Mark D. Gross. 2010.
+[57] Michael L. Rivera, S. Sandra Bae, and Scott E. Hudson. 2023. Designing a Sus­              Interactive Fabrication: New Interfaces for Digital Fabrication. In Proceedings of
+     tainable Material for 3D Printing with Spent Cofee Grounds. In Proceedings of              the Fifth International Conference on Tangible, Embedded, and Embodied Interaction
+     the 2023 ACM Designing Interactive Systems Conference (Pittsburgh, PA, USA)             (TEI ’11). Association for Computing Machinery, New York, NY, USA, 69–72.
+     (DIS ’23). Association for Computing Machinery, New York, NY, USA, 294–311.             https://doi.org/10.1145/1935701.1935716
+     https://doi.org/10.1145/3563657.3595983                                               [75] Humphrey Yang, Danli Luo, Kuanren Qian, and Lining Yao. 2021. Freeform
+[58] Alec Rivers, Ilan E. Moyer, and Frédo Durand. 2012. Position-Correcting Tools for              Fabrication of Fluidic Edible Materials. In Proceedings of the 2021 CHI Conference
+    2D Digital Fabrication. ACM Transactions on Graphics 31, 4 (July 2012), 88:1–88:7.           on Human Factors in Computing Systems (CHI ’21). Association for Computing
+     https://doi.org/10.1145/2185520.2185584                                               Machinery, New York, NY, USA, 1–10.  https://doi.org/10.1145/3411764.3445097
+[59] Sowmya Somanath, Ron Wakkary, Omid Ettehadi, Henry Lin, Armi Behzad,        [76] Kentaro Yasu. 2017. Magnetic Plotter: A Macrotexture Design Method Using
+     Jordan Eshpeter, and Doenja Oogjes. 2022. Exploring the composite intentionality            Magnetic Rubber Sheets. In Proceedings of the 2017 CHI Conference on Human
+     of 3D printers and makers in digital fabrication. International Journal of Design              Factors in Computing Systems. ACM, Denver Colorado USA, 4983–4993.  https:
+      16, 3 (2022), 77–95.                                                                        //doi.org/10.1145/3025453.3025702
+[60] Katherine W Song, Aditi Maheshwari, Eric M Gallo, Andreea Danielescu, and        [77] Cem Yuksel, Jonathan M. Kaldor, Doug L. James, and Steve Marschner. 2012. Stitch
+     Eric Paulos. 2022. Towards Decomposable Interactive Systems: Design of a           Meshes for Modeling Knitted Clothing with Yarn-Level Detail. ACM Transactions
+     Backyard-Degradable Wireless Heating Interface. In Proceedings of the 2022 CHI            on Graphics 31, 4 (July 2012), 37:1–37:12. https://doi.org/10.1145/2185520.2185533
+     Conference on Human Factors in Computing Systems (New Orleans, LA, USA)        [78] Malgorzata A Zboinska and Delia Dumitrescu. 2021. On the Aesthetic Signif­
+     (CHI ’22). Association for Computing Machinery, New York, NY, USA, Article            cance of Imprecision in Computational Design: Exploring Expressive Features
+     100, 12 pages.  https://doi.org/10.1145/3491102.3502007                                      of Imprecision in Four Digital Fabrication Approaches. International Journal of
+[61] Blair Subbaraman and Nadya Peek. 2022. P5.Fab: Direct Control of Digital Fabri­             Architectural Computing 19, 3 (Sept. 2021), 250–272.  https://doi.org/10.1177/
+     cation Machines from a Creative Coding Environment. In Designing Interactive            1478077120976493
+     Systems Conference (DIS ’22). Association for Computing Machinery, New York,        [79] Clement Zheng, Bo Han, Xin Liu, Laura Devendorf, Hans Tan, and Ching Chiuan
+     NY, USA, 1148–1161.  https://doi.org/10.1145/3532106.3533496                             Yen. 2023. Crafting Interactive Circuits on Glazed Ceramic Ware. In Proceedings
+[62] Blair Subbaraman and Nadya Peek. 2023. 3D Printers Don’t Fix Themselves:              of the 2023 CHI Conference on Human Factors in Computing Systems (Hamburg,
+   How Maintenance is Part of Digital Fabrication. In Proceedings of the 2023 ACM           Germany) (CHI ’23). Association for Computing Machinery, New York, NY, USA,
+     Designing Interactive Systems Conference (Pittsburgh, PA, USA) (DIS ’23). As­              Article 474, 18 pages.  https://doi.org/10.1145/3544548.3580836
+     sociation for Computing Machinery, New York, NY, USA, 2050–2065.  https:        [80] Amit Zoran and Joseph A. Paradiso. 2013. FreeD: A Freehand Digital Sculpting
+     //doi.org/10.1145/3563657.3595991                                                          Tool. In Proceedings of the SIGCHI Conference on Human Factors in Computing
+[63] Lingyun Sun, Jiaji Li, Junzhe Ji, Deying Pan, Mingming Li, Kuangqi Zhu, Yitao            Systems (CHI ’13). Association for Computing Machinery, New York, NY, USA,
+     Fan, Yue Yang, Ye Tao, and Guanyun Wang. 2022. X-Bridges: Designing Tunable             2613–2616.  https://doi.org/10.1145/2470654.2481361
+     Bridges to Enrich 3D Printed Objects’ Deformation and Stifness. In Proceedings
+      of the 35th Annual ACM Symposium on User Interface Software and Technology
+     (Bend, OR, USA) (UIST ’22). Association for Computing Machinery, New York,
+     NY, USA, Article 20, 12 pages.  https://doi.org/10.1145/3526113.3545710
+[64] Rundong Tian, Vedant Saran, Mareike Kritzler, Florian Michahelles, and Eric
+     Paulos. 2019. Turn-by-Wire: Computationally Mediated Physical Fabrication. In
+     Proceedings of the 32nd Annual ACM Symposium on User Interface Software and
+     Technology (UIST ’19). Association for Computing Machinery, New Orleans, LA,
+    USA, 713–725.  https://doi.org/10.1145/3332165.3347918
+[65] Rundong Tian, Sarah Sterman, Ethan Chiou, Jeremy Warner, and Eric Paulos.
+     2018. MatchSticks: Woodworking through Improvisational Digital Fabrication.
+     In Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems
+     (CHI ’18). Association for Computing Machinery, Montreal QC, Canada, 1–12.
+     https://doi.org/10.1145/3173574.3173723
+[66] Iremnur Tokac, Herman Bruyninckx, Corneel Cannaerts, and Andrew Vande Mo-
+      ere. 2019.  Material Sketching: Towards the Digital Fabrication of Emergent
+     Material Efects. In Extended Abstracts of the 2019 CHI Conference on Human Fac­
+      tors in Computing Systems (CHI EA ’19). Association for Computing Machinery,
+    New York, NY, USA, 1–6.  https://doi.org/10.1145/3290607.3313036
+[67] Iremnur Tokac, Benay Gursoy, Herman Bruyninckx, and Andrew Vande Moere.
+     2022. Craft-Inspired Digital Fabrication: A Study of Interactive Robotic Clay
+     Carving. In Proceedings of the 7th Annual ACM Symposium on Computational
+     Fabrication (Seattle, WA, USA) (SCF ’22). Association for Computing Machinery,
+    New York, NY, USA, Article 2, 14 pages.  https://doi.org/10.1145/3559400.3562003
+[68] Iremnur Tokac, Johan Philips, Herman Bruyninckx, and Andrew Vande Moere.
+     2021. Fabrication Grammars: Bridging Design and Robotics to Control Emergent
+     Material Expressions. Construction Robotics 5, 1 (March 2021), 35–48.  https:
+     //doi.org/10.1007/s41693-021-00053-0
+[69] Jasper Tran O’Leary, Eunice Jun, and Nadya Peek. 2022. Improving Program­
+    ming for Exploratory Digital Fabrication with Inline Machine Control and
+     Styled Toolpath Visualizations. In Proceedings of the 7th Annual ACM Sympo­
+    sium on Computational Fabrication (Seattle, WA, USA) (SCF ’22). Association
+     for Computing Machinery, New York, NY, USA, Article 8, 12 pages.   https:
+     //doi.org/10.1145/3559400.3561998
+[70] Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek. 2021. Tools, Tricks,
+     and Hacks: Exploring Novel Digital Fabrication Workfows on #PlotterTwitter. In
+     Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+     (CHI ’21). Association for Computing Machinery, New York, NY, USA, 1–15.
+     https://doi.org/10.1145/3411764.3445653
+[71] Joshua Vasquez. 2018. Tattoo Your 3D Prints With Velocity Painting.  https:
+     //hackaday.com/2018/07/05/tattoo-your-3d-prints-with-velocity-painting/, ac­
+     cessed 2023.
+
+[page 15]
+Dynamic Toolchains                                                                         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+A  TECHNICAL IMPLEMENTATION OF EXAMPLE TOOLCHAINS
+
+           Toolchain               Core Modules                                          Libraries
+
+            Knit automata (Figs 1, 9)     Automata generator, Array to BMP Converter, File           Pillow, Browser
+                                      Downloader, various inputs (Binary, Slider, Toggle, Text)     File IO
+
+             Milled automata (Figs 1, 8)   Automata generator, Array to SBP Converter, Data Viewer,   Browser File IO
+                                                 File Downloader, various inputs (Binary, Slider, Toggle,
+                                           Text)
+
+            Watercolor (Figs 5, 6)       Drawing Input, 2D Array, Event queue, SVG PathData       SVG.js, PyAxidraw,
+                                             Extractor, AxiDraw Interactive Communication, SVG       D3, WebSerial API
+                                         Viewer, SVG Transform, various inputs (Slider, Gate, Color,
+                              SVG Circle Primitive)
+
+             Plotted maps (Figs 2, 3)       Interactive Map, JSON Editor, GeoJSON to SVG, SVG        CodeMirror,
+                                       Transform, AxiDraw Plot from SVG, SVG Preview, Slider    MapboxGL, D3-geo,
+                                                                                             D3, PyAxidraw
+
+           Audio embroidery (Fig. 7)    Waveform to SVG, SVG to PES, File Upload and Download   PyEmbroidery
+
+             Velocity painting (Fig. 10)    G-code generator, Image Viewer, Image to 2D Pixel Array,   Browser File IO,
+                                                 File Upload and Download                             Browser Canvas
+                                                                                    API
+                         Table 2: Example dynamic toolchains we built with our infrastructure.
+
+B AXIDRAW PLOTTING MODULE IMPLEMENTATION
+To illustrate a module with a more complex full-stack implementation, we include the full implementation of the AxidrawPlot module. These
+fles are stored in the same folder and detected automatically by our module library. Other than installing the pyaxidraw library, there are no
+additional development tasks for this module to be used in the system.
+
+{
+  "displayName": "AxiDraw Plot",
+  "inports": {
+    "svg": {
+      "displayName": "svg"
+    }
+  },
+  "outports": {
+    "preview": {
+      "displayName": "preview"
+    }
+  },
+  "state": {}
+}
+
+Listing 4: The JSON confguration for the AxiDraw Plot module specifes that it has one inport for accepting SVG and one
+outport for outputting a toolpath preview.
+
+[page 16]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                           Twigg-Smith and Peek
+
+from planager.ToolModule import ToolModule
+from pyaxidraw import axidraw
+
+class AxidrawPlot(ToolModule):
+    # Runs when the module is added to the environment
+    def setup(self):
+        self.ad = axidraw.AxiDraw()
+
+    # Specifies common AxiDraw settings
+    def plot_common(self):
+        self.ad.options.model = 2
+        self.ad.options.reordering = 2
+
+    # Generates a preview of the input SVG's toolpath
+    def preview(self, arg):
+        if not self.ad or not self.inports["svg"]:
+            return
+
+        self.ad.plot_setup(self.inports["svg"])
+        self.ad.options.preview = True
+        self.plot_common()
+
+        # Sends the toolpath SVG to the preview outport
+        output_svg = self.ad.plot_run(True)
+        self.outports["preview"] = output_svg
+
+    # Plots the SVG currently in the SVG inport
+    def run(self, arg):
+        if not self.ad or not self.inports["svg"]:
+            return
+
+        self.ad.plot_setup(self.inports["svg"])
+        self.plot_common()
+        self.ad.plot_run()
+
+Listing 5: The AxidrawPlot module wraps the plot_run method provided by the AxiDraw Python library. With only a small
+amount of code, the AxiDraw can accept datafow input and be run directly from the toolchain confguration interface.
+
+[page 17]
+Dynamic Toolchains                                                                         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+import { html, css } from "lit";
+import { Tool } from "planager/ToolModule";
+
+export default class AxidrawPlot extends ToolModule {
+  static styles = css`
+    .button {
+      background-color: var(--blue);
+      color: var(--text-light);
+      padding: 0.2rem 0.5rem;
+      text-align: center;
+    }
+    .button:hover {
+      background-color: var(--workspace-background);
+      cursor: pointer;
+    }
+  `;
+  render() {
+    return this.renderModule(html`
+      <div
+        class="button"
+        @click=${(e) => this.api.runMethod("preview")}>
+        Generate preview
+      </div>
+      <div
+        class="button"
+        @click=${(e) => this.api.runMethod("run")}>
+        Run!
+      </div>
+    `);
+  }
+}
+
+Listing 6: The AxidrawPlot web component renders two buttons that trigger associated Python methods when pressed. The
+interface is defned with HTML and CSS template literals. Our system automatically handles websocket communication
+between the web component and Python implementation.
+
+[page 18]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                           Twigg-Smith and Peek
+
+C MAPBOX MODULE IMPLEMENTATION
+
+{
+  "displayName": "Map",
+  "inports": {
+    "query": {
+      "displayName": "query"
+    }
+  },
+  "outports": {
+    "geojson": {
+      "displayName": "geojson"
+    },
+    "bounds": {
+      "displayName": "bounds"
+    },
+    "view": {
+      "displayName": "view"
+    }
+  },
+  "state": {
+    "lat": 47.658,
+    "long": -122.2925,
+    "zoom": 10
+  }
+}
+
+Listing 7: The JSON confguration for the Mapbox module defnes one inport that accepts a JSON query, which is used to select
+features to display. It defnes outports for GeoJSON, current lat/long bounds, and the viewport ratio. It manages three state
+variables, latitude, longitude, and zoom, which can be used to save and reload the map at a particular area.
+
+from planager.ToolModule import ToolModule
+
+class GeoMap(ToolModule):
+    def set_geojson(self, geojson):
+        self.outports["geojson"] = geojson
+
+    def set_bounds(self, bounds):
+        self.outports["bounds"] = bounds
+
+    def set_view(self, view):
+        self.outports["view"] = view
+
+Listing 8: The Python portion of the Mapbox module sends data to outports. This listing shows how lightweight this implemen­
+tation can be.
+
+[page 19]
+Dynamic Toolchains                                                                         UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+import { html, css } from "lit";
+import { ToolModule } from "planager/ToolModule";
+import { createRef, ref } from "lit/directives/ref.js";
+
+import mapboxGl from "mapbox-gl";
+
+export default class GeoMap extends ToolModule {
+  static styles = css`
+    #map-container {
+      height: 30rem;
+      width: 30rem;
+      resize: both;
+    }
+  `;
+  mapContainer = createRef();
+  map;
+
+  firstUpdated() {
+    if (this.map) return; // Initialize map only once
+
+    this.map = new mapboxGl.Map({
+      container: this.mapContainer.value,
+      style: defaultStyle,
+      center: [this.state.long, this.state.lat],
+      zoom: this.state.zoom,
+      projection: "mercator",
+    });
+
+    // Callback to update module state when map is moved or zoomed
+    this.map.on("move", () => {
+      this.state.long = this.map.getCenter().lng.toFixed(4);
+      this.state.lat = this.map.getCenter().lat.toFixed(4);
+      this.state.zoom = this.map.getZoom().toFixed(2);
+    });
+
+    // Callback to request GeoJSON features when map idles and send data to outports
+    this.map.on("idle", (e) => {
+      const features = this.map.queryRenderedFeatures();
+
+      this.api.runMethod("set_geojson", features);
+
+      const bounds = this.map.getBounds();
+      this.api.runMethod("set_bounds", bounds);
+
+      const map = this.mapContainer.value;
+      this.api.runMethod("set_view", {
+        width: map.clientWidth,
+        height: map.clientHeight,
+      });
+    });
+
+    // If the map container changes size, call the mapbox map resize method
+    const observer = new ResizeObserver(() => {
+      this.map.resize();
+    });
+    observer.observe(this.mapContainer.value);
+  }
+
+[page 20]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                           Twigg-Smith and Peek
+
+  // The render method runs when inports are updated
+  render() {
+    if (this.inports.config) {
+      try {
+        this.map.setStyle(this.inports.config);
+      } catch {
+        console.log("Invalid map style");
+      }
+    }
+    return this.renderModule(html`
+        <link
+          href="https://api.mapbox.com/mapbox-gl-js/v2.10.0/mapbox-gl.css"
+          rel="stylesheet" />
+        <div>
+          <div
+            id="map-container"
+            ${ref(this.mapContainer)}></div>
+        </div>
+    `);
+  }
+};
+
+Listing 9: The MapboxGL module uses the Mapbox API to display an interactive map. It periodically queries the API for a set of
+GeoJSON features and sends them to the outport.

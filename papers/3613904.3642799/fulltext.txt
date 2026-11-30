@@ -1,0 +1,837 @@
+[page 1]
+KnitScape: Computational Design and Yarn-Level Simulation of
+           Slip and Tuck Colorwork Kniting Paterns
+
+      Hannah Twigg-Smith             Emily Whiting                Nadya Peek
+           htwigg@uw.edu                    whiting@bu.edu                   nadya@uw.edu
+         University of Washington                Boston University                  University of Washington
+          Seattle, Washington, USA             Boston, Massachusetts, USA               Seattle, Washington, USA
+
+Figure 1: KnitScape is a browser-based design tool for slip and tuck colorwork patterns. 1) KnitScape’s interface includes a
+collection of pattern editing tools and a yarn simulation. 2) The back and front of the yarn simulation can be inspected during
+design. 3) The front and back of the corresponding knitted fabric. 4) Colorwork patterns designed in KnitScape can be adapted
+into garments.
+
+ABSTRACT                              CCS CONCEPTS
+Slipped and tucked stitches introduce small areas of deformation       • Human-centered computing → Interactive systems and
+that compound and result in emergent textures on knitted fabrics.      tools; • Software and its engineering → Integrated and visual
+When used together with color changes and ladders, these can     development environments.
+also produce dramatic colorwork and openwork efects. However,
+designing slip and tuck colorwork patterns is challenging due to   KEYWORDS
+the complex interactions between operations, yarns, and defor­
+                                                               Design Tools, Machine Knitting, Knitting Patterns, Colorwork, Yarn
+mations. We present KnitScape, a browser-based tool for design
+                                                                  Topology, Yarn Simulation, Digital Fabrication
+and simulation of stitch patterns for knitting. KnitScape provides a
+design interface to specify 1) operation repeats, 2) color changes,    ACM Reference Format:
+and 3) needle positions. These inputs are used to build a graph     Hannah Twigg-Smith, Emily Whiting, and Nadya Peek. 2024. KnitScape:
+of yarn topology and run a yarn-level spring simulation. This en­      Computational Design and Yarn-Level Simulation of Slip and Tuck Col­
+ables visualization of the deformation that arises from slip and      orwork Knitting Patterns. In Proceedings of the CHI Conference on Human
+tuck operations. Through its design tool and simulation, KnitScape        Factors in Computing Systems (CHI ’24), May 11–16, 2024, Honolulu, HI, USA.
+enables rapid exploration of a complex colorwork design space. We     ACM, New York, NY, USA, 20 pages. https://doi.org/10.1145/3613904.3642799
+demonstrate KnitScape with a series of example swatches.
+
+                                               1  INTRODUCTION
+                                                                     Knitting is a versatile craft which has evolved a vast design space
+                                                                 over the past thousand years. HCI connects with textiles in many
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                         ways, e.g., through computational design tools for knits [25, 30, 34],
+                                                         wovens [14, 19], and ways of augmenting textiles for sensing and
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                     actuation [1, 2, 52]. Knitting is especially interesting to HCI as knit
+© 2024 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-0330-0/24/05                                              fabrics are ubiquitous, quickly fabricated, and can be algorithmi­
+https://doi.org/10.1145/3613904.3642799                                           cally designed. Knitters today can draw on an expansive array of
+
+[page 2]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Twigg-Smith et al.
+
+techniques to produce diverse textures and color patterns, intri­    2 BACKGROUND AND RELATED WORK
+cate lacework, and three-dimensional shapes from a modest set of      In this section, we cover two areas: we provide background details
+base operations. Many of these techniques rely on compound inter­     on knitting to contextualize our research contributions within knit­
+actions between low-level operations (e.g., splitting and merging      ting practice, and we describe related research on knitting from
+stitches [4]) to achieve an overall efect. Developing a mental model      felds including computer graphics and HCI.
+of this design space is challenging even for the most experienced
+knitters [70]. Even the best simulations cannot capture how a fabric     2.1  Core concepts: Knitting with Slip and Tuck
+looks and feels when knit.
+                                                            Stitches
+  The correspondence between knitting notations (e.g., charts) and
+                                                                  Knit fabrics are formed via interlooping: loops of yarn are pulledresults (e.g., knits) can be very unintuitive, traditionally requiring
+                                                               through other loops [64]. To produce diferent efects in the fabric,someone to have signifcant domain knowledge in order to conf­
+                                                                   loops can be interlooped from diferent sides (for knits and purls),dently design new knit objects. This is commonly referenced as a
+                                                                                    split and combined (for increases and decreases), and crossed overkey motivation in prior work on design tools for knitting, which
+                                                                each other (for cables). See the background on knitted structures inhas largely focused on enabling quick authoring of knit objects
+                                                                        [25] for further details. There are two other knitting operations ofvia high-level primitives such as 3D meshes [59, 60], sheets and
+                                                                          particular interest to us: slip and tuck. A slip stitch (also known astubes [35, 53], and cut-and-sew templates [37]. However, while
+                                                                  a miss or skip stitch) does not form a new loop of yarn. Instead, thehigh-level primitives can certainly be a powerful way to support
+                                                                   previous loop remains on the needle, and the yarn in work passesgoal-driven design, they also detach the digital representation from
+                                                         by leaving a foat (a loose bit of yarn) along the fabric (Figure 2,the foundational material interactions. This can prevent a designer
+                                                                     center row). The more stitches which are slipped consecutively infrom building ground-up intuition about the underlying processes
+                                                                a row, the longer the resulting foat will be; the upper limit variesat hand.
+                                                             from project to project but is typically around four in a row. A tuck  We see knitting’s dramatic notational/physical divide as an op­
+                                                                             stitch also leaves the prior loop on the needle, but adds anotherportunity to build tools that enable exploration of the emergent
+                                                                  loop to the needle without pulling it through.material efects of knitting. In this paper we focus on a technique
+                                               We fnd it helpful to think of slip and tuck stitches as “pulling up”for producing intricate color patterns with gentle curves known
+                                                              yarn from lower rows by holding a loop on a needle, with yarn inas slip or tuck colorwork. In this technique, described in detail in
+                                                                                    interstitial rows either being “slipped” or “tucked” behind the heldsubsection 2.1, color patterns are produced by using certain stitches
+                                                                        loop. When the interstitial rows are knit in a diferent yarn colorto “pull up” colors from prior rows. Slip and tuck color patterns
+                                                               than the loop that is held, color patterns are produced as the heldare particularly difcult to visualize and design because they rely
+                                                                   loop obscures the slipped or tucked yarns (see the vertical blue lineson operations which deform surrounding stitches, a unique efect
+                                                         on the front fabrics in Figure 2). Because slipped or tucked stitcheswhich cannot be captured in pixel art style tools where pixel colors
+                                                                       are held for multiple rows, they pull the rows they connect together,map directly to stitches.
+                                                                        creating a local deformation in the fabric. A clear example of this is  To address this, we contribute KnitScape, a design and simula­
+                                                       shown in the hexagon pattern of Figure 1: a loop is stretched via ation tool for slip and tuck colorwork patterns. KnitScape scafolds
+                                                                               vertical column of six slips. This “pulls” the rows of dark blue yarnsexploration of the design space of slip and tuck colorwork through
+                                                                        together, transforming what looks like a rectangle in the charteda split-pane interface of pattern parameters (charted stitch pattern,
+                                                              view into a hexagon in the resulting knit. Increasing the number ofcolor sequence, and needle positions) and yarn-level simulation of
+                                                            rows of knitting that a loop is held for exaggerates the deformationthe result. KnitScape’s yarn simulation is intended to support an
+                                                                          created. The longer the loops are held, the stronger and stretchieriterative material practice, helping designers choose which new
+                                                                a yarn must be to prevent breaking. To see how this efect diferspatterns to invest time and resources into testing in their materials.
+                                                             from a much more common colorwork technique, stranded or “fairKnitScape supports a variety of export formats and patterns can
+                                                                                       isle” colorwork, see Figure 3. On our manual knitting machine, webe knit by hand, on digital or punchcard manual machines, or the
+                                                                 could successfully tuck up to six times on the same needle, butfully-automatic Kniterate machine.
+                                                                            this limit will again depend on the project, yarn, and method of  The rest of this paper is organized as follows: frst, we provide
+                                                                            knitting.background on slip and tuck colorwork and describe related work
+which we build on for KnitScape’s implementation. In Section 3,
+we give an overview of the KnitScape interface and describe how     2.2  Existing Design Tools for Textiles
+it can be used to explore colorwork patterns, showing example      Researchers across domains have demonstrated a broad interest
+outputs from a usage scenario. In Section 4 we describe our system      in supporting textile fabrication processes through development
+implementation where we developed a simulation model which      of new design tools, graphical models, programming languages,
+draws on a process-oriented representation of yarn topology. We     and fabrication techniques. In this paper we focus on knitting, but
+demonstrate KnitScape’s design space by designing and knitting      past work has looked to support other methods of textile design
+a series of example swatches in Section 5. Finally, we discuss how     and fabrication such as sewing [43], weaving [14], quilting [42, 44],
+our contribution fts into the HCI research landscape and what we      plush toys [57], and embroidery [16, 23, 45]. Each of these domains
+see as key areas for future work.                                   ofers further opportunities to enhance textiles with sensing and
+                                                                  other electronic components to create e-textiles [1, 20, 21, 54, 61,
+                                                                              69]. There is a clear need for new hardware and software tools to
+
+[page 3]
+KnitScape: Computational Design and Yarn-Level Simulation of Slip and Tuck Colorwork Kniting Paterns                  CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+Figure 2: Top: Knits, Middle: Slips, Bottom: Tucks. From l-r, each row shows 1) graphical front, 2) graphical back, 3) photographed
+back, ("wrong side") 4) photographed front ("right side"). For the slipped and tucked stitches, blue from the lower rows is “pulled
+up” by slipping/tucking two consecutive rows of orange, creating vertical lines of blue on the front.
+
+support designers looking to work across the traditionally disparate       2.2.1  Kniting Research in HCI and Computer Graphics. An area
+domains of textile and electronics design [8, 9, 19]. While we do not      of focus in HCI and computer graphics research has been on de­
+focus specifcally on e-textiles in this paper, we think that building      veloping tools for creating fully 3D knit objects. The challenges
+lightweight and accessible design tools for knitting is a prerequisite      center on translating 3D objects to knitting instructions, where
+step toward development of future tools that open up design and      3-dimensionality is achieved by increasing and decreasing the num­
+fabrication of knitted interfaces to broader audiences.                  ber of stitches at diferent locations. For example, work by Igarashi
+                                                                             et al. [27, 28] generates hand-knitting patterns for stufed animals
+
+[page 4]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Twigg-Smith et al.
+
+Figure 3: Knitting a similar pattern with Fair Isle, slip stitches, and tuck stitches leads to very diferent attributes in the knit
+textile. This is especially apparent on the purl side of the fabric: Fair Isle (left two) has long ‘foats’, where the yarn is carried
+from one area to another, whereas for both slip (center two) and tuck (right two) stitch approaches the yarn is well integrated.
+On the knit side, other subtler efects are noticeable: slipped and tucked stitches can introduce curves to the pattern as they
+“pull up” colors from prior rows; note how the rectangular grid of Fair Isle is contrasted with the fan-like shapes of the slip and
+tuck pattern.
+
+and provides previews using texture maps of stitches and a simple     and plating. Related work has also dealt with transfer planning to
+physical simulation of the global shape.                                assess efciency of machine knitting instructions [50].
+  With the advancement of whole garment knitting machines
+                                                                                    2.2.2  Hobbyist and Professional Tools for Kniting. Tools availablemuch efort has focused on digital design workfows to generate
+                                                                       to today’s hobbyist and professional knitters range from free ormachine instructions without requiring the user to have extensive
+                                                             cheap chart-based stitch editors, to paid software for garment de­domain expertise. McCann et al. [53]’s knitting compiler automati­
+                                                                      sign and pattern drafting, to enterprise design software for factorycally outputs low-level machine instructions from tube and sheet
+                                                                 knitwear production.primitives, Narayanan et al. [59] develop a fully automatic approach
+                                                                        Free and low-cost tools for knitting predominantly take the formthat works on arbitrary triangle meshes. Kaspar et al. [35] ofer
+                                                                       of chart-based editors where symbols representing base knittingan interactive web interface for customizing garments composed
+                                                                      operations are placed on a grid. While the default symbol sets haveof parametric knit templates. Stitch meshes [71–73, 75] were in­
+                                                        some consistency across tools, there is no standard set of symbolstroduced as a modeling framework for representing the layout of
+                                                          and most tools allow knitters to customize the available symbols.stitches on 3D surfaces. In contrast to the focus on 3D shaping in
+                                                              There are many chart-based editing tools available across desktop,prior work, our design tool highlights design decisions in color-
+                                                              web, and mobile platforms. Examples include Stitch Fiddle [17],work.
+                                                                   Stitchmastery [65], and Chart Minder [56]. Notably, Stitch Maps   Researchers have also explored methods of supporting design,
+                                                                           [7] breaks grid-based presentation of stitch patterns by drawingsimulation, and fabrication of knitted textures. Hofmann et al. [25]
+                                                          them as they may appear along the fabric (i.e. by following curvingintroduce KnitGraphs, a data structure for representing the loop
+                                                                  courses and wales). Many of these knitting-specifc design toolsstructure of knitted textures that can be used to design and ma­
+                                                              have dedicated groups on the fber arts-oriented social forum Rav­nipulate patterns for both hand and machine knitting [25, 26]. As
+                                                                          elry [62]. As chart-based knitting notation is easily transferable topart of their design and yarn-level simulation tool for periodic pat­
+                                                                    spreadsheet or pixel-based paint software, knitters are also able toterns, Leaf et al. [41] use a tile-based model where charted knitting
+                                                                adopt programs such as Numbers and Gimp for advanced patterninstructions are encoded in rectangular tiles. Kaspar et al. [36] au­
+                                                                   design use cases [12].tomate pattern design from images of a real knitted sample using a
+                                                         The next tier of paid software for knitting combines garment-deep learning framework. Albaugh et al. [3] investigate how to sup­
+                                                                               level patterning and stitch-level planning, and is aimed at dedicatedport hands-on machine knitting by augmenting a manual knitting
+                                                                   hobbyists or small businesses. These tools include Cochenille De­machine with sensing capabilities to provide real-time visualization
+                                                                    sign Studio [29] and Designaknit [51], both of which have a one­of the machine’s state, including a mass-spring simulation of the
+                                                                 time cost of a few hundred dollars depending on selected features.fabric as it is being formed.
+                                                              These programs ofer a suite of editing interfaces that support vari­   Substantial fundamental contributions have also been made in
+                                                               ous aspects of the knitting process, including garment-level sizingefectively programming knitting machines. Lin et al. [49] propose
+                                                           and styling, stitch-level editing and tiling, and pattern-level draft­a new mathematical basis for machine knit objects along with
+                                                                             ing. Designaknit, which seems to be most popular among today’sformal semantics that is among the frst to cover the complete
+                                                         community of manual machine knitters, also ofers an interactivespace of v-bed knitting machine programs. Yu and McCann [74]
+                                                                       knitting interface for both hand and manual machine knitting todeveloped a system for real-time coupling between knitting code
+                                                                   help knitters keep track of pattern progression and notify them ofand a topological visualization. Narayanan* et al. [60] introduced a
+                                                                      color changes, increases, and decreases. However, these tools dovisual programming interface. The focus is on creating 3D shaped
+                                                                  not incorporate knit simulation or visualization beyond grid-basedobjects, but also supports colorwork achieved by intarsia, Fair Isle,
+                                                           image mapping of knit/purl stitch faces. This means that while
+
+[page 5]
+KnitScape: Computational Design and Yarn-Level Simulation of Slip and Tuck Colorwork Kniting Paterns                  CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+the colorwork patterns we demonstrate with KnitScape could be    3 SWATCHING WITH KNITSCAPE
+designed in their stitch-level symbol editors, there would be no      In this section we describe how someone may use KnitScape as
+visualization of the resulting knit.                                      part of a knitting workfow to explore the design space of slip and
+   Finally, Shima Seiki and Stoll, the two main manufacturers of      tuck colorwork patterns.
+industrial knitting machines, both provide a comprehensive suite         Russell is a knitter who recently bought some new yarn in a
+of software for industry knitwear design and fabrication. These      pleasing palette: cream, magenta, and navy. Russell is not yet sure
+packages include a robust set of stitch- and knit-pattern design     how they would like to use this yarn, but thinks that it would make
+tools and templates, advanced fabric simulation and rendering,      a nice colorwork project. They decide to become familiar with the
+stitch pattern libraries and yarn databases, and manufacturing and      yarn by knitting some test swatches. Swatching is central to the
+supply-chain oriented features (e.g., for yarn sourcing and factory       knitting process, but knitting a swatch takes time and Russell has a
+foor management). While these tools are undeniably powerful,      limited amount of new yarn to experiment with. Russell decides to
+they are prohibitively expensive and specifcally aimed at design      use KnitScape to explore diferent color patterns and select which
+for fully-automatic machines, making them inaccessible to the vast      ones to test in the new yarn. They open the KnitScape website,
+majority of hand and manual machine knitters.                    which randomly selects a simple blue and orange pattern from a
+                                                                         folder of example patterns. The KnitScape interface is depicted in
+                                                                    Figure 4.
+2.3  Simulating and Rendering Fabrics
+                                                                         Russell begins by adding their new yarn to the library of yarn
+Modeling the appearance and behavior of knitted fabric is an area      colors (Fig. 4, 9). They paint their cream and magenta yarns onto
+of intense interest [10], and has advanced in parallel with new tech­      the color sequence editor (Fig. 4, 10), which is immediately refected
+niques in computational geometry and dynamic simulation. Early       in the yarn simulation view (Fig. 4, 8). They drag the corner of the
+work saw the introduction of geometric principles and represen­      black-and-white stitch repeat (Fig. 4, 2) to create a four by eight
+tations for knitted structures [40, 58]. Eberhardt and Weber [15]      repeating pattern. They use the stitch editing tools (Fig. 4, 4 and 5)
+extended work by Breen et al. [6] to simulate dynamics in cloth      to draw a simple starting pattern (Figure 5, far left). This starting
+draping for knitted fabrics. Rémion et al. [63] modeled stitches as       stitch pattern and color sequence is tiled across the chart view and
+splines and animated control points, demonstrated on a regular     shown in the yarn simulation (Fig. 5, A). They run the simulation
+grid of stockinette. Meißner and Eberhardt [55] developed KnitSim,     by hitting "relax". They watch the tucked loops contract, pulling
+which frst introduced a process-oriented system to build a topo­     on surrounding stitches. The rectilinear chart will, when knit, form
+logical model, and was a precursor to TopoKnit [33] which is the      a series of ovals.
+basis for the topology model used in KnitScape’s simulation.              Russell begins to explore changes to the color sequence. First,
+   Kaldor et al. [31, 32] published foundational work in yarn level      they drag the color sequence editor up to match the height of the
+simulation that computes the contact response of yarn-yarn colli­       stitch pattern repeat and add their navy yarn at the top (Fig. 5, B),
+sions. They sought to reproduce material behavior of yarn dynamics      producing a regular pattern of cream-colored ovals. They further
+for applications in animation, whereas our focus is on interactive de­      extend the color sequence and make the blocks of color larger, now
+sign. The stitch mesh representation was introduced by Yuksel et al.     changing every four rows (Fig. 5, C). Now that the stitch pattern
+[75], which simulated local deformations through a combination     and color sequence heights do not match, the rows of ovals cycle
+of mesh-based and yarn-level relaxation. Continued work extends      through navy, cream, and pink. Russell notices this and decides to
+to 3D shaping [71], knittability [72], wearability constraints [73],      see what would happen if the color sequence was instead shorter
+and an augmented representation with inter-face dependencies     and colors changed every two rows (Fig. 5, D). The oval efect is
+[60]. While the stitch mesh representation has produced signifcant         still present, but the ovals are now bisected by color. Russell sees a
+advancements to pattern design and simulation, some limitations       slight resemblance between this pattern and a creature-capturing
+exist in producing the topological model, notably tuck stitches are      device from one of their favorite video games, and downloads the
+not represented. Cirio et al. [11] defne a new representation for      KnitScape workspace JSON to save it for future reference (and
+knitted textiles based on persistent but slidable yarn-yarn contacts     makes a note to buy red yarn).
+to support efcient simulation. Their approach produces realistic         Russell decides to leave the color sequence alone for a bit and
+renderings for texture patterns, as well as simulation of macroscopic     moves to editing the stitch pattern repeat. First, they resize the
+behavior.                                                                repeat, making it shorter and wider (Fig. 6, A). Next, they make it
+   Closest to our work in terms of user functionality, Leaf et al. [41]       taller and fnish the vertical column of tucks on the right (Fig. 6,
+do yarn-level simulation of swatches coupled with an interactive de­       B). Russell draws a new stitch pattern by doodling a zig-zag (Fig. 6,
+sign interface. Their simulation focuses on texture arising from the       C), but they fnd the resulting knit pattern to be a bit busy for their
+stitch pattern compared to our emphasis on colorwork. They incor­       taste. They increase the repeat size again and modify it slightly in
+porate GPU implementation for their physical simulation whereas      order to space out the tuck stitches (Fig. 6, D). They are surprised
+we use an abstracted representation that is lightweight and can     by the twisted spiral efect of this pattern, and decide to use it as
+be run in a browser. Similar to stitch meshes [75] they represent       their frst swatch. Russell saves this workspace and exports it to the
+stitch patterns as a grid of ‘knit-tiles’ to encode topology. While this    TXT format supported by their Silver Reed SK840 manual knitting
+works well for knit, purl, and slip operations, it is difcult to extend      machine.
+to tuck operations which create complex topological changes to
+surrounding tiles.
+
+[page 6]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Twigg-Smith et al.
+
+Figure 4: The KnitScape interface. 1: Colored operation chart 2: Base operation repeat 3: File menu 4: Paint tools 5: Stitch Palette:
+Tuck, Slip, Purl, Knit 6: Repeat size 7: Needle position editor (in and out of work) 8: Swatch simulation 9: Color/Yarn library 10:
+Color sequence editor 11: I’m feeling lucky (randomizes colors) 12: Simulation size.
+
+   In the following sections, we provide more detail on KnitScape’s     {
+implementation, features, and example outputs.                      "stitchRepeat": {
+                                                               "stitches": [0, 2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0],
+4  SYSTEM IMPLEMENTATION                           "width": 3
+                                                             },
+KnitScape is an open source client-side webapp written in JavaScript.
+                                                             "yarnPalette": ["#ff7b24", "#0f4bff"],
+In this section we describe KnitScape’s input parameters, yarn-level
+                                                             "colorSequence": [1, 1, 0, 0],
+swatch simulation, and output data formats. Links to the live site,
+                                                             "needlePositions": [0, 0, 0]
+source code repository, and demonstration video can be found on
+                                                           }
+the project page: https://depts.washington.edu/machines/projects/
+knitscape/.
+                                                                Listing 1: The JSON data format for the KnitScape swatch
+                                                shown in Figure 4 comprises a yarn palette (orange and
+4.1  KnitScape Parameters                                                                      blue), the stitch repeat, the color sequence, and needle posi­
+In KnitScape, colorwork patterns are built from three elements:      tions. The numbers in the stitch repeat refer to indices of the
+the base stitch pattern repeat, the color sequence, and the needle      stitches in the KnitScape stitch palette. Here, 0 is knit and
+positions. Each of these is specifed via a resizable bitmap editor     2 is slip. Similarly, the color sequence consists of indices of
+and stored in a JSON format (Listing 1).                          yarns in the yarn palette.
+
+4.1.1   Stitch Patern Repeat. The base stitch pattern repeat is a
+rectangular grid of knitting operations. In the KnitScape interface,
+the base repeat is shown at the bottom left of the chart view and      of the colored chart because base repeats can have dramatically
+tiled to fll the chart. We chose to overlay the base repeat on top      diferent sizes and aspect ratios. Importantly, stitch symbols –not
+
+[page 7]
+KnitScape: Computational Design and Yarn-Level Simulation of Slip and Tuck Colorwork Kniting Paterns                  CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+Figure 5: Each of these swatches use the same stitch pattern and diferent color sequences. Even for a small 4x8 stitch pattern
+(far left), diferent color sequences can produce dramatically diferent patterns. KnitScape supports rapid exploration of this
+relationship by regenerating the yarn topology in response to color sequence or stitch pattern changes.
+
+Figure 6: Each of these swatches use the same color sequence and diferent stitch patterns. As in Figure 5, even for a simple
+six-row color repeat (far left), diferent stitch patterns (black and white) produce dramatically diferent fabrics. The interplay
+of stitch pattern and color repeat is key to slip/tuck colorwork. Figures 13, 15, and 16 show examples of more complex color
+sequences and stitch patterns.
+
+colors– are painted onto the operation chart interface; colors are     and dark gray) are colored according to current color sequence.
+assigned separately via the color sequence editor (described below).       Slip and tuck stitches are left uncolored to represent that the yarn
+Stitches can be painted anywhere on the tiled chart, and the change      currently being worked will not be shown in that row on the right
+will be mapped to the appropriate location in the base repeat.           side of the fabric.
+  KnitScape currently supports four operations: Knit, Purl, Slip,
+                                                                                   4.1.2  Color Sequence. The color sequence represents the color of
+and Tuck. Further stitches (e.g. increases, decreases, and transfers)
+                                                                   the yarn assigned to each row of the operation chart. Yarns are
+could be added in the future to support shaping and lace, but are
+                                                                       selected in the yarn color library and painted onto the sequence
+not necessary for KnitScape’s target application of slip and tuck
+                                                                              editor. Editing an existing color in the yarn library also updates
+colorwork patterns. In the tiled preview, knit and purl stitches (black
+                                                                     the color sequence, operation chart, and yarn simulation. The color
+
+[page 8]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Twigg-Smith et al.
+
+Figure 7: We used a Silver Reed SK840, a manual knitting machine with digital stitch patterning, to knit the example swatches
+shown in section 5. We added colors corresponding to our available yarns to the KnitScape yarn palette.
+
+Figure 8: KnitScape exports formats supported by very diferent machines. KnitScape exports a TXT format supported by
+the Kniterate design app. Once the swatch pattern is imported, cast-on and bind-of instructions can be added using one of
+Kniterate’s built-in features (A). The swatch can then be knit on the Kniterate machine (B). Kniterate uses a fner yarn than we
+used to knit our demo swatches in section 5, but the deformation is still apparent in the resulting swatch (C). KnitScape also
+exports an SVG format which can be used to cut punchcards out of Dura-lar flm with a craft cutter (D), and used to control a
+punchcard machine such as the Taitexma TH-860 (E).
+
+sequence is repeated up the stitch preview chart and does not need     punchcard knitting machine (Figure 8). KnitScape currently sup­
+to be the same size as the base operation repeat. It is resized by      ports the following output formats:
+dragging the handle at the top of the sequence editor up or down           (1) the raw workspace JSON (described in Listing 1) which
+to the desired sequence length.                                           KnitScape also supports as an upload,
+                                                                                       (2) a black-and-white BMP of the stitch repeat (a format ac­
+4.1.3  Needle Positions. On manual knitting machines, needles can            cepted by electronic pattern controllers on manual knitting
+be removed from work to create ladders in the knitted swatch            machines),
+(discussed further in subsubsection 5.4.1). KnitScape also includes a           (3) a TXT format specifc to SilverKnit, the electronic punchcard
+needle position editor to defne a needle position sequence. Needles            system used by our knitting machine (a Silver Reed SK-840),
+are toggled between working position (I) and non-working position           (4) a TXT format supported by the Kniterate design app,
+(O). Like the color sequence editor, the needle position editor is           (5) an SVG format which can be used to cut 24-stitch punch-
+resized by dragging the handle left or right to the desired sequence             cards for use with punchcard knitting machines (tested on a
+length. The sequence is repeated across the swatch and represented           Taitexma TH-860),
+in the chart view by a column of greyed-out squares.                          (6) a PNG of the colored chart view, for use in hand knitting,
+                                                                and
+4.1.4  KnitScape Output. KnitScape is fexible when it comes to           (7) an SVG of the current yarn simulation view (which we used
+knitting technique, and supports a variety of export formats. We             to create the fgures in this paper),
+have designed and knit patterns on a manual machine with digital      Besides exporting for machines, the resulting charts can also be
+stitch patterning (Figure 7), an automatic fatbed machine, and a      hand-knit. Knitscape therefore supports a broad range of common
+
+[page 9]
+KnitScape: Computational Design and Yarn-Level Simulation of Slip and Tuck Colorwork Kniting Paterns                  CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+Figure 9: (Left) A sample pattern of knit and tuck stitches, and (right) the corresponding topology graph. Directed edges
+represent yarn segments and encode orientation: orange edges are rows where the yarn was carried left to right, and blue edges
+right to left. Black/grey faces indicate which operation was performed (in this case knit (K) or tuck (T)). Nodes correspond to
+yarn crossings. Black nodes are actualized, pink are potential, and green are unanchored.
+
+knitting machines and techniques. Because KnitScape uses a simple      of the pattern is evaluated, and movement vectors keep track of
+rectangular chart representation, adding additional output formats     how these properties may shift as subsequent rows are knitted (e.g.,
+for other machines (e.g., Shima Seiki) is straightforward.               tucks being pulled up one or more rows). For complete details we
+                                                                            refer to the TopoKnit paper [33].
+4.2  KnitScape Swatch Simulation
+4.2.1  Data structure for yarn topology. KnitScape uses a yarn topol­       4.2.2   Yarn-level swatch simulation. We contribute a yarn-level sim­
+ogy representation based on TopoKnit [33]. Accurate yarn-level      ulation which builds on our implementation of the yarn topology
+topology is necessary for our target design space as it permits      data structure. We had three goals when developing KnitScape’s
+tracing yarns to keep track of color properties. Furthermore, the      yarn simulation. First, it should be browser based and written in
+combined geometric layout of yarn segments and topology of yarn       client-side JavaScript. Second, it should have minimal dependencies
+crossings supports our eforts in simulating mechanical properties       to support future reuse and extension, by us and hopefully others.
+of the knitted output. Figure 9 shows an example topological layout      Third, it should be fast enough to provide rapid feedback when
+for a pattern consisting of knit and tuck stitches.                    used alongside our stitch pattern editing interface. Before settling
+  The data structure is a directed graph, where nodes represent     on our eventual SVG yarn-level simulation, we implemented two
+yarn crossings (termed contact neighborhoods), and directed edges       iterations (canvas and SVG) of a tile-based swatch preview where
+represent the yarn segments. Yarn crossings are signifcant as they       stitches were mapped to a pre-determined tileset. While this tile-
+specify locations where a yarn is ‘fxed’ by interlock with a yarn      based approach worked for knit, purl, and slip stitches, it could
+loop and is a fundamental requirement in simulating mechanical      not represent stacked tuck stitches. As this is a crucial component
+behavior. Nodes have valence 2n, where n is the number of yarns      of our target design space, we turned to models of yarn topology
+crossing that point. In addition to the topographical layout, nodes     and found TopoKnit’s algorithms described in enough detail that a
+are classifed as potential, actualized, or unanchored. For example, a      JavaScript implementation was straightforward, which is included
+series of knit stitches will have nodes of valence 4 that are actualized,      as part of our open-source contribution.
+representing the interlocking contact between the two yarns where       To draw the yarns in our swatch, the tiled stitch pattern designed
+the loops cross over each other. Conversely, a tuck stitch may have       in the repeat editor is used to produce a directed graph of yarn seg­
+valence 6 or higher to account for the yarn(s) pulled up one or more     ments and their crossing points via Topoknit’s approach, described
+rows (see Fig. 9).                                                    above. The contact neighborhoods (yarn crossings) are initialized
+   Populating the data structure and generating the topological      to positions in a grid based on their origin in the stitch pattern.
+structure is process-oriented and involves parsing the stitch in­      Spline-based paths representing yarn segments are drawn between
+structions row by row in the same order they would be executed.     nodes using the method shown in Figure 10 to determine their start
+Stitch types and node classifcations are established as each row     and end ofsets from the contact neighborhood. Yarns are ofset
+
+[page 10]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Twigg-Smith et al.
+
+Figure 10: A) We start by laying out nodes corresponding to the contact neighborhoods on a grid. B) To determine the ofset
+for a yarn passing through a node, we determine the normal to the line connecting the nodes on either side. C) The updated
+position for the yarn. D) The ofsets are calculated for each yarn segment endpoint. E) Splines for each yarn segment are drawn
+through the ofset nodes. F) The yarn segments are separated onto two layers depending on whether the the contacts were
+anchored with a knit (legs on front layer) or a purl (legs on back layer).
+
+Figure 11: A detail view of KnitScape’s yarn relaxation. At left is the corresponding stitch pattern repeat and color sequence as
+designed in KnitScape. At center is the yarn view before relaxation. The non-relaxed view is quick to draw and constantly
+updates as the stitch pattern is edited. At right is the yarn view after the pattern designer runs the relaxation by clicking the
+“Relax” button. The legs of the slipped and tucked stitches have tried to contract to their rest length, pulling on the surrounding
+stitches. For this fgure, we decreased the stroke width of the SVG paths to make it easier to follow the yarn paths.
+
+half of the current “yarn width”—the stroke width of the path. To     two particles (the associated contact neighborhoods). We used dif­
+correctly layer the paths, segments are drawn in the order they       ferent spring constants and target rest lengths for leg segments and
+appear along the yarn. During drawing, they are separated into      head/sinker segments. Each yarn segment tries to contract to its
+layers based on the operation which anchored the corresponding       rest length, applying a force between its two contact neighborhoods.
+contact neighborhoods. For knit stitches, the legs are drawn on the     As the simulation is run, the yarns are redrawn according to the
+front layer and the head and sinker segments are drawn on the      updated positions of the contact neighborhoods. A detail view of a
+back, and vice-versa for purl segments. Yarn segments traveling      swatch before and after relaxation is shown in Figure 11.
+between knit and purl stitches are assigned to a third intermediate
+layer. To give the appearance of depth, the back layer is fltered to
+appear darker. KnitScape supports “fipping” the swatch to inspect
+the back of the fabric; this is achieved this by reversing the stacking    5 EXAMPLE OUTPUTS
+order of the stacking groups and re-applying the brightness flter.      In this section, we demonstrate KnitScape’s design space by knit­
+  To simulate the deformation introduced by slipped and tucked       ting a series of example swatches. An overview of the swatches is
+stitches, we use the graph of yarn topology to build a two-dimensional    shown in Figure 12, and they are each shown in more detail across
+spring system. Yarn segments are modeled as a springs connecting      Figures 13, 15, and 16. We sized the charts and simulations in these
+                                                                fgures to depict multiple iterations of the repeat of interest; stick­
+                                                                    ing to a common size would have been impractical as repeats vary
+
+[page 11]
+KnitScape: Computational Design and Yarn-Level Simulation of Slip and Tuck Colorwork Kniting Paterns                  CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+substantially in size and aspect ratio. All patterns shown here are    A (Scrunched Ovals), this pattern would be poorly suited to fair isle
+included in the hosted version of KnitScape in the pattern library.      colorwork as all horizontal bands of color would introduce long
+                                                                    foats across the back of the fabric. The tuck stitches also introduce
+5.1  Swatch Knitting Procedure                           deformation, which gives the maze motif a shell-like appearance.
+                                                         The reverse side detail shows the tuck formation on the back of theTo enable comparison across swatches, all twelve were knit by the
+                                                                                 fabric, which resemble small triangles.same person (the frst author) following a standard procedure with
+the same materials (albeit diferent colors) and machine settings. We                                                                                     5.2.3   Infinite Hourglass: Bridging larger areas of color. Stitches can
+knit large swatches to capture multiple iterations of each repeat and      be slipped or tucked over more than two rows. The limit depends
+account for diferences in fnal height across patterns: 80 needles     on the machine and yarn used, but a general rule of thumb is to
+by 200 rows of knitting (plus 14 border rows in black yarn). Our      not stack more than six tuck stitches in a column [64]. This means
+standard procedure is described in Appendix A. We used Tamm’s 3      that larger bands of color can also be manipulated with slip and
+Ply Astracryl yarn (100% acrylic) on a Silver Reed SK840 standard      tuck stitches. To demonstrate this, we knitted Swatch C, Infnite
+gauge fatbed machine. We also used the Silver Reed YC-6 color      Hourglass, which uses a staggered sequence of four tucks to cross
+changer attachment, which automatically switches the yarn in the      a four-row color band. The simulation captures how the colors
+carriage when the carriage is moved all the way to the left of the      patches are connected via the vertical tuck sequence, including
+needle bed. We chose to knit the swatches at stitch length seven as      the slight deformation introduced by the tucks pulling on lower
+we knew from prior experience that it worked well for our yarn.      rows. The reverse side detail shows how the tucks trap the red yarn
+However, stitch length afects the size and drape of the fnal fabric      behind the fabric.
+and some stitch patterns might be better suited for other stitch
+lengths if adapted into full pieces. Choosing the appropriate stitch        5.2.4  Numbers: Qickly verifying a patern result. Designing a slip
+length for a project is typically done by knitting the same pattern      or tuck pattern for a recognizable form (such as a number or char­
+across a range.                                                            acter) may be time consuming without a way to verify that the
+  Measurements taken from swatches are used to calculate stitch       correct color efect will be produced when knitted. The KnitScape
+and row gauge, a necessary piece of information when knitting gar­      simulation enables quick verifcation that a slip/tuck repeat will
+ments to size. Knitted fabrics also transform signifcantly through      produce the desired pattern when knit, enabling trial-and-error to
+fnishing and the normal washing process. This means it is cru­      take place at design time without wasting materials. We designed
+cial to process swatches via the same method that a fnished piece      a slip stitch pattern for numbers zero through nine in KnitScape
+would be treated before evaluating them. As our swatches were knit     and knitted Swatch D. Direct manipulation of the operation repeat
+with acrylic (which is far more forgiving than natural fbers when      enabled us to place slips to stay within the four-stitch constraint.
+it comes to washing and fnishing), we fnished them by running     The reverse side detail shows the few minor slips along the back of
+them through a standard household washer and dryer cycle and      the fabric, the largest occurring due to the negative space around
+applying steam to help them lie fat.                                  the four.
+
+5.2  Changing the Stitch Pattern: Strategic Slip       5.3  Planning the Color Sequence
+    and Tuck Placement                                     In KnitScape, a color sequence is independent from the stitch pat­
+                                                                            tern. Tuning these two parameters together is powerful, while
+Slip and tuck stitches “pull up” yarns from prior rows to hide the
+                                                                manipulating them separately can lead to surprising results. In
+yarn that is currently being worked. In this subsection we describe
+                                                                               this subsection, we present four swatches (shown in Figure 15) we
+how KnitScape can be used to investigate how slip and tuck stitches
+                                                                       knitted to demonstrate diferent color-sequence design strategies.
+produce diferent efects on knitted fabric: sloped/curved lines, ver­
+tical and horizontal lines, connected areas of color, and recognizable        5.3.1  Robovision: Extending color sequences beyond the stitch pat­
+motifs. Examples are shown in Figure 13.                                   tern. As colors are planned separately from the operation repeat,
+                                                               a small operation repeat can be used across a larger sequence of
+5.2.1  Scrunched Ovals: Bending the grid. As knitted fabric is formed
+                                                                      color changes. The KnitScape chart preview tiles both the opera­
+by many interlooped yarns; a slip or tuck stitch that pulls up a
+                                                                       tion repeat and color changes, regardless of their sizes. Swatch E,
+stitch from a prior row also pulls on the stitches around it. Our
+                                                                  Robovision, demonstrates the efect of using the same operation
+scrunched ovals swatch demonstrates how this can be used to coax
+                                                                     repeat across diferent colorways.
+a would-be horizontal line into a gentle slope, which is captured
+in the KnitScape simulation. While a negative of the oval motif       5.3.2  Squarget: Adding More Colors per Row. Carefully planning
+is somewhat recognizable in the operation repeat chart, the efect      the placement of slips enables multiple colors to appear in one row.
+produced by the slip deformation would be very hard to predict      In Swatch F, Squarget, the carriage must make six passes to achieve
+without prior familiarity with this technique. Additionally, it would      three colors in one row. The efect is visually striking when viewed
+not be possible to achieve these gentle curves via fair isle colorwork,     from the front, but the large number of slips in this pattern may
+which is characterized by rastered/pixellated images.                    limit its use However, there are a variety of ways to mitigate this
+                                                                                         (e.g. by crocheting the slips together during knitting).
+5.2.2   Ell Maze: Combining horizontal and vertical striping. The Ell
+Maze swatch (a tuck pattern) demonstrates how horizontal and        5.3.3  Pseudoweave: Designing a Mock Woven Efect. Many slip and
+vertical lines can be used together in one design. Similar to Swatch      tuck patterns have interesting efects produced on their “wrong”
+
+[page 12]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Twigg-Smith et al.
+
+Figure 12: The fronts and backs of our demonstration swatches. All swatches were knit by the frst author on 80 needles for 200
+rows, with the same machine, settings, materials, and fnishing process.
+
+sides. In Swatch G, a large number of slips produces a horizontal      in and out of work. In the preview chart, the columns above non­
+band of yarns that stretches across the back of the fabric. When     working needles are grayed out to indicate that no operation will
+these bands are each given a color, they resemble a ribbon that is      take place.
+interwoven with the cream-colored yarn which runs vertically. At      On a manual knitting machine such as the Silver Reed SK840
+frst glance, it may be difcult to tell that this is a knit fabric unless    we used to knit our demo swatches, needles are removed from
+inspected closely. This pattern is one that may beneft from a looser     work by pushing them back to a position where the carriage passes
+tension, as the resulting knit was quite tight.                         over them without actuating them (Figure 14). The yarn therefore
+                                                                   passes in front of the needle’s position without forming a loop,
+                                                                     efectively doubling the distance between two adjacent stitches
+5.3.4   Interblocks: Navigating Unintuitive Paterns. Some of our op­
+                                                               (Swatch I). Placing tuck stitches alongside a ladder can selectively
+eration charts (e.g. for Swatches A and F) bear a passing resem­
+                                                           bunch together the ladder “rungs” via a technique known as “tuck
+blance with the knitted result. However, predicting this relationship
+                                                                          lace” (Swatch J). Combining this with a color change sequence
+gets progressively difcult with more complex color sequences and
+                                                                    enables further opportunities to hide and show color (Swatches K
+stitch patterns. For Swatch H, we wanted to knit a four-color pat­
+                                                           and L).
+tern that resembled building blocks. If we were designing solely
+based on our colored chart, it would have been difcult to tell if the        5.4.1  Simple ladder: Introducing open spaces. To demonstrate the
+color sequence properly connected the blocks of color. KnitScape’s      efect of removing a single needle from work, we knitted a simple
+simulation made it is easy to verify that our color assignments were      ladder swatch (Swatch I). Two needles are in work for every needle
+producing the intended efect and not spend time knitting swatches        left out of work, and there are no other patterning or color changes.
+with an unclear outcome. This fabric was the smallest (in terms      Yarn passes in front of the empty needles to leave a “rung” which
+of width and height) of all swatches we knitted due to the large      connects the legs of adjacent stitches, which is captured in the
+number of foats across the back. Despite this, this pattern does not      KnitScape simulation. Small holes are visible between ladder rungs
+exceed the recommended four-stitch foat maximum.               on both the front and back of the knitted swatch.
+
+                                                                                    5.4.2  Bunched Rungs: Manipulating ladder rungs with tuck stitches.
+5.4  Removing needles from work                    Tuck lace is a deceptively simple open-work technique where the
+                                                                    “rungs” of a ladder structure can be “bunched” together by holding
+In knitted open-work, openings or holes in the fabric are produced
+                                                       them with tuck stitches on either side (Swatch J). This exagger­
+when adjacent stitches are not fully joined [64]. There are many
+                                                                          ates open spaces in the ladder and dramatically elongates the held
+ways to knit open-work; on a knitting machine, one way is to leave
+                                                                                  stitch, which can also easily take up slack from the empty rungs.
+a needle empty, either by transferring a prior loop to another needle
+                                                                       In Swatch J, a vertical sequence of tuck stitches is bordered by two
+or never knitting on it in the frst place. Open-work can also be
+                                                          empty needles on each side. The KnitScape simulation captures the
+produced by dropping a stitch and causing the stitches below it
+                                                             bunching and dramatic elongation of the tucked stitch.
+to unravel, a common hand-knitting technique which can also be
+carried out on a machine. In KnitScape, the needle editor can be       5.4.3   Beetles: Hiding and showing color. Tuck lace ofer another
+used to design a repeat sequence that defnes which needles are      opportunity to hide and show colors by enabling yarns hidden by
+
+[page 13]
+KnitScape: Computational Design and Yarn-Level Simulation of Slip and Tuck Colorwork Kniting Paterns                  CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+Figure 13: KnitScape’s stitch repeat (bottom left of colored operation chart, black and white) enables the strategic placement of
+slip and tuck stitches. The swatch simulation (middle) predicts knit outcomes (right).
+
+[page 14]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Twigg-Smith et al.
+
+                                                                           chart, we learned anticipate how a tuck or slip stitch would inter­
+                                                                         act with the surrounding stitches. With practice, we were able to
+                                                                 use this material intuition to design patterns such as our Numbers
+                                                              swatch in Figure 13.
+                                                                There is a clear opportunity for a future tool to explore the “in­
+                                                                      verse problem” in slip and tuck colorwork, i.e., determining the slip
+                                                            and tuck placement and color sequence which will approximate an
+                                                                     input curve or image. This would enable goal-driven design of slip
+                                                           and tuck colorwork patterns, preventing some low-level work but
+                                                                       requiring a designer to have a well-defned idea of a desired output
+                                                                          pattern. We think that knowing ahead of time which patterns will
+                                                            “work well” using this technique will be difcult without frst under­
+                                                                    standing the underlying material interaction. With this in mind, we
+                                                                     think that there are many cases where such a tool would be power­
+                                                                                           ful, but that it would not be a replacement for KnitScape’s emphasis
+                                                         on gaining material intuition via exploration and discovery of new
+                                                                          patterns.
+                                                                    This is in line with fndings from prior studies of creative prac­
+                                                                                          tice, which found that practitioners opt for lightweight and fexible
+Figure 14: Needles are removed from work by pushing them       tools when iterating with materials [68] and that over-emphasis
+to a position where they are not actuated by the carriage.       on automating aspects of the creative process can discourage them
+                                                             from adopting and using design tools [48]. We argue that KnitScape
+                                                               heeds these recommendations, adopting methods that refect how
+tuck stitches spend more time at the back of the fabric. Normally on       knitters mix and match techniques and design elements when de­
+knitting machines without sinkers (a component which stabilizes      signing knitted pieces. We found our prior understanding of both
+loops that are on needles), a tuck stitch must be bounded on both       slip/tuck colorwork and shaping to be useful when knitting the
+sides by a knit or purl stitch to prevent it from falling of when the       shirt shown in Figure 1, as understanding them separately helped
+needle is actuated. However, this is not necessary when separating      us anticipate how they might interact. We therefore think that tools
+two tucks with an empty needle (Swatch K). This means that we      should support designers in building ground-up intuition about
+can design tuck colorwork where multiple tucks seem to appear in      processes and how (digital) designs will play out in physical ma­
+a row. Ladders bounded by tucked stitches are noticeably smaller        terial. This is in line with others who argue that design tools for
+than those bounded by knit stitches. The tucks neatly bundle the      physical making should support open-ended exploration of mate­
+light yellow yarn on the back of the fabric.                                   rial constraints and process prototyping [5, 24, 39], for example
+                                                          by creating lightweight and highly specifc tools. Such tools have
+5.4.4   Birds: Manipulating color with texture. Tuck lace fabrics are                                                              been made for brioche knitting [4], clay carving [66], punch needle
+signifcantly textured, which ofers another opportunity to strategi­                                                              embroidery [13, 23], quilting [42], and woodwork [47, 67].
+cally place color for diferent efects (Swatch L). The KnitScape sim­                                              We are very excited to continue working on KnitScape and see
+ulation shows how the pink and orange yarns are pulled together                                                    many possible extensions. Future improvements to the tool include
+via stacked tucks, producing an efect of criss-crossed diagonal                                                                 extending it to support additional families of knitting techniques,
+color. The columns of light-yellow knit stitches pop out to produce                                                              such lace or texture patterns. We have already begun working on
+bumpy waves, which obscure some of the lines of orange and pink.                                                                  extending the KnitScape simulation to 3D in order to better repre­
+On the back side of the fabric, the tucked light yellow yarn peeks                                                                       sent highly three dimensional texture. Swatches K and L, shown in
+through the purl side of the pink and orange stitches.                                                                   Figure 16, have more depth than the KnitScape simulation is able
+                                                                       to capture. KnitScape can currently be used to visualize the yarn
+6  DISCUSSION                                            topology of short rows (which can be represented via horizontal
+Knitting is a complex material process with an immense possibility     rows of slips), but the current 2.5D preview does not show how this
+space. This makes knitting a fascinating topic of research to us (and,     would deform the fabric into a 3D surface.
+we suspect, many other researchers). However, it also presents a      We think tools which prioritize exploration of emergent material
+practical challenge when choosing how to black-box aspects of the      efects will be especially important for researchers looking to in­
+knitting process in new design tools. KnitScape uses a chart-based      corporate dynamic or “smart” materials into future soft interfaces.
+pattern format, an abstraction which is typically considered to be    We are interested in how KnitScape’s current simulation could
+low-level (and certainly may become an unwieldy design repre­     be extended to model dynamic materials such as shape-changing
+sentation if used to visualize every stitch in a fnished piece). In      fbers [18, 38]. KnitScape’s focus on exploration and discovery of
+our experience using KnitScape, we felt that the smaller scope of a      emergent material efects could be valuable to researchers who are
+chart-based repeat made it an efective input parameter for explor­     beginning to investigating new applications for these materials.
+ing the design space of slip and tuck colorwork. With KnitScape’s     More broadly, we argue that openness and interoperability are key,
+yarn simulation providing immediate feedback when editing the      as this enables the development of workfows that span multiple
+
+[page 15]
+KnitScape: Computational Design and Yarn-Level Simulation of Slip and Tuck Colorwork Kniting Paterns                  CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+Figure 15: KnitScape’s color sequence editor is separate from its stitch editor. Used together they can produce surprising results.
+Compare the colored operation chart (left) to the simulation (middle) and knit swatches (right).
+
+[page 16]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Twigg-Smith et al.
+
+Figure 16: Needles left “out of work” form ladder structures as yarn passes in front of them without forming a loop. KnitScape’s
+needle position editor enables design of ladder-based openwork. Needles not in work are represented by a column of grayed-out
+stitches in the pattern chart. When ladders are bordered by tuck stitches, intricate three-dimensional efects are produced on
+the front and back of the knitted swatches, which is further amplifed via the addition of a color change sequence.
+
+[page 17]
+KnitScape: Computational Design and Yarn-Level Simulation of Slip and Tuck Colorwork Kniting Paterns                  CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+tools. Beyond opening black boxes, this means playfully connecting          [9] Leah Buechley and Benjamin Mako Hill. 2010.  LilyPad in the Wild: How
+workfows across materials and environments [22, 46]. For knitting,           Hardware’s Long Tail Is Supporting New Engineering and Design Communi­
+                                                                                                                        ties. In Proceedings of the 8th ACM Conference on Designing Interactive Systems
+research is already underway towards formalizing designs and es­            (DIS ’10). Association for Computing Machinery, New York, NY, USA, 199–207.
+tablishing exchange formats, especially for fully-automated knitting              https://doi.org/10.1145/1858171.1858206
+[25, 49]. However, much future work remains for HCI researchers        [10] Carlos Castillo, Jorge López-Moreno, and Carlos Aliaga. 2019. Recent advances
+                                                                                                 in fabric appearance reproduction. Computers & Graphics 84 (2019), 103–121.
+developing robust infrastructure that supports connections across              https://doi.org/10.1016/j.cag.2019.07.007
+domains.                                                                                 [11] Gabriel Cirio, Jorge Lopez-Moreno, and Miguel A. Otaduy. 2017. Yarn-Level Cloth
+                                                                                          Simulation with Sliding Persistent Contacts. IEEE Transactions on Visualization
+                                                                                and Computer Graphics 23, 2 (2017), 1152–1162. https://doi.org/10.1109/TVCG.
+7  CONCLUSION                                                              2016.2592908
+                                                                                            [12] Allesandrina Costa. 2018. Numbers to GIMP to Create Images for Electronic
+We presented KnitScape, a browser-based tool for designing and           Download.  https://alessandrina.com/2018/07/02/numbers-to-gimp-to-create­
+simulating knitted slip and tuck colorwork swatches. In KnitScape,             images-for-electronic-download/
+knitters can specify the stitch pattern: a repeating group of stitches        [13] Ashley Del Valle, Mert Toka, Alejandro Aponte, and Jennifer Jacobs. 2023. Punch-
+                                                                                                         Print: Creating Composite Fiber-Filament Craft Artifacts by Integrating Punch
+such as knit, purl, slip, and tuck; the color sequence: which colors to            Needle Embroidery and 3D Printing. In Proceedings of the 2023 CHI Conference
+use in which row; and if needles of knitting machines are to be in or           on Human Factors in Computing Systems (Hamburg, Germany) (CHI ’23). Asso­
+                                                                                                   ciation for Computing Machinery, New York, NY, USA, Article 216, 15 pages.
+out of work for knitting tuck lace. To simulate the knit swatches, we              https://doi.org/10.1145/3544548.3581298
+implement a client-side Javascript yarn-level representation based        [14] Laura Devendorf, Kathryn Walters, Marianne Fairbanks, Etta Sandry, and Emma R
+on TopoKnit, assigning spring values to the connections between             Goodwill. 2023. AdaCAD: Parametric Design as a New Form of Notation for
+                                                                               Complex Weaving. In Proceedings of the 2023 CHI Conference on Human Factors in
+yarn crossing points in the textile. The simulation is rendered as            Computing Systems (CHI ’23). Association for Computing Machinery, New York,
+SVG; this lightweight implementation means that knitters do not           NY, USA, 1–18.  https://doi.org/10.1145/3544548.3581571
+need computational resources to see how their textiles will behave.        [15] B. Eberhardt and A. Weber. 1999. A particle system approach to knitted textiles.
+                                                                                   Computers & Graphics 23, 4 (1999), 599–606.   https://doi.org/10.1016/S0097­
+To demonstrate the design space of colorwork with KnitScape, we             8493(99)00077-1
+machine knit twelve swatches that showcase a variety of stitch pat­        [16] Shreyosi Endow, Mohammad Abu Nasir Rakib, Anvay Srivastava, Sara Rastegar­
+                                                                                            pouyani, and Cesar Torres. 2022. Embr: A Creative Framework for Hand Embroi­
+terns, color sequences, and lacework. These showed how KnitScape            dered Liquid Crystal Textile Displays. In Proceedings of the 2022 CHI Conference
+enables quick iteration and exploration of interdependent parame­           on Human Factors in Computing Systems (CHI ’22). Association for Computing
+ters in colorwork knitting.                                                          Machinery, New York, NY, USA, 1–14.  https://doi.org/10.1145/3491102.3502117
+                                                                                            [17] Stitch Fiddle. 2023. Stitch Fiddle | Online Knitting and Cross Stitch Chart Pattern
+                                                                                               Editor Software.  https://www.stitchfddle.com/ Accessed 2023.
+ACKNOWLEDGMENTS                                                   [18] Jack Forman, Ozgun Kilic Afsar, Sarah Nicita, Rosalie Hsin-Ju Lin, Liu Yang,
+                                                                         Megan Hofmann, Akshay Kothakonda, Zachary Gordon, Cedric Honnet, Kristen
+Special thanks to Afroditi Psarra and the UW DXARTS Softlab             Dorsey, Neil Gershenfeld, and Hiroshi Ishii. 2023. FibeRobo: Fabricating 4D
+for letting us use the Silver Reed SK840 and Kniterate machines.             Fiber Interfaces by Continuous Drawing of Temperature Tunable Liquid Crystal
+This research is supported by the NSF through awards 2007045 and             Elastomers. In Proceedings of the 36th Annual ACM Symposium on User Interface                                                                                               Software and Technology (UIST ’23). Association for Computing Machinery, New
+2047342.                                                                                    York, NY, USA, 1–17.  https://doi.org/10.1145/3586183.3606732
+                                                                                            [19] Mikhaila Friske, Shanel Wu, and Laura Devendorf. 2019. AdaCAD: Crafting
+REFERENCES                                                                 Softwareon HumanForFactorsSmartinTextilesComputingDesign.SystemsIn Proceedings(CHI ’19). Associationof the 2019 CHIfor ComputingConference
+ [1] Roland Aigner, Andreas Pointner, Thomas Preindl, Patrick Parzer, and Michael            Machinery, New York, NY, USA, 1–13.
+      Haller. 2020. Embroidered Resistive Pressure Sensors: A Novel Approach for        [20] Maas Goudswaard, Abel Abraham, Bruna Goveia da Rocha, Kristina Andersen,
+      Textile Interfaces. In Proceedings of the 2020 CHI Conference on Human Factors in           and Rong-Hao Liang. 2020. FabriClick: Interweaving Pushbuttons into Fabrics Us­
+     Computing Systems (CHI ’20). Association for Computing Machinery, New York,             ing 3D Printing and Digital Embroidery. In Proceedings of the 2020 ACM Designing
+     NY, USA, 1–13.  https://doi.org/10.1145/3313831.3376305                                       Interactive Systems Conference (DIS ’20). Association for Computing Machinery,
+ [2] Lea Albaugh, Scott Hudson, and Lining Yao. 2019. Digital Fabrication of Soft         New York, NY, USA, 379–393.  https://doi.org/10.1145/3357236.3395569
+     Actuated Objects by Machine Knitting. In Proceedings of the 2019 CHI Conference        [21] Bruna Goveia Da Rocha, Oscar Tomico, Panos Markopoulos, and Daniel Tet­
+     on Human Factors in Computing Systems. Association for Computing Machinery,              teroo. 2020. Crafting Research Products through Digital Machine Embroidery.
+    New York, NY, USA, 1–13.                                                                In Proceedings of the 2020 ACM Designing Interactive Systems Conference. ACM,
+ [3] Lea Albaugh, Scott E Hudson, and Lining Yao. 2023. An Augmented Knitting            Eindhoven Netherlands, 341–350.  https://doi.org/10.1145/3357236.3395443
+     Machine for Operational Assistance and Guided Improvisation. In Proceedings of        [22] Bruna Goveia da Rocha, Johannes M. L. van der Kolk, and Kristina Andersen. 2021.
+      the 2023 CHI Conference on Human Factors in Computing Systems. ACM, Hamburg             Exquisite Fabrication: Exploring Turn-Taking between Designers and Digital
+     Germany, 1–15.  https://doi.org/10.1145/3544548.3581549                                   Fabrication Machines. In Proceedings of the 2021 CHI Conference on Human Factors
+ [4] Lea Albaugh, Scott E Hudson, and Lining Yao. 2023. Physically Situated Tools for              in Computing Systems (Yokohama, Japan) (CHI ’21). Association for Computing
+     Exploring a Grain Space in Computational Machine Knitting. In Proceedings of            Machinery, New York, NY, USA, Article 434, 9 pages.  https://doi.org/10.1145/
+      the 2023 CHI Conference on Human Factors in Computing Systems. ACM, Hamburg             3411764.3445236
+     Germany, 1–14.  https://doi.org/10.1145/3544548.3581434                              [23] Shiqing He and Eytan Adar. 2020. Plotting with Thread: Fabricating Delicate
+ [5] Kristina Andersen, Ron Wakkary, Laura Devendorf, and Alex McLean. 2019.          Punch Needle Embroidery with X-Y Plotters. In Proceedings of the 2020 ACM
+      Digital crafts-machine-ship: creative collaborations with machines. Interactions             Designing Interactive Systems Conference (DIS ’20). Association for Computing
+      27, 1 (2019), 30–35.                                                                Machinery, New York, NY, USA, 1047–1057.  https://doi.org/10.1145/3357236.
+ [6] David E. Breen, Donald H. House, and Michael J. Wozny. 1994. Predicting the            3395540
+    Drape of Woven Cloth Using Interacting Particles. In Proceedings of the 21st        [24] Mare Hirsch, Gabrielle Benabdallah, Jennifer Jacobs, and Nadya Peek. 2023.
+     Annual Conference on Computer Graphics and Interactive Techniques (SIGGRAPH            Nothing Like Compilation: How Professional Digital Fabrication Workfows Go
+       ’94). Association for Computing Machinery, New York, NY, USA, 365–372.  https:           Beyond Extruding, Milling, and Machines. ACM Transactions on Computer-Human
+     //doi.org/10.1145/192161.192259                                                                Interaction 31, 1 (Nov. 2023), 13:1–13:45.  https://doi.org/10.1145/3609328
+ [7]  J. C. Briar. 2023. Stitch Maps.  https://stitch-maps.com/ Accessed 2023.                [25] Megan Hofmann, Lea Albaugh, Ticha Sethapakadi, Jessica Hodgins, Scott E.
+ [8] Leah Buechley, Mike Eisenberg, Jaime Catchen, and Ali Crockett. 2008. The           Hudson, James McCann, and Jennifer Mankof. 2019.  KnitPicking Textures:
+     LilyPad Arduino: Using Computational Textiles to Investigate Engagement,           Programming and Modifying Complex Knitted Textures for Machine and Hand
+     Aesthetics, and Diversity in Computer Science Education. In Proceedings of              Knitting. In Proceedings of the 32nd Annual ACM Symposium on User Interface
+     the SIGCHI Conference on Human Factors in Computing Systems (CHI ’08). As­            Software and Technology (New Orleans, LA, USA) (UIST ’19). Association for
+     sociation for Computing Machinery, New York, NY, USA, 423–432.   https:           Computing Machinery, New York, NY, USA, 5–16.   https://doi.org/10.1145/
+     //doi.org/10.1145/1357054.1357123                                                     3332165.3347886
+
+[page 18]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Twigg-Smith et al.
+
+[26] Megan Hofmann, Jennifer Mankof, and Scott E. Hudson. 2020. KnitGIST: A        [44] Mackenzie Leake, Frances Lai, Tovi Grossman, Daniel Wigdor, and Ben Lafreniere.
+    Programming Synthesis Toolkit for Generating Functional Machine-Knitting              2021. PatchProv: Supporting Improvisational Design Practices for Modern Quilt­
+     Textures. In Proceedings of the 33rd Annual ACM Symposium on User Interface              ing. In Proceedings of the 2021 CHI Conference on Human Factors in Computing
+     Software and Technology (Virtual Event, USA) (UIST ’20). Association for Comput­            Systems (CHI ’21). Association for Computing Machinery, New York, NY, USA,
+     ing Machinery, New York, NY, USA, 1234–1247.  https://doi.org/10.1145/3379337.             1–17.  https://doi.org/10.1145/3411764.3445601
+     3415590                                                                               [45] Yi-Chin Lee and Lea Albaugh. 2021. Hybrid Embroidery Games: Playing with
+[27] Yuki Igarashi, Takeo Igarashi, and Hiromasa Suzuki. 2008. Knitting a 3D Model.              Materials, Machines, and People. In Designing Interactive Systems Conference 2021.
+     Computer Graphics Forum 27, 7 (2008), 1737–1743. https://doi.org/10.1111/j.1467­             Association for Computing Machinery, New York, NY, USA, 749–762.
+     8659.2008.01318.x arXiv:https://onlinelibrary.wiley.com/doi/pdf/10.1111/j.1467­        [46] Yi-Chin Lee and Lea Albaugh. 2021. Hybrid Embroidery Games: Playing with Ma­
+     8659.2008.01318.x                                                                                            terials, Machines, and People. In Proceedings of the 2021 ACM Designing Interactive
+[28] Yuki Igarashi, Takeo Igarashi, and Hiromasa Suzuki. 2008. Knitty: 3D Modeling             Systems Conference (Virtual Event, USA) (DIS ’21). Association for Computing Ma­
+     of Knitted Animals with a Production Assistant Interface. In Eurographics 2008              chinery, New York, NY, USA, 749–762.  https://doi.org/10.1145/3461778.3462019
+      - Short Papers. The Eurographics Association, 4.  https://doi.org/10.2312/egs.        [47] Danny Leen, Tom Veuskens, Kris Luyten, and Raf Ramakers. 2019. JigFab: Com­
+     20081011                                                                                putational Fabrication of Constraints to Facilitate Woodworking with Power
+[29] Cochenille Computer Knit Products Inc. 2016. Cochenille Design Studio. Accessed              Tools. In Proceedings of the 2019 CHI Conference on Human Factors in Computing
+     2023.                                                                                 Systems (Glasgow, Scotland Uk) (CHI ’19). Association for Computing Machinery,
+[30] Benjamin Jones, Yuxuan Mei, Haisen Zhao, Taylor Gotfrid, Jennifer Mankof, and         New York, NY, USA, 1–12.  https://doi.org/10.1145/3290605.3300386
+     Adriana Schulz. 2022. Computational Design of Knit Templates. ACM Transactions        [48] Jingyi Li, Sonia Hashim, and Jennifer Jacobs. 2021. What We Can Learn From
+     on Graphics 41, 2 (April 2022), 1–16.  https://doi.org/10.1145/3488006                      Visual Artists About Software Development. In Proceedings of the 2021 CHI
+[31] Jonathan M. Kaldor, Doug L. James, and Steve Marschner. 2008. Simulating             Conference on Human Factors in Computing Systems (Yokohama, Japan) (CHI ’21).
+     Knitted Cloth at the Yarn Level. In ACM SIGGRAPH 2008 Papers (Los Angeles,             Association for Computing Machinery, New York, NY, USA, Article 314, 14 pages.
+     California) (SIGGRAPH ’08). Association for Computing Machinery, New York,             https://doi.org/10.1145/3411764.3445682
+     NY, USA, Article 65, 9 pages.  https://doi.org/10.1145/1399504.1360664                 [49] Jenny Lin, Vidya Narayanan, Yuka Ikarashi, Jonathan Ragan-Kelley, Gilbert
+[32] Jonathan M. Kaldor, Doug L. James, and Steve Marschner. 2010. Efcient Yarn-             Bernstein, and James McCann. 2023. Semantics and Scheduling for Machine
+     Based Cloth with Adaptive Contact Linearization. ACM Trans. Graph. 29, 4,             Knitting Compilers. ACM Transactions on Graphics 42, 4 (July 2023), 143:1–143:26.
+     Article 105 (jul 2010), 10 pages.  https://doi.org/10.1145/1778765.1778842                    https://doi.org/10.1145/3592449
+[33] Levi Kapllani, Chelsea Amanatides, Genevieve Dion, Vadim Shapiro, and David E.        [50] Jenny Lin, Vidya Narayanan, and James McCann. 2018.  Efcient Transfer
+     Breen. 2021. TopoKnit: A Process-Oriented Representation for Modeling the            Planning for Flat Knitting. In Proceedings of the 2nd Annual ACM Sympo­
+     Topology of Yarns in Weft-Knitted Textiles. Graphical Models 118 (2021), 101114.           sium on Computational Fabrication (Cambridge, Massachusetts) (SCF ’18). As­
+     https://doi.org/10.1016/j.gmod.2021.101114                                                 sociation for Computing Machinery, New York, NY, USA, Article 1, 7 pages.
+[34] Ayelet Karmon, Yoav Sterman, Tom Shaked, Eyal Shefer, and Shoval Nir. 2018.             https://doi.org/10.1145/3213512.3213515
+     KNITIT: A Computational Tool for Design, Simulation, and Fabrication of Multi­        [51] Soft Byte Ltd. 2021. DesignaKnit 9 - Knitwear Design Software.  https://www.
+      ple Structured Knits. In Proceedings of the 2nd ACM Symposium on Computational             softbyte.co.uk/designaknit9.htm Accessed 2023.
+      Fabrication. ACM, Cambridge Massachusetts, 1–10.   https://doi.org/10.1145/        [52] Yiyue Luo, Kui Wu, Tomás Palacios, and Wojciech Matusik. 2021. KnitUI: Fabri­
+     3213512.3213516                                                                           cating Interactive and Sensing Textiles with Machine Knitting. In Proceedings of
+[35] Alexandre Kaspar, Liane Makatura, and Wojciech Matusik. 2019. Knitting Skele­              the 2021 CHI Conference on Human Factors in Computing Systems. Number 668 in
+     tons: A Computer-Aided Design Tool for Shaping and Patterning of Knitted          CHI ’21. Association for Computing Machinery, New York, NY, USA, 1–12.
+     Garments. In Proceedings of the 32nd Annual ACM Symposium on User Interface        [53] James McCann, Lea Albaugh, Vidya Narayanan, April Grow, Wojciech Matusik,
+     Software and Technology (New Orleans, LA, USA) (UIST ’19). Association for              Jennifer Mankof, and Jessica Hodgins. 2016. A Compiler for 3D Machine Knitting.
+    Computing Machinery, New York, NY, USA, 53–65.  https://doi.org/10.1145/        ACM Trans. Graph. 35, 4, Article 49 (jul 2016), 11 pages.  https://doi.org/10.1145/
+     3332165.3347879                                                                     2897824.2925940
+[36] Alexandre Kaspar, Tae-Hyun Oh, Liane Makatura, Petr Kellnhofer, and Wojciech        [54] Denisa Qori McDonald, Richard Vallett, Erin Solovey, Geneviève Dion, and Ali
+     Matusik. 2019. Neural Inverse Knitting: From Images to Manufacturing Instruc­            Shokoufandeh. 2020. Knitted Sensors: Designs and Novel Approaches for Real-
+      tions. In Proceedings of the 36th International Conference on Machine Learning            Time, Real-World Sensing. Proceedings of the ACM on Interactive, Mobile, Wearable
+     (Proceedings of Machine Learning Research, Vol. 97), Kamalika Chaudhuri and           and Ubiquitous Technologies 4, 4 (Dec. 2020), 145:1–145:25.  https://doi.org/10.
+     Ruslan Salakhutdinov (Eds.). PMLR, Long Beach, California, USA, 3272–3281.            1145/3432201
+     http://proceedings.mlr.press/v97/kaspar19a.html                                       [55] M. Meißner and B. Eberhardt. 1998.  The Art of Knitted Fabrics, Realis­
+[37] Alexandre Kaspar, Kui Wu, Yiyue Luo, Liane Makatura, and Wojciech Matusik.                tic & Physically Based Modelling of Knitted Patterns.  Computer Graph­
+     2021. Knit Sketching: From Cut & Sew Patterns to Machine-Knit Garments. ACM                ics Forum 17, 3 (1998), 355–362.    https://doi.org/10.1111/1467-8659.00282
+     Transactions on Graphics 40, 4 (Aug. 2021), 1–15.  https://doi.org/10.1145/3450626.             arXiv:https://onlinelibrary.wiley.com/doi/pdf/10.1111/1467-8659.00282
+     3459752                                                                               [56] Chart Minder. 2023. Chart Minder.  https://www.chart-minder.com/ Accessed
+[38] Jin Hee (Heather) Kim, Kunpeng Huang, Simone White, Melissa Conroy, and              2023.
+    Cindy Hsin-Liu Kao. 2021. KnitDermis: Fabricating Tactile On-Body Interfaces        [57] Yuki Mori and Takeo Igarashi. 2007. Plushie: An Interactive Design System for
+    Through Machine Knitting. In Proceedings of the 2021 ACM Designing Interactive            Plush Toys. In ACM SIGGRAPH 2007 Papers (SIGGRAPH ’07). Association for
+     Systems Conference (DIS ’21). Association for Computing Machinery, New York,           Computing Machinery, New York, NY, USA, 45–es.  https://doi.org/10.1145/
+     NY, USA, 1183–1200.  https://doi.org/10.1145/3461778.3462007                            1275808.1276433
+[39] Sophie Landwehr Sydow, Martin Jonsson, and Jakob Tholander. 2022. Modding        [58] D. L. Munden. 1959. The Geometry And Dimensional Properties Of Plain-Knit
+     the Pliable Machine: Unpacking the Creative and Social Practice of Upkeep at              Fabrics.  Journal of the Textile Institute Transactions 50, 7 (1959), T448–T471.
+     the Makerspace. In Proceedings of the 14th Conference on Creativity and Cognition             https://doi.org/10.1080/19447025908659923
+     (Venice, Italy) (C&C ’22). Association for Computing Machinery, New York, NY,        [59] Vidya Narayanan, Lea Albaugh, Jessica Hodgins, Stelian Coros, and James Mc­
+    USA, 220–233.  https://doi.org/10.1145/3527927.3532804                                   cann. 2018. Automatic Machine Knitting of 3D Meshes. ACM Trans. Graph. 37, 3,
+[40] G. A. V. Leaf and A. Glaskin. 1955. The Geometry of a Plain Knitted Loop. Journal              Article 35 (aug 2018), 15 pages.  https://doi.org/10.1145/3186265
+      of the Textile Institute Transactions 46, 9 (1955), T587–T605.  https://doi.org/10.        [60] Vidya Narayanan*, Kui Wu*, Cem Yuksel, and Jim McCann. 2019. Visual Knitting
+     1080/19447027.1955.10750345                                                     Machine Programming. ACM Transactions on Graphics (Proceedings of SIGGRAPH
+[41] Jonathan Leaf, Rundong Wu, Eston Schweickart, Doug L. James, and Steve             2019) 38, 4, Article 63 (jul 2019), 13 pages.   https://doi.org/10.1145/3306346.
+     Marschner. 2018. Interactive Design of Periodic Yarn-Level Cloth Patterns. ACM            3322995 (*Joint First Authors).
+     Trans. Graph. 37, 6, Article 202 (dec 2018), 15 pages.  https://doi.org/10.1145/        [61] Patrick Parzer, Florian Perteneder, Kathrin Probst, Christian Rendl, Joanne
+     3272127.3275105                                                                     Leong, Sarah Schuetz, Anita Vogl, Reinhard Schwoediauer, Martin Kaltenbrunner,
+[42] Mackenzie Leake, Gilbert Bernstein, and Maneesh Agrawala. 2022. Sketch-Based              Siegfried Bauer, and Michael Haller. 2018. RESi: A Highly Flexible, Pressure-
+     Design of Foundation Paper Pieceable Quilts. In Proceedings of the 35th Annual               Sensitive, Imperceptible Textile Interface Based on Resistive Yarns. In Proceedings
+   ACM Symposium on User Interface Software and Technology (UIST ’22). Association               of the 31st Annual ACM Symposium on User Interface Software and Technology
+      for Computing Machinery, New York, NY, USA, 1–11.  https://doi.org/10.1145/             (UIST ’18). Association for Computing Machinery, New York, NY, USA, 745–756.
+     3526113.3545643                                                                           https://doi.org/10.1145/3242587.3242664
+[43] Mackenzie Leake, Kathryn Jin, Abe Davis, and Stefanie Mueller. 2023. InStitches:        [62] LLC Ravelry. 2023. Ravelry.  https://www.ravelry.com/ Accessed 2023.
+    Augmenting Sewing Patterns with Personalized Material-Efcient Practice. In        [63] Yannick Rémion, Jean-Michel Nourrit, and Didier Gillard. 2000. A dynamic
+     Proceedings of the 2023 CHI Conference on Human Factors in Computing Systems.            animation engine for generic spline objects. The Journal of Visualization and
+    ACM, Hamburg Germany, 1–14.  https://doi.org/10.1145/3544548.3581499                Computer Animation 11, 1 (2000), 17–26.  https://doi.org/10.1002/(SICI)1099­
+                                                                                          1778(200002)11:1<17::AID-VIS213>3.0.CO;2-9
+
+[page 19]
+KnitScape: Computational Design and Yarn-Level Simulation of Slip and Tuck Colorwork Kniting Paterns                  CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+[64]  D.J. Spencer. 2001.  Knitting Technology.  Elsevier Science.   https://www.
+     sciencedirect.com/book/9781855733336/knitting-technology
+[65] Stitchmastery. 2023.  Stitchmastery – Software Tools for Knitters.    https://
+     stitchmastery.com/ Accessed 2023.
+[66] Iremnur Tokac, Benay Gursoy, Herman Bruyninckx, and Andrew Vande Moere.
+     2022. Craft-Inspired Digital Fabrication: A Study of Interactive Robotic Clay
+     Carving. In Proceedings of the 7th Annual ACM Symposium on Computational
+     Fabrication (Seattle, WA, USA) (SCF ’22). Association for Computing Machinery,
+    New York, NY, USA, Article 2, 14 pages.  https://doi.org/10.1145/3559400.3562003
+[67] Jasper Tran O’Leary, Gabrielle Benabdallah, and Nadya Peek. 2023. Imprimer:
+     Computational Notebooks for CNC Milling. In Proceedings of the 2023 CHI Con­
+      ference on Human Factors in Computing Systems. ACM, Hamburg Germany, 1–15.
+     https://doi.org/10.1145/3544548.3581334
+[68] Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek. 2021. Tools, Tricks,
+     and Hacks: Exploring Novel Digital Fabrication Workfows on #PlotterTwitter. In
+     Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+     (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New York,
+     NY, USA, Article 594, 15 pages.  https://doi.org/10.1145/3411764.3445653
+[69] Richard Vallett, Denisa Qori McDonald, Genevieve Dion, Youngmoo Kim, and Ali
+     Shokoufandeh. 2020. Toward Accurate Sensing with Knitted Fabric: Applications
+    and Technical Considerations.  Proceedings of the ACM on Human-Computer
+      Interaction 4, EICS (June 2020), 79:1–79:26. https://doi.org/10.1145/3394981
+[70] Barbara G Walker. 1998. A Treasury of Knitting Patterns. School House Press.
+[71] Kui Wu, Xifeng Gao, Zachary Ferguson, Daniele Panozzo, and Cem Yuksel.
+     2018. Stitch Meshing. ACM Trans. Graph. 37, 4, Article 130 (jul 2018), 14 pages.
+     https://doi.org/10.1145/3197517.3201360
+[72] Kui Wu, Hannah Swan, and Cem Yuksel. 2019. Knittable Stitch Meshes. ACM
+     Trans. Graph. 38, 1, Article 10 (jan 2019), 13 pages.   https://doi.org/10.1145/
+     3292481
+[73] Kui Wu, Marco Tarini, Cem Yuksel, James McCann, and Xifeng Gao. 2022. Wear­
+     able 3D Machine Knitting: Automatic Generation of Shaped Knit Sheets to Cover
+     Real-World Objects. IEEE Transactions on Visualization and Computer Graphics
+      28, 9 (2022), 3180–3192. https://doi.org/10.1109/TVCG.2021.3056101
+[74] Tianhong Catherine Yu and James McCann. 2020.  Coupling Programs and
+     Visualization for Machine Knitting. In Symposium on Computational Fabrication
+      (Virtual Event, USA) (SCF ’20). Association for Computing Machinery, New York,
+     NY, USA, Article 7, 10 pages.  https://doi.org/10.1145/3424630.3425410
+[75] Cem Yuksel, Jonathan M. Kaldor, Doug L. James, and Steve Marschner. 2012. Stitch
+    Meshes for Modeling Knitted Clothing with Yarn-Level Detail. ACM Trans. Graph.
+      31, 4, Article 37 (jul 2012), 12 pages.  https://doi.org/10.1145/2185520.2185533
+
+[page 20]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Twigg-Smith et al.
+
+A  SILVER REED SK840 SWATCH KNITTING PROCEDURE
+
+Set point cams to -40, 40 and push all needles in between to working position.
+* If pattern includes any needles out of work, push them back to non-working position.
+With carriage on right, e-wrap cast-on 80 stitches in black border yarn.
+Set operation dial to knit.
+Knit 7 rows, ending with carriage on left.
+Set row counter to 000.
+* Set operation dial to slip or tuck, depending on pattern.
+Begin electronic patterning with end-needle selection enabled (to prevent slip or tucks on
+    the edge of the fabric)
+* Knit in pattern until row counter reads 200.
+End electronic patterning.
+Change back to border yarn.
+Set operation dial to knit.
+Knit 7 rows, ending with carriage on right.
+Bind off around gate pegs.
+Cut yarn and pull through last loop.
+
+Listing 2: We followed a standard procedure when knitting each demonstration swatch. Asterisks indicate instructions which
+depend on the pattern being knit (e.g. whether to set the carriage to slip or tuck). On our digitally-controlled manual machine,
+the electronic controller selects which needles will perform slip and tuck operations automatically during knitting. The knitter
+must cast on, bind of, move the carriage back and forth, and press a button on the yarn change unit to switch yarns when
+desired.

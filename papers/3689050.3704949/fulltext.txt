@@ -1,0 +1,681 @@
+[page 1]
+Impedius: A Signal-Space Multiplexing Technique Using
+ Individual Elements of Impedance for Chained Passive Sensors
+
+                 Bhaskar Dutt                                Yixuan Chen
+             Department of Computer Science                       Department of Computer Science
+                  University of Copenhagen                                 University of Copenhagen
+                 Copenhagen, Denmark                               Copenhagen, Denmark
+                      bd@di.ku.dk                                      djz760@alumni.ku.dk
+
+                 Daniel Ashbrook                                Valkyrie Savage
+             Department of Computer Science                       Department of Computer Science
+                  University of Copenhagen                                 University of Copenhagen
+                 Copenhagen, Denmark                               Copenhagen, Denmark
+                dan@danielashbrook.com                                    vasa@di.ku.dk
+
+Figure 1: Impedius uses different elements of impedance to sense multiple interactions in a single line containing no active
+components. For example, a joystick (A, B, C) where one axis’s motion adjusts resistance through lengthening a resistive coil
+(red) and the other’s adjusts capacitance through overlapping two capacitive plates (blue) can control a 2D point using only one
+wire in and one wire out. Impedius also enables sensing the identity of stacked blocks with different resistive and capacitive
+signatures (D), and having several individually identifiable sliders in a single circuit using only two signals (E).
+
+Abstract                                                                 this capability to introduce Impedius, a signal-space multiplexing
+Commercial touch input devices sense changes in capacitance (C),      technique. With Impedius, we create and sense multiple static val-
+resistance (R), and inductance (L), but aggregate these into a single,      ues and continuous changes in the R and C values within a single
+complex quantity: impedance. Commercially available LCR meters,       circuit by manipulating capacitance and resistance individually.
+however, can report the individual elements of impedance. We use       Further, we explore 3D printing as a method to create predictable
+                                                                          resistance and capacitance values via geometric and printer setting
+                                                                     manipulation, and offer a software tool that generates components
+                                                              with desired R and C values. Based on 96 samples, our printed
+This work is licensed under a Creative Commons Attribution International             passive components have error 𝜇= 4.63 𝑝𝐹, 𝜎= 1.68 𝑝𝐹(capaci-
+4.0 License.
+                                                                             tors) and 𝜇= 13.85 𝑘Ω, 𝜎= 5.59 𝑘Ω (resistors). We demonstrate
+TEI ’25, March 04–07, 2025, Bordeaux / Talence, France                             multiple interactive example applications with our components,
+© 2025 Copyright held by the owner/author(s).                                   highlighting the opportunities for signal-space multiplexing.
+ACM ISBN 979-8-4007-1197-8/25/03
+https://doi.org/10.1145/3689050.3704949
+
+[page 2]
+TEI ’25, March 04–07, 2025, Bordeaux / Talence, France                                                                                                        Dutt, et al.
+
+CCS Concepts                                           by manipulating capacitance and resistance both individually and
+• Human-centered computing →Interaction devices.              in concert. Because of the physical interrelationship between ca-
+                                                                      pacitance and inductance (discussed in Section 3), we focus only on
+Keywords                                      C and R, ignoring L. In figures throughout this paper, we represent
+                                                                             resistors in warm colours and capacitors in cool colours.
+signal-space multiplexing, impedance, 3D printing, LCR meter, pas-
+                                                                 Impedius uses a commercially available handheld LCR meter to
+sive electronics, chained sensing, sensing techniques
+                                                               demonstrate single-circuit sensing of multiple input components
+ACM Reference Format:                                                 in series. To both precisely control component electrical character-
+Bhaskar Dutt, Yixuan Chen, Daniel Ashbrook, and Valkyrie Savage. 2025. Im-       istics and add tangible interactive features, we 3D print capacitors
+pedius: A Signal-Space Multiplexing Technique Using Individual Elements     and resistors. Printed capacitor and resistor values depend both
+of Impedance for Chained Passive Sensors. In Nineteenth International Con-     on material and designed geometry. We report the results of basic
+ference on Tangible, Embedded, and Embodied Interaction (TEI ’25), March                                                               experiments relating 3D model dimensions to measured C and R
+04–07, 2025, Bordeaux / Talence, France. ACM, New York, NY, USA, 11 pages.
+                                                                        values. In spite of 3D printers’ non-homogenous deposition be-
+https://doi.org/10.1145/3689050.3704949
+                                                                        havior, component values can be predicted within 4.63 ± 1.68 𝑝𝐹
+                                                                           (capacitors) and 13.85 ± 5.59 𝑘Ω (resistors).
+1  Introduction                                  We further show how these results enable our design tool, which
+Touch input devices like smartphones and tablets have become      generates printable components with desired values. While our
+ubiquitous. What these devices lack in terms of tangible feedback      proof-of-concept implementation demonstrates the sensing tech-
+[24], they make up for with their powerful and flexible built-in sens-      nique, we do not deeply explore embedding these components in
+ing technology. This has provided an opportunity for researchers to      tangible 3D printed input devices; however, our tool would make
+explore input devices that, in lieu of actively creating and sensing      such a thing possible.
+active electrical impulses, passively control the capacitive signals       To demonstrate the utility of signal-space multiplexing, we ex-
+emitted and sensed by these existing, omnipresent devices. Prior      plore the electrical theory of impedance and show a series of use
+work in HCI has explored this technique to 3D print objects en-      cases for our passive components. We use R and C together as
+abling rich user input [7, 38, 40]: these create a change in touch      independent static or variable signals, as well as using the two in
+devices’ sensed capacitance through interaction between a printed      a dependent configuration for error correction on a single input.
+3D object’s design and the user’s own body. Such objects, when    We also highlight stacking single signals to re-implement classic
+placed on a commercial touchscreen, generate unique signatures      passive devices with additional features and fidelity.
+representing placement, stacking, bending, and more, and which       To summarize our contributions:
+can be distinguished through the location, shape, or magnitude of
+                                                                                       (1) We propose Impedius, a sensing technique based on signal-the signals reported by the touch device.
+                                                                        space multiplexing using individual elements of impedance
+  The reported signal from these devices is an aggregated quantity
+                                                                 measured through an LCR meter
+called impedance, comprising inductance (L), capacitance (C), and
+                                                                                       (2) We demonstrate fabricating capacitor (C) and resistor (R)resistance (R) into a single, complex quantity [18]. This means that
+                                                                 components through a 3D printer, and encapsulate our find-
+changes in capacitance (as explored in the works above) or changes
+                                                                            ings into a design tool for predictable custom componentsin resistance (as explored by Ohmic Touch) are indistinguishable
+                                                                                       (3) We showcase passive, interactive input devices that provide
+from each other.
+                                                                         novel functionality over existing techniques (e.g., expanded
+  Although they encode interaction into capacitive or resistive
+                                                                                stacking, stacked continuous inputs, multi-signal error cor-changes, by measuring interaction via a single aggregated quan-
+                                                                                     rection), while requiring only a single circuit connection.tity, these prior passive input devices require an individual cir-
+cuit (or other connection to the touch-sensing device) for each
+unique user input they wish to sense. This concept, known as    2  Related Work
+space-multiplexing, means that passive input devices must choose     Our work relates to prior work in manipulation and design of
+between a small footprint or many inputs. Another alternative,       electrical signals using passive components and devices, as well as
+time-multiplexing, enables sensing multiple interactions by observ-    3D printing objects with embedded sensing.
+ing a single signal’s change over a period of time (as in, e.g., I2C
+communication), but this approach incurs a tradeoffbetween speed
+                                                         2.1  Rapid prototyping passive electrical(latency) and input richness.
+    It is, however, possible to independently detect changes in the        components
+individual elements of impedance via an LCR meter. We use this      Passive components, including resistors, capacitors, and inductors,
+capability to enable Impedius: a signal-space multiplexing technique      are the foundational building blocks of electrical engineering. To-
+that relies on precisely controlling separate quantities within the ag-      gether with integrated circuits, they comprise in the various elec-
+gregated quantity of impedance. Signal-space multiplexing allows       tronics in daily use. Researchers from various disciplines have ex-
+stacking and interpreting multiple signals within a single aggregate      plored creating to-order passive components (resistors, capacitors,
+signal, without requiring additional space or additional time to     and inductors) using accessible rapid prototyping technologies, tar-
+differentiate them: using this technique, we can create and sense      geting use cases such as wireless sensing [45] and custom circuit
+multiple static values and continuous changes within a single circuit     making [10, 46] with Fused Filament Fabrication (FFF) printers.
+
+[page 3]
+Impedius                                                                                                     TEI ’25, March 04–07, 2025, Bordeaux / Talence, France
+
+Different designs have been explored, including parallel plate ca-     2.3  Geometry– and material-based signal
+pacitors [1, 22] and rolled capacitors [4]. Impedius goes beyond         transformation
+print-to-order to offer interaction with such components enabled
+                                                    One of the biggest benefits of 3D printers is their ability to create
+through exploration of electrical theory.
+                                                                               intricate and complex geometries. Researchers have used this capa-
+                                                                                  bility to embed wide-ranging sensing capabilities directly within
+                                                                  3D-printed objects, sometimes by adapting new, printed objects to
+                                                                      actuate existing, unprinted ones [32] or by enabling embedding of
+2.2  Capacitive and other passive sensing                 off-the-shelf electronics [8, 16]. Another strategy involves replacing
+    methods                                                      electronic sensors with structural (plastic) sensing. This type of
+                                                                   technique can be seen in the various systems using metamaterials’
+The seminal work Diamond Touch introduced multitouch capac-
+                                                                   behaviours for sensing [11, 19]; closer to our work are systems that
+itive sensing predicated on the model of a human body as an
+                                                              proxy signals through 3D printed objects’ geometries and onto al-
+RC (resistance + capacitance) circuit component [9]. It relied on
+                                                                          ternative sensors, as described by Savage [37]. While many of these
+time-division multiplexing, while later touch devices instead use
+                                                                                   latter techniques were discussed under the passive electrical section
+frequency-division multiplexing (where electrical signals of mul-
+                                                               above [2, 5, 7, 23, 38, 40–42], there are other possible sensing mecha-
+tiple frequencies are overlaid, enabling faster or richer response
+                                                                     nisms. For example, Han et al. use 3D printing to create devices that
+to user touch events) [28]. Frequency-division multiplexing is a
+                                                              convey touch or twist inputs—in the form of air pressure changes—
+subtype of signal-space multiplexing; it stacks frequencies of AC
+                                                     down to a force-sensitive touchpad [15]. Printed Optics uses light as
+signal for FFT analysis, while we stack elements of impedance.
+                                                                  a medium to proxy sensing in a passive manner through printed ob-
+  As more multitouch sensors have been built into our envi-
+                                                                                jects [44], Acoustruments manipulates sound in printed tubes [26],
+ronments, researchers have explored extending their capabilities
+                                                                  while A Series of Tubes more generally suggests using various me-
+through developing novel devices that piggyback on them. This has
+                                                                       dia inserted post-print for this signal-proxying task [35]. The key
+been extensively explored in the context of “capacitive” touch input
+                                                                      idea of embedding structures into digitally fabricated objects that
+devices: the simplest methods extend a device’s active touch area
+                                                                  manipulate a senseable characteristic in a predictable fashion is not
+through specially designed wires that can be 3D printed [5, 23, 38],
+                                                             new: Impedius takes inspiration from these works and explores the
+inkjet printed [12], vinyl cut [36], or rearranged from off-the-shelf
+                                                                           interactive possibilities of signal-space multiplexing in impedance,
+materials [7]. Richer capacitive inputs can be enabled through ob-
+                                                          which we support with 3D printed-to-order passive components.
+jects that change their signatures in response to bending [40], ro-
+tation [2, 42], or triangulation of multiple signals [41], and overall                                               3  Electrical Theory of Impedius
+impedance can be used to sense user identity or object manipula-
+                                                           Impedance (Z), a fundamental concept in electrical circuits, rep-tion [43]. As noted, Ohmic-Touch discovered that touch devices
+                                                                      resents the collective resistance within a circuit and is comprisedactually report impedance, and so explored off-the-shelf resistive
+                                                                       of three elements: capacitance (C), resistance (R), and inductancecomponents to modify the signals of these devices [18]. These works
+                                                                               (L) (see Table 1 for a summary of symbols and units). Capacitancecreate single-component building blocks that can be combined and
+                                                             measures the ability of two conductors, separated by some dis-sensed individually or together using our technique.
+                                                                           tance, to store an electrical charge. Resistance measures how much  While researchers have explored overall impedance for sensing
+                                                               a conductor resists the flow of electricity. Inductance measures auser identity and object manipulation, or have generated time-
+                                                                                  circuit’s capability to store magnetic energy. Each of these proper-multiplexed signals for richer input, as far as we are aware, no
+                                                                                    ties have physical components which are used in electrical circuits:other exploration has tackled the interactive possibilities of mul-
+                                                                         capacitors, resistors, and inductors. These are referred to as “pas-tiple individual components of impedance through signal-space
+                                                                          sive electrical components” because they do not provide electricalmultiplexing. Similar in spirit are works that manipulate R and C for
+                                                               power, but rather modify the power flowing through the circuit.time-domain sensing. Bae et al. explored RC delay as an underlying
+                                                                    Resistance is the simplest property, as it behaves the same in DCtechnique to visualize network data physically [3]. RC delay-based
+                                                          and AC circuits, while capacitance and inductance demonstratesensing measures different time delays in a circuit, which can be
+                                                               frequency-dependent reactance (analogous to resistance) whencontrolled through specific R and C signatures. Bae et al. use this
+                                                              connected to AC circuits. The equation for the magnitude of thetime-domain signal with designed resistances to sense touch at
+                                                                                total impedance in a circuit therefore takes the signal frequency 𝑓various locations on a printed object; here we use signal-domain
+                                                                        into account:multiplexing with R and C modifications to sense rich signals that
+go beyond binary touch. Similarly, Touché uses time-domain sig-                           √︄                       2
+                                                                                                    1
+nals to sense rich touch inputs, which enables varied inputs but also                          |𝑍| =  𝑅2 + 2𝜋𝑓𝐿−                            (1)
+                                                                                   2𝜋𝑓𝐶
+requires training machine learning models and works in the time
+domain to do the sweep. Others have explored alternative passive     Note that L and C have opposite contributions to the total
+electronics, like embedded RFID/NFC components [17, 27], wireless      impedance, so adding inductance to a circuit will reduce the ef-
+backscatter signals [20], or electromagnetic interference [14, 29, 33],       fect of capacitance and vice-versa.
+that can likewise be sensed by environmental sensors: while they       Modern touch sensing circuits (such as those in smartphone
+offer rich inputs, these techniques rely on rarer sensor types and      screens) typically use pairs of electrodes, with one electrode in a
+still use time-domain multiplexing.                                      pair transmitting a high-frequency electrical signal which the other
+
+[page 4]
+TEI ’25, March 04–07, 2025, Bordeaux / Talence, France                                                                                                        Dutt, et al.
+
+  Symbol    Name         Unit     Component symbol                                       Not pressed       Pressed
+
+    Z     impedance  Ω   (ohm)         N/A                                                                                 LCR+             LCR-       LCR+             LCR-
+     L     inductance  H   (henry)                                       Resistor button
+                                                                                                                             6.2 kΩ / 0 pF     4.6 kΩ / 0 pF
+    C     capacitance   F    (farad)
+    R      resistance   Ω   (ohm)                                                                                                          LCR+             LCR-       LCR+             LCR-
+        𝑓      frequency   Hz   (hertz)        N/A                   Capacitor button
+                                                                                                  .6𝑘Ω / 15.6 pF   .6𝑘Ω / 27.53 pF
+Table 1: Summary of electronic terms, symbols, and names
+used in this document. Variable versions of the circuit com-
+                                                            Figure 3: Buttons attached individually to the LCR meter,
+ponents are rendered with an arrow across their design
+                                                     showing readings for each when pressed and not pressed.
+(e.g.,         ).
+                                                            (Note that when pressed, each button shorts the connection,
+                                                                     effectively disconnecting the printed component.)
+
+                                                                  enabling a higher number of points of interaction with less com-
+                                                                        plexity than the previous approaches described in Section 2. We
+                                                                                 illustrate the advantages of this method with several examples.
+
+                                                         4.1  Detecting interaction
+                                                        Our first example shows how we can detect simple interactions with
+Figure 2: Impedius (right) relies on closed-loop sensing on a      3D-printed components. Figure 3 illustrates two buttons printed
+single circuit, which makes it less susceptible to both noise      with conductive and non-conductive PLA. One button contains a
+and touch-based interactions than the grid of transmit (𝑇𝑥)      printed capacitor while the other incorporates a printed resistor.
+and receive (𝑅𝑥) wires in a smartphone touch sensor (left,    When a button is not pressed, the circuit makes a direct connection
+circuit figure adapted from [18]).                             between the two terminals of the LCR meter, so the impedance
+                                                                        consists solely of the R resulting from the conductive filament’s
+                                                                    inherent resistance.
+                                                 When one of the buttons is depressed, the circuit then includes
+receives. A human body approaching the electrode pair absorbs
+                                                                     the component embedded into the button body. The meter readout
+some of the transmitted signal [13]. The path through the Rx and
+                                                                 then reflects the amount of resistance and capacitance added by the
+Tx electrodes has impedance [25] which varies via changes in the
+                                                             component. By examining the values, it is simple to detect which
+capacitive coupling between the body and electrode (C). Touch
+                                                                        of the two buttons is attached to the meter and when it is pressed.
+controllers detect how current (I) is attenuated by the change in
+impedance (due to Ohm’s law, 𝐼= 𝑉/𝑍). Although the amount of
+                                                         4.2  Chaining using different elements of
+attenuation in I is due to the change in the capacitor created by the
+human body and the electrode (primarily the distance between the        impedance
+two), this change in measured current is affected by any change in      Because the LCR meter is able to separate the three elements of
+impedance, including those due to changes in L or R [18].             impedance, we can trivially connect the buttons in series (Figure 4).
+   In contrast to touch controllers, LCRs precisely record the indi-    Now with only a single circuit, we have two buttons which can be
+vidual changes occurring within the inductive (L), capacitive (C),      independently and simultaneously detected: when the “R” button
+and resistive (R) components of the circuit; they measure a circuit’s        is pressed, the R part of impedance increases, and when the “C”
+impedance by supplying an AC signal at a specific frequency and      button is pressed, the C part decreases (due to the reciprocal in
+comparing its response to known values. This capability allows the      Equation 1). When both are pressed, both the R and C parts change.
+meter to detect, for example, the individual C and R values of a      Because L and C have opposite effects on the total magnitude of
+capacitor and a resistor connected in series. If the values of one     impedance (Equation 1), with Impedius we use only resistors and
+or both components change, the readings from the meter will re-      capacitors, and leave the exploration of inductors to future work.
+flect this fact. We call this “signal-space multiplexing,” as the input
+components in question need only be connected in a simple circuit     4.3  Chaining more than two passive
+to the LCR meter and can be distinguished through orthogonal        components
+changes in signal: they do not require individual circuits per input
+                                                                   Multiple R or L components in a series circuit are additive (Equa-
+(space multiplexing), nor do they require communication protocols
+                                                                       tion 1). When measured separately by the LCR meter via a time-
+on the wire (time-based multiplexing) (see Figure 2).
+                                                         domain signal, we can thus easily identify the value of an added
+                                                                       inductive or resistive component by the change in the L or R value.
+4  Interactions                                               For example, if we add an unknown resistor to a circuit that includes
+Impedius takes advantage of signal-space multiplexing to sense      a 10𝑘Ω resistor for a total R of 35𝑘Ω, we can trivially calculate that
+multiple 3D-printed interactive components connected in series,      the new resistor’s value is 25𝑘Ω.
+
+[page 5]
+Impedius                                                                                                     TEI ’25, March 04–07, 2025, Bordeaux / Talence, France
+
+                                              LCR+                            LCR-    LCR+                            LCR-
+
+                                                                    3.4 kΩ / 17.8 pF                          4.0 kΩ / 22.64 pF
+
+                                              LCR+                            LCR-    LCR+                            LCR-
+
+                                                                    7.0 kΩ / 31.2 pF                          4.6 kΩ / 31.23 pF
+
+Figure 4: A resistor button and a capacitor button in series have four possible pressing configurations. Each of these readings
+shows a unique R and C reading combination. (Note that when pressed, the button shorts each connection, effectively discon-
+necting the printed component.)
+
+                                                                     Stack UI
+
+                            30pF      20kΩ      30kΩ      80kΩ      50kΩ      40kΩ      60kΩ
+                 LCR+
+                    LCR-                                                  Figure 6: An Impedius joystick, which uses resistance values
+                                       20pF      50pF      40pF      10pF      60pF      70kΩ                 for x input and capacitance values for y input (left). Resis-
+                                                              tance is sampled on three points along a resistive spiral, while
+Figure 5: By embedding resistor coils and capacitor plates      capacitance is changed by offsetting one plate of the capacitor
+of various values into blocks (top left), we can print geome-     via sliding. This enables 2D input, where impedance alone
+tries that can be uniquely distinguished as they are added     could not (right).
+to a component stack (top right). Here we stack 13 blocks
+with non-overlapping ids in R and C. Our stacks’ sizes are
+theoretically infinite and limited only by the precision and     4.4  Sensing interaction via variable component
+range of the LCR meter itself, rather than physical design         values
+complexity ([27] max 12, [7] max 3).                            Using multiple components with different C or R elements allows
+                                                               us to sense the presence or absence of those components. We ex-
+                                                                tend this principle to combine multiple values for a single part of
+  Connecting multiple capacitors in series is slightly more com-
+                                                            impedance in one component, so that physically interacting with
+plicated: the reciprocal of the circuit’s total capacitance is equal
+                                                                   the component changes that component’s C or R in a predictable
+to the sum of the reciprocals of the capacitances in it, i.e., the
+                                                             way. Figure 6 illustrates this idea via a 3D-printed 2D joystick,total capacitance reduces with additional capacitors: 1/𝐶𝑡𝑜𝑡𝑎𝑙=
+1/𝐶1 + 1/𝐶2 + ... + 1/𝐶𝑁. Thus, if we add an unknown capacitor     where movement in one axis changes the R value, and movement in
+                                                                     the other axis changes the C value. As with the previous examples,to circuit that includes a 120𝑝𝐹capacitor for a total C of 100𝑝𝐹,
+                                                                   the C and R values are able to be separately detected by the LCRwe then solve 1/100 = 1/120 + 1/𝑥to get the value of the added
+                                                                      meter, allowing the two axes of the joystick to be read by a singlecapacitor as 600𝑝𝐹. While this calculation is straightforward, it
+                                                                               circuit connection.
+points out that as we add capacitors, the overall total capacitance
+decreases, and could potentially drop below the lowest value that
+                                                         4.5  Sensing interaction with multiplethe LCR meter can measure. We did not experience this during our
+research, but in future systems it may be a consideration.             components
+   In order to avoid ambiguity when adding components, we wait     The limitation of sensing interaction by continuously varying one
+for the readings to stabilize after each addition to clearly observe the      element of impedance is that additional components will be indis-
+new value. Figure 5 illustrates multiple R and C components chained      tinguishable from each other; with two continuous R inputs, for
+together. The resistors have 7 values, ranging from 20–80 𝑘Ω, with      example, it becomes impossible to tell which input is being ma-
+a step size of 10 𝑘Ω, while the capacitors have 6 values ranging from      nipulated (or if, indeed, both are being manipulated at the same
+10–60 𝑝𝐹, with a step size of 10 𝑝𝐹. With all components connected,       time).
+the LCR meter reads 𝑅𝑡𝑜𝑡𝑎𝑙= 350𝑘Ω and 𝐶𝑡𝑜𝑡𝑎𝑙= 4.1𝑝𝐹. If we       To solve this problem, we use the strategy described in Sec-
+know which components are available, we can unambiguously      tion 4.3, where each component has its own unique series of dis-
+determine which are involved in the circuit.                             crete steps of an individual size and/or within an individual range
+
+[page 6]
+TEI ’25, March 04–07, 2025, Bordeaux / Talence, France                                                                                                        Dutt, et al.
+
+                                                                                                                                             Properties                  Inductance 𝐿                  Capacitance 𝐶                   Resistance 𝑅
+
+                                                                                                                   Components            1 2 3 … 𝑁                     𝜀                  𝜌
+
+                                                                                                                                    𝜇       𝐴               𝐴                      𝐴
+
+                                                                                                                                                                                                                                             𝑙                        𝑑                                       𝑙
+
+                                                                                                         𝐶= 𝜀𝐴                                                                                                                                                                                              (a) 𝐿= 𝜇𝑁!𝐴𝑙                    (b)                                                                                                                                                           𝑑                      (c)  𝑅= 𝜌𝑙𝐴
+
+                                                                                                                                                                                                                                                    𝑙
+Figure 7: Continuous changes in capacitance created by con-               Modifications
+tinuous change in overlapped area between two plates work                                           (a1) Squeeze
+                                                                                                                                                          𝑑                                       𝑙
+well when a single variable capacitor is in a circuit (top), but                                                                           (b1) Separate                     (c1) Lengthen
+step-wise changes, where the wiper “selects” one of several                                      𝐴
+possible values—here seen as a blue, green, or purple top                                           (a2) Compress
+plate in the capacitor—are required to accommodate more                                  1 2 3 … 𝑁
+than one (bottom).                                                                                                                      𝐴                    𝐴
+                                                                                                                                                                                                          (b2) Slide                         (c2) Slide
+                                                                                                                                                                              (a3) [De-]Activate loops
+
+                                                              Figure 9: The geometric components of L, C, and R, and how
+                                                           they can be manipulated statically and interactively.
+
+Figure 8: Impedius supports multiple variable inputs in a
+single element, for example two R sliders and two C sliders
+in series (left), by adding uniquely sized, stepped changes to
+                                                               Figure 10: Our prediction toolkit runs as a script inside Fusion
+distinguish individual components’ positions (right).
+                                                        360 (left) and generates printable resistors and capacitors
+                                                                      (center) whose values closely adhere to desired values (right).
+
+of values (Figure 7). For example, to include two variable capaci-
+tors in a single device, the first could have step sizes of 1.5pF and
+the second could have steps of 2pF. In this way, interactions show
+“jumps” of specific sizes which are linked to the component being
+manipulated (Figure 8).                                                   parallel plates is 𝐶= 𝜖𝐴/𝐷, where 𝜖is the permittivity of the
+                                                                             dielectric material between the plates, A is the overlapping area
+4.6  Manipulating the elements of impedance          of the plates, and D is the distance between them. A material’s
+To detect the operation of physical controls as described above, ma-      resistance is 𝑅= 𝜌𝐿/𝐴, where 𝜌is the resistivity of the material, 𝐿
+nipulation of the controls must result in predictable and detectable        is its length, and 𝐴is its cross-sectional area. Treating 𝜇, 𝜖, and 𝜌
+changes to the individual elements of impedance. While factory-      as invariant properties of the materials we print with allows us to
+produced inductors, capacitors, and resistors are readily available        utilize geometry to tailor the L, C, or R values of a given component
+with wide ranges of values, variable capacitors and inductors are      (Figure 9).
+relatively uncommon. To enable interaction, we need not only vari-       These same variables that can be controlled in manufacture
+able electrical components, but also components with specific step      can also be manipulated through motion for sensing dynamic in-
+sizes to allow detecting which component is being changed.            teractions (Figure 9). For example, we can modify resistance by
+  The values of L, C, and R are governed by well-understood geo-     changing the length of a circuit’s path through a printed resistor, or
+metric and material properties. By using standard printable mate-    we can control the overlapping cross-sectional area of two serially
+rials but allowing the geometry to be changed by interaction, we      connected conductors to “pinch” the current flow through it [18].
+design and 3D print tangible components that accomplish this goal.     Modifying the area of overlap between two plates, or the distance
+  The inductance L of a coil is defined as 𝐿= 𝜇(𝑁2𝐴)/𝑙, where     between them, can generate different capacitance, as extensively
+𝜇is the magnetic permeability of the material in between the coil      explored in previous research [38, 40]. Inductance, a slightly more
+turns, 𝑁is the number of turns, 𝐴is area of the encircled coil,      complicated quantity, could be interactively controlled by activat-
+and 𝑙is the length of the coil. Note that we did not experiment      ing or deactivating loops in a device—thus generating additional
+with inductance in Impedius; we provide its high-level information      “turns”—changing the overall length of the coil, or compressing the
+for completeness and future work. The capacitance of a pair of       coil and effectively changing the overall area under the coil [30].
+
+[page 7]
+Impedius                                                                                                     TEI ’25, March 04–07, 2025, Bordeaux / Talence, France
+
+Table 2: Summarized experimental results for printed resis-
+tors and capacitors comparing their geometric components
+to resulting values.
+
+    Manipulated Attribute  Component           Result            𝑅2     p>|t|   F-statistic
+          Length              Resistor         Proportional Change       0.758   <.001      75.21
+     Cross-sectional Area      Resistor     Inverse Proportional Change   0.898   0.052      17.6
+           Area             Capacitor        Proportional Change       0.984   <.001      298.5
+          Distance           Capacitor    Inverse Proportional Change   0.989   0.068      86.02         Figure 12: Geometric parameters of our tested resistor (left)
+                                                     and capacitor (right) models.
+5  Impedius: Prototype System Implementation
+5.1  Printing predictable R and C components
+Given the non-homogeneous nature of 3D printed objects, we                                                         where each step doubles the previous figure. Regression analysis
+wanted to confirm that we can predict values of R and C com-                                                        showed that resistance has a linear relationship with length and
+ponents using their geometry. We thus collected data on both types                                                                         reciprocal of cross-sectional area, consistent with the equation for
+of components to find their material characteristics (𝜌and 𝜖), and                                                                     Resistance (see Table 2). We also measured that our resistors have
+implemented a script that can create geometry with desired resis-                                                               13 pF of capacitance, and our capacitors have 1.7 kΩ resistance.
+tances and capacitances for designers to work with in their 3D
+models.                                                                         5.1.2  Exploring geometric parameters of capacitance. Our capaci-
+   All prototypes were modeled in Fusion 360 and sliced using       tors are classic parallel plate capacitors (see Figure 12). Since the
+Ultimaker Cura 5.4.0 or Bambu Studio 1.7.4.52 with layer height 0.2      capacitance of a parallel plate capacitor is theoretically decided
+mm and solid infill, then fabricated on Ultimaker S3 or Bambu Lab     by the overlapping area and the distance between two terminals,
+X1-Carbon, equipped with 0.4 mm nozzle. Samples were printed    we tried to explore the relationships between capacitance and its
+in Conductive PLA (Protopasta), PLA (Bambu Lab “PLA Basic”,     geometry parameters, including the overlapping area (Length *
+Ultimaker “Ultimaker PLA”), and TPU+PLA (Bambu Lab “Support      Width) and the distance between terminals. We printed 5 batches of
+For PLA”), and all measurements were performed using a Keysight      prototypes modifying Length, i.e. area, (10mm – 80mm), as well as
+LCR meter model U1733C with 100 kHz frequency as the input      3 batches testing distance (0.6mm – 2.4mm). We printed 4 identical
+signal—this provided the most stable readings (see Figure 10). Our      samples in each batch, and each batch doubled the measurement of
+most important results are summarized here (see Table 2): even non-      the previous. We then measured the capacitances of our prototypes
+homogenous, 3D-printed components are predictable and adhere     and found a significant linear relationship with the overlapping
+to the expected equations within tolerances similar to those that      area and the reciprocal of the height (see Table 2). Our capacitors
+are mass-produced. We also found no notable differences in the     have a small amount of resistance, approximately equal to that of
+behaviour of components printed on our two machines.                printed wires made from our conductive material.
+
+                                                                                                      100                                                d (mm)
+        110                                                     Length600 (mm)                                                                                                             1.6          5.1.3  Modeling R and C based on geometric parameters. Given the
+       100
+                                                                                                                                                                                                        1.4                                                                                                       50                                                                        collected                                                                                    data,                                                           we                                                                          modeled                                                                                                    resistance                                                                                         and capacitance                                                                                                                based on        90
+                                                                                                       40
+                                                                                                                                                                                                        1.2
+        80                                                                        400                                                           (pF)                                                                                                       30          (kΩ)                                                                geometric                                                                              inputs                                                                                 using                                                                                         the general                                                                                                       physical                                                                                                        formulas governing
+        70                                                                                                                                                                                                        1.0
+
+                                                                                                       20
+        60                                                                                                                                                                                                        0.8         their characteristics.                        resistance        50                                                              200                                                                                                                                                                  capacitance
+                                                                                                                                                                                                        0.6
+                                                                                                       10        40                                              We                                                                   performed                                                                                             linear regression                                                                                             with                                                                                                                   5-fold cross-validation                                                                                                                                       in                                                                                                                                                                                                                                                                                                                                                                                                                                                                      Predicted                        Calculated        30                                                                                                                   A (mm²)
+                                                A (mm²)                                                                                                                    𝜌                                                                both                                                                                  cases.                                                                            For resistance,                                                                     we found                                                                                                our printed                                                                                         mean resistivity                                                                                                                                                                       100
+        20                                                                        1
+                                                                                                        5
+                                                                                                                                                                       400                                                                                      1.5
+                                                                                                        4        10                                                                                                                                                                       900                                                                         to be 0.215Ω/𝑚𝑚, with an intercept term (representing irreduceable
+         0 0   10   20   30   40   50   60   70   80   90  100 110                                           3  7      10            20      30    40  50  60 70   100      1600
+                       Measured resistance (kΩ)                                                               Measured capacitance (pF)                 resistance created by the connection to the measuring device) of
+                                                                 8.227𝑘Ω. The mean percentage error was 𝑀𝑃𝐸= 25.93%,, with                 (a)                                       (b)
+                                                                 standard deviation 𝜎= 13.75%, and the mean absolute error was
+                                           𝜇= 13.85𝑘Ω, 𝑤𝑖𝑡ℎ𝜎= 5.59𝑘Ω. Also, a linear regression (see TableFigure 11: Measured versus predicted values for test resistors
+                                                                               2) on the printed resistors found the overall fit to be 𝑟2 = 0.758, 𝑝<(a) and capacitors (b).
+                                                                          .001 for length and 𝑟2 = 0.898, 𝑝= 0.05 for cross-sectional area. For
+                                                                         capacitance, our printed 𝜀was 0.023𝑝𝐹/𝑚𝑚, with an intercept term
+5.1.1  Exploring geometric parameters of resistance. We printed 40      (representing irreduceable capacitance due to imperfect fusion of
+spiral-shaped prototypes to explore the effects of geometry parame-      adjacent print layers) of 5.780𝑝𝐹. The mean percentage error was
+ters on resistance, as this design is more space-efficient than a linear    𝑀𝑃𝐸= 20.08%, with 𝜎= 13.81%, and the mean absolute error was
+one and thus enables a wider range of resistances to be printed in    𝜇= 4.63𝑝𝐹, 𝑤𝑖𝑡ℎ𝜎= 1.68𝑝𝐹. The linear regression (see Table 2)
+the same volume. In a spiral resistor, D (inner diameter), R (number     on the capacitors found the overall fit to be 𝑟2 = 0.984, 𝑝< .001
+of revolutions), P (pitch) and S (section size) together decide the       for area and 𝑟2 = 0.989, 𝑝= 0.068 for distance. The results indicate
+overall length of the spiral, 𝑙= 𝜋∗𝑅∗(𝐷/2 + 𝑅∗𝑃+ 𝑆), and S       that we could fabricate and predict the resistors and capacitors in
+also decides the cross-sectional area, 𝐴= 𝑆2 (see Figure 12). We      a stable and precise approach. We also experimented with neural
+conducted a series of controlling variable experiments on these four      networks for fitting, but they did not outperform our linear models,
+parameters: D(3–24 mm), R(2–16), P(2–16 mm), and S(0.5–4 mm),      so we continued with the simpler solution.
+
+[page 8]
+TEI ’25, March 04–07, 2025, Bordeaux / Talence, France                                                                                                        Dutt, et al.
+
+5.1.4  Post-processing for printed geometry. The filaments we use in       The human body also, of course, has inherent electrical proper-
+our printed components have a suitable internal resistivity, but their        ties. This could disturb LCR meter readings, but as LCR meters are
+terminal resistance, i.e., the resistance created by connecting them      generally designed to measure closed-circuit designs as compared
+to a non-printed or separately printed object, is very high. In order      to the open-circuits touch controllers focus on, they are generally
+to mitigate this, we experimented with various conductive paints,       less sensitive to body noise. This closed-circuit design also means
+per manufacturer suggestions1. Based on ease of application and       that our interfaces can be operated with gloves or other hand-wear
+durability, we add Bare Conductive’s Electric Paint2 to all surfaces      on, since sensing their state does not rely on shunting current
+of printed objects where they contact other printed objects, e.g.,     through a human body. Body-based interference, if it appears in
+sliders (see Figure 8, left).                                               future work, could be mitigated through insulating or shielding the
+                                                           components to be sensed from the user’s body.
+5.2  Generating geometry for predictable R and
+                                                         6.1  Components   C
+                                                        Our printed, predictable components represent a step towards gen-We encapsulated our knowledge from above in a toolkit for Au-
+                                                                                  eral, configurable, passive electrical components, but suffer fromtodesk’s Fusion modeling program. The toolkit accepts as input a
+                                                      some inaccuracies due to the maker-class machines we use anddesired resistance or capacitance value from the user and generates
+                                                                           limitations of the material (e.g., the need to post-process with paintsgeometry to suit. To manage the size of the generated model and
+                                                                            for reduced terminal resistance). Our tolerance values (20–25 %) arealso to shorten the search time, we use a randomized algorithm to
+                                                                not dissimilar to those of cheap mass-manufactured componentsgenerate the parameters separately within the range bounded by
+                                                                             (typically 10%), but we note that the Impedius technique itself canthe size of the printing plate, and output the first parameter set that
+                                                               be used to counteract manufacture errors: by creating componentsfits the desired R/C value and other physical requirements, such as
+                                                         where R and C give the same information, we can error-correct.the pitch being larger than the section size (see Figure 10a).
+                                                                  For example, we built a slider which uses both R and C to sense the   After geometry is generated, users can appropriate it for static
+                                                         same motion, increasing robustness (see Figure 13). Stopping mid-identity objects, or as part of various tangible input components
+                                                                           print to insert off-the-shelf components or calibrate and manipulate(like the buttons and sliders showcased here). Including stepped
+                                                                G-code4 are also opportunities to improve component tolerances ifgeometry into a component requires that users generate multiple
+                                                                    the use case and designer’s expertise allow it.subgeometries for integration (see Figure 7).
+                                                  When thinking about how to use Impedius-powered components,
+                                                   we suggest that future designers consider the physical interactions
+5.3  Sensing with Impedius
+                                                                 they wish to sense (using, e.g., Card, et al.,’s design space [6]) and
+Our LCR meter offers USB-based serial communication. We use                                                   map those motions to the kinds of modifications that lead to signal
+this connection with the default parameters, enabling us to write                                                              changes in C, R, or L (Figure 9). The laws that govern the signals’
+generic python scripts that accept individual L, C, and R values                                                                manipulation along with consideration of how “busy” a single el-
+over serial (see Figure 10). The Keysight U1733C has 1 Hz reporting,     ement of the signal space of a design already is (i.e., how many
+with each report containing all requested measurements.                                                                        interactions are being mapped there) may help in deciding which
+                                                               element to leverage. A future version of the design tool we proto-
+6  Discussion and Limitations                           typed could also enable designers to visualize or automatically fit
+Impedius represents a first exploration into using multiple electrical      the sensing they want into the range offered by their sensing device
+signal elements for independent sensing tasks through signal-space     by optimizing step sizes of components in a device to be printed.
+multiplexing. Our particular implementation of the system has a
+number of limitations.                                       6.2  LCR Meter
+  Impedius requires individual reporting of L, C, and R compo-   A limitation of our current implementation is the reliance on an
+nents, which as discussed in Section 3 is currently not available in       off-the-shelf LCR meter, which prevents easy integration of the
+commercial touch controllers. We get readings via serial port from      Impedius technique into standalone objects. However, multiple
+a handheld LCR meter, which is a device that has been engineered      examples exist of hobbyist-level LCR meters567 which offer smaller
+for precision rather than interactive speeds. As such, we get up-      sizes and thus inspiration for a more-integrated solution. Speed-
+dated information at just 1 Hz (it is possible to overclock to 3 Hz3)      wise, they could improve Impedius’s performance, as they can be
+and on only one line of chained components. A customized LCR      designed to offload expensive computation to other devices in a way
+circuit could offer higher read rates and multiple parallel connec-      the off-the-shelf meter does not. The drawback to these solutions
+tions, further increasing the number of senseable components. In        is reduced accuracy; while the Keysight LCR meter we used in our
+theory, the de-aggregated impedance data that Impedius utilizes      implementation reports values with 0.2% accuracy, hobbyist LCR
+could be reported by the touch controller of common devices like      meters report about 1% accuracy at best. A lower accuracy from
+smartphones.                                                       the measurement instrument, in combination with the variability
+
+                                                                                          4https://community.octoprint.org/t/can-i-edit-the-currently-printed-gcode/59667/2
+1https://www.multi3dllc.com/faqs/                                                   5https://github.com/wschuma/TeensyLCR
+2https://www.bareconductive.com/products/electric-paint                                6https://adilmalikn.wordpress.com/2019/07/07/low-cost-high-accuracy-stm32-fft-
+3using   FREQ    100k    https://community.keysight.com/forums/s/question/        lcr-meter/
+0D52L00005IdpcBSAR/u1732c-scpi-commands                                            7https://jyetech.com/m162-lcr-meter/
+
+[page 9]
+Impedius                                                                                                     TEI ’25, March 04–07, 2025, Bordeaux / Talence, France
+
+                                               8  Conclusion
+                                                                       In this paper, we introduced Impedius, a signal-space multiplexing
+                                                                  technique that enables sensing multiple static or continuous input
+                                                                      values in a single circuit by targeting specific electrical characteris-
+                                                                                             tics. We discussed the electrical theory underlying these capabilities
+                                                          and its relationship to modern devices’ inbuilt touch controllers.
+                                              We further explored various uses of Impedius for multidimensional
+Figure 13: By measuring the same interaction with multiple      input and error correction, as well as used 3D printers to create
+elements of impedance, we can overcome imperfections in     custom electrical components in a predictable manner for it.
+our component value prediction script. This slider uses both
+R and C for variable sensing on the same track.                                           Acknowledgments
+                                              We would like to thank Martin Schmitz for discussion on ideas and
+                                                                       concepts, Atul Chaudhary for help in mechanical design, and Athina
+                                                             Panotopolou for aid in figure-making. This work was partially
+inherent in 3D printing, suggests future work in exploring how      supported by a Novo Nordisk Fonden Starting Grant under grant
+variations in factors such as temperature, speed, layer height, and     number NNF21OC0072716.
+component orientation affect the variance of measured R and C
+values.                                            References
+   Including multiple LCR circuits in a system could also enable                                                                                                  [1] Xavier Aeby, Ryan van Dommelen, and Danick Briand. 2019. Fully FDM 3D
+sensing even more inputs, or creating Tx/Rx grids.                                Printed Flexible Capacitive and Resistive Transducers. In 2019 20th International
+                                                                                              Conference on Solid-State Sensors, Actuators and Microsystems & Eurosensors XXXIII
+                                                                        (TRANSDUCERS & EUROSENSORS XXXIII). 2440–2443.  https://doi.org/10.1109/
+7  Future Work                                                        TRANSDUCERS.2019.8808268 ISSN: 2167-0021.
+                                                                                                  [2] Marwa Alalawi, Noah Pacik-Nelson, Junyi Zhu, Ben Greenspan, Andrew Doan,
+Previous research has demonstrated a wide range of mechanical           Brandon M Wong, Benjamin Owen-Block, Shanti Kaylene Mickens, Wilhelm Ja-
+designs for fabricated input devices—especially those using the            cobus Schoeman, Michael Wessely, Andreea Danielescu, and Stefanie Mueller.
+                                                                                               2023. MechSense: A Design and Fabrication Pipeline for Integrating Rotary
+capacitive part of impedance—enabling, for example, sensing touch            Encoders into 3D Printed Mechanisms. In Proceedings of the 2023 CHI Conference
+[39], force [40], or rotation [2]. Similar design techniques could also            on Human Factors in Computing Systems (CHI ’23). Association for Computing
+be incorporated in the Impedius design tool, along with support            Machinery, New York, NY, USA, 1–14.  https://doi.org/10.1145/3544548.3581361                                                                                                  [3]  S. Sandra Bae, Takanori Fujiwara, Anders Ynnerman, Ellen Yi-Luen Do, Michael L.
+for specific application areas such as character animation [21] or              Rivera, and Danielle Albers Szafir. 2023. A Computational Design Pipeline to
+input devices [34].                                                                        Fabricate Sensing Network Physicalizations. arXiv:2308.04714 [cs.HC] https:
+                                                                                                  //arxiv.org/abs/2308.04714
+  While we did initial tests 3D printing inductors, the inverse re-         [4] Nelu V. Blaž, Ljiljana D. Živanov, Milica G. Kisić, and Aleksandar B. Menićanin.
+lationship between L and C (Section 3) means it is only practical             2022. Fully 3D printed rolled capacitor based on conductive ABS composite
+to manipulate one of them in a given component chain if we want              electrodes. Electrochemistry Communications 134 (Jan. 2022), 107178.  https:
+                                                                                                 //doi.org/10.1016/j.elecom.2021.107178
+accurate, absolute sensing of individual elements. Due to the large          [5] Jesse Burstyn, Nicholas Fellion, Paul Strohmeier, and Roel Vertegaal. 2015. Print-
+body of previous experiments around capacitance-based sensing              Put: Resistive and Capacitive Input Widgets for Interactive 3D Prints, Vol. LNCS-
+[13, 39], we chose to vary C. Future work could explore the appli-             9296. 332. https://doi.org/10.1007/978-3-319-22701-6_25 Issue: Part I.                                                                                                  [6] Stuart K. Card, Jock D. Mackinlay, and George G. Robertson. 1991. A morpholog-
+cability of inductors in signal-space multiplexed sensing, e.g., in                ical analysis of the design space of input devices. ACM Trans. Inf. Syst. 9, 2 (April
+scenarios where magnets are involved.                                                  1991), 99–122.  https://doi.org/10.1145/123078.128726
+                                                                                                  [7] Liwei Chan, Stefanie Müller, Anne Roudaut, and Patrick Baudisch. 2012. Cap-
+   Circuits composed of passive components also have other mea-            Stones and ZebraWidgets: sensing stacks of building blocks, dials and sliders
+surable features that could be of interest for interaction, such as           on capacitive touch screens. In Proceedings of the SIGCHI Conference on Human
+resonant frequency (i.e., the AC frequency at which L and C bal-              Factors in Computing Systems (CHI ’12). Association for Computing Machinery,
+                                                                New York, NY, USA, 2189–2192.  https://doi.org/10.1145/2207676.2208371
+ance out, making a purely resistive circuit) and transfer functions          [8] Claudia Daudén Roquet, Jeeeun Kim, and Tom Yeh. 2016. 3D Folded PrintGami:
+(visualized as Nyquist plots), which could be explored in future            Transforming Passive 3D Printed Objects to Interactive by Inserted Paper Origami
+work as additional signal-space values. Frequency-dependent re-              Circuits. In Proceedings of the 2016 ACM Conference on Designing Interactive Sys-
+                                                                                         tems (Brisbane, QLD, Australia) (DIS ’16). Association for Computing Machinery,
+actance of L and C could also be in multi-component, Touché-like         New York, NY, USA, 187–191.  https://doi.org/10.1145/2901790.2901891
+swept frequency sensing [31], though this is not a signal-space          [9] Paul Dietz and Darren Leigh. 2001. DiamondTouch: A Multi-User Touch Tech-
+                                                                                              nology. Proc. UIST ’01. https://doi.org/10.1145/502348.502389
+characteristic.                                                                          [10] Patrick F. Flowers, Christopher Reyes, Shengrong Ye, Myung Jun Kim, and Ben-
+  As noted, we discretized our resistive and capacitive steps when            jamin J. Wiley. 2017. 3D printing electronic components and circuits with con-
+we included more than one resistor or capacitor in a single circuit             ductive thermoplastic filament. Additive Manufacturing 18 (Dec. 2017), 156–163.
+                                                                                                  https://doi.org/10.1016/j.addma.2017.10.002
+in order to distinguish their values. Future work can explore more        [11] Jun Gong, Olivia Seow, Cedric Honnet, Jack Forman, and Stefanie Mueller. 2021.
+sophisticated blending of element signatures so that, e.g., moving            MetaSense: Integrating Sensing Capabilities into Mechanical Metamaterial. In
+one slider creates an increase in a resistance and a decrease in           The 34th Annual ACM Symposium on User Interface Software and Technology                                                                                                    (Virtual Event, USA) (UIST ’21). Association for Computing Machinery, New
+capacitance, while moving another reduces capacitance at a faster             York, NY, USA, 1063–1073.  https://doi.org/10.1145/3472749.3474806
+rate, creates an increase in both elements, or modifies the phase        [12] Nan-Wei Gong, Jürgen Steimle, Simon Olberding, Steve Hodges, Nicholas Ed-
+                                                                             ward Gillian, Yoshihiro Kawahara, and Joseph A. Paradiso. 2014. PrintSense: A
+angle of the circuit. Our predictable, 3D printable components will              Versatile Sensing Technique to Support Multimodal Flexible Surface Interaction.
+aid in this type of exploration.                                                           In Proceedings of the SIGCHI Conference on Human Factors in Computing Systems
+
+[page 10]
+TEI ’25, March 04–07, 2025, Bordeaux / Talence, France                                                                                                        Dutt, et al.
+
+     (Toronto, Ontario, Canada) (CHI ’14). Association for Computing Machinery,           on User Interface Software and Technology (Honolulu, Hawaii, USA) (UIST ’14).
+    New York, NY, USA, 1407–1410.  https://doi.org/10.1145/2556288.2557173                  Association for Computing Machinery, New York, NY, USA, 355–364.  https:
+[13] Tobias Grosse-Puppendahl, Christian Holz, Gabe Cohn, Raphael Wimmer, Oskar             //doi.org/10.1145/2642918.2647353
+     Bechtold, Steve Hodges, Matthew S. Reynolds, and Joshua R. Smith. 2017. Finding        [29] Huaishu Peng, François Guimbretière, James McCann, and Scott Hudson. 2016.
+    Common Ground: A Survey of Capacitive Sensing in Human-Computer Interac-        A 3D Printer for Interactive Electromagnetic Devices. In Proceedings of the 29th
+      tion. In Proceedings of the 2017 CHI Conference on Human Factors in Computing           Annual Symposium on User Interface Software and Technology (Tokyo, Japan)
+     Systems (Denver, Colorado, USA) (CHI ’17). Association for Computing Machin-            (UIST ’16). Association for Computing Machinery, New York, NY, USA, 553–562.
+      ery, New York, NY, USA, 3293–3315.  https://doi.org/10.1145/3025453.3025808               https://doi.org/10.1145/2984511.2984523
+[14] Sidhant Gupta, Matthew S. Reynolds, and Shwetak N. Patel. 2010. ElectriSense:        [30] Huaishu Peng, François Guimbretière, James McCann, and Scott Hudson. 2016.
+     Single-Point Sensing Using EMI for Electrical Event Detection and Classifica-        A 3D Printer for Interactive Electromagnetic Devices. In Proceedings of the 29th
+     tion in the Home. In Proceedings of the 12th ACM International Conference on           Annual Symposium on User Interface Software and Technology (Tokyo, Japan)
+     Ubiquitous Computing (Copenhagen, Denmark) (UbiComp ’10). Association for             (UIST ’16). Association for Computing Machinery, New York, NY, USA, 553–562.
+    Computing Machinery, New York, NY, USA, 139–148.  https://doi.org/10.1145/             https://doi.org/10.1145/2984511.2984523
+     1864349.1864375                                                                       [31] Ivan Poupyrev, Chris Harrison, and Munehiko Sato. 2012. Touché: Touch and
+[15] Changyo Han, Ryo Takahashi, Yuchi Yahagi, and Takeshi Naemura. 2020. Pneu-            Gesture Sensing for the Real World. In Proceedings of the 2012 ACM Conference
+     Module: Using Inflatable Pin Arrays for Reconfigurable Physical Controls on            on Ubiquitous Computing (Pittsburgh, Pennsylvania) (UbiComp ’12). Association
+     Pressure-Sensitive Touch Surfaces. In Proceedings of the 2020 CHI Conference              for Computing Machinery, New York, NY, USA, 536.  https://doi.org/10.1145/
+     on Human Factors in Computing Systems (CHI ’20). Association for Computing             2370216.2370296
+     Machinery, New York, NY, USA, 1–14.  https://doi.org/10.1145/3313831.3376838        [32] Raf Ramakers, Fraser Anderson, Tovi Grossman, and George Fitzmaurice. 2016.
+[16] Liang He, Jarrid A. Wittkopf, Ji Won Jun, Kris Erickson, and Rafael Tico Ballagas.            RetroFab: A Design Tool for Retrofitting Physical Interfaces using Actuators,
+     2022. ModElec: A Design Tool for Prototyping Physical Computing Devices            Sensors and 3D Printing. In Proceedings of the 2016 CHI Conference on Human
+     Using Conductive 3D Printing. Proc. ACM Interact. Mob. Wearable Ubiquitous              Factors in Computing Systems (San Jose, California, USA) (CHI ’16). Association
+      Technol. 5, 4, Article 159 (Dec. 2022), 20 pages. https://doi.org/10.1145/3495000              for Computing Machinery, New York, NY, USA, 409–419.  https://doi.org/10.
+[17] Meng-Ju Hsieh, Rong-Hao Liang, Da-Yuan Huang, Jheng-You Ke, and Bing-Yu             1145/2858036.2858485
+     Chen. 2018. RFIBricks: Interactive Building Blocks Based on RFID. In Proceedings        [33] Tiago Rodrigues, Prateek Dewan, Ponnurangam Kumaraguru, Raquel Melo
+      of the 2018 CHI Conference on Human Factors in Computing Systems (Montreal             Minardi, and Virgílio Almeida. 2013.  UTrack: Track Yourself! Monitoring
+    QC, Canada) (CHI ’18). Association for Computing Machinery, New York, NY,            Information on Online Social Media. In Proceedings of the 22nd International
+    USA, 1–10.  https://doi.org/10.1145/3173574.3173763                                     Conference on World Wide Web (Rio de Janeiro, Brazil) (WWW ’13 Compan-
+[18] Kaori Ikematsu and Itiro Siio. 2018. Ohmic-Touch: Extending Touch Interaction                ion). Association for Computing Machinery, New York, NY, USA, 273–276.
+    by Indirect Touch through Resistive Objects. In Proceedings of the 2018 CHI              https://doi.org/10.1145/2487788.2487921
+     Conference on Human Factors in Computing Systems (Montreal QC, Canada) (CHI        [34] Valkyrie Savage, Colin Chang, and Björn Hartmann. 2013. Sauron: Embedded
+      ’18). Association for Computing Machinery, New York, NY, USA, 1–8.  https:            Single-Camera Sensing of Printed Physical User Interfaces. In Proceedings of
+     //doi.org/10.1145/3173574.3174095                                                          the 26th Annual ACM Symposium on User Interface Software and Technology (St.
+[19] Alexandra Ion, Ludwig Wall, Robert Kovacs, and Patrick Baudisch. 2017. Digital            Andrews, Scotland, United Kingdom) (UIST ’13). Association for Computing Ma-
+     Mechanical Metamaterials. In Proceedings of the 2017 CHI Conference on Human              chinery, New York, NY, USA, 447–456.  https://doi.org/10.1145/2501988.2501992
+      Factors in Computing Systems (Denver, Colorado, USA) (CHI ’17). Association for        [35] Valkyrie Savage, Ryan Schmidt, Tovi Grossman, George Fitzmaurice, and Björn
+    Computing Machinery, New York, NY, USA, 977–988.  https://doi.org/10.1145/            Hartmann. 2014. A series of tubes: adding interactivity to 3D prints using internal
+     3025453.3025624                                                                                pipes. In Proceedings of the 27th annual ACM symposium on User interface software
+[20] Vikram Iyer, Justin Chan, Ian Culhane, Jennifer Mankoff, and Shyamnath Gol-           and technology (UIST ’14). Association for Computing Machinery, New York, NY,
+      lakota. 2018. Wireless Analytics for 3D Printed Objects. In Proceedings of the           USA, 3–12.  https://doi.org/10.1145/2642918.2647374
+      31st Annual ACM Symposium on User Interface Software and Technology (Berlin,        [36] Valkyrie Savage, Xiaohan Zhang, and Björn Hartmann. 2012. Midas: Fabricating
+    Germany) (UIST ’18). Association for Computing Machinery, New York, NY, USA,           Custom Capacitive Touch Sensors to Prototype Interactive Objects. In Proceedings
+     141–152.  https://doi.org/10.1145/3242587.3242639                                             of the 25th Annual ACM Symposium on User Interface Software and Technology
+[21] Alec Jacobson, Daniele Panozzo, Oliver Glauser, Cédric Pradalier, Otmar Hilliges,            (Cambridge, Massachusetts, USA) (UIST ’12). Association for Computing Machin-
+     and Olga Sorkine-Hornung. 2014. Tangible and modular input device for character               ery, New York, NY, USA, 579–588.  https://doi.org/10.1145/2380116.2380189
+      articulation. ACM Trans. Graph. 33, 4 (July 2014), 82:1–82:12.  https://doi.org/10.        [37] Valkyrie Arline Savage. 2016. Fabbed to Sense: Integrated Design of Geometry and
+     1145/2601097.2601112                                                                    Sensing Algorithms for Interactive Objects. University of California, Berkeley.
+[22] Nebojsa I. Jaksic and Pratik D. Desai. 2019.  Characterization of 3D-printed        [38] Martin Schmitz, Mohammadreza Khalilbeigi, Matthias Balwierz, Roman Lisser-
+     capacitors created by fused filament fabrication using electrically-conductive           mann, Max Mühlhäuser, and Jürgen Steimle. 2015.  Capricate: A Fabrication
+      filament. Procedia Manufacturing 38 (Jan. 2019), 33–41.  https://doi.org/10.1016/j.              Pipeline to Design and 3D Print Capacitive Touch Sensors for Interactive Objects.
+     promfg.2020.01.005                                                                       In Proceedings of the 28th Annual ACM Symposium on User Interface Software &
+[23] Kunihiro Kato, Kaori Ikematsu, and Yoshihiro Kawahara. 2020. CAPath: 3D-            Technology (Charlotte, NC, USA) (UIST ’15). Association for Computing Machin-
+     Printed Interfaces with Conductive Points in Grid Layout to Extend Capacitive               ery, New York, NY, USA, 253–258.  https://doi.org/10.1145/2807442.2807503
+    Touch Inputs. Proc. ACM Hum.-Comput. Interact. 4, ISS (Nov. 2020), 193:1–193:17.        [39] Martin Schmitz, Florian Müller, Max Mühlhäuser, Jan Riemann, and Huy Viet Viet
+     https://doi.org/10.1145/3427321                                                              Le. 2021. Itsy-Bits: Fabrication and Recognition of 3D-Printed Tangibles with
+[24] Scott R. Klemmer, Björn Hartmann, and Leila Takayama. 2006. How Bodies            Small Footprints on Capacitive Touchscreens. In Proceedings of the 2021 CHI
+     Matter: Five Themes for Interaction Design. In Proceedings of the 6th Conference             Conference on Human Factors in Computing Systems (Yokohama, Japan) (CHI ’21).
+     on Designing Interactive Systems (University Park, PA, USA) (DIS ’06). Association             Association for Computing Machinery, New York, NY, USA, Article 419, 12 pages.
+      for Computing Machinery, New York, NY, USA, 140–149.  https://doi.org/10.             https://doi.org/10.1145/3411764.3445502
+     1145/1142405.1142429                                                                 [40] Martin Schmitz, Jürgen Steimle, Jochen Huber, Niloofar Dezfuli, and Max
+[25]  P.T. Krein and R.D. Meadows. 1990. The Electroquasistatics of the Capacitive            Mühlhäuser. 2017. Flexibles: Deformation-Aware 3D-Printed Tangibles for Capac-
+    Touch Panel. IEEE Transactions on Industry Applications 26, 3 (1990), 529–534.               itive Touchscreens. In Proceedings of the 2017 CHI Conference on Human Factors
+      https://doi.org/10.1109/28.55954                                                              in Computing Systems (CHI ’17). Association for Computing Machinery, New
+[26] Gierad Laput, Eric Brockmeyer, Scott E. Hudson, and Chris Harrison. 2015. Acous-             York, NY, USA, 1001–1014.  https://doi.org/10.1145/3025453.3025663
+     truments: Passive, Acoustically-Driven, Interactive Controls for Handheld De-        [41] Martin Schmitz, Martin Stitz, Florian Müller, Markus Funk, and Max Mühlhäuser.
+      vices. In Proceedings of the 33rd Annual ACM Conference on Human Factors in              2019. ../Trilaterate: A Fabrication Pipeline to Design and 3D Print Hover-, Touch-,
+     Computing Systems (Seoul, Republic of Korea) (CHI ’15). Association for Comput-           and Force-Sensitive Objects. In Proceedings of the 2019 CHI Conference on Human
+     ing Machinery, New York, NY, USA, 2161–2170.  https://doi.org/10.1145/2702123.             Factors in Computing Systems (Glasgow, Scotland Uk) (CHI ’19). Association
+     2702414                                                                                       for Computing Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/
+[27] Chi-Jung Lee, Rong-Hao Liang, Ling-Chien Yang, Chi-Huan Chiang, Te-Yen Wu,            3290605.3300684
+    and Bing-Yu Chen. 2022. NFCStack: Identifiable Physical Building Blocks That        [42] Tatyana Vasilevitsky and Amit Zoran. 2016. Steel-Sense: Integrating Machine
+     Support Concurrent Construction and Frictionless Interaction. In Proceedings            Elements with Sensors by Additive Manufacturing. In Proceedings of the 2016 CHI
+      of the 35th Annual ACM Symposium on User Interface Software and Technology             Conference on Human Factors in Computing Systems (San Jose, California, USA)
+     (Bend, OR, USA) (UIST ’22). Association for Computing Machinery, New York,            (CHI ’16). Association for Computing Machinery, New York, NY, USA, 5731–5742.
+     NY, USA, Article 26, 12 pages.  https://doi.org/10.1145/3526113.3545658                     https://doi.org/10.1145/2858036.2858309
+[28] Darren Leigh, Clifton Forlines, Ricardo Jota, Steven Sanders, and Daniel Wig-        [43] Anandghan Waghmare, Youssef Ben Taleb, Ishan Chatterjee, Arjun Narendra, and
+      dor. 2014. High Rate, Low-Latency Multi-Touch Sensing with Simultaneous           Shwetak Patel. 2023. Z-Ring: Single-Point Bio-Impedance Sensing for Gesture,
+     Orthogonal Multiplexing. In Proceedings of the 27th Annual ACM Symposium            Touch, Object and User Recognition. In Proceedings of the 2023 CHI Conference on
+
+[page 11]
+Impedius                                                                                                     TEI ’25, March 04–07, 2025, Bordeaux / Talence, France
+
+    Human Factors in Computing Systems (Hamburg, Germany) (CHI ’23). Association        [45] Sung-Yueh Wu, Chen Yang, Wensyang Hsu, and Liwei Lin. 2015. 3D-printed
+     for Computing Machinery, New York, NY, USA, Article 150, 18 pages.  https:             microelectronics for integrated circuitry and passive wireless sensors. Microsyst
+     //doi.org/10.1145/3544548.3581422                                                 Nanoeng 1, 1 (July 2015), 1–9. https://doi.org/10.1038/micronano.2015.13 Number:
+[44] Karl Willis, Eric Brockmeyer, Scott Hudson, and Ivan Poupyrev. 2012. Printed Op-            1 Publisher: Nature Publishing Group.
+       tics: 3D Printing of Embedded Optical Elements for Interactive Devices. In Proceed-        [46] Zhaobo Zhang and Xibo Yuan. 2021. Applications of Additive Manufacturing for
+      ings of the 25th Annual ACM Symposium on User Interface Software and Technology           Power Electronics Components and Converters. IEEE Journal of Emerging and
+     (Cambridge, Massachusetts, USA) (UIST ’12). Association for Computing Machin-              Selected Topics in Power Electronics PP (12 2021), 1–1.  https://doi.org/10.1109/
+      ery, New York, NY, USA, 589–598.  https://doi.org/10.1145/2380116.2380190                JESTPE.2021.3135285

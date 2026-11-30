@@ -1,0 +1,1014 @@
+[page 1]
+SensiCut: Material-Aware Laser Cutting
+          Using Speckle Sensing and Deep Learning
+
+       Mustafa Doga Dogan        Steven Vidal Acevedo Colon           Varnika Sinha
+           MIT CSAIL                    MIT CSAIL                    MIT CSAIL
+            doga@mit.edu                    sacevedo@mit.edu                   varnika@mit.edu
+
+                       Kaan Akşit                    Stefanie Mueller
+                           University College London               MIT CSAIL
+                               kaksit@cs.ucl.ac.uk                 stefanie.mueller@mit.edu
+
+Figure 1: SensiCut augments standard laser cutters with a speckle sensing add-on that can (a) identify materials often found in
+workshops, including visually similar ones. (b) SensiCut’s user interface integrates material identification into the laser cutting
+workflow and also offers suggestions on how to adjust a design’s geometry based on the identified material (e.g., adjusting the
+size of an earring cut from felt since the kerf for felt is larger than for other materials). (c) Each identified sheet is cut with
+the correct power and speed settings.
+
+ABSTRACT                                               workflow and its safety1, SensiCut enables new applications, such
+Laser cutter users face difficulties distinguishing between visu-      as automatically partitioning designs when engraving on multi-
+ally similar materials. This can lead to problems, such as using      material objects or adjusting their geometry based on the kerf of
+the wrong power/speed settings or accidentally cutting hazardous      the identified material.
+materials. To support users, we present SensiCut, an integrated      We evaluate SensiCut’s accuracy for different types of materials
+material sensing platform for laser cutters. SensiCut enables ma-     under different sheet orientations and illumination conditions.
+terial awareness beyond what users are able to see and reliably
+differentiates among similar-looking types. It achieves this by de-   CCS CONCEPTS
+tecting materials’ surface structures using speckle sensing and deep        • Human-centered computing →Human computer interaction
+learning.                                                                (HCI).
+   SensiCut consists of a compact hardware add-on for laser cut-
+ters and a user interface that integrates material sensing into the   KEYWORDS
+laser cutting workflow. In addition to improving the traditional
+                                                                    personal fabrication; laser cutter support tools, material identifica-
+                                                                               tion; speckle sensing; computer vision.
+
+                                           ACM Reference Format:
+                                                                     Mustafa Doga Dogan, Steven Vidal Acevedo Colon, Varnika Sinha, Kaan
+This work is licensed under a Creative Commons Attribution International                Akşit, and Stefanie Mueller. 2021. SensiCut: Material-Aware Laser Cut-
+4.0 License.                                                                      ting Using Speckle Sensing and Deep Learning. In The 34th Annual ACM
+
+UIST ’21, October 10–14, 2021, Virtual Event, USA
+© 2021 Copyright held by the owner/author(s).                                 1Workshop Safety: SensiCut does not replace laser cutter safety training. Which
+ACM ISBN 978-1-4503-8635-7/21/10.                                                        materials are considered safe depends on the hardware setup (laser power, air filtration)
+https://doi.org/10.1145/3472749.3474733                                           and local regulations. SensiCut’s material database may thus need to be updated.
+
+                                                       24
+
+[page 2]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                      Dogan et al.
+
+Symposium on User Interface Software and Technology (UIST ’21), Octo-      visually similar to another type. To achieve this, we use speckle
+ber 10–14, 2021, Virtual Event, USA. ACM, New York, NY, USA, 15 pages.       sensing. This imaging technique works by pointing a laser onto the
+https://doi.org/10.1145/3472749.3474733                                     material’s surface and imaging the resulting speckle patterns. We
+                                                                                built a hardware add-on consisting of a laser pointer and a lensless
+1  INTRODUCTION                                     image sensor, which can be attached to the laser cutter head using
+While there have been many support tools for laser cutting that help      a mount. We then use the captured speckle patterns to identify the
+users with tasks such as automatically packing parts onto sheets [42,      material type with our trained neural network. Our user interface
+46], systems that support users with the different material types      uses the material type information to support users in different
+available for laser cutting are largely unexplored [6].                 ways, i.e. it automatically sets the power and speed settings for the
+   For users, working with the various materials available in a work-      detected material, it warns the user against hazardous materials, it
+shop comes with several challenges: First, identifying unlabeled      automatically adjusts the shape of a design based on the kerf for
+sheets from scrap buckets or material stockpiles in a shared work-      the detected material, and finally, it automatically splits designs
+shop is challenging since many materials are visually similar [25].    when engraving onto multi-material objects. We also discuss how
+As a result, users may take the wrong material from the stack and      speckle sensing can be used to estimate the thickness of sheets as
+use it with another material’s power and speed setting. This can      another material-aware component for future laser cutters.
+lead to wasted material when the power setting is too low, causing         In summary, by leveraging speckle sensing as an identification
+the outline to not be cut through – or worse the material may catch      technique, we can improve the material awareness of existing laser
+fire when the power is too high leading to safety risks. Further,       cutters. Our work enables safer and smarter material usage, ad-
+there are many materials that are not safe to laser cut because they      dresses common material identification-related challenges users
+release toxic fumes [43]. These hazardous materials may easily be       face when laser cutting, and encourages makers to reuse laser-cut
+mistaken for safe materials due to similarity in appearance (e.g.,      scraps to reduce waste [9, 51]. Our contributions are the following:
+PVC vs. acrylic) [37].
+                                                               • An end-to-end laser cutting pipeline that helps users identify
+  Because of the challenges outlined above, laser cutter users de-
+                                                                            materials by sensing the material’s surface structure using
+sire smarter machines that can "identify the materials they [are]
+                                                                                  laser speckles to, e.g., automatically set the corresponding
+working with, so that the system could [...] suggest settings based
+                                                                      power/speed, warn against hazardous materials, adjust de-
+on material" as shown in a recent HCI study by Yildirim et al. [55].
+                                                                             signs based on material-specific kerf, or split designs when
+One naive solution for this is to add a camera to laser cutters to
+                                                                      engraving onto multi-material objects.
+automatically identify the sheets. However, a conventional camera
+                                                               • A compact (114g) and low-cost material sensing add-on for
+can be easily fooled by visually similar materials or materials with
+                                                                                    laser cutters that simplifies hardware complexity over prior
+printed decorative textures that imitate another material.
+                                                             work by using deep learning.
+  To ensure reliable identification, recent laser cutters use sticker
+                                                               • A speckle pattern dataset of 30 material types (38,232 images),
+tags attached to the sheets (e.g., QR codes on Glowforge Proofgrade
+                                                               which we used to train a convolutional neural network for
+sheets [23]). As can be seen in Figure 2b, these tags can be detected
+                                                                          robust laser cutter material classification (98.01% accuracy).
+by a camera even when materials look similar or are transparent.
+                                                               • A technical evaluation showing which visually similar ma-
+However, scanning the tags to detect the material type has its own
+                                                                                         terials speckle sensing can distinguish under various sheet
+issues. First, a new tag has to be attached onto each new material
+                                                                              orientation and illumination conditions.
+sheet. Second, laser cutter users need to be careful to not cut off the
+tag to ensure that the remaining part of the sheet can later still be
+identified. These issues exist because using tags for identification is    2  MOTIVATION
+not inherently material-aware as the laser cutter does not measure      SensiCut addresses an important open challenge in the personal
+the physical properties of the material.                                  fabrication literature. A recent field study [55] in HCI revealed an
+                                                                 unaddressed user need for fabrication tools concerning the “aware-
+                                                                 ness of material types”. In particular, users wished that the tools
+                                                                 could “identify the materials they were working with [and] sug-
+                                                                      gest settings.” The authors conclude that “HCI researchers could
+                                                              advance [these tools] by leveraging new sensing [...] capabilities”.
+                                                          To further understand what specific challenges exist, we sur-
+                                                               veyed five additional HCI publications [2, 7, 22, 26, 36]. We also con-
+                                                                  ducted formative interviews with six expert users that we recruited
+                                                            by reaching out to makerspaces. Each expert user had several yearsFigure  2:  Existing  material  identification  approaches:
+                                                                        of laser cutting experience working with different material types.(a) Manually selecting from a database (e.g., ULS [50]) or
+                                                              During the 1-hour semi-structured interviews, we interviewed them(b) scanning QR code stickers on sheets (Glowforge). (c) Sen-
+                                                               about their experiences using different material types, difficultiessiCut uses speckle sensing to identify the material based on
+                                                                they had identifying materials, and how different material typesits surface structure without the need for additional tags.
+                                                                           affected their designs for laser cutting. Additionally, we performed
+   In this paper, we investigate how we can identify laser cutting      a study in which we gave 13 novice users, who had used laser cut-
+materials by leveraging one of their inherent properties, i.e., surface       ters at least once but no more than four times, a list of 30 materials
+structure. A material’s surface structure is unique even when it is     commonly found in workshops (list of materials in Section 6.1), and
+
+                                                       25
+
+[page 3]
+SensiCut: Material-Aware Laser Cutting Using Speckle Sensing                                                   UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+asked them to match them to 30 unlabeled sheets. For the interview      sensing platform can provide such safety alerts and prevent human
+responses, we took a bottom-up approach in our thematic analysis       error by determining if hazardous materials are used or when users
+to identify four main challenges, which we report below.                accidentally select wrong laser settings, which can cause a fire.
+
+Characterizing unlabeled sheets: We found that users have a hard
+                                               3  RELATED WORK
+time identifying materials. In our study, novices were able to label
+                                                                        In this section, we summarize previous work on detecting materialon average only 29.23% (SD=6.41) of the sheets correctly. The ones
+                                                                      sheets in laser cutters, discuss sensor-based material classificationthat were correctly identified by most users were cardboard and
+                                                                      techniques, and survey prior work in laser speckle sensing.cork. The top 10 mislabeled sheets were all different types of either
+plastic or wood. However, this is not only an issue for novices, but
+also for experts. One senior maker we interviewed reported that     3.1  Detecting Properties of Material Sheets
+certain materials are too similar to distinguish by only looking and          inside Laser Cutters
+touching. He added that he checks if a sheet is acrylic or Delrin      Several research projects have augmented laser cutters with cam-
+by "breaking the sheet and seeing how brittle it is." Identifying      eras to detect different properties of the material sheet, such as
+materials by their surface structure eliminates these issues since        its location inside the laser cutter, its geometry (i.e., outline and
+even similar types of plastic have different surfaces structures.          position of holes), and the material type.
+                                                        As conventional laser cutting interfaces do not show where
+Democratizing material knowledge: One way to help novices identify
+                                                                    the inserted material sheets are located, users typically align their
+materials is to ensure sheets are labeled at all times. However,
+                                                              drawing with the sheets manually before cutting. To aid this process,
+in practice, this is infeasible to do for all sheets. One expert we
+                                                                     researchers suggested placing a camera on top of the cutting bed
+interviewed, a manager of a large workshop, said that "there is no
+                                                                         to display the sheets’ position to the user (VisiCut [34]). Even with
+way to keep track of all the sheets [as] so many people contribute
+                                                                 a camera preview, packing parts onto sheets can be a cumbersome
+to the scrap piles." Another option if sheets are unlabeled is that
+                                                                             task, especially when the sheet has many holes. To support users,
+novice makers ask an experienced maker which type of material it
+                                                    PacCAM [42] extracts the sheets’ boundary and holes from a photo.
+is. However, Annett et al. [2] report that makers with “knowledge
+                                                         Once the outlines are detected, it provides interaction techniques to
+[of] material [were] often difficult to access” and that users need
+                                                               speed up the packing on the sheet. Fabricaide [46] packs the parts
+“intelligent sensing [of] materials.” Hudson et al. [22] show that
+                                                                during the design process to make the user aware of constraints
+“early in the casual makers’ learning process motivation appeared to
+                                                               such as sheet availability.
+be very fragile” and “early failures [can] result in them completely
+                                                                         After packing the parts onto the sheet, users still have to set the
+giving up.” A smart system that provides access to reliable material
+                                                         power and speed settings for the laser depending on the material
+identification would eliminate this issue, thereby lowering the entry
+                                                                          type. To automatically detect the material type, Laser Cooking [14]
+barrier to laser cutting and democratizing its use.
+                                                                  uses an overhead camera to distinguish between different food
+Automating mundane work: Laser cutting requires several steps      items using the brightness difference of the pixels in the captured
+that are mundane and would benefit from being automated. For      photos. However, this does not work reliably when the materials
+instance, in today’s workflow, users have to identify the sheet,      are visually similar. To bypass this issue, a recent commercial laser
+select the correct material type from the material database, and       cutter (Glowforge Plus [23]) uses tag stickers, i.e., QR codes, attached
+then verify the power/speed settings. Yildirim et al. [55] found that      to the material sheets. Such tags have also recently been studied
+professional users want "automated [fabrication tools] that could       in other areas of digital fabrication research, e.g., as an integrated
+pick up menial work, [e.g.] registering materials." They "find it       feature of 3D printed objects [10, 15, 29]. However, as mentioned in
+frustrating when they have to monitor an autonomous [tool]." A      the introduction, additional tags come with several issues. SensiCut
+material-aware sensing platform can remove the tedious overhead        is able to distinguish between visually similar materials and differs
+and allow users to focus on the essential work.                      from prior work by not relying on external tags and instead sensing
+                                                                    the material type based on its inherent surface structure.
+Enhancing safety of all users: Laser cutting poses both safety and
+health hazards [20, 30]. In our interviews, all experts reported
+                                                         3.2  Material Type Sensing for Applications
+that they experienced multiple fires in the laser cutter at their
+workspaces. One of them said that "all of the places [he has] worked         Outside Personal Fabrication
+at had a fire" and that it is a "huge safety risk." Concerning health,      Outside of the realm of personal fabrication, researchers have
+one of our interviewees, a class instructor, said someone almost cut      explored different ways to sense a material’s type. Rather than
+a hazardous material that includes chlorine, which would release      distinguishing between materials by comparing their colors, re-
+toxic fumes and corrode the machine. In addition, not adhering to      searchers measured a material’s reflectance properties [45]. This
+the rules would have "revoked all class participants’ access to the      can be achieved by capturing images with conventional cameras,
+workshop." For safety-critical tasks, HCI researchers have looked     which include information on the bidirectional reflectance distribu-
+into designing interfaces where the role of users is “mediated by      tion function (BRDF) of materials [38]. However, such techniques
+computer technology” [7, 36]. For fabrication tools specifically,      require multiple images from different perspectives, which can
+Knibbe et al. [26] found the “implementation [of] safety alerts could       either be achieved through multiple cameras or a single camera
+provide significant benefits within group makerspaces.” A smart      placed at different locations [11]. Alternatively, one can use a sin-
+                                                                        gle camera and multiple light sources. For instance, SpeCam [54]
+
+                                                       26
+
+[page 4]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                      Dogan et al.
+
+Figure 3: Speckle sensing. (a) Laser rays reflect offthe material surface and arrive at the image sensor. Phase differences
+between the rays result in mutual interference and thus dark or bright pixels in the captured image. (b) Different materials
+viewed by a regular camera, a scanning electron microscope, and our speckle sensing imaging setup. (c) Our speckle sensing
+add-on consists of a laser pointer, lensless image sensor, microprocessor, and battery.
+
+uses a smartphone display as a multispectral light source and cap-      to the human eye have irregularities that create a reflection pat-
+tures the reflection of the display’s light on a material’s surface      tern unique to the material [8]. For instance, SpecTrans [44] uses
+with the front camera. Lightweight Material Detection [18] uses      speckle sensing in combination with multispectral LED illumina-
+multiple LEDs, photoresistors, and a light sensor IC to determine      tion to understand where the user is holding their smartphone in
+a material’s type. Alternatively, one can identify a material by its       relation to an object made from different transparent materials.
+subsurface scattering properties as measured by time-of-flight (ToF)      In contrast to this work, SensiCut focuses on material identifica-
+cameras [49]. Another technique is to measure the material’s ther-      tion in the context of laser cutting. In particular, with SensiCut,
+mal conductivity: When humans touch a surface, a thermal camera    we contribute an end-to-end material-aware laser cutting pipeline,
+can sense how long the material maintains the temperature in-     a speckle sensing add-on for laser cutters that reduces hardware
+crease caused by the touch [1], which can be used to determine      complexity by taking advantage of deep learning, a user interface
+the material type. In the context of laser cutters, SensiCut’s sensing       that integrates material sensing, and a dataset of speckle patterns
+technique is particularly suitable because it reduces the numbers of       for material types commonly found in makerspaces and workshops.
+hardware components compared to previous work by using only a     As outlined in the next section, our method has the potential to be
+single laser and imaging sensor mounted to the laser cutter’s head.      affordably integrated and democratized in future laser cutters.
+
+                                               4  SPECKLE SENSING HARDWARE ADD-ON
+3.3  Laser Speckle Sensing Applications           FOR LASER CUTTERS
+In contrast to the approaches explained previously, speckle sensing      In this section, we first discuss the working principle behind laser
+is a sensing technique that uses a laser pointer for material identifi-      speckle imaging. We will then show how we built a sensing add-on
+cation. Because the laser cutter already comes with a laser pointer      that can be mounted onto existing laser cutters and highlight the
+to show its current position on the platform, speckle sensing can      technical contributions of our add-on over prior work.
+leverage the existing components in the laser cutter.
+  A laser speckle is a grainy pattern that can be observed when     4.1  Speckle Sensing Working Principle
+a surface is illuminated with a coherent light source, such as a      Figure 3a illustrates how laser speckle sensing works. It uses a
+laser pointer [16]. Speckle sensing has attracted interest in HCI      coherent light source, i.e., a laser, to create the speckles and an
+for different applications, such as environment or motion sensing.     image sensor for capturing them. To create the speckle pattern, the
+VibroSight [56], for instance, analyzes speckle patterns to determine       laser light reflects off the material surface, resulting in a reflectance
+if appliances are on/off. When on, objects vibrate and their surface      pattern (speckle) of bright and dark spots that looks different de-
+moves slightly, which results in a change in the reflected speckles.     pending on the material’s surface structure. This occurs because
+SpeckleSense [57] enables motion sensing for spatially-aware mobile      the tiny features of the material surface lead to small deviations in
+devices by computing how much the speckles have moved from      the optical path of the reflected laser beam. To show this, we pro-
+one image to the next to infer the motion. SpeckleEye [33] and      vide additional electron microscope images of different materials
+CoLux [47] use this approach to also sense hand gestures.              in Figure 3b. Although the materials look visually similar to the
+  While speckle imaging has been used for environment and mo-    human eye, the electron microscope images clearly show different
+tion sensing, it can also be used for material classification. This is      surface structures, resulting in different speckle images that can be
+due to the fact that at the microscale, sheets that appear similar      used for material identification.
+
+                                                       27
+
+[page 5]
+SensiCut: Material-Aware Laser Cutting Using Speckle Sensing                                                   UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+4.2  Hardware Add-on                                                  all the pixels of the bare image sensor and can capture a higher-
+To integrate speckle sensing into an existing laser cutter, we con-      resolution pattern.
+sider (1) which light source and (2) image sensor to use, as well as       Microprocessor and Battery: Since commercial laser cutters are closed
+(3) how to mount all required components on the platform. We pro-      source, we had to add a small and lightweight microprocessor and
+vide additional specifications for each component in the appendix.     an external battery pack to allow our add-on to capture images.
+Laser Pointer: Our initial idea was to utilize the laser pointer present      Since the microprocessor has limited computational capacity, we
+in our laser cutter (model: Universal Laser Systems (ULS) PLS6.150D),     send the captured images wirelessly to a computer for further pro-
+which conventionally serves as a guide to align the material sheet.      cessing. To make speckle sensing available in future laser cutters,
+However, we found that laser pointers need to be sufficiently pow-     manufacturers do not need to add these components since laser
+erful to create speckles detectable by the image sensor. For this       cutters already include processing hardware and a power supply.
+reason, green laser pointers work best given equal power since      Mounting on Laser Cutter: To make our hardware add-on compact
+most commercial cameras have a Bayer mask with twice as many     and easy to use, we designed and 3D printed the lightweight me-
+green elements as red or blue. Unfortunately, our laser cutter has      chanical housing (60g) shown in Figure 3c. The housing snaps onto
+a red laser pointer with a power of <1 mW, which according to      the laser cutter’s head and can be mounted with a small rod. At-
+our experiments was not sufficient to create detectable speckle pat-      taching the sensing hardware to the laser head allows us to avoid
+terns. We therefore decided to use an additional green laser pointer      additional calibration since because of the mount, the add-on is
+(515nm, <5mW). In the future, this additional laser pointer may not      always located at a fixed offset from the laser. All together, the
+be necessary if manufacturers increase the power of their existing      add-on weighs 114g.
+laser pointers.
+                                                                        In summary, our speckle-based hardware add-on consists of
+Image Sensor: Our goal was to choose a sensing setup that is com-     a laser pointer, a lensless image sensor, a microprocessor, and a
+pact, i.e., uses as few components as possible, yet provides suffi-      battery pack. However, to integrate speckle sensing into future laser
+ciently high resolution to detect the speckles. When surveying the       cutters, manufacturers only need to add the lensless image sensor –
+related work, we found that existing setups consist of multiple sen-        all other components (power and computing infrastructure, laser
+sors and/or LEDs [18, 44]. Each component in these setups helps       pointer) already exist in laser cutters.
+acquire a unique datapoint related to high-level statistics, such as
+the average brightness or overall spectral reflectivity, which are    5  USER INTERFACE & APPLICATIONS
+then input into a classifier as 1D data. We found that we can re-
+                                                                     In this section, we describe our custom user interface (UI) that
+duce the hardware complexity over prior work to only a single
+                                                                        integrates laser speckle sensing into the laser cutting pipeline. In
+image sensor if feed the raw image, in which the 2D spatial data
+                                                                             particular, we show how it helps users identify the material of a
+correlates with the materials’ surface structure, directly into a con-
+                                                                           single sheet or multiple sheets at once, and supports users with cut-
+volutional deep neural network (see Section 6.3). Although the 2D
+                                                                          ting or engraving multi-material objects. Additionally, SensiCut can
+image input requires additional time to compute the prediction
+                                                                              offer safety warnings, provide extra information on materials, and
+result compared to 1D data, it does cause not a disruption to the
+                                                                    help with kerf-related geometry adjustments. We also describe how
+laser cutting workflow (0.21s on a 2GHz Intel Core i5 processor).
+                                                 we use the interface and SensiCut’s material sensing capabilities
+  For the image sensor, we chose an 8MP module (model: Rasp-
+                                                                           for different applications.
+berry Pi [35]. As explained previously, this image sensor, like most
+                                                                         Similar to the traditional laser cutting pipeline, users first start
+commercial ones, has a higher sensitivity to the green region of
+                                                            by loading their design (i.e., an SVG file) into the SensiCut UI, which
+the spectrum [48], which is beneficial for capturing speckle images
+                                                                  subsequently shows it on the canvas (Figure 4a). Next, users place
+created by our green laser pointer. We placed the laser pointer and
+                                                                    the material sheet they intend to use inside the laser cutter.
+image sensor as close as possible so that the speckles’ intensity
+caused by the laser illumination is high enough when captured by
+the image sensor.
+   Before mounting the image sensor, we removed the lens of the
+camera module using a lens focus adjustment tool. We did this
+because the laser pointer only illuminates a tiny area on the material
+sheet (i.e., size of the laser spot). When imaging the sheet with the
+off-the-shelf camera module that has the lens attached, the speckle
+is present in only a small portion of the entire image because the
+lens directs not just the laser light, but all the available light rays
+in the scene onto the image sensor. This gives us less speckle data
+to work with. When removing the lens from the camera module,     Figure 4: SensiCut UI. (a) The Pinpoint tool allows users to
+however, it is mainly just the reflected laser light that hits the sensor,      identify the material at a desired location on the cutting bed.
+causing the speckle pattern to appear across the entire image (last       (b) The user enters the thickness value corresponding to the
+column in Figure 3b). Thus, the camera module with no lens utilizes      detected sheet and starts cutting.
+
+                                                       28
+
+[page 6]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                      Dogan et al.
+
+Figure 5: Making a face shield. (a) Find flexible sheets from the stockpiles and (b) place in the cutter. (c) Upon identification, the
+UI labels all 3 materials and gives relevant information on, e.g., their handling and safety. (d) After the cut parts are assembled,
+the shield can be safely sanitized with alcohol.
+
+5.1  Identifying Single Material Sheets                    affected by kerf, SensiCut shows a warning to the user and then of-
+To identify a single material sheet, users point SensiCut’s laser       fers three options to address it: SensiCut can either slightly enlarge
+pointer to a desired location on the sheet as shown in Figure 4a.      the design based on the material type, smooth out too intricate
+They can do this by first choosing the Pinpoint tool (arrow 1) and       details, or ask the user to adjust the file manually in the drawing
+clicking the point on the canvas that corresponds to the physical       editor (e.g., Adobe Illustrator).
+location in the laser cutter (arrow 2). SensiCut then moves the laser        Application: Fabricating a Face Shield From Different Unlabeled
+over this location to capture the speckle pattern and classify the       Scraps: In this application example, we would like to fabricate a
+material. The resulting material name is then shown to the user      face shield and use transparent plastic materials to ensure clear
+(arrow 3).                                                              sight while wearing it. We start by surveying different designs
+   After the user clicks Continue, the shapes in the canvas are color-      online and after deciding on one [12], we download the parts, which
+coded to reflect the material type (e.g., red corresponds to Cast       consist of a visor and a shield. The design instructions highlight the
+Acrylic). The user then enters the material thickness in the text      importance of using the correct material for each part. In particular,
+field next to the classification result (Figure 4b). Once ready for laser         it is recommended to use a transparent rigid material for the visor
+cutting, they can hit the Start button and SensiCut automatically        (e.g., acrylic) and a transparent flexible material for the face shield
+retrieves the appropriate laser power, speed, and pulse per inch        (e.g., acetate or PETG).
+(PPI) settings from the material settings database.                We start by browsing through the leftover scrap materials from
+  Using the identified material type, SensiCut can further support      our workshop. However, while going through the transparent scrap
+users via different functionalities:                                        materials, we notice that almost all of them are unlabeled. To make
+Toxic and Flammable Material Warnings: As mentioned in the in-      the visor, we take the first rigid transparent material we find in the
+troduction, there are many materials that should not be laser cut       pile that has a sufficient size and place it inside the laser cutter. We
+because they are toxic, flammable, and/or harmful to the machine.     then open SensiCut’s UI (Figure 4a) and select Pinpoint to identify
+Based on the identified material type, SensiCut displays a warning      the material at a desired location. The right-hand bar shows the
+whenever the user requests to cut a material that is hazardous and      material has been detected as cast acrylic, which is a suitable rigid
+should not be used in the laser cutter.                                 material for the visor. Once we confirm, SensiCut automatically
+                                                                            retrieves the appropriate power/speed settings for this job and the
+Showing Material-Relevant Information: Even though some materials       laser cutter starts cutting the acrylic.
+appear similar, they may exhibit different characteristics, which      We repeat the procedure for the shield, which needs to be made
+novice users may not be aware of. To address this, SensiCut displays     from a flexible transparent material. We go back to the scrap ma-
+additional information on each detected material to inform users       terials and find three different flexible sheets (Figure 5a). We read
+about general characteristics of the material, ideal uses with sample      online that acetate and PETG may be more suitable than other
+pictures, and handling/care instructions. We referred to the laser       plastics, but are not sure which one is which. We take all three and
+cutting service Ponoko [24] to retrieve this information. Workshop      place them in the laser cutter. In the UI, we then choose Identify
+managers can edit and extend this information depending on the       sheets and set the number of sheets to 3. Next, we click on one
+workshop type and its users (architecture vs. engineering).             point on each sheet to instruct SensiCut to identify the material
+                                                                              there. Once the results are displayed, we realize that one of them isKerf Adjustments: Design files can have details that are too intri-
+                                                                 a polycarbonate (Lexan), which SensiCut labels with a "hazardous"cate for certain material types, especially when the sheets are thin.
+                                                            warning (Figure 5c). The other two sheets are identified as acetateCutting these fine geometries can fuse details together because of
+                                                           and (thin) cast acrylic.kerf. The kerf, i.e., the amount of the material removed due to the
+laser, depends on the type of the material [39, 40]. When details are
+
+                                                       29
+
+[page 7]
+SensiCut: Material-Aware Laser Cutting Using Speckle Sensing                                                   UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+Figure 6: Rapid material testing for product design. (a) Choosing multiple samples from a material swatch and (b) inserting in
+the laser cutter. (c) After sensing, the UI matches each shape with the corresponding material. It also warns that the kerf for
+felt will compromise the design.
+
+  To learn more about the difference between the two materials,     one looks best when worn. To evaluate different material types, we
+SensiCut shows information from its knowledge database and dis-      pick a handful of white samples from a material swatch (Figure 6a).
+plays it on the corresponding material. For example, it shows that       To speed up our prototyping process, we want to cut all the
+acetate has high impact strength and is reasonably flexible, and that,      material samples at once. To do this, we place all our selected
+in contrast to acrylic, it can be wiped down with alcohol, which is      material samples on the laser cutter bed as shown in Figure 6b.
+important to disinfect the shield. We remove the Lexan and acrylic    We then load the earring design. Next, we position a copy of the
+sheets from the laser cutter, choose acetate in the UI, and start      earring design in the UI in the location where each material sample
+cutting. Now that all parts are cut, we can assemble the final face        is placed. Next, we choose the Scan multiple shapes option. After
+shield (Figure 5d).                                                    the scan, each earring’s shape is color-coded to reflect the detected
+                                                                       material type: felt, foam board, cast acrylic, and leather (Figure 6c).
+                                                                     Next, we enter the thickness for each material sheet: 1mm for
+                                                                                       felt and leather, and 3mm for the others. For felt, SensiCut shows
+5.2  Identifying Multiple Sheets of Different          a notification that our design has details that are too intricate for
+     Materials at Once                                     a thickness of 1mm and may thus fuse together because of kerf
+SensiCut also allows users to cut multiple sheets of different mate-      (Figure 7b). We choose the Make shape bigger option and enlarge
+rial types in rapid succession. The user first loads the design files      the felt earring so that the minimum feature size no longer goes
+that contain the shapes they want to cut from the different sheets.     below the kerf limit (Figure 7a). Once adjusted, we cut and engrave
+Next, they place the corresponding material sheets inside the laser        all sheets in a single job. The finished earring prototypes are shown
+cutter and initiate the Scan multiple shapes mode. This causes Sen-      in Figure 7c.
+siCut to go to the location of each shape and capture an image
+there for material identification. The resulting material names are     5.3  Engraving onto Multi-Material Objects
+then displayed in the Material Detection sidebar and the shapes are
+                                                       Compared to individual material sheets, cutting or engraving de-
+similarly color-coded based on the material types.
+                                                                       signs onto multi-material objects (e.g., the smartphone case in Fig-
+  Application: Rapid Testing of Multiple Material Types for Product      ure 8a) is a particularly challenging task. It requires a cumbersome
+Design: In our second example, we want to rapidly prototype a new     workflow where users first have to split the design into multiple
+earring design in a white color. We want to fabricate the earrings        files, one for each material. More specifically, proper alignment
+to test the look and feel of different materials to determine which      of the shapes in the digital design with the different parts of the
+
+Figure 7: Adjusting the design for kerf. (a) The user can enlarge the shape to compensate for the thicker kerf for felt. (b) With-
+out the adjustment, details like the hole and fine blades of the leaf disappear in the cut felt. (c) The fabricated prototypes.
+
+                                                       30
+
+[page 8]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                      Dogan et al.
+
+Figure 8: Engraving a multi-material phone case, which consists of (a) wood-like rubber and leather. SensiCut scans (b) the
+input design’s outline and (c) splits it into two parts based on the material type detection. (d) Engraved design.
+
+physical object is challenging without knowing where the material     would have been burned. Further, it would be particularly difficult
+borders are located.                                                   to achieve this without SensiCut: One would have to remove the
+  SensiCut facilitates cutting and engraving on multi-material      iron-on plastic from the fabric itself, engrave the plastic and fabric
+objects by automatically splitting the design precisely along the       separately, and put them back together precisely. This shows how
+border of different materials by sensing the material type at each      SensiCut could help users further customize garments that have
+point in the design. For this, users start by loading a single file       non-textile parts (e.g., [13]) quickly and on demand.
+containing the entire design, insert the multi-material object into
+the laser cutter, position the design onto the multi-material object,
+and select the Scan multi-material objects mode. SensiCut then
+samples points along the laser-cut path to identify the material at
+each point. The scanning progress is shown in the SensiCut UI by
+highlighting the scanned trajectory. After scanning is completed,
+SensiCut splits the design according to the detected material type
+at each point to ensure the correct laser settings will be used.
+
+   Application: Personalizing Existing Multi-Material Products: In      Figure 9: Engraving a pattern on a T-shirt that has (a) plastic
+this example, we want to engrave a custom design at the center of      details on it. (b) SensiCut uses the right combination of laser
+a smartphone case that consists of two different materials across      settings after partitioning the design (middle). Top/bottom
+its surface, i.e., leather and wooden parts (Figure 8a).              shows the outcome for singular settings.
+   First, we load the design file, position it on top of the phone case,
+and select Scan multi-material objects, which then moves the laser
+head along the design’s engraving path to detect the material at    6  CLASSIFICATION OF MATERIALS
+each point (Figure 8b). Once the scan is complete, SensiCut splits the
+                                                                 SensiCut can differentiate between 30 different materials relevant
+design into two parts, one for each of the two materials (Figure 8c).
+                                                                       to the challenges laser cutter users face. In the next section, we
+  Once SensiCut identified the materials, we realize that the part
+                                                                         discuss how we built a dataset of speckle patterns of these materials
+we had thought was wood is actually made of silicone rubber with
+                                                                 using an automated script, and how we trained a convolutional
+a decorative wood pattern. SensiCut is not deceived by the disguise
+                                                                    neural network (CNN) to be able to distinguish between them.
+pattern because it measures surface structure and sets the correct
+laser engraving settings. Once we confirm, our design is engraved     6.1  Choosing Material Samples
+onto our multi-material phone case (Figure 8c).
+                                                                For our dataset, our goal was to choose materials that are most
+   Application: Customizing Multi-Material Garments: Figure 9a      representative of the materials commonly found in makerspaces
+shows another multi-material item, i.e. a T-shirt, that we want to     and workshops, with a particular focus on the ones that cause
+engrave with a custom seagull design. The T-shirt has a plastic iron-     confusion because of their appearances. Figure 10a summarizes
+on material applied on it. To engrave our design, SensiCut detects      the list of materials we compiled by surveying a range of online
+which parts are made of textile and which are made of plastic. It then      communities (e.g., Thingiverse [31], Instructables [4]), educational
+splits the seagull design into multiple paths accordingly and assigns      materials on laser cutting [5], supply vendors [24, 28], as well as
+the correct laser power/speed settings for each one (Figure 9b). If we      the laser cutter material databases that come with the default laser
+had instead used only one set of laser power/speed settings for the       cutter control software (e.g., ULS Universal Control Panel [50]).
+entire seagull design, i.e., the settings for either textile or plastic, the       The resulting material list includes 30 different materials ranging
+lines would either not be visible on the yellow plastic or the textile     from different types of paper, plastic, wood, fabric to (engraved)
+
+                                                       31
+
+[page 9]
+SensiCut: Material-Aware Laser Cutting Using Speckle Sensing                                                   UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+metal. In the next section, we discuss how these selected materials      Preliminary Experiment: Before capturing data for all materials,
+are representative of the challenges that laser cutter users face.      we ran a preliminary experiment to determine two values: (1) the
+                                                                        distance between the image sensor and the material surface at which
+Different Laser Cutting Materials with Similar Appearance: As our
+                                                                   the speckle pattern is most visible, and (2) the number of images
+formative material labeling study showed, plastics are particularly
+                                                                 necessary for training the classifier with high accuracy. For the
+challenging to distinguish for users due to their visual similar-
+                                                                            distance, we empirically found that 11cm between our image sensor
+ity (Figure 10b). To represent such cases, we purchased samples of
+                                                           and the material surface led to the best results. For the number of
+cast acrylic, extruded acrylic, and Delrin (also known as acetal or
+                                                                    images, we placed material samples below the image sensor at the
+POM) of the same color, which require different settings to properly
+                                                         recommended distance and took images, moving the sample in the
+cut/engrave a design [5]. We also included samples of different
+                                                          xy plane manually to simulate how the laser cutter would take
+transparent sheets, i.e., acrylic, PETG, and acetate. In addition, we
+                                                             images at various points of the sheet. We found empirically that
+included other materials that have slightly varying appearances,
+                                                            around 80-100 images are sufficient for each material to train a
+but still are difficult to distinguish for non-expert users who are
+                                           CNN for classification.
+not familiar with the specific nuances, such as different types of
+wood (e.g., maple, oak, bamboo, or birch) [52].                      Data Collection: After this manual exploration, we started the data
+                                                                          collection of all materials. For this, we wrote a script to automate
+Hazardous Materials that Look Similar to Safe Ones: To represent
+                                                                   the laser cutter’s movement and image capture. For our material
+cases where some of the commonly found materials in workshops
+                                                               samples (6.3cm x 6.3cm), we chose to capture a 9x9 grid of points
+are hazardous (flammable, toxic, or harmful to the machine) and
+                                                                     leading to 81 images, which satisfies our criteria from the prelimi-
+cannot be safely laser cut [5, 27], we included polyvinyl chloride
+                                                               nary experiment. For consistency, we kept the image sensor settings,
+(PVC), Lexan (polycarbonate), acrylonitrile butadiene styrene (ABS),
+                                                                                                              i.e., exposure time, digital/analog gains, and white balance constant.
+and carbon fiber sheets. PVC is often mistaken for the common
+                                                                             Additionally, we captured images at different heights (z-locations)
+laser-cut material acrylic. However, it is highly toxic as it releases
+                                                                         to ensure that the network can classify materials of different thick-
+hydrochloric acid fumes when heated, which also rapidly corrode
+                                                                        nesses. This is necessary since the speckle pattern changes with
+the laser system [20]. Lexan and ABS are also hazardous and easily
+                                                                   the distance between the material surface and the image sensor.
+flammable2 but look similar to safe plastics. However, whether
+                                             We chose 8 different heights ranging from 0mm (to support paper)
+a material is considered safe for laser cutting or not depends on
+                                                                       to 7mm (thickest material sheet we were able to buy) spaced at
+the specific hardware setup (air filter type and volume, power of
+                                          1mm increments. However, not every sheet has a thickness of a
+laser) as well as local regulations [17]. For our setup, materials in
+                                                                    multiple of 1mm (e.g., some sheets are 2.5mm). We can generate
+the ULS material database that comes with our laser cutter and
+                                                                               this additional data using data augmentation methods as explained
+its UAC 2000 filter (MERV 14, HEPA, 2 Carbon filters) are marked
+                                                                       in Section 6.3. Since our model was trained for materials with a
+as safe. For instance, polystyrene is listed as safe for our setup
+                                                                      thickness of 0-7mm and the material surface was 11cm away from
+but may not be safe for others. Thus, we recommend that when
+                                                                    the image sensor, this leads to an effective detection range of 110-
+deployed in a new workshop, SensiCut’s database be updated by the
+                                                         117mm. To integrate material identification into other cutting-based
+workshop manager locally after checking material safety data sheets
+                                                           methods like LaserOrigami [32] or FoldTronics [53], the model can
+(MSDS) for potential laser generated air contaminants (LGAC).
+                                                              be trained for larger distances in the future.
+Workshop managers should also talk to their local occupational
+health institution (e.g., NIOSH 3 in the US).                               Dataset: Our final data set contains 38,232 images from 59 material
+                                                                 samples of 30 unique materials (14.93 GB, 800x800 pixels each). Each
+  To make the material composition of our dataset representative
+                                                                       material sample includes 648 images (81 images/height x 8 heights),
+of a real-world workshop, where certain materials like acrylic and
+                                                           which took about 40 minutes to capture with our automated setup.
+cardboard are much more available in terms of quantity/color op-
+                                                       The majority of this time is spent waiting for the laser head to
+tions, we included more than 1 sheet for these as seen in Figure 10a.
+                                                                                 stabilize after moving to a new location to ensure that the captured
+This also allows us to evaluate our system for different colors and
+                                                           image is not blurry. The dataset is used for training the CNN and
+transparencies. In total, we used 59 material samples, the majority
+                                                              does not need to be stored on the user’s computer. The trained
+of which were purchased from Ponoko [24], except for the 5 haz-
+                                            CNN model that is used at detection time is 120MB. The dataset is
+ardous material sheets (PVC, Lexan, etc.), which we purchased from                                                                        publicly available4.
+other suppliers on Amazon.com. A list of these material samples
+and the associated vendors can be found in the appendix.
+                                                         6.3  Training the Neural Network
+                                                        To train the CNN and build a detection model using the captured6.2  Data Capture & Material Speckle Dataset
+                                                                     images, we used transfer learning with a ResNet-50 model [19] that
+After purchasing the different materials, we captured images of                                                       was pre-trained on the ImageNet dataset [41]. We used the Adam
+each sample to build a dataset for training our convolutional neural                                                                   optimizer with a learning rate of 0.003 and a batch size of 64. We
+network.                                                              used 80% of images for the training set and reserved 20% for the
+                                                                        validation set.
+
+2https://wiki.aalto.fi/display/AF/Laser+Cutter+Materials
+3https://www.cdc.gov/niosh/                                                                 4https://hcie.csail.mit.edu/research/sensicut/sensicut.html
+
+                                                       32
+
+[page 10]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                      Dogan et al.
+
+Figure 10: Material considerations and evaluation. (a) Most common material types for laser cutting. (b) Visually similar ma-
+terials. (c) Confusion matrix from our trained classifier for 30 material subtypes.
+
+Image Size Used for Training: For the input image size, we chose    7  EVALUATION OF MATERIAL
+256x256 pixels. Although we captured the images in 800x800 pixels,      CLASSIFICATION
+we found that the higher resolution caused lower accuracy as the
+                                             We conducted a technical evaluation to determine our trained clas-
+model overfit to irrelevant details in the image. The lower resolution
+                                                                                         sifier’s accuracy. We also carried out additional tests to understand
+input also saves training time because the model has fewer nodes
+                                                   how the model generalizes to different physical conditions (rotation
+to compute. Moreover, it speeds up the detection during use (i.e.,
+                                                                       of sheets, illumination variations) and material sheets purchased
+average prediction time: 0.21s for 256x256px vs. 0.51s for 400x400px
+                                                            from different vendors.
+on a 2GHz Intel Core i5). We still keep the full-size images in our
+dataset to enable future research.
+Data Augmentation: To make the model robust to different lighting     7.1  Detection Accuracy Results
+conditions and intermediate sheet thicknesses (e.g., 2.5mm), we     The results of the classification accuracy for the 30 different mate-
+generated additional images during training using data augmen-       rials in our dataset are shown as a confusion matrix in Figure 10c.
+tation. Every time the network starts training on a new batch of     Our average identification accuracy is 98.01% (SD=0.20) across the
+images, a portion of the images is transformed by changing the       different materials. This is based on a 5-fold cross-validation, which
+brightness and the contrast of all pixels (by up to ±30%), as well    we ran to ensure consistency of the classification accuracy across
+as zooming into the image to enlarge the speckles as would be the       different training and validation splits. The small standard deviation
+case when the thickness of the sheet decreases (by up to ±20%).     shows that training our model leads to similar results independent
+This allows our model to generalize better and also saves time by      of how the dataset is split. For this reason and the fact that cross-
+avoiding the capture of more images with the physical setup.           validation is a time-consuming procedure (30 hours for 5-fold), the
+                                                               remainder of the technical evaluation is based on a single run.In the future, new materials can be added to SensiCut by capturing
+                                             We further analyzed the results to understand which of themore speckle images and adding them to the dataset. For this, the
+                                                                       materials outlined in Section 6.1 are confused for each other most.neural network needs to be retrained but the weights from this pre-
+                                                                  For instance, given a specific color (either white, black, or red), wevious training can be used (transfer learning), which significantly
+                                                                     evaluated the identification accuracy across cast acrylic, felt, paper,speeds up the process , i.e., takes only 10-12 minutes vs. 6 hours
+                                                          and laminated MDF. The accuracy was 100% for white and red,training from scratch.
+                                                          and 92% (SD=12.72) for black, on average. The latter is likely due
+                                                                       to the fact that black reflects less light. Since the image sensor’s
+                                                                 exposure is the same for all photos, this causes the reduced accuracy
+
+                                                       33
+
+[page 11]
+SensiCut: Material-Aware Laser Cutting Using Speckle Sensing                                                   UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+                    Figure 11: Effect of (a) varying illumination and (b) sheet orientation on detection.
+
+for black materials. Enabling adaptive exposure when capturing      because such materials allow light to pass through in all directions.
+images could eliminate this difference in the future [54].              This can be overcome by capturing additional images of clear ma-
+   Figure 10c also shows materials that were mistaken for each       terials under the varying light conditions and then retraining the
+other. For instance, leather and silicone were confused with each      model. Indeed, such retraining resulted in an increased accuracy of
+other at a relatively high rate compared to other pairs. We believe      88.10% (shown in the last bar). We also found that retraining the
+this is because our full-grain leather piece is hot stuffed, i.e., con-     model on this augmented dataset did not have a major impact on
+ditioned with unrefined oils and greases, which likely makes its      other materials’ detection (only by 0.41% on average).
+surface structure closer to that of silicone. One can also observe
+                                                                      Orientation of the Sheets: The images we captured for our main
+some confusion between walnut and paper-based materials, such
+                                                                        dataset were all taken in a specific sheet orientation. We thus eval-
+as cardstock. Thesimilarity in their surfaces may be due to the fact
+                                                                uated if the classifier is still accurate when the sheets are arbi-
+that paper is produced using cellulose fibres derived from wood.
+                                                                               trarily rotated for materials with uniform (e.g., acrylic) or non-
+  We also evaluated the accuracy of materials within the same
+                                                                       uniform/irregular surface structure (e.g., wood). For this, we created
+material groups. We got a mean accuracy of 98.92% across woods
+                                                          an additional test set by capturing speckle images while rotating
+(SD=1.66), 98.84% across plastics (SD=2.36), 97.25% across textiles
+                                                                    the material sheets at 45◦increments. For materials with uniform
+(SD=2.50), 95.90% (SD=2.94) across paper-based materials, and 97.00%
+                                                                        surface (plastic, textile, paper, metal), we picked two subtypes each
+(SD=2.16) across metals. The fact that paper-based sheets had the
+                                                                               (cast acrylic, Delrin, cardboard, matboard, felt, leather, aluminium,
+lowest rate is expected as they share the most similarities in their
+                                                              carbon steel). For materials with non-uniform surface, we tested
+surface structures among different subtypes (e.g., cardstock vs. card-
+                                                                      eight subtypes of wood (oak, maple, walnut, birch, MDF, veneer,
+board have a similar surface texture).
+                                                            bamboo, laminated).
+                                                           The results are shown in Figure 11b. The lowest average detection
+7.2  Effect of Illumination and Sheet                    accuracy was for wood sheets (70.31%), which also had a high
+     Orientation on Detection                              standard deviation among the wood subtypes (24.94%). This is due to
+To understand how detection accuracy is affected under different      the fact that wood sheets included both artificial ones with regular
+illumination (ambient light) conditions and sheet orientations, we      surface structure (e.g., MDF), which resulted in 100% detection
+ran additional tests.                                                   accuracy, and natural woods with irregular surface structure (e.g.,
+                                                                           oak), which resulted in lower accuracies. The misidentified images
+Ambient Light: When we captured the images for our main dataset,                                                                           for those materials were all captured at the odd degrees (45◦, 135◦,
+we kept illumination in the workshop low (i.e., all lights turned off).                                                                                          etc.). We believe this is due to the cellular 3D microstructure of
+To evaluate if the trained model can distinguish between materials                                                                        natural wood that has a 90◦rotational symmetry at the microscopic
+even when the ambient light varies, we created an additional test                                                                            level [3]. We can increase detection accuracy for natural woods
+set of images under different lighting conditions. For this, we used                                                         by augmenting the training dataset with more pictures taken at
+two lamps, one on the left and one on the right corner of the room,                                                                            different angles, at the expense of longer capture time.
+resulting in three conditions (light1 on, light2 on, both lights on)
+that cover an illumination range of up to 80 lux, in addition to the
+initial data with all lights off. We tested this on different black and     7.3  Generalization to Different Material
+white sheets, representing the two ends of the light reflectance         Batches and Manufacturers
+spectrum, as well as clear (transparent) sheets. We compare the
+                                                                     In our main dataset, each set of samples came from one manu-
+accuracy in the following three scenarios: 8 white and 8 black sheets
+                                                                             facturer. To ensure that our trained model can work robustly for
+(for each color 2 sheets per type: plastic, paper, textile, wood), and
+                                                                       sheets from different batches of the same manufacturer or different
+6 transparent sheets (all plastic).
+                                                                   manufacturers, we conducted the following two tests.
+  The results are shown in Figure 11a. We found that the increased
+brightness did not have a major impact on the detection of white     New sheets from the same manufacturer: Two months after we pur-
+and black sheets. For clear sheets, however, the mean accuracy      chased our samples, we ordered a second batch of sheets from
+was lower (66.67%). The reason for this is that while opaque sheets      Ponoko (two subtypes per material: oak, maple, cast acrylic, Delrin,
+benefit from data augmentation, this is not the case for clear sheets.        felt, leather, cardboard, cardstock) and placed them inside the laser
+We found that the illumination increase in the room was not realis-      cutter to test if our trained model can still identify them. We found
+tically simulated in the digitally generated images of clear sheets       that only the maple sheet was incorrectly classified. As explained in
+
+                                                       34
+
+[page 12]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                      Dogan et al.
+
+Section 7.2, this is likely due to unique microstructural orientation      a Firebird server and Database Workbench 5 Pro to create an interim
+of natural wooden sheets.                                            datasheet from which we can look up values as needed.
+                                                          To detect kerf-related issues, we first dilate the drawing with
+New sheets from different manufacturers: To test if sheets from differ-
+                                                               a kernel of the size of the material-specific kerf. We check if two
+ent manufacturers can be reliably identified, we ordered 8 different
+                                                                 curves overlap or if the dilation results in extra blobs, i.e., the cut
+sheets from various vendors on Amazon.com (two subtypes per
+                                                 may lead to an undesired shape. The materials’ kerf values are
+material: birch, cork, cast acrylic, Lexan, leather, felt, cardboard,
+                                                                based on the "Minimum feature size" values listed on Ponoko.
+matboard). Only one of them, leather, was incorrectly classified. We
+                                                                   For the multi-material object mode, our system samples points
+later found out that the new sample was synthetic leather, whereas
+                                                                  uniformly along the cutting path and processes the captured images
+the classifier was trained on natural leather.
+                                                                 according to the pipeline described previously. Our system then
+  While the above evaluation demonstrated that our classification      assigns the respective identified material to each part of the users’
+model can detect material types across various conditions, more      drawings.
+longitudinal tests are needed to further verify its applicability across
+various workshop settings.
+
+                                               9  DISCUSSION8 SOFTWARE IMPLEMENTATION
+                                                                     In the next section, we discuss insights gained from our work,
+Our user interface is Web-based and implemented using JavaScript
+                                                            acknowledge the limitations of our approach, and propose future
+and the Paper.js library. When users request a material identifica-
+                                                                         research.
+tion, our system automatically moves the laser cutter head to the
+corresponding xy-coordinates on the physical cutting bed. These      Avoiding Dust on the Sensor: In conventional cameras, lenses help
+coordinates are offset by the distance between SensiCut’s laser      prevent dust particles from landing on the sensor. Although we use
+pointer and the cutting laser. For the z-value, a fixed distance to the      a lensless image sensor to capture the speckle patterns, over the
+sheet is used for capturing the speckles (Section 6.2). To input the      course of our research we did not observe the lack of the lens to
+coordinates and initiate the movement, our system uses the PyAu-       interfere with classification results. We hypothesize that this is the
+toGUI library to interface with the ULS Universal Control Panel      case because (1) the sensor is facing down, which prevents dust
+(UCP). It then detects if the laser head stopped moving, i.e., is stable       particles from reaching the surface of the sensor due to gravity, and
+enough to take a picture, by checking if the laser is in idle mode.       (2) the ventilation in the laser cutter bed sucks away particles from
+This is indicated via a color change in UCP, which our system can      the image sensor.
+detect via PyAutoGUI’s screenshot() and getcolors() functions.
+                                                                    Confidence Scores for Misidentified and/or Unknown Materials: The
+   Next, the captured image is wirelessly sent from the hardware
+                                                                  neural network’s final layer outputs a vector for the confidence
+add-on’s Raspberry Pi board to the main server, which runs on an
+                                                                    score of each material type. If multiple types have similar scores,
+external computer. This Python server uses the image as input to
+                                                                   the material is either misclassified or not included in the original
+the trained CNN model, which was implemented using PyTorch
+                                                                          training dataset. As part of our future work, we will extend the user
+and fast.ai [21]. The CNN returns the classification results, which
+                                                                           interface to show bars to visualize the confidence scores and inform
+are then displayed in the UI. The communication between the
+                                                                   the user to act with caution when confidence scores of multiple
+JavaScript front-end and the Python back-end is handled by the
+                                                                        materials are similar. Additionally, a confidence threshold for when
+Socket.IO framework. The complete pipeline is shown in Figure 12.
+                                                                  a material is safely classified could be set by the workshop manager
+                                                                           for all users of the workshop.
+
+                                                                                  Effect of Scratches on Sheets: Scratches on sheets are often local, i.e.,
+                                                                 they occur when a sheet’s sharp corner abrades a spot on another
+                                                                           sheet’s surface. We picked 2 cast acrylic, 2 birch, 2 cardboard sheets
+                                                                with the most scratches from the material pile in our workshop and
+                                                                   captured speckle patterns at 30 uniformly distributed points across
+                                                                     the surface of each material sample. We found that the majority of
+                                                                      points were correctly classified, i.e. 90% for acrylic, 91.7% for birch,
+                                                                86.7% for cardboard. In future work, to make material detection
+Figure 12: Our detection pipeline takes the user’s drawing      robust to local scratches, SensiCut could take more than one image
+as input and turns it into target points to capture speckle     and cross-check the classification result at the expense of longer
+patterns. The captured images at those points are passed to      detection times.
+the CNN to retrieve the material label.
+                                                                       Materials with Protective Cover: Some material sheets come with a
+                                                                         protective plastic/paper cover to avoid scratches during transporta-
+   After the user confirms the results, the laser power, speed, and       tion and some users may prefer to leave it on during laser cutting.
+PPI (pulses per inch) settings are retrieved from the ULS database      Since SensiCut needs access to the material’s surface, users can peel
+based on the detected material. Because the UCP interface does not      a small section from the corner and use our interface’s Pinpoint
+have an API, we extracted these values from the its back-end using      function to detect the material type from that corner.
+
+                                                       35
+
+[page 13]
+SensiCut: Material-Aware Laser Cutting Using Speckle Sensing                                                   UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+Estimating the Sheet Thickness from Speckles: As the distance be-      into future commercial products, which only requires adding the
+tween the image sensor and the material surface increases, the       lensless image sensor and adjusting the power of the existing visible
+speckles appear larger in the image [47]. If the pictures are taken       laser pointer.
+at a fixed height (i.e., a fixed distance of the laser head to the cut-
+ting bed), then the surface of thicker sheets is closer to the laser   ACKNOWLEDGMENTS
+head, which results in smaller speckles, while thinner sheets are    We wholeheartedly thank Mike Sinclair, Nur Yidirim, Ticha Setha-
+further away from the laser head, resulting in larger speckles. We       pakdi, Alexandre Kaspar, Liane Makatura, and Jack Forman for their
+tested if this can be used to detect the sheet thickness by using      support and insights. We would also like to thank the anonymous
+the same dataset and CNN structure as the material type classi-      reviewers for their feedback and suggestions. This work was sup-
+fier (ResNet). However, as this is a regression problem, we used      ported by the NSF Award 1716413, the MIT Portugal Initiative, and
+mean squared error instead of cross-entropy as our loss function.      the MIT Mechanical Engineering MathWorks Seed Fund Program.
+An initial test across 14 material sheets gave us a mean error of
+0.55mm (SD=0.68mm). For the ULS laser lens we have, the depth of   REFERENCES
+focus (i.e., tolerance to deviations from the laser’s focus) is 2.54 mm,          [1] Yomna Abdelrahman, Alireza Sahami Shirazi, Niels Henze, and Albrecht Schmidt.
+which is larger than this detection rate. Thus, for future versions of              2015. Investigation of Material Properties for Thermal Imaging-Based Interaction.
+                                                                                                  In Proceedings of the 33rd Annual ACM Conference on Human Factors in Computing
+SensiCut, we can also include thickness detection.                               Systems - CHI ’15. ACM Press, Seoul, Republic of Korea, 15–18.  https://doi.org/
+                                                                                            10.1145/2702123.2702290
+Labeling Workflows: While some users may prefer to keep material          [2] Michelle Annett, Tovi Grossman, Daniel Wigdor, and George Fitzmaurice. 2019.
+sheets unlabelled and launch SensiCut every time they use the laser             Exploring and Understanding the Role of Workshop Environments in Personal
+cutter, SensiCut can also support hybrid workflows, such as printing             Fabrication Processes. ACM Transactions on Computer-Human Interaction 26, 2
+                                                                                  (March 2019), 10:1–10:43.  https://doi.org/10.1145/3301420
+a sticker tag after identifying a sheet, which can then subsequently          [3] Martin P. Ansell. 2015. Wood microstructure – A cellular composite. In Wood
+be attached to the material sheet. Similarly, the software interface             Composites. Woodhead Publishing, 3–26.  https://doi.org/10.1016/B978-1-78242-
+                                                                                            454-3.00001-9
+could remind users to label the material sheet with a pen after use          [4] Autodesk. 2020. Instructables.  https://www.instructables.com/
+as a courtesy to the next maker.                                                       [5] Kylie Bates-Green and Tucker Howie. 2018. Materials for laser cutter machines.
+                                                                                          Technical Report. National Resource Center for Materials Technology Edu-
+Material Identification for Other Fabrication Tools: For future work,              cation. http://www.materialseducation.org/educators/matedu-modules/docs/
+we plan to explore how SensiCut’s material identification method             Laser_Cutter_Materials.pdf Volume: 26.
+                                                                                                  [6] Patrick Baudisch and Stefanie Mueller. 2017. Personal Fabrication. Foundations
+can be used for other personal fabrication machines as well. For           and Trends® in Human–Computer Interaction 10, 3–4 (2017), 165–293.  https:
+example, in 3D printing, some manufacturers, such as Ultimaker,             //doi.org/10.1561/1100000055
+add NFC chips into filament spools to allow the chip reader inte-         [7] Susanne Boll, Philippe Palanque, Alexander G. Mirnig, Jessica Cauchard, Mar-                                                                                             gareta Holtensdotter Lützhöft, and Michael S. Feary. 2020. Designing Safety
+grated in the 3D printer to automatically detect them. However,              Critical Interactions: Hunting Down Human Error. In Extended Abstracts of
+not all spools come with such chips. To address this issue, we plan              the 2020 CHI Conference on Human Factors in Computing Systems (CHI EA
+                                                                                                                    ’20). Association for Computing Machinery, New York, NY, USA, 1–7.  https:
+to investigate how speckle sensing can be integrated into filament             //doi.org/10.1145/3334480.3375148
+feeder systems to detect the filament type when a new spool is          [8]  J. Chris Dainty (Ed.). 1975. Laser Speckle and Related Phenomena. Springer-Verlag,
+loaded onto the 3D printer.                                                               Berlin Heidelberg.  https://doi.org/10.1007/978-3-662-43205-1
+                                                                                                  [9] Kristin N. Dew and Daniela K. Rosner. 2019. Designing with Waste: A Situated
+                                                                                              Inquiry into the Material Excess of Making. In Proceedings of the 2019 on Designing
+                                                                                                         Interactive Systems Conference (DIS ’19). Association for Computing Machinery,
+10  CONCLUSION                                          New York, NY, USA, 1307–1319.  https://doi.org/10.1145/3322276.3322320
+                                                                                            [10] Mustafa Doga Dogan, Faraz Faruqi, Andrew Day Churchill, Kenneth Friedman,
+In this paper, we presented SensiCut, a material sensing platform           Leon Cheng, Sriram Subramanian, and Stefanie Mueller. 2020. G-ID: Identifying
+that helps laser cutter users to identify visually similar materials         3D Prints Using Slicing Parameters. In Proceedings of the 2020 CHI Conference
+                                                                                  on Human Factors in Computing Systems. 13.  https://doi.org/10.1145/3313831.
+commonly found in workshops. We demonstrated how this can be            3376202
+achieved with speckle sensing by adding a compact and low-cost        [11] Jonathan Dupuy and Wenzel Jakob. 2019. An adaptive parameterization for
+hardware add-on to existing laser cutters. We showed how the ma-               efficient material acquisition and rendering. ACM Transactions on Graphics 37, 6
+                                                                                                             (Jan. 2019), 1–14.  https://doi.org/10.1145/3272127.3275059
+terial type detection can be used to create a user interface that can        [12] Studio eQ. 2020. Free Laser-Cut Face Shield Plans - Protect Yourself from COVID-
+warn users of hazardous materials, show material-relevant informa-              19.  http://www.studio-eq.com/laser-cut-ppe-face-shield-covid-19
+tion, and suggest kerf adjustments. Our applications demonstrated        [13] Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020.
+                                                                                                    DefeXtiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings
+how SensiCut can help users identify unlabeled sheets, test vari-              of the 33rd Annual ACM Symposium on User Interface Software and Technology.
+ous materials at once, and engrave onto multi-material objects. We         ACM, Virtual Event USA, 1222–1233.  https://doi.org/10.1145/3379337.3415876
+                                                                                            [14] Kentaro Fukuchi, Kazuhiro Jo, Akifumi Tomiyama, and Shunsuke Takao. 2012.
+discussed how we chose the materials in our dataset and how we             Laser cooking: a novel culinary technique for dry heating using a laser cutter
+trained the convolutional neural network for their classification.           and vision technology. In Proceedings of the ACM multimedia 2012 workshop on
+We reported on the detection accuracy for different material types            Multimedia for cooking and eating activities - CEA ’12. ACM Press, Nara, Japan,
+                                                                                                         55.  https://doi.org/10.1145/2390776.2390788
+and evaluated the impact of varying the room illumination, rotating        [15] Christopher Getschmann and Florian Echtler. 2021. Seedmarkers: Embeddable
+the sheets, and using sheets purchased from different manufactur-           Markers for Physical Objects. In Proceedings of the Fifteenth International Con-
+ers. We then highlighted how our system can be extended to also              ference on Tangible, Embedded, and Embodied Interaction (TEI ’21). Association
+                                                                                                     for Computing Machinery, New York, NY, USA, 1–11.  https://doi.org/10.1145/
+detect the thickness of sheets. For future work, we plan to investi-            3430524.3440645
+gate how speckle sensing can be used to detect materials in other        [16] Joseph Goodman. 2010. Speckle Phenomena in Optics (1st edition ed.). Roberts
+                                                                                and Company Publishers, Englewood, Colo.
+fabrication tools. Furthermore, we plan to collaborate with laser        [17] H. Haferkamp, F. von Alvensleben, D. Seebaum, M. Goede, and T. Püster. 1998.
+cutter manufacturers to integrate our material sensing approach            Air contaminants generated during laser processing of organic materials and
+
+                                                       36
+
+[page 14]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                      Dogan et al.
+
+     protective measures. Journal of Laser Applications 10, 3 (June 1998), 109–113.        [41] Olga Russakovsky, Jia Deng, Hao Su, Jonathan Krause, Sanjeev Satheesh, Sean Ma,
+     https://doi.org/10.2351/1.521835 Publisher: Laser Institute of America.                   Zhiheng Huang, Andrej Karpathy, Aditya Khosla, Michael Bernstein, Alexander C.
+[18] Chris Harrison and Scott E. Hudson. 2008. Lightweight material detection for             Berg, and Li Fei-Fei. 2015. ImageNet Large Scale Visual Recognition Challenge.
+     placement-aware mobile computing. In Proceedings of the 21st annual ACM sym-              International Journal of Computer Vision 115, 3 (Dec. 2015), 211–252.   https:
+     posium on User interface software and technology - UIST ’08. ACM Press, Monterey,             //doi.org/10.1007/s11263-015-0816-y
+    CA, USA, 279.  https://doi.org/10.1145/1449715.1449761                                [42] Daniel Saakes, Thomas Cambazard, Jun Mitani, and Takeo Igarashi. 2013. Pac-
+[19] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. 2015. Deep Residual         CAM. Proceedings of the 26th annual ACM symposium on User interface software
+     Learning for Image Recognition. arXiv:1512.03385 [cs] (Dec. 2015).  http://arxiv.           and technology - UIST ’13 (2013). https://doi.org/10.1145/2501988.2501990
+     org/abs/1512.03385 arXiv: 1512.03385.                                                 [43] Environmental Health and Safety. 2019. Laser Cutter Safety - Guideline. Technical
+[20] Daniel Herrick and Robert Klein. 2016. Emerging Health and Safety Issues in             Report. Carnegie Mellon University, Pittsburgh PA. https://www.cmu.edu/ehs/
+     Makerspaces. In Proceedings of the 1st International Symposium on Academic             Workplace-Construction/documents/ehs-guideline_laser-cutters.pdf
+     Makerspaces.                                                                          [44] Munehiko Sato, Shigeo Yoshida, Alex Olwal, Boxin Shi, Atsushi Hiyama, Tomo-
+[21] Jeremy Howard and Sylvain Gugger. 2020.  Fastai: A Layered API for Deep              hiro Tanikawa, Michitaka Hirose, and Ramesh Raskar. 2015. SpecTrans: Versatile
+     Learning. Information 11, 2 (Feb. 2020), 108. https://doi.org/10.3390/info11020108             Material Classification for Interaction with Textureless, Specular and Trans-
+    Number: 2 Publisher: Multidisciplinary Digital Publishing Institute.                       parent Surfaces. In Proceedings of the 33rd Annual ACM Conference on Human
+[22] Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understanding              Factors in Computing Systems. ACM Press, Seoul, Republic of Korea, 2191–2200.
+    Newcomers to 3D Printing: Motivations, Workflows, and Barriers of Casual              https://doi.org/10.1145/2702123.2702169
+     Makers. In Proceedings of the 2016 CHI Conference on Human Factors in Computing        [45] Gabriel Schwartz and Ko Nishino. 2018. Recognizing Material Properties from
+     Systems. Association for Computing Machinery, New York, NY, USA, 384–396.            Images. arXiv:1801.03127 [cs] (Jan. 2018).  http://arxiv.org/abs/1801.03127 arXiv:
+     https://doi.org/10.1145/2858036.2858266                                                   1801.03127.
+[23] Glowforge Inc. 2019. Glowforge Plus.  https://glowforge.com/our-products/plus        [46] Ticha Sethapakdi, Adrian Reginald Chua Sy, Daniel Anderson, and Stefanie
+[24] Ponoko Inc. 2020. Ponoko Online Laser Cutting Service.  https://www.ponoko.             Mueller. 2021. Fabricaide: Fabrication-Aware Design for 2D Cutting Machines. In
+    com/                                                                                       Proceedings of the 2021 ACM Conference on Human Factors in Computing Systems.
+[25] David A. Katz. 1998.  Identification of Polymers.  Technical Report. 8 pages.              Virtual.
+     http://www.chymist.com/Polymer%20Identification.pdf                                [47] Brandon M Smith, Pratham Desai, Vishal Agarwal, and Mohit Gupta. 2017. CoLux.
+[26] Jarrod Knibbe, Tovi Grossman, and George Fitzmaurice. 2015. Smart Makerspace:        ACM Transactions on Graphics 36, 4 (2017), 1–12. https://doi.org/10.1145/3072959.
+    An Immersive Instructional Space for Physical Tasks. In Proceedings of the 2015            3073607
+      International Conference on Interactive Tabletops & Surfaces (ITS ’15). Association        [48] Sony. 2020. IMX219PQH5 Datasheet.   https://publiclab.org/system/images/
+      for Computing Machinery, New York, NY, USA, 83–92.  https://doi.org/10.1145/           photos/000/023/294/original/RASPBERRY_PI_CAMERA_V2_DATASHEET_
+     2817721.2817741                                                               IMX219PQH5_7.0.0_Datasheet_XXX.PDF
+[27] John M. Kokosa. 1992.  Hazardous chemicals produced by laser materials        [49] Shuochen Su, Felix Heide, Robin Swanson, Jonathan Klein, Clara Callenberg,
+     processing.  International Laser Safety Conference 1992, 1 (Dec. 1992), S4I013.            Matthias Hullin, and Wolfgang Heidrich. 2016. Material Classification Using Raw
+     https://doi.org/10.2351/1.5056329 Publisher: Laser Institute of America.                     Time-of-Flight Measurements. In 2016 IEEE Conference on Computer Vision and
+[28] Trotec Laser. 2020. Laser Materials.  https://www.trotec-materials.com/                     Pattern Recognition (CVPR). IEEE, Las Vegas, NV, 3503–3511.  https://doi.org/10.
+[29] Dingzeyu Li, Avinash S Nair, Shree K Nayar, and Changxi Zheng. 2017. AirCode.            1109/CVPR.2016.381
+     Proceedings of the 30th Annual ACM Symposium on User Interface Software and        [50] Universal Laser Systems. 2020. Universal Control Panel (UCP).  https://www.
+     Technology - UIST ’17 (2017). https://doi.org/10.1145/3126594.3126635                     ulsinc.com/support/software-downloads
+[30] Tyler S. Love. 2018. Perceptions of Safety in Makerspaces: Examining the Influ-        [51] Dhaval Vyas and John Vines. 2019. Making at the Margins: Making in an Under-
+     ence of Professional Development. Nashville, Tennessee, 18.                               resourced e-Waste Recycling Center. Proceedings of the ACM on Human-Computer
+[31] MakerBot. 2020. Thingiverse.  https://www.thingiverse.com/                                 Interaction 3, CSCW (Nov. 2019), 188:1–188:23. https://doi.org/10.1145/3359290
+[32] Stefanie Mueller, Bastian Kruck, and Patrick Baudisch. 2013. LaserOrigami: laser-        [52] Alex C. Wiedenhoeft and David E. Kretschmann. 2014. Species Identification and
+     cutting 3D objects. In Proceedings of the SIGCHI Conference on Human Factors in             Design Value Estimation of Wooden Members in Covered Bridges. Technical Report
+     Computing Systems. Association for Computing Machinery, New York, NY, USA,           FPL-GTR-228. U.S. Department of Agriculture, Forest Service, Forest Products
+     2585–2592.  https://doi.org/10.1145/2470654.2481358                                      Laboratory, Madison, WI. FPL–GTR–228 pages.  https://doi.org/10.2737/FPL-
+[33] Alex Olwal, Andrew Bardagjy, Jan Zizka, and Ramesh Raskar. 2012. SpeckleEye:           GTR-228
+     gestural interaction for embedded electronics in ubiquitous computing. In Pro-        [53] Junichi Yamaoka, Mustafa Doga Dogan, Katarina Bulovic, Kazuya Saito, Yoshihiro
+     ceedings of the 2012 ACM annual conference extended abstracts on Human Factors            Kawahara, Yasuaki Kakehi, and Stefanie Mueller. 2019. FoldTronics: Creating 3D
+      in Computing Systems Extended Abstracts - CHI EA ’12. ACM Press, Austin, Texas,            Objects with Integrated Electronics Using Foldable Honeycomb Structures. In
+    USA, 2237.  https://doi.org/10.1145/2212776.2223782                                       Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems.
+[34] Thomas Oster, Rene Bohne, and Jan Borchers. 2011.  VisiCut: An Application             Association for Computing Machinery, New York, NY, USA, 1–14.  https://doi.
+     Genre for Lasercutting in Personal Fabrication. Technical Report. RWTH Aachen             org/10.1145/3290605.3300858
+     University. https://hci.rwth-aachen.de/publications/oster2011a.pdf                    [54] Hui-Shyong Yeo, Juyoung Lee, Andrea Bianchi, David Harris-Birtill, and Aaron
+[35] Mary A. Pagnutti, Robert E. Ryan, George J. Cazenavette V, Maxwell J. Gold,             Quigley. 2017. SpeCam.  Proceedings of the 19th International Conference on
+    Ryan Harlan, Edward Leggett, and James F. Pagnutti. 2017. Laying the foundation           Human-Computer Interaction with Mobile Devices and Services - MobileHCI ’17
+     to use Raspberry Pi 3 V2 camera module imagery for scientific and engineering               (2017). https://doi.org/10.1145/3098279.3098541
+     purposes. Journal of Electronic Imaging 26, 1 (Feb. 2017), 013014.  https://doi.        [55] Nur Yildirim, James McCann, and John Zimmerman. 2020. Digital Fabrication
+     org/10.1117/1.JEI.26.1.013014 Publisher: International Society for Optics and            Tools at Work: Probing Professionals’ Current Needs and Desired Futures. In
+     Photonics.                                                                                Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems.
+[36] Philippe Palanque, Fabio Paternò, and Peter Wright. 1998. Designing user in-         ACM, Honolulu HI USA, 1–13.  https://doi.org/10.1145/3313831.3376621
+     terfaces for safety critical systems. In CHI 98 Conference Summary on Human        [56] Yang Zhang, Gierad Laput, and Chris Harrison. 2018. Vibrosight: Long-Range
+      Factors in Computing Systems (CHI ’98). Association for Computing Machinery,            Vibrometry for Smart Environment Sensing. In The 31st Annual ACM Symposium
+    New York, NY, USA, 200.  https://doi.org/10.1145/286498.286685                         on User Interface Software and Technology - UIST ’18. ACM Press, Berlin, Germany,
+[37] Materials Engineering Penton/IPC. 2020. How to Identify Plastics. Technical             225–236.  https://doi.org/10.1145/3242587.3242608
+     Report. Thomas Publishing Company. https://cdn.thomasnet.com/ccp/01296269/        [57] Jan Zizka, Alex Olwal, and Ramesh Raskar. 2011. SpeckleSense: fast, precise,
+     42809.pdf                                                                              low-cost and compact motion sensing using laser speckle. In Proceedings of the
+[38] Fabiano Romeiro and Todd Zickler. 2010. Blind Reflectometry. Computer Vision             24th annual ACM symposium on User interface software and technology - UIST
+    – ECCV 2010 (2010), 45–58. https://doi.org/10.1007/978-3-642-15549-9_4                       ’11. ACM Press, Santa Barbara, California, USA, 489.  https://doi.org/10.1145/
+[39] Thijs Roumen, Ingo Apel, Jotaro Shigeyama, Abdullah Muhammad, and Patrick             2047196.2047261
+     Baudisch. 2020. Kerf-Canceling Mechanisms: Making Laser-Cut Mechanisms
+     Operate across Different Laser Cutters. In Proceedings of the 33rd Annual ACM
+    Symposium on User Interface Software and Technology. ACM, Virtual Event USA,   A  APPENDIX
+     293–303.  https://doi.org/10.1145/3379337.3415895                        Hardware Components: The components used for the speckle sens-[40] Thijs Roumen, Jotaro Shigeyama, Julius Cosmo Romeo Rudolph, Felix Grzelka,
+    and Patrick Baudisch. 2019.  SpringFit: Joints and Mounts that Fabricate on      ing add-on and their specifications are provided in Table 1.
+    Any Laser Cutter. In Proceedings of the 32nd Annual ACM Symposium on User
+      Interface Software and Technology. ACM, New Orleans LA USA, 727–738.  https:      Material Samples: The material samples used for the evaluation and
+     //doi.org/10.1145/3332165.3347930                                            their properties are provided in Table 2.
+
+                                                       37
+
+[page 15]
+SensiCut: Material-Aware Laser Cutting Using Speckle Sensing                                                   UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+                             Table 1: Components used in the SensiCut hardware add-on.
+
+         Component    Model                             Specifications             Link
+
+             Laser Pointer    Hawkgazer HG-LG-9              515nm, <5mW                 http://hawkgazer.com/productright.aspx?id=49
+           Image Sensor     Raspberry Pi v2 8MP module       Sony IMX219PQH5-C sensor   https://www.raspberrypi.org/products/camera-module-v2/
+            Microprocessor   Raspberry Pi Zero W            1GHz GPU, 512MB RAM       https://www.raspberrypi.org/products/raspberry-pi-zero-w/
+             Battery         5000mah Portable Battery Charger   Dual 2Amp ports             https://www.amazon.com/gp/product/B07QXZ6DJL/
+
+                                      Table 2: Materials used for the evaluation.
+
+           Material Type    Product Name           Thickness   Link
+
+         Oak             Red Oak Hardwood        3.2mm       https://www.ponoko.com/materials/red-oak-hardwood
+          Maple            Maple Hardwood             3.2 mm       https://www.ponoko.com/materials/maple-hardwood
+          Walnut           Walnut Hardwood            3.2 mm       https://www.ponoko.com/materials/walnut-hardwood
+            Birch Plywood     Birch Plywood                3.2 mm       https://www.ponoko.com/materials/birch-plywood
+          Cork            Brown Cork                   3.0 mm       https://www.ponoko.com/materials/brown-cork
+        MDF         MDF Fiberboard               3.0 mm       https://www.ponoko.com/materials/mdf-fiberboard
+           Veneer MDF      Bamboo Veneer MDF         3.5 mm       https://www.ponoko.com/materials/bamboo-premium-veneer-mdf
+                        Amber Bamboo Plywood     2.7 mm      https://www.ponoko.com/materials/amber-bamboo-plywood
+         Bamboo
+                            Blonde Bamboo Plywood     6.6 mm       https://www.ponoko.com/materials/blonde-bamboo-plywood
+                           White Melamine MDF      6.4mm       https://www.ponoko.com/materials/white-melamine-mdf
+           Laminated MDF    Black Melamine MDF         6.4 mm       https://www.ponoko.com/materials/black-melamine-mdf
+                              Black Coated MDF            3.0 mm       https://www.ponoko.com/materials/black-coated-mdf
+                               Clear Acrylic                  3.0 mm       https://www.ponoko.com/materials/clear-acrylic
+                               Clear Matte Acrylic           3.0 mm       https://www.ponoko.com/materials/clear-matte-acrylic
+                           White Acrylic                 3.0 mm       https://www.ponoko.com/materials/white-acrylic
+                           White Matte Acrylic          3.0 mm       https://www.ponoko.com/materials/white-matte-acrylic
+                              Black Acrylic                  3.0 mm       https://www.ponoko.com/materials/black-acrylic
+           Cast Acrylic       Black Matte Acrylic           3.0 mm       https://www.ponoko.com/materials/black-matte-acrylic
+                           Green Acrylic                 3.0 mm       https://www.ponoko.com/materials/green-acrylic
+                           Green Translucent Acrylic    3.0 mm       https://www.ponoko.com/materials/green-translucent-acrylic
+                           Orange Acrylic                3.0 mm       https://www.ponoko.com/materials/orange-acrylic
+                          Red Acrylic                    3.0 mm       https://www.ponoko.com/materials/red-acrylic
+                         Cream Acrylic                 3.0 mm       https://www.ponoko.com/materials/cream-acrylic
+                              Black Extruded Acrylic       4.5 mm       https://www.amazon.com/Glossy-Acrylic-Plexiglass-Extruded-AZM/dp/B07RG43Q4L/
+           Extruded Acrylic
+                               Clear Extruded Acrylic       6.4 mm       https://www.amazon.com/12-24-Extruded-Acrylic-Plexiglass/dp/B0178GAY9K
+                           White Delrin                  3.2 mm       https://www.ponoko.com/materials/white-delrin
+            Delrin
+                              Black Delrin                   3.0 mm       https://www.ponoko.com/materials/black-delrin
+         PETG          PETG Sheet                   1.0 mm      https://www.amazon.com/gp/product/B0841W16NL/
+            Acetate            Clear Acetate                  0.2 mm      https://www.amazon.com/gp/product/B0027AAOIY/
+             Silicone            Black Silicone                 1.5 mm       https://www.ponoko.com/materials/black-silicone
+           Styrene          White Styrene                 0.5 mm       https://www.ponoko.com/materials/white-styrene
+          Foamboard        Foamboard                    3.2 mm      https://www.amazon.com/gp/product/B07MB31G6S
+        PVC               Clear Vinyl                    1.5 mm      https://www.amazon.com/gp/product/B0816LCQWD/
+                               Clear Lexan Sheet             3.0 mm      https://www.amazon.com/gp/product/B004U7B9HM/
+          Lexan
+                           White PC Sheet               3.0 mm       https://www.amazon.com/gp/product/B0070Z4ZL8/
+          Carbon Fiber      Carbon Fiber Plate Sheet      2.0 mm      https://www.amazon.com/gp/product/B07YDQ3F1W
+         ABS           ABS Plastic                    3.2 mm      https://www.amazon.com/gp/product/B0007WTF02/
+                              Black Wool Felt               3.0 mm       https://www.ponoko.com/materials/black-wool-felt
+                           White Wool Felt               3.0 mm       https://www.ponoko.com/materials/white-wool-felt
+             Felt              Orange Wool Felt             3.0 mm       https://www.ponoko.com/materials/orange-wool-felt
+                                  Fire Wool Felt                 3.0 mm       https://www.ponoko.com/materials/fire-wool-felt
+                          Red Synthetic Felt             2.0 mm       https://www.ponoko.com/materials/red-synthetic-felt
+           Leather            Black Leather                 2.5 mm       https://www.ponoko.com/materials/black-leather
+                              Black Ultrasuede              0.7 mm       https://www.ponoko.com/materials/black-ultrasuede
+          Suede
+                          Red Ultrasuede                0.7 mm       https://www.ponoko.com/materials/red-ultrasuede
+                              Black Cardstock               0.3 mm       https://www.ponoko.com/materials/black-cardstock
+                               Ivory Cardstock               0.3 mm       https://www.ponoko.com/materials/ivory-cardstock
+           Cardstock         Grey Cardstock               0.3 mm       https://www.ponoko.com/materials/grey-cardstock
+                           Green Cardstock              0.3 mm       https://www.ponoko.com/materials/green-cardstock
+                          Red Cardstock                 0.3 mm      https://www.amazon.com/RED-HOT-Cardstock-Paper-Warehouse/dp/B075FC2R6M
+                         Brown Cardboard             1.3 mm       https://www.ponoko.com/materials/brown-cardboard
+                           White Coasterboard          1.5 mm       https://www.ponoko.com/materials/white-coasterboard
+           Cardboard
+                           White Corrug. Cardboard     4.0 mm       https://www.ponoko.com/materials/white-one-side-corrugated-cardboard
+                         Brown Corrug. Cardboard    4.0 mm       https://www.ponoko.com/materials/brown-corrugated-cardboard
+                              Black Matboard               2.7 mm       https://www.ponoko.com/materials/black-matboard
+          Matboard
+                           Green Matboard               1.3 mm       https://www.ponoko.com/materials/green-matboard
+         Aluminum         Standard Aluminum          3.0 mm       https://www.ponoko.com/materials/standard-aluminum
+             Stainless Steel       Stainless Steel                 1.5 mm       https://www.ponoko.com/materials/stainless-steel
+          Carbon Steel      Carbon Steel                  1.3 mm       https://www.ponoko.com/materials/carbon-steel
+
+                                                       38

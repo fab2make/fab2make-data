@@ -1,0 +1,749 @@
+[page 1]
+Inverse Design Tool for Asymmetrical Self-Rising Surfaces with
+                       Color Texture
+
+            Jianzhe Gu                Vidya Narayanan             Guanyun Wang
+       Carnegie Mellon University           Carnegie Mellon University           Carnegie Mellon University
+       jianzheg@andrew.cmu.edu              vidyan@cmu.edu                  guanyun@zju.edu.cn
+
+            Danli Luo                   Harshika Jain                   Kexin Lu
+       Carnegie Mellon University           Carnegie Mellon University           Carnegie Mellon University
+         danlil@andrew.cmu.edu             harshikj@alumni.cmu.edu             kexinl@andrew.cmu.edu
+
+           Fang Qin                            Sijia Wang                  James McCann
+       Carnegie Mellon University           Carnegie Mellon University           Carnegie Mellon University
+          fangq@stanford.edu               sijiaw2@andrew.cmu.edu              jmccann@cs.cmu.edu
+
+                                           Lining Yao
+                                           Carnegie Mellon University
+                                              liningy@cs.cmu.edu
+
+ABSTRACT                           KEYWORDS
+4D printing encodes self-actuating deformation during the printing    4D printing, shape-changing interface, inverse design, computer-
+process, such that objects can be fabricated flat and then trans-      aided design, computational fabrication, geometry optimization,
+formed into target 3D shapes. While many flattening algorithms     3D printing
+have been introduced for 4D printing, a general method customized
+for FDM (Fused-Deposition Modeling) printing method is lacking.    ACM Reference Format:
+                                                                            Jianzhe Gu, Vidya Narayanan, Guanyun Wang, Danli Luo, Harshika Jain,
+In this work, we vary both the printing direction and local layer
+                                                                     Kexin Lu, Fang Qin, Sijia Wang, James McCann, and Lining Yao. 2020.
+thickness; and extend the shape space to continuous-height-field                                                                             Inverse Design Tool for Asymmetrical Self-Rising Surfaces with Color
+surfaces without the requirement of symmetry. We introduce an                                                                              Texture. In Symposium on Computational Fabrication (SCF ’20), Novem-
+end-to-end tool that enables an initially flat sheet to self-transform       ber 5–6, 2020, Virtual Event, USA. ACM, New York, NY, USA, 12 pages.
+into the input height field. The tool first flattens the height field       https://doi.org/10.1145/3424630.3425420
+into a 2D layout with stress information using a geometry-based
+optimization algorithm, then computes printing tool paths with
+a path planning algorithm. Although FDM printing is the fabri-    1  INTRODUCTION
+cation method in this work, our approach can be applied to most    4D printing emerged as a technique to automate the assembling
+extrusion-based printing methods in theory. The results exemplify       process, with which objects can be printed flat and then transformed
+how the tool broadens the capabilities of 4D printing with an ex-      into a target 3D shape [Tibbits 2014]. It minimizes materials and
+panded shape space, a low-cost but precise coloring technique, and      shipping costs, speeds up fabrication, and saves the effort of manual
+an intuitive design process.                                        assembling [Mitchell et al. 2018].
+                                                  Among different additive manufacturing approaches, an FDM-
+                                                               based printing method is a popular option for 4D printing withCCS CONCEPTS
+                                                              unique advantages in safety, cost, and controllability [van Manen
+• Computing methodologies →Interactive simulation; Mesh                                                                            et al. 2017]. FDM printers extrude melted thermoplastic through
+geometry models; Physical simulation; • Human-centered com-                                                                a narrow nozzle, which stretches the material along the printing
+puting →Graphical user interfaces; • Applied computing →                                                                            direction. The pre-stretch causes the material to shrink along the
+Computer-aided manufacturing.                                                                         printing direction under heat. In addition to the shrinkage direction,
+                                                                   the amount of shrinkage can be controlled through the printing
+                                                                      thickness of each layer. A previous work Geodesy [Gu et al. 2019]
+                                                                 has explored 4D printing of various 2.5D surfaces by changing the
+                                                                         printing direction and layer thickness. However, the shape space of
+                                                          Geodesy was limited to axial symmetric shapes. One of the main
+                                                                      challenges in this problem is the strict requirements for extrusion-This work is licensed under a Creative Commons Attribution International 4.0 License.
+                                                                  based printing tool paths. Specifically, to ensure the printing quality,
+SCF ’20, November 5–6, 2020, Virtual Event, USA                                    tool paths should be continuous, equal-spacing, and have very
+© 2020 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-8170-3/20/11.                                   few sharp turns or corners. Additionally, the problem is highly
+https://doi.org/10.1145/3424630.3425420                                        non-linear and has a large parameter space including the printing
+
+[page 2]
+SCF ’20, November 5–6, 2020, Virtual Event, USA                                                                                                   Gu, et al.
+
+                                                                   with an FDM printer, colored by screen printing, and can
+                                                                              self-transform into a target 3D shape with heat.
+                                                               • Demo artifacts: we demonstrate the use cases for our tool
+                                                                      with various applications including touch-sensitive informa-
+                                                                                tion display, iterative design, rapid prototyping, and texture
+                                                                    changing facial masks.
+
+                                                              Although it is focused on FDM printers, our algorithm might
+                                                                         theoretically be extensible to most 4D printing systems that rely
+                                                        on the extrusion to tune the material anisotropy.
+
+Figure 1: Inverse design of a textured Teddy bear via 4D
+                                               2  RELATED WORKprinting. Left: flattened screen printing texture pattern.
+Right: flattened 3D printing tool paths. The color shows     2.1  2D-to-3D Shape Changing Mechanism
+the expected local shrinkage ratio of the material during                                                                  Researchers have been investigating various mechanisms that en-
+transformation. The regions with redder colors have larger                                                                      able rapid shape change from initially flat sheets to 3D shapes.
+shrinkage and smaller layer thickness along the tool paths.                                                             These mechanisms have different fabrication processes, triggering
+                                                                        processes, and the resulting shapes.
+                                                                      Pressurized air can instantaneously trigger shape transforma-
+                                                                        tion and hence has been widely used as a shape-changing mecha-
+direction and layer thickness at every location on the plane, which
+                                                                  nism. Researchers successfully fabricated 3D surfaces with inflat-
+makes it extremely hard to directly search or optimize.
+                                                                        able structures [Skouras et al. 2014], cut-and-sew method [Mori and
+   In this work, we try to push the limit of the shape space for
+                                                                         Igarashi 2007], and non-stretchable airbags [Ou et al. 2016]. Auxetic
+thermoplastic-based 4D printing. To our knowledge, converting
+                                                                       structures can transform under air pressure, gravity, or manual
+continuous 3D height fields into flat tool paths for FDM techniques
+                                                                         activation [Konaković-Luković et al. 2018; Wang et al. 2018a]. The
+has never been thoroughly considered before, and we focus on
+                                                                    in-plane strain of pneumatic channels can be turned into out-of-
+solving this problem.
+                                                                 plane shape change [Siéfert et al. 2019]. However, these methods
+  As Figure 1 shows, given an input 3D surface, our inverse design
+                                                                      require active air supply to sustain the shape.
+tool generates continuous equal-spacing 2D printing tool paths.
+                                                                  Buckling of kinematic grid structures is a highly automated
+In addition to the shrinkage direction, the amount of shrinkage
+                                                              approach to transform 2D shapes into doubly curved 2.5D shapes,
+also affects the transformation, which is indicated by the color in
+                                                                      yet it still requires manual control on corner angles [Pillwein et al.
+Figure 1. Here we adopt layer thickness as the variable to tune the
+                                                                         2020].
+shrinkage ratio. We print 6 layers with the same printing paths to
+                                                           The inherent elastic energy of automatic shape changing systems
+ensure the sheet stiffness. Eventually, the flat sheet is uniformly
+                                                                                           is another widely explored mechanism. The pre-stretch inside fabric
+heated with a hot water bath at 90℃, and self-transform into the
+                                                                     or elastic sheets has been used to approximate 3D shapes [Guseinov
+target 3D surface.
+                                                                               et al. 2020, 2017; Perez et al. 2017]. These methods can approximate
+  We introduce an inverse design algorithm that consists of a flat-
+                                                                 a large set of geometries, but often requires a complicated fabrica-
+tening algorithm and a tool path planner. Given an input height field,
+                                                                        tion process, such as uniform pre-stretching and binding between
+our tool computes a 2D layout of the triangle mesh with geometry-
+                                                                            different materials.
+based optimization and a vertices relocation process. Inspired by the
+                                                                  Responsive materials can self-transform under specific stimuli.
+tracing procedure of automatic machine knitting[Narayanan et al.
+                                                       The shape change can be programmed by locally tuning the con-
+2018], we developed a path planning method that computes contin-
+                                                                         centration, pre-strain, or anisotropy of the materials. Nematic-to-
+uous tool paths with varying layer thickness from the 2D layout.
+                                                                            isotropic phase transition in liquid crystal elastomers (LCEs) can be
+The algorithm finally generates the G-code for FDM printers.
+                                                        programmed on pixel level by magnetic field alignment [Aharoni
+   In addition, this work enables the 4D printed object to have color
+                                                                            et al. 2018; Spillmann et al. 2006]. The tendency of biomaterials,
+texture or conductive circuits through screen printing. Printing full-
+                                                               such as hydrogels, to absorb water and expand has also been used
+color 3D objects or applying conductive traces usually requires a
+                                                                       to enable shape transformation [Kim et al. 2012; Lee and Konst
+specialized setup [Baudisch et al. 2017; Zhang et al. 2015]. However,
+                                                                       2014; Nojoomi et al. 2018]. However, the materials are often costly
+in the case of 4D printing, screen printing, which was only for 2D
+                                                                   or require a laborious routine to prepare.
+painting, becomes highly accessible and reliable.
+                                                                       Extrusion based 4D printing utilizes the intrinsic responsiveness
+  We start by introducing the material mechanism and the descrip-
+                                                                          of materials for shape change. The printing method itself can shear-
+tion of our problem, then detail the user workflow and algorithms
+                                                                        align the microscopic polymer chains or fibers inside the material
+and end with a set of demo applications and performance evalua-
+                                                           and program local anisotropic deformation. It can align ferromag-
+tions. We summarize our contributions as follows:
+                                                                        netic particles [Kim et al. 2018], microfibers mixed in polymers
+    • An inverse design tool: we build a design tool that computes     and hydrogels [Ge et al. 2013; Gladman et al. 2016], and Cocoon-
+       printing tool paths and corresponding color textures in 2D,     shaped Natto cells [Yao et al. 2015]. However, these methods need
+      given a target colored 3D surface. A flat sheet is printed      specially-made materials that are accessible to hobbyist users.
+
+[page 3]
+Inverse Design Tool for Asymmetrical Self-Rising Surfaces with Color Texture                                    SCF ’20, November 5–6, 2020, Virtual Event, USA
+
+  Shape-memory thermoplastic is a low-cost and easy-to-get mate-      physical limits of the system, but none of them need to handle
+rial. It shrinks along the printing direction when the residual strain      printing tool paths.
+of polymer chains is released [van Manen et al. 2017]. Researchers         Several works in extrusion-based 4D printing develop algorithms
+have constructed flat sheets that can self-fold into origami-like ge-      to approximate arbitrary surfaces, but their printing tool paths are
+ometries [An et al. 2018a,b]. To extend the shape space, researchers       built on top of a simplified grid-like surface [Boley et al. 2019; Wang
+have found that circular printing paths can transform disks into       et al. 2018b].
+doubly curved surfaces [Gu et al. 2019], but the inverse design is       The in-plane strain of pneumatic channels is used to transform a
+restricted to the surface of revolutions. This work is intended to      sheet into arbitrary surface [Siéfert et al. 2019]. However, the chan-
+further extend the shape space of extrusion-based thermoplastic 4D      nels are allowed to change their width to fill the surface, whereas
+printing with an inverse design algorithm. However, our algorithm      printing tool paths usually have a consistent width and need to be
+can be applied to extrusion-based methods in general.                  equispaced. Nematic alignment in LCE can be tuned by a magnetic
+                                                                                  field to transform the LCE sheet, but the magnetic field programs
+                                                                    the alignment pixel by pixel and does not require continuity.
+2.2  Printing Tool Path
+FDM printing is a cheap and accessible fabrication method. How-
+ever, it has particular limitations on the tool path. A high-quality     2.4  Painting on 3D Surface
+tool path is expected to be continuous, equally spaced, and free      In terms of 3D color printing techniques, various approaches have
+of sharp turns [Ding et al. 2014; Jin et al. 2014]. During printing,     been used to color 3D printed structures, from multi-color 3D print-
+the filament, which is usually a thermoplastic material, is melted       ers to computational hydrographics[Zhang et al. 2015] and vacuum
+and extruded from a nozzle. The molten material is laid onto the      forming [Schüller et al. 2016]. But these approaches usually require
+printing platform and quickly solidified. Disconnection in the tool      professional equipment. For incorporating touch input and sens-
+path forces the nozzle to stop extrusion, travel to another location,       ing, researchers have developed a technique based on electric field
+and restart extrusion. Because of the rheology of molten material,     tomography [Zhang et al. 2017] by applying uniform conductive
+a sudden stop or start drastically impairs the quality of the print.      spray on the 3D surface. However, they have to go through a sepa-
+There is a dead zone from the valve to the nozzle tip, where material       rate surface coating process to color the object. In our work, the
+will keep extruding even when the valve is shut. This undesired ooz-      pre-transformation flat prints are particularly compatible with com-
+ing will contaminate the existing print when the nozzle is traveling.      mercial and well-established approaches such as screen printing.
+When the print restarts, the dead zone in the nozzle will leave holes      Conductive screen printing can be directly employed for creating
+where the material should be extruded. These defects are hard to      touch-sensitive surfaces.
+predict or avoid once disconnection in the tool path is encountered.
+Furthermore, sharp turns that occur due to unavoidable accelera-
+tion and deceleration of the nozzle will affect the printing quality    3 BACKGROUND
+and precision as well, resulting in inconsistent extrusion speed and      Leveraging layer thickness to control local shrinkage has been
+undesired density change of the print paths.                          introduced previously [Gu et al. 2019]. For people not familiar with
+   Several approaches have been introduced to alleviate this prob-    4D printing, we will introduce the basic mechanism behind the
+lem. Continuous curves can be evolved into maze or labyrinth       prior work and this work.
+patterns that fill a 2D region with fewer disconnections [Pedersen       The fundamental mechanism behind thermoplastics-based 4D
+and Singh 2006]. Space-filling zig-zag curves [Gibson et al. 2014]      printing is the directional shrinkage effect of PLA (Polylactic acid,
+have been widely adopted as tool paths for FDM printers. Fermat      a type of thermoplastic for 3D printing). During printing, PLA
+spirals can fill a 2D region with a single path with very few sharp        is melted and extruded through a small nozzle onto the printing
+turns only in the centers of the spirals [Zhao et al. 2016].               platform(Fig. 2a). In this process, the polymer chains in PLA are
+  However, none of these methods consider the direction of the      elongated. As the PLA is cooled down and frozen, the polymer
+printer tool path. In this paper, we will take into account that the      chains are locked in the elongated status. When the printed path is
+material will shrink along the printing direction in addition to the      reheated and melted again, it shrinks along the printing direction
+inherent challenges of FDM tool path planning.                    and retains its stress-free length (Fig. 2b). Based on our quantifi-
+                                                                     cation tests(Fig. 2c,d), the shrinkage ratio is related to the layer
+                                                                         thickness. The thinner the path is, the more PLA is elongated, and
+2.3  Flattening Algorithm                                  the more the path will shrink after reheating.
+Flattening a 3D surface is a common topic in computer graphics,        This local shrinkage can cause a global out-of-plane shape change.
+used for surface parameterization and texture mapping [Mullen et al.      For example, in Figure 3a, if PLA is printed into a round disk with
+2008; Nehari 2012; Sawhney and Crane 2017]. However, these meth-      parallel concentric circle paths, the disk only shrinks along the
+ods are detached from physical systems and have no constraints      azimuth direction L1 and remains the same in the radius direction,
+on the fabrication.                                            which causes the center area to pop up. Varying the layer thickness
+  As mentioned before, researchers in computational fabrication      along the radius results in various axial symmetric shapes (Fig. 3b).
+introduced different methods to find a flat configuration that can       The prior work [Gu et al. 2019] showed a variety of axial symmet-
+transform into 3D shapes [Guseinov et al. 2017; Konaković et al.       ric surfaces by only changing the layer thickness between different
+2016; Pillwein et al. 2020]. These methods are constrained by the       circular paths. In this work, we further extend the shape space by
+
+[page 4]
+SCF ’20, November 5–6, 2020, Virtual Event, USA                                                                                                   Gu, et al.
+
+                                                             Figure 3: 4D printing Mechanism. A (a) disk printed with
+Figure 2: Layer thickness and shrinkage ratio. (a) Demon-     concentric circular paths will transform into a surface of
+stration of the extruding process in 3D printing. (b) Shrink-     revolution after heating (r1 = r2 and L1 > L2). (b) Disks with
+age of single printing path, where θ is the layer thickness,     varying distribution of layer thickness transform into dif-
+dwidth is the width of the printing path. (c) Illustration of      ferent surface of revolutions. (Red: thinner layer and larger
+measuring the shrinkage ratio of rectangle pieces with 6 par-     shrinkage ratio, Blue: thicker layer and smaller shrinkage
+allel paths and 6 layers. (d) Mapping between layer thickness      ratio
+and shrinkage ratio.
+
+                                                                                       (4) We can switch to the "forward simulation" mode to visualize
+                                                                            the simulated transformed shape(Fig. 4f) computed from the
+varying the printing direction and varying the shrinkage ratio
+                                                                                  flattening result to validate the shape.
+within printing tool paths.
+                                                                                       (5) Export the file. Based on the stress map generated in step
+                                                                                            3, the tool generates the 2D printing tool path in G-code
+4  USER WORKFLOW                                                                           together with a 2D color texture (Fig. 4e, g).
+In this section, we describe the user workflow with our tool and its           (6) 3D print the flat sheet with the generated G-code according
+key functions of inverse design, while leaving the implementation             to the tool path (Fig. 4e).
+details for section 5, 6. Specifically, we need to go through the           (7) Screen print a colorful ink onto the sheet with the generated
+following steps to create a self-transforming height field.                      color texture pattern (Fig. 4g).
+                                                                                       (8) Use hot water at 80℃to trigger the transformation and get    (1) Create a surface mesh generated from a height field with
+                                                                          the final 3D surface with color (Fig. 4h).       color texture and importing it into the tool (Fig. 4a).
+    (2) Use the "meshing" function to let the tool check the validity
+       of the surface first and report errors if there are any invalid    5 PROBLEM STATEMENT
+      geometrical features, such as holes or depressing areas (elab-     Our goal is to compute the printing tool path of a flat sheet that
+      orated in the later section). It then meshes the input surface      can transform into a target surface with a texture defined as vertex
+       into a triangle mesh (Fig. 4b). By hiding the edges that rep-      colors. To simplify the problem, the target surface is restricted to
+       resent the lateral printing direction, we render the triangle      disk topology.
+     mesh as a stress field in 3D. The color of each edge indicates        There are several criteria for 3D printing tool paths. First, each
+      the stress of the material along the edge.                          pair of adjacent printing paths should be equally spaced. Nonparal-
+    (3) After the meshing is complete without errors, use the "flat-        lel or intersecting paths will cause gaps or overlaps that sacrifices
+       ten" function to let the tool automatically flatten the 3D tri-      the printing quality and impair the directional shrinkage. Second,
+      angle wireframe (Fig. 4c d) based on an optimization pipeline      because molten PLA tends to flow, it is not recommended to stop
+       detailed in the next section. The animation on the screen     and restart extrusion once the printing has begun. Based on these
+      shows that both the shape and the stress of the triangle wire-      constraints, the problem can be reformed as follows:
+      frame update at each timestep, and eventually the wireframe        Given a height field H, we want to find an ordered list of tool
+      converges onto a 2D plane with color indicating the required      path tracesT = {t0,t1, ...tn}. Each trace ti is an ordered sequence of
+      shrinkage ratio along the edge direction.                        directed segments ti = {si,0,si,1, ...si,n}, where each segment si,j
+
+[page 5]
+Inverse Design Tool for Asymmetrical Self-Rising Surfaces with Color Texture                                    SCF ’20, November 5–6, 2020, Virtual Event, USA
+
+                                                                       shrinkage. Therefore, we need to find a surface-filling path that can
+                                                                                efficiently utilize the limited shrinkage ratio of PLA (0% to 34%).
+                                               We observe that a circular pattern can effectively push the center
+                                                                   area upwards, which is suitable for a 2.5D surface. We, therefore,
+                                                               choose the direction along the isolines of the target height field as
+                                                                 guidance for the direction of the printing tool path. Exploring more
+                                                                                 efficient tool paths would be a good future work.
+
+                                                              Method Overview. Our system takes as input a 2.5D height field
+                                                              with an optional texture map for color. The height field is first
+                                                        meshed into a quadrangle-dominated graph and then converted
+                                                                       into a triangle mesh. Next, a 2D layout of the triangle mesh is
+                                                           computed through a geometry-based constraint optimization and a
+                                                                         vertices relocation process in an iterative fashion. After that, we
+                                                                     construct a tool path with appropriate shrinkage ratios by tracing
+                                                                   the 2D mesh. Lastly, color and opacity values are computed from
+                                                                    the texture map and local shrinkage factors.
+
+                                                                       Material characterization. To control the amount of shrinkage,
+                                                  we vary the thickness of the printing layer on-the-fly. Compared to
+                                                                    previous work [Gu et al. 2019], we report a set of printing parame-
+                                                                               ters that result in a larger range of shrinkage ratio. For the primitive
+                                                                                       tests, we used a nozzle of 0.5 mm in diameter, a PLA filament of 2.88
+                                      mm in diameter, and printed at 3000 mm/s. The resultant shrinkage
+                                                                   ranges from 0.0% to 34.3%. We also tested 11 layer thickness values
+                                                               with 33 rectangles. These rectangles all have a length of 55 mm, a
+                                                               width of 20 mm, and 6 layers. We ran a 4th-order polynomial curve
+                                                                                 fitting on the collected data and got a mapping θ ∼σ, where θ is
+                                                                    the layer thickness and σ is the shrinkage ratio (Fig. 2 ).
+
+                Figure 4: User Workflow.
+                                                         6.1  Meshing
+                                                              Graph generation. Our tool first generates a quadrangle-dominated
+                                                             graph over the target height field. Using the height function of
+is associated with the shrinkage ratio σi,j. A flat surface composed      the target surface, we first extract equidistant isolines, and then
+of printing tool paths, which are extruded alongT with the required      generate gradient lines by sampling points from each isoline and
+local shrinkage ratio σi,j, will morph into the target height field       iteratively extend a line along both positive and negative gradient
+after shrinkage.                                                         directions [Dong et al. 2005]. Intersection points between isolines
+  To generate a valid G-code for 3D printing, we need to convert     and gradients lines form the vertices of the graph with edges con-
+the shrinkage ratio σi,j to the corresponding layer thickness θi,j,      necting adjacent vertices either along isolines or gradients lines
+according to the mapping quantified in Figure 2 (c, d), and compute        (Fig. 5a). In a regular case, each vertex in the graph is connected to
+a sequence of nozzle positions and associated printing parameters.        its four neighbors, on its left, right, top, and bottom, respectively.
+Finally, we need to generate the G-code for 3D printers.             The graph is dominated by quadrangles, except for three cases – at
+                                                              each (1) saddle or (2) cone position of the function, there are two
+6  INVERSE DESIGN METHOD                              (or more) isolines along the height direction and this appears as
+                                                                a polygonal region in the graph. (3) As the length of isolines gets
+   Observation. Imagine that we color the dome in Figure 3b with
+                                                                       smaller with increasing height, the number of quads decreases, thus
+equidistant black dots, and tape plenty of non-stretchable thin strips
+                                                                  causing some quads to merge into one quad by sharing the upper
+along the radius. To find its flattened layout, we can heat up and
+                                                              edge as a part of the lower edge of the merged quad.
+soften the dome, and uniformly press it against the plane and spread
+wrinkles if there are any. The dots will move farther apart along         Triangulation. Next, our system upsamples the graph and con-
+the azimuthal direction, which shows the amount of expansion      verts it into a triangle mesh, on which we set up the geometric
+during the flattening process. On the other hand, the expansion       constraints. Each quadrilateral in the graph is upsampled by split-
+ratio indicates the required shrinkage ratio that can turn the disk to      ting the edge that lies along the isoline such that each edge has a
+the dome. We built an inverse method inspired by this observation.    maximum length lu (Fig. 5b). This discretization factor lu can be
+  The abovementioned inverse method requires the assumption      tuned for smoothness and simulation stability. We use a value of
+of the printing direction, which is circular paths in the dome case.     0.25mm for all our examples. The newly introduced vertices are
+Theoretically, the method can flatten any path rendered on the      linked in a greedy, iterative fashion by introducing an edge with
+surface, but a wrongly chosen path may require excessively large      the shortest distance to triangulate the quad as shown in Figure 5c.
+
+[page 6]
+SCF ’20, November 5–6, 2020, Virtual Event, USA                                                                                                   Gu, et al.
+
+Figure 5: Meshing. (a) Graph generation. The graph is gener-
+ated by extracting isolines and gradient lines from a height
+function and taking their intersections as vertices. (b) Up-
+sampling. The mesh is upsampled by inserting equidistant
+vertices on printing edges. (c) Triangulation. The quadran-
+gles in the mesh are triangulated by a greedy method. (d)
+Cone and Saddle areas are triangulated with fan triangula-
+                                                             Figure 6: Flattening. (a) Soft constraints on a region of
+tion, by inserting a vertex at the centroid position and con-
+                                                            the mesh, where printing strain constraints are applied on
+nect it with vertices on the edges.
+                                                               printing edges along isoline direction and bridge strain con-
+                                                                     straints are applied on bridge edges along gradient line direc-
+                                                                      tions. (b) Bending constraint is set on interior edges shared
+For the polygonal region around saddles and extrema, a new vertex
+                                                      by pairs of faces. (c, e) Printing edges shift when there is no
+is introduced in the center of the polygon (Fig. 5 d). The polygon is
+                                                            shear constraint. Shear constraint is set on the inner corners
+triangulated by joining all vertices to this central vertex. The trian-
+                                                               of triangles. (d, f) The bridge strain constraints are set on
+gle mesh is represented as M = {V, Ep, Eb, F}, where V is the set of
+                                                              bridge edges which tend to maintain their length. The print-
+all the vertices in the graph. Ep is the set of all the edges along the
+                                                             ing strain constraints are set on printing edges, which will
+isolines representing the printing direction which is called printing
+                                                      expand to a length within a preset range whose upper and
+edge in this paper. Eb is the set of all the rest of edges that bridge the
+                                                          lower limits represent the maximum and minimum shrink-
+vertices between consecutive isolines and F is the set of triangles,
+                                                          age ratio.
+which is called bridge edge in this paper.
+                                                                                          is softened under heat triggering, it still has elasticity and bending
+6.2  Mesh Flattening                                                 stiffness that prevents it from getting folded or wrinkled. (4) Shear
+The tool flattens the triangle mesh iteratively. Each iteration in-       stiffness. This property makes the sheet resistant to shear deforma-
+cludes two steps. The first step is a constraint optimization with       tion, preventing a rectangle from deforming into a parallelogram
+a loss function factored into 4 geometric constraints. These soft      without changing the lengths of sides. To capture these properties,
+constraints approximate the mechanical properties of the sheet    we introduce 4 constraints respectively: Bridge Strain Constraint,
+under heat triggering, except that the tendency to shrink is mod-      Printing Strain Constraint, Bending Constraint, and Shear Constraint.
+eled as the tendency to expand in order to inversely compute the
+shrinkage ratio. In the second step, we move the vertices following                                                                          Printing Strain Constraint. As mentioned in the Background
+3 relocation rules to mimic the external forces that flatten the mesh.                                                                             section, the material shrinks by 0 ∼33% after shape transformation.
+6.2.1  Geometric Constraint Optimization. 4 key mechanical prop-     For printed material along the printing direction, it shows tensile
+erties of the material determine the shape change process and result.       stiffness with residual strain. As an inverse process, we start with
+(1) Elastic modulus. Thermoplastic PLA material has a tendency      the target mesh which is the user input 3D mesh with all the printing
+to withstand stretching or compression. Particularly, as mentioned      edges already in their final form (Fig. 6a). We try to find its initial
+in the Background section, the sheet tends to preserve its length       length, the length before shrinking when the sheet is flat, by setting
+along directions perpendicular to the printing direction. (2) The      the target length of the edge between the largest possible initial
+residual strain upon elastic deformation. In addition to the elastic      length, in which case the edge shrinks by maximum shrinkage
+modulus, there is a residual strain that is formed when the material        ratio, and the smallest possible initial length (Fig. 6d,f). Specifically,
+is extruded and stretched along the printing direction with rapid      the length of each printing edge at each iteration should meet the
+cooling. Once the printed sheet is triggered with heat above Tд,      following constraint. For each ep ∈Ep,
+the residual strain will be released and cause the sheet to shrink                                     l0               l0
+                                                                        ≤l ≤             ,
+along the print path. (3) Bending stiffness. Although the PLA sheet                         1 −sm       1 −sM
+
+[page 7]
+Inverse Design Tool for Asymmetrical Self-Rising Surfaces with Color Texture                                    SCF ’20, November 5–6, 2020, Virtual Event, USA
+
+where l0 is the length of ep on the target mesh, l is the length of ep
+at the current iteration, sM is the maximum shrinkage ratio, and
+sm is the smallest shrinkage ratio. The energy of the printing edges
+is as follow,
+                                      l0                                                                     l0
+                                                                                    ).                                 −l)) + max(0,l −   Eprintinд = Õ max(0,
+                          1 −sM                 1 −sm                 ep ∈Ep
+
+In contrast to the triggering process when the printing edges start
+with the length on the flat mesh and target on shrinking by a
+certain amount, in the inverse design process, printing edges tend
+to elongate (Fig. 6f) and the mesh will expand and flatten.
+
+   Bridge Strain Constraint. As described in the Background sec-
+tion, expansion along the lateral direction is minor and is ignored
+in our model. Therefore, each eb ∈Eb tends to maintain its length
+during triggering without pre-strain (Fig. 6a,d). The bridge strain      Figure 7: Vertex Relocation. (a) Flattening relocation is
+constraint is introduced to represent the physical bonding between      set on each vertex pointing downwards to press the mesh
+the material on a parallel tool path. We are trying to minimize the      against the plane. (b) Stretching Relocation is set on bound-
+difference between the current edge length and the target edge     ary vertices to stretch the boundary outwards and enlarge
+length by applying the bridge strain energy as the form              the projection area of the mesh. (c) Spreading Relocation is
+                   Ebridдe = Õ   ||l −l0||22,                         set on a pair of faces sharing an edge to wipe out crumples                                                     and avoid folding.
+                                  eb ∈Ep
+where l0 is the length of ep at the target mesh, l is the length of ep
+on the mesh at the current iteration.
+                                                                     pressing downwards will cause wrinkles to appear on the balloon.   Bending Constraint. The sheet has bending stiffness during trans-
+                                                          To remove wrinkles, we may stretch it from the boundary to enlargeformation, which makes it hard to fold. We approximate this stiff-
+                                                                   the projected area. We may still introduce some wrinkles in theness by minimizing the bending energy of the mesh. Specifically,
+                                                                    middle, and pressing might cause some area to fold. Hence, thethe bending energy is set on each interior edge e ∈Ep ∪Eb that
+                                                                                 last step is to wipe out the wrinkles appearing in the center. Tois shared by two faces f0, f1 (Fig. 6b). We apply bending energy of
+                                                          mimic these three processes, we introduce a strategy to iterativelythe form
+                                                               update vertex positions following the three relocation processes,
+   Ebendinд = Õ    1                                                       ,          Flattening, stretching and spreading.                          2(x0,x1,x2,x3)Q(e)(x0,x1,x2,x3)T
+                   e ∈Ep∪Eb
+              e<boundary                                                  Flattening Relocation. As figure 7a shows, at the end of each time
+where Q(e) = A(f0),A(f1)KT3       0 K0, A(fi) is the area of triangle fi. K0 =       step, our tool relocates each vertex towards the plane by assigning                                                                 a displacement along the z-axis by the following amount,c03 + c04,c01 + c02, −c01 −c03, −c02 −c04, where cjk = cot∠ej,ek.
+                                                                                                vz   Shear Constraint. The shear constraint is introduced to approx-                                                                                                                                                                                                   ,                                                                                            df latteninд = −
+imate the shear stiffness. Specifically, it prevents two paths from                                   vzmax plxly
+shifting in opposite directions by restricting the in-plane angle
+change of corners in each triangle (Fig. 6c, e). For every corner in     where vz is the z-axis value of the vertex, vzmax is the maximum
+           −→    −→
+each triangle, x0 and x1 are the vectors of two neighboring edges,      z-axis value on the mesh, lx and ly are the extents of the mesh
+and θ0 is the angle of the corner on the target surface. We construct       at x and y direction. The displacement is normalized according
+−→   −→
+y0 and y1 as the angle between them equals to θ0. Additionally, they      to the projected extent of the surface and the maximum distance
+have the same length and the same angle difference between them     from the surface to the plane. This value decreases as the distance
+    −→ −→
+and x0, x1 respectively. We are trying to minimize the following       gets smaller, which assures the mesh staying on the plane without
+energy                                                                     fluctuating.
+      Õ ||y0 −x0||22 + ||y1 −x1||22,                                                                              Stretching Relocation. Stretching relocation is introduced to stretch                α ∈A
+                                                                   the boundary of the mesh, increase the mesh projection area andwhere α is the inner corner of a triangle, A is the set of all inner
+                                                                               flatten the mesh (Fig. 7b). For each vertex v on the boundary, fi iscorners on the mesh.                                                                        −→
+                                                          an incident face of v, Ni is the unit normal of fi, and Ai the area
+6.2.2  Relocating Vertices. After optimizing the mesh, we introduce                                                                         of fi. The stretching relocation displacement is normalized by the
+a vertex relocation process. This process mimics the flattening of a                                                                 average length of incident boundary edges of the form
+sheet (without crumpling) under external forces. Imagine flattening
+a rubber balloon by pushing it downwards over a surface. As the                        −−−−−−−−−−→    |e0| + |e1| −−−→
+surface area of the balloon is larger than the projected area, simply                        dstretchinд =         Nxy,                                                                                                2
+
+[page 8]
+SCF ’20, November 5–6, 2020, Virtual Event, USA                                                                                                   Gu, et al.
+
+                                                       −−−→
+where |ei | is the length of the incident boundary edge ei, Nxy is
+                             −→
+the projection of averaged normal N on the xy-plane in which
+−→        −→    Íni=0 Ai NiN =                   .     Íni=0 Ai
+
+   Spreading Relocation. We apply the spreading relocation to un-
+fold pairs of triangles against the ground in order to eliminate
+                                                                        Figure 8: Trace interpolation process.
+crumples and prevent folding (Fig. 7c). For each inner edge e shared
+by triangle f and the other triangles, v is the vertex on f oppo-
+           −→
+site to e, and N is the unit face normal of f . The displacement is
+normalized with average length of incident edges of the form
+                −−−−−−−−−−−−→    |e0| + |e1| −−−→
+                dspreadinд |xy =         Nxy,
+                                  2
+where |ei | is the length of ei, which is an incident edge of v, and
+−−−→                −→
+Nxy is the projection of N on the xy-plane.
+   After flattening, our system produces an updated 2D triangle
+mesh ÛM = {ÛV, Ep, Eb, F} where only the position of the vertices
+are updated to ÛV , and the topology remains the same. Based on
+location of vertices before and after flattening, we compute the
+expansion of each ep as 1/(1 −σ), and expected shrinkage ratio as
+σ. This shrinkage ratio of ep is used to compute the shrinkage ratio                 Figure 9: Tool path tracing process.
+of each segment on the printing tool paths in the next section.
+
+6.2.3  Parameters. For the constraint optimization part, we use      them, and then double the number of edges by inserting the same
+ShapeOp, a C++ optimization library [Bouaziz et al. 2012] using      edge in between, such that the number of edges in each triangle is
+a projection based method to efficiently compute the equilibrium      always even and the distance equals to the width of printing paths
+positions of vertices subjected to physical or geometric constraints.       (Fig. 8b). We further move the two neighboring nodes at the end of
+We set coefficients of constraints towbridдe = 1.0,wprintinд = 1.0,      the segments to the same location and redistribute the vertices on
+wbendinд = 0.025, wshear = 0.25, set coefficients of relocation to      the same edge, such that there is less space between paths (Fig. 8c).
+wf latteninд = 0.3,wstretchinд = 1.0,wspreadinд = 0.5, and apply       Lastly, an isoline value is interpolated and stored in each vertex
+20 to 50 iterations depending on the mesh size and resolution. The      so that we know where is the rising direction of the height on the
+computing time for a mesh with 1.2k triangles is 0.8 seconds on a       target surface. The larger the value, the higher the vertex is.
+Macbook Pro with 3.1GHz on a single core.
+                                                                            Tool path tracing. Beginning from a vertex on the boundary, our
+6.2.4  Forward Simulation. To implement the forward simulation      system follows a set of rules and traces our graph along the filament
+(Fig. 4f) from the flattened layout, we removed the relocations and      edges to generate traces. This procedure introduces only a few
+change the target length of Printing Strain Constraint as the product      continuous filament paths T = {t0,t1, ...tn}, where ti is each path.
+of shrinkage ratio and its current length, σl.                           Additional paths appear only at each saddle region. The following
+                                                               graphs demonstrate the rules of path tracing. The black lines are
+6.3  Tool Path Generation                                  the
+Now that the mesh is flattened in 2D, our system computes the                                                                              printing edges. whose two vertices are already visited and stored
+final toolpath for printing. As explained earlier, 4D FDM printing
+                                                         on the traced path, the grey lines are the
+requires a few tools paths that (1) have an equal distance in between
+to avoid overlapping and ensure the seamlessness of the sheet and         printing edges. to be visited, the green lines are
+(2) are continuous to avoid retracting the filament. To generate a
+                                                                          bridge edges.  , the arrow shows the tracing direction, the green
+continuous toolpath, we require that the graph be mostly Eulerian
+                                                                    dot is the currently visiting vertex and red vertices are the vertices
+ i.e., have an even degree at each node. To do so, we employ an edge
+                                                                         to be visited subsequently in the current step. Each step of tracing
+doubling strategy [Narayanan et al. 2018]. We first upsample the
+                                                                       follows the rule of the highest order that meets the condition of the
+triangles by interpolating even number of printing edges parallel to
+                                                                      current step. The current visiting vertex is represented by v in the
+the original printing edge in the triangle, then generate a path by
+                                                                    following rules.
+tracing vertices along the printing edges following a set of rules.
+                                                                     Rule 1. If an unvisited vertex vn with a larger isoline value is
+   Printing edge upsampling. For each triangle, we first insert ver-
+                                                               connected to v by a bridge edge and vn is at a corner, visit vn
+tices on the two edges, where the segments between them are
+                                                                                   (Fig. 9a).
+parallel and have a distance twice as the toolpath width dwidth
+to each other (Fig. 8a). For each consequent pair of triangles on        Rule 2. If there is an unvisited vertex vn connected to v by a
+the same isoline, we merge the vertices on the edge that shares       printing edge, visit vn (Fig. 9b-c).
+
+[page 9]
+Inverse Design Tool for Asymmetrical Self-Rising Surfaces with Color Texture                                    SCF ’20, November 5–6, 2020, Virtual Event, USA
+
+   Rule 3. If there is an unvisited vertex vn connected to v by a
+bridge edge and having a smaller isoline value, visit vn (Fig. 9d).
+
+   Rule 4. If v has no unvisited left or right vertex, and there is
+an unvisited vertex vn connected to v by a bridge edge, visit vn
+(Fig. 9e).
+
+   Rule 5. If none of the above conditions are met, keep visiting the
+vertex (upper vertex) with larger isoline value connected by bridge
+edge, until any above condition is met. If there is the upper vertex,
+end the path (Fig. 9f).
+   Finally, our system extracts an ordered list T consisting of traces                                                             Figure 11: We implement a 3D touch pad by applying con-
+ti, each trace ti = {s0,1,s1,2, ...sn−1,n} is an ordered list of direction      ductive screen printing, the touching position is mapped to
+segments of the form si,j = {vi,vj,σij }, where σij is its shrinkage                                                            the surface in the graphics interface.
+ratio.
+
+6.4  G-code Generation                                     area change of the face. The opacity of the color is computed as
+A G-code for 3D printing is composed of a sequence of commands,      at /af , where at is the face area on the target surface, af  is the face
+which indicates the segments that the nozzle will move along and      area after flattening. This opacity mapping based on area difference
+their associated printing parameters, such as printing speed and      provides the intended target color after triggering the surface.
+extrusion ratio.
+   In our case, each command mainly includes the nozzle position    7  RESULTS
+at the end of the next move and the volume of material extrusion     7.1  Interactive 2.5D Surface
+when the nozzle moving from the current position to the next
+                                                     By screen printing functional inks onto the sheet, we can add ad-
+position. To generate the G-code for the first layer, we first extract
+                                                                          ditional interactive functionalities. We implemented a capacitive
+the x-y position of each move from vi+1 of each si. We compute
+                                                                   touch-sensing pad on top of a landscape (i.e., a height field map of
+the z position of each move by converting σi to layer thickness θi
+                                                                    three Hawaii islands). We were able to apply the color mapping
+according to Fig. 2. We then compute the volume of extrusion ϵi
+                                                                   technique introduced earlier to accurately touch-sense on the 2.5D
+based on the length and thickness of the current move si. If the
+                                                                      surface (Fig. 11).nozzle is moving from the end of a trace to the start of another
+                                           A 6 x 6 matrix of conductive traces was printed on top of thetrace, then ϵ = 0. To sum up, for each layer, we convert T into
+                                                                     height field. A small disk of insulation tape (3M VHB tape cut with a
+an ordered list of command parameters C = {c0,c1, ...cn}, where
+                                             CNC plotter) was applied at each junction to insulate the horizontal
+ci = {xi,yi,zi,ϵi }. Nozzle z-position zi = θi  · il, where il is the
+                                                          and vertical crossovers. 3M VHB tape was chosen experimentallyindex of the current layer. We stack 6 layers with the same 2D
+                                                               with different insulation glue and spray options, for its resistance
+configuration by only changing the il , and converts the commands
+                                                                       to water, heat, and organic solvent inside the silver ink, as wellinto the G-code.
+                                                                    as its elasticity to have the least effect on the 4D transformation.
+6.5  Color Mapping                                              Different interactive modes can be implemented on top of the land-
+                                                                         scape. Users can draw on the physical surface, and the interpolated
+Each vertex on the flattened mesh can be mapped to a point on the                                                                        traces can be rendered on a virtual model. We also implemented
+triangles of the input mesh. Therefore, the color of each pixel on the                                                               a geographic information display. By touching different spots of
+texture for the flattened surface can be assigned by interpolating                                                                     the surface, users can gain the coordinates and other geographical
+the colors of the three vertices of the face with using its barycentric                                                                   information of the chosen locations.
+coordinates.
+  However, because the flattened surface will be transformed by     7.2  Facial Texture Changes
+shrinking, directly applying the position color will appear incor-
+                                                    By leveraging color mapping and screen printing, we can applyrect after transformation (Fig. 10). To remedy this, based on the
+                                                                 color-changing ink with a designed pattern on the flat surfacelength change of the edges, our system computes the expansion
+
+Figure 10: Density of screen printed dots increases as the
+sheet shrinks, and the color looks slightly darker.                            Figure 12: Color changing face.
+
+[page 10]
+SCF ’20, November 5–6, 2020, Virtual Event, USA                                                                                                   Gu, et al.
+
+Figure 13: A library of printed objects. (a) Sea star. (b) Island. (c) Face. (d) Bear. (e) Glacier. From left to right, input geometry,
+printing tool path with stress visualization, simulated transformed shape, 3D printed sheet with screen printing pattern before
+transformation and after transformation.
+
+and transform it into a 3D shape. The color pattern changes with    8 PERFORMANCE
+temperature change. We envision this technique may be adapted          Flattening quality. PLA has a maximum shrinkage ratio of 34.3%
+by hobbyists to make color- and texture-changing facial masks.      as we tested in our paper. A dramatic shape change often requires
+We chose human-like masks as an example to demonstrate the       larger shrinkage of the material and shows more mismatch after
+complexity achieved by our technique. However, other shapes (e.g.,      transformation. The colored stress visualization (Fig. 4e) indicates
+animal masks) of masks can be 4D printed as well (Fig. 12).            the shrinkage ratio of the edges. To evaluate the quality of the
+                                                                           flattening process we report the percentage of edges that fall into
+7.3  Iterative Design and Rapid Prototyping            the invalid shrinkage range of each demo (Table 1). This happens
+When prototyping physical artifacts, designers often go through     when the required shrinkage ratio is larger than the maximum
+multiple iterations, and each iteration may only have very small      shrinkage ratio or is negative (expanding). These invalid values
+modifications. Compared to conventional 3D printing methods to       indicate an inadequate shape change and eventually cause a shape
+achieve 2.5D height fields, where each iteration will take a similar      mismatch.
+amount of time, our technique is more rapid, as both quick mod-
+ification on the virtual model and 4D printing of a flat sheet are
+time-efficient. Although vacuum forming can potentially produce        Shape accuracy. In order to evaluate the accuracy of the fabri-
+an exact replica of the mold beneath with thermoplastics, a new      cation and transformation, we measured the discrepancy between
+2.5D mold has to be fabricated for each step of an iteration.            the five simulated shapes and transformed shapes. As Figure 14
+  We were able to 4D print a collection of 2.5D models. It shows a      shows, we first 3D scanned the transformed shapes using Scan-
+diverse context, ranging from different landscapes to sea creatures.     dyPro app with iPhone X, and then quantified the average and
+In the next section, we will further elaborate the shape space and     maximum point-wise displacement with the iterative closest point
+accuracy of our technique (Fig. 13).                                    (ICP) method. The results are reported in Table 1.
+
+[page 11]
+Inverse Design Tool for Asymmetrical Self-Rising Surfaces with Color Texture                                    SCF ’20, November 5–6, 2020, Virtual Event, USA
+
+                                                                         potentially investigate other effects, such as Mullins effect [Diani
+                                                                              et al. 2009], to describe and understand the shape change behavior.
+
+                                                                           Fabrication and triggering limits. There are uncertainties in the
+                                                               environment of printing and triggering. The height of the first layer
+                                                          on each and every print is auto-calibrated by the printer, but it could
+                                                                 vary between different print jobs. This variation is usually negligible
+                                                                            for standard FDM print jobs with reasonable height. However, since
+Figure 14: Visualizing shape displacement of a 3D scanned      our prints are thin sheets, this variation has a significant impact
+Noh mask from its simulated shape.                         on the performance. A clean calibration mechanism or a sacrificial
+                                                                        layer may eliminate this discrepancy.
+                                               We also experimented with various triggering temperatures for
+Table 1: We report the information of five models, includ-      the same layer thickness. Higher temperatures can cause a larger
+ing longest diam(mm), maximum height(mm), average dis-      shrinkage ratio leading to more dramatic shape change. Calibration
+placement(mm), maximum displacement(mm), percentage      of the shrinkage ratio and temperature settings is important for
+of invalid edges(%), computing time(sec), and 3D printing      repeatable performance.
+time(min).
+                                                                                     Extensibility. Extrusion-based 4D printing shares the same chal-
+                                                                    lenges of the printing tool path and has a similar mechanism that   Model    L.D   M.H.   A.E.  M.E.   Inv.  Com.   Prt.
+                                                                                         is to control the direction deformation to change the global shape.
+    Starfish   175.2   33.4   2.38   5.60    0.4   58.05   92
+                                                            Although this work focuses on the 4D printing of thermoplastics,
+   Hawaii   159.0   34.7   3.61   8.39    3.6   48.52   99
+                                                                               this inverse design method has the potential to be applied to exten-
+   Mask    146.4   42.3   3.70   7.22    4.6   55.05   118
+                                                                         sive 4D printing techniques that rely on the extrusion to tune the
+    Glacier   181.4   37.5   3.47   6.84    4.7   .53.28  125
+                                                                         material’s anisotropic properties.
+    Bear    176.8   26.3   2.54   6.13    4.2   55.73   141
+
+                                               10  CONCLUSION
+                                                                     In this paper, we presented a novel inverse design algorithm to
+   Invalid shapes. Due to the limitation of 3D printing and our path
+                                                             promote the 4D printing of thermoplastics. To our knowledge, this
+planning algorithm, surfaces with extra holes or depressed areas
+                                                                                        is the first algorithm of its kind to flatten the 3D height field for
+are not feasible. The 3D printed surface is topologically equivalent
+                                                                    thermoplastic-based 4D printing. In the future, it can be extended
+to a disk. In this case, a boundary is needed in the shape after
+                                                                       to other materials and mechanisms that rely on continuous depo-
+transformation. Therefore, closed surfaces are not feasible. The
+                                                                            sition to accumulate shrinkage energy. We envision in the future,
+generated tool path must be closed loops for the 3D printer to
+                                                                                                      if we employ a material that has reversible bending behaviors, we
+continuously print without retracting and re-extruding material. A
+                                                             can leverage the same method to design and simulate repeatable,
+hole on the surface will cut offthe print path and leave the boundary
+                                                                           robotic, and shape-changing behaviors. We hope the method can
+of the hole as the tool head turns sharply. The accumulated effect
+                                                                   help promote and democratize extrusion-based 4D printing in the
+of the clustered sharp turns causes undesired bending of the hole
+                                                                    short term and inspire computational design of shape-changing
+boundary. Additionally, the printed sheet is symmetric along the
+                                                                    systems.
+thickness and has no bias towards any direction. When pushing
+into the water, the resistance of the water usually push the surface
+                                      REFERENCESin one direction. Therefore, the surface tends to pop in the same
+direction and an area of depression on the tip is not valid in this         HillelinverseAharoni,designYu Xia,of surfacesXinyue Zhang,with thinRandallnematicD Kamien,elastomerandsheets.Shu Yang.Proceedings2018. Universalof the
+work.                                                                                    National Academy of Sciences 115, 28 (2018), 7206–7211.
+                                                                      Byoungkwon An, Shuhei Miyashita, Aaron Ong, Michael T Tolley, Martin L Demaine,
+                                                                                              Erik D Demaine, Robert J Wood, and Daniela Rus. 2018a. An End-to-End Approach
+9  LIMITATIONS, DISCUSSION AND FUTURE              to Self-Folding Origami Structures. IEEE Transactions on Robotics 34, 6 (2018),
+  WORK                                                         Byoungkwon1409–1424.An, Ye Tao, Jianzhe Gu, Tingyu Cheng, Xiang’Anthony’ Chen, Xiaoxiao
+   Material property assumption. We used edge strain constraints          Zhang, Wei Zhao, Youngwook Do, Shigeo Takahashi, Hsiang-Yun Wu, et al. 2018b.
+                                                                                 Thermorph: Democratizing 4D printing of self-folding materials and interfaces. In
+to describe the behavior of the material along printing paths. Such           Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems.
+a constraint assumes that the material is linearly elastic and does        ACM, 260.
+not reach its yield strain. First, based on solid mechanics, elasticity        Patrick Baudisch, Stefanie Mueller, et al. 2017. Personal fabrication. Foundations and
+                                                                                    Trends® in Human–Computer Interaction 10, 3–4 (2017), 165–293.
+is dominant in thermoplastics when the load frequency is low,          J William Boley, Wim M van Rees, Charles Lissandrello, Mark N Horenstein, Ryan L
+and hyper-elasticity is dominant when the frequency is higher.          Truby, Arda Kotikian, Jennifer A Lewis, and L Mahadevan. 2019. Shape-shifting
+As the triggering time is about 20 seconds, the frequency here is           structured lattices via multimaterial 4D printing. Proceedings of the National Acad-                                                                      emy of Sciences 116, 42 (2019), 20856–20862.
+low enough to assume the elasticity and elastic assumptions are        Sofien Bouaziz, Mario Deuss, Yuliy Schwartzburg, Thibaut Weise, and Mark Pauly.
+reasonable.                                                                                  2012. Shape-up: Shaping discrete geometry with projections. In Computer Graphics
+                                                                                     Forum, Vol. 31. Wiley Online Library, 1657–1667.
+  The second assumption is that the shape change does not exceed         Julie Diani, Bruno Fayolle, and Pierre Gilormini. 2009. A review on the Mullins effect.
+the yield strain. To more accurately characterize this feature, we can          European Polymer Journal 45, 3 (2009), 601–612.
+
+[page 12]
+SCF ’20, November 5–6, 2020, Virtual Event, USA                                                                                                   Gu, et al.
+
+Donghong Ding, Zengxi Stephen Pan, Dominic Cuiuri, and Huijun Li. 2014. A tool-path              9, 1 (2018), 3705.
+   generation strategy for wire and arc additive manufacturing. The international          Jifei Ou, Mélina Skouras, Nikolaos Vlavianos, Felix Heibeck, Chin-Yi Cheng, Jannik
+   journal of advanced manufacturing technology 73, 1-4 (2014), 173–183.                        Peters, and Hiroshi Ishii. 2016. aeroMorph-heat-sealing inflatable shape-change
+Shen Dong, Scott Kircher, and Michael Garland. 2005. Harmonic functions for quadri-           materials for interaction design. In Proceedings of the 29th Annual Symposium on
+    lateral remeshing of arbitrary manifolds. Computer aided geometric design 22, 5           User Interface Software and Technology. ACM, 121–132.
+   (2005), 392–423.                                                         Hans Pedersen and Karan Singh. 2006. Organic labyrinths and mazes. In Proceedings
+Qi Ge, H Jerry Qi, and Martin L Dunn. 2013. Active materials by four-dimension            of the 4th international symposium on Non-photorealistic animation and rendering.
+   printing. Applied Physics Letters 103, 13 (2013), 131901.                                    79–86.
+Ian Gibson, David W Rosen, Brent Stucker, et al. 2014. Additive manufacturing tech-        Jesus Perez, Miguel A Otaduy, and Bernhard Thomaszewski. 2017. Computational
+   nologies. Vol. 17. Springer.                                                              design and automated fabrication of kirchhoff-plateau surfaces. ACM Transactions
+A Sydney Gladman, Elisabetta A Matsumoto, Ralph G Nuzzo, L Mahadevan, and          on Graphics (TOG) 36, 4 (2017), 62.
+   Jennifer A Lewis. 2016. Biomimetic 4D printing. Nature materials 15, 4 (2016), 413.        Stefan Pillwein, Kurt Leimer, Michael Birsak, and Przemyslaw Musialski. 2020. On
+Jianzhe Gu, David E Breen, Jenny Hu, Lifeng Zhu, Ye Tao, Tyson Van de Zande,            Elastic Geodesic Grids and Their Planar to Spatial Deployment. arXiv preprint
+  Guanyun Wang, Yongjie Jessica Zhang, and Lining Yao. 2019. Geodesy: Self-rising           arXiv:2007.00201 (2020).
+   2.5 D Tiles by Printing along 2D Geodesic Closed Path. In Proceedings of the 2019       Rohan Sawhney and Keenan Crane. 2017. Boundary First Flattening. ACM Transactions
+   CHI Conference on Human Factors in Computing Systems. ACM, 37.                      on Graphics (TOG) 37, 1 (2017), 5.
+Ruslan Guseinov, Connor McMahan, Jesús Pérez, Chiara Daraio, and Bernd Bickel. 2020.        Christian Schüller, Daniele Panozzo, Anselm Grundhöfer, Henning Zimmer, Evgeni
+   Programming temporal morphing of self-actuated shells. Nature communications           Sorkine, and Olga Sorkine-Hornung. 2016. Computational thermoforming. ACM
+   11, 1 (2020), 1–7.                                                                           Transactions on Graphics (TOG) 35, 4 (2016), 43.
+Ruslan Guseinov, Eder Miguel, and Bernd Bickel. 2017. CurveUps: Shaping Objects      Emmanuel Siéfert, Etienne Reyssat, José Bico, and Benoît Roman. 2019. Bio-inspired
+   from Flat Plates with Tension-Actuated Curvature. ACM Transactions on Graphics          pneumatic shape-morphing elastomers. Nature materials 18, 1 (2019), 24.
+  (SIGGRAPH 2017) 36, 4 (2017).                                                     Mélina Skouras, Bernhard Thomaszewski, Peter Kaufmann, Akash Garg, Bernd Bickel,
+Yu-an Jin, Yong He, Jian-zhong Fu, Wen-feng Gan, and Zhi-wei Lin. 2014. Optimiza-          Eitan Grinspun, and Markus Gross. 2014. Designing inflatable structures. ACM
+   tion of tool-path generation for material extrusion-based additive manufacturing           Transactions on Graphics (TOG) 33, 4 (2014), 63.
+   technology. Additive manufacturing 1 (2014), 32–47.                                  Christopher M Spillmann, Jawad Naciri, Mu-San Chen, Amritha Srinivasan, and Ba-
+Jungwook Kim, James A Hanna, Myunghwan Byun, Christian D Santangelo, and            nahalli R Ratna. 2006. Tuning the physical properties of a nematic liquid crystal
+  Ryan C Hayward. 2012. Designing responsive buckled surfaces by halftone gel           elastomer actuator. Liquid crystals 33, 04 (2006), 373–380.
+   lithography. Science 335, 6073 (2012), 1201–1205.                                      Skylar Tibbits. 2014. 4D printing: multi-material shape change. Architectural Design
+Yoonho Kim, Hyunwoo Yuk, Ruike Zhao, Shawn A Chester, and Xuanhe Zhao. 2018.            84, 1 (2014), 116–121.
+   Printing ferromagnetic domains for untethered fast-transforming soft materials.       Teunis van Manen, Shahram Janbaz, and Amir A Zadpoor. 2017. Programming 2D/3D
+   Nature 558, 7709 (2018), 274–279.                                                            shape-shifting with hobbyist 3D printers. Materials Horizons 4, 6 (2017), 1064–1069.
+Mina Konaković, Keenan Crane, Bailin Deng, Sofien Bouaziz, Daniel Piker, and Mark      Guanyun Wang, Tingyu Cheng, Youngwook Do, Humphrey Yang, Ye Tao, Jianzhe
+   Pauly. 2016. Beyond developable: computational design and fabrication with auxetic          Gu, Byoungkwon An, and Lining Yao. 2018a.  Printed Paper Actuator: A Low-
+   materials. ACM Transactions on Graphics (TOG) 35, 4 (2016), 89.                             cost Reversible Actuation and Sensing Method for Shape Changing Interfaces. In
+Mina Konaković-Luković, Julian Panetta, Keenan Crane, and Mark Pauly. 2018. Rapid           Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems.
+   Deployment of Curved Surfaces via Programmable Auxetics. ACM Trans. Graph.        ACM, 569.
+   37, 4, Article 106 (July 2018), 13 pages.  https://doi.org/10.1145/3197517.3201373       Guanyun Wang, Humphrey Yang, Zeyu Yan, Nurcan Gecer Ulu, Ye Tao, Jianzhe Gu,
+Bruce P Lee and Shari Konst. 2014. Novel hydrogel actuator inspired by reversible          Levent Burak Kara, and Lining Yao. 2018b. 4DMesh: 4D Printing Morphing Non-
+   mussel adhesive protein chemistry. Advanced Materials 26, 21 (2014), 3415–3419.           Developable Mesh Surfaces. In The 31st Annual ACM Symposium on User Interface
+A Mitchell, U Lafont, M Hołyńska, and C Semprimoschnig. 2018.   Additive           Software and Technology. ACM, 623–635.
+   manufacturing-a review of 4D printing and future applications. Additive Manufac-        Lining Yao, Jifei Ou, Chin-Yi Cheng, Helene Steiner, Wen Wang, Guanyun Wang, and
+   turing (2018).                                                                         Hiroshi Ishii. 2015.  BioLogic: natto cells as nanoactuators for shape changing
+Yuki Mori and Takeo Igarashi. 2007. Plushie: an interactive design system for plush            interfaces. In Proceedings of the 33rd Annual ACM Conference on Human Factors in
+   toys. ACM Transactions on Graphics (TOG) 26, 3 (2007), 45.                             Computing Systems. ACM, 1–10.
+Patrick Mullen, Yiying Tong, Pierre Alliez, and Mathieu Desbrun. 2008.  Spectral       Yang Zhang, Gierad Laput, and Chris Harrison. 2017. Electrick: Low-cost touch sensing
+   conformal parameterization. In Computer Graphics Forum, Vol. 27. Wiley Online           using electric field tomography. In Proceedings of the 2017 CHI Conference on Human
+   Library, 1487–1494.                                                                           Factors in Computing Systems. 1–14.
+Vidya Narayanan, Lea Albaugh, Jessica Hodgins, Stelian Coros, and James Mccann.       Yizhong Zhang, Chunji Yin, Changxi Zheng, and Kun Zhou. 2015. Computational
+   2018. Automatic Machine Knitting of 3D Meshes. ACM Trans. Graph. 37, 3, Article          hydrographic printing. ACM Transactions on Graphics (TOG) 34, 4 (2015), 131.
+   35 (Aug. 2018), 15 pages.  https://doi.org/10.1145/3186265                           Haisen Zhao, Fanglin Gu, Qi-Xing Huang, Jorge Garcia, Yong Chen, Changhe Tu,
+Zeev Nehari. 2012. Conformal mapping. Courier Corporation.                                Bedrich Benes, Hao Zhang, Daniel Cohen-Or, and Baoquan Chen. 2016. Connected
+Amirali Nojoomi, Hakan Arslan, Kwan Lee, and Kyungsuk Yum. 2018. Bioinspired 3D          fermat spirals for layered fabrication. ACM Transactions on Graphics (TOG) 35, 4
+   structures with programmable morphologies and motions. Nature communications            (2016), 1–10.

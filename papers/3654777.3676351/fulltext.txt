@@ -1,0 +1,1091 @@
+[page 1]
+What’s in a cable? Abstracting Kniting Design Elements with
+             Blended Raster/Vector Primitives
+
+            Hannah Twigg-Smith                          Yuecheng Peng
+                   htwigg@uw.edu                                  ychpeng@uw.edu
+                  University of Washington                                 University of Washington
+                     Seattle, Washington, USA                                       Seattle, Washington, USA
+
+                Emily Whiting                             Nadya Peek
+                    whiting@bu.edu                                   nadya@uw.edu
+                    Boston University                                     University of Washington
+                 Boston, Massachusetts, USA                                     Seattle, Washington, USA
+
+Figure 1: In our design environment for editing knitting charts with blended primitives, a chart of knitting instructions is
+rasterized from layered vector boundaries and paths with associated raster stitch and yarn blocks. These cabled twist and
+braid patterns are designed using stitch paths we defned to encode a “right-leaning twist” (A) and a “left-leaning twist” (B). By
+placing the right twist along a stitch path that defnes a purl border (C), we can produce a twist texture (D). By staggering both
+the left and right twists (E), we can produce a braid texture (F).
+
+ABSTRACT                                                            raster primitives. Our abstraction supports the design of interdepen­
+In chart-based programming environments for machine knitting,      dent elements like colorwork and texture. We have implemented
+patterns are specifed at a low level by placing operations on a      our blended raster/vector specifcation in a direct manipulation
+grid. This highly manual workfow makes it challenging to iterate      design tool where primitives are layered and rasterized, allowing
+on design elements such as cables, colorwork, and texture. While       for simulation of the resulting knit structure and generation of ma­
+vector-based abstractions for knitting design elements may facili­      chine instructions. Through examples, we show how our approach
+tate higher-level manipulation, they often include interdependen­      enables higher-level manipulation of various knitting techniques,
+cies which require stitch-level reconciliation. To address this, we      including intarsia colorwork, short rows, and cables. Specifcally,
+contribute a new way of specifying knits with blended vector and    we show how our tool supports the design of complex patterns
+                                                                     including origami pleat patterns and capacitive sensor patches.
+
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                 CCS CONCEPTS
+UIST ’24, October 13–16, 2024, Pittsburgh, PA, USA                                       • Human-centered computing → Interactive systems and
+©  2024       Copyright                 held by the owner/author(s).
+                                                                          tools; • Software and its engineering → Integrated and visualACM     ISBN           979-8-4007-0628-8/24/10
+https://doi.org/10.1145/3654777.3676351                                development environments.
+
+[page 2]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                        Hannah Twigg-Smith, Yuecheng Peng, Emily Whiting, and Nadya Peek
+
+KEYWORDS                                                         at regular intervals. A designer has many variables to play with
+Knitting Patterns, Machine Knitting, Design Tools, Abstractions,    when designing cable structures, including the number of loops
+Yarn Simulation                                                          at each crossing, the crossing direction, crossing frequency, the
+                                                          column lean, etc., and can additionally incorporate colorwork and
+ACM Reference Format:
+                                                                         texture techniques to produce stunning surface patterns [19]. All of
+Hannah Twigg-Smith, Yuecheng Peng, Emily Whiting, and Nadya Peek.
+                                                                      these variables can have a dramatic impact on cable appearance, yet2024. What’s in a cable? Abstracting Knitting Design Elements with Blended
+Raster/Vector Primitives. In The 37th Annual ACM Symposium on User Inter­       their interdependence defes top-down abstraction: to design new
+face Software and Technology (UIST ’24), October 13–16, 2024, Pittsburgh, PA,      cable structures, you must specify them on the individual stitch
+USA. ACM, New York, NY, USA, 20 pages. https://doi.org/10.1145/3654777.       level, always reconciling cable-level design decisions with other
+3676351                                                                   factors such as shaping.
+                                                         The problem of design representations in knitting is familiar
+1  INTRODUCTION                                           to HCI and graphics researchers, who have formalized low-level
+                                                                          knitting operations in order to develop higher-level primitives that
+                                                             can be used to design new knit objects [45]. This body of prior
+                                                        work has largely focused on 3D shaping-oriented primitives which
+                                                                       represent the overall surface topology of knit objects [28, 34, 35, 45,
+                                                                             49, 50]. In contrast, the work presented here seeks to support design
+                                                                      tasks which require a diferent level of abstraction than overall
+                                                                     surface topology, namely the design of knit surface patterning
+                                                                  efects (i.e., mid-level efects [2], examples of which are shown in
+                                                                    Figure 2). What kinds of representations might we need to design
+                                                   new cables, lace, colorwork, and texture patterns?
+                                                          As another example, intarsia is a colorwork technique commonly
+                                                              used for patterns with large blocks of color (such as the corn and
+                                                           crow sweater in Figure 2). While it may appear that intarsia patterns
+                                                          would be relatively easy to design in, say, a pixel-based paint tool,
+                                                                       there are knitting constraints that a designer must consider during
+                                                                    the design of an intarsia pattern, including how yarns of diferent
+                                                                         colors are joined (to prevent gaps between yarns), the direction each
+                                                               yarn is moving in a row, the slope of the boundary between yarns
+                                                                              (a slope that is too gentle may lead to long foats), and on which
+                                                                        side the yarn starts and ends. An example of the impact of these
+                                                                       constraints is provided in Section 4.3. Designing intarsia patterns
+Figure 2: Examples of knit surface patterning efects on a
+                                                                    often involves resolving these constraints via decisions which 1)
+selection of sweaters. As opposed to overall fabric topology
+                                                          must happen at a low level, and 2) impact the fnal appearance of
+(e.g., a sleeve) or the individual stitch, these mid-level efects
+                                                                     the pattern, sometimes dramatically. For example, this may include
+[2] determine the texture and color of knits.
+                                                               something as simple as resizing the height of a motif so that it totals
+                                                          an even number of rows, ensuring a yarn will return to the same
+   Knitting enables the fabrication of soft objects through a set of       side it started on.
+discrete operations on a yarn or set of yarns [60]. By combining       As a fnal motivating example, consider a designer who wants to
+diferent stitches and yarns, we can manufacture complex, multi-      create diferent amounts of stretch in diferent regions of a garment,
+material, three-dimensional shapes, with varying micro and macro       for example: a sweater with conformal cufs, a warming densely
+material behaviors [3, 33, 36, 41]. Color patterning (also known as      knit body, an airier knit for the sleeves, and tough patches for the
+colorwork) and texture efects such as lace, cabling, and ribbing      elbows. How can they prototype these diferent textures? While
+are extensively used in the design of knitwear and can introduce     some textures are well-established, such as a ribbing for cufs, we
+aesthetic and functional attributes to knits [2, 64], including the     have only scratched the surface of the mid-level material efects
+integration of elements of great interest to HCI researchers such as       that are possible. Recent work has explored how mid-level efects
+sensors and shape-changing components [14, 42, 43, 51]. Knitwear      can, for example, be tailored to produce material properties ideal
+designers have common strategies for producing these attributes,       for particular regions of garments [41]. How diferent stitches and
+but need to ultimately specify their knits with low-level descriptions.     yarns impact the fnal textures in knits is difcult to understand
+The lack of appropriate design representations can result in design      based on low-level descriptions alone, and rapid iteration on proto­
+challenges, as changing patterns stitch-by-stitch is labor intensive.      types will be crucial as we look to understand the possible material
+   For example, a cable is a surface texture which looks like a raised      efects of novel functional fbers (e.g., [1, 14]).
+column of interwoven or twisted fabric [37]. Cables are a core         Better design representations would enable higher-level manipu­
+element of Aran sweaters (such as the purple sweater in Figure 2),       lation of surface-level knit efects. However, developing abstractions
+where many cables adorn on the surface of a knit to create intricate       for knitting is non-trivial. First of all, knitting design choices defy
+patterns. Cable knitting involves changing the order of certain loops      a strict hierarchy: stitches and yarns are interdependent and both
+
+[page 3]
+What’s in a cable? Abstracting Kniting Design Elements with Blended Raster/Vector Primitives                        UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+impact elements of the resulting textile. Second, knits are subject to     work on knitting design representations and associated tools. Ad­
+strict set of fabrication constraints, which will change depending       ditionally, we review work on rasterization and fabric modeling
+on knit pattern design choices (e.g., required number of transfers     and simulation which is relevant to the implementation of our de­
+in a row), yarn selection (e.g., how stretchy or strong a particular      sign tool. While we focus on machine knitting in this paper, we
+yarn is), machine features (e.g., number of yarn feeds), and other      recognize that interest in textile fabrication also extends to other
+implementation details. Therefore, our guiding research question      domains, including weaving [13, 15] and embroidery [17, 18, 20].
+is: How can we build design representations for knitting elements
+that support higher-level direct manipulation while maintaining
+access to stitch-level specifcation?
+  To address this research challenge, we contribute blended prim­
+itives for abstracting knit design elements. Specifcally, we blend
+raster-based stitch and yarn blocks with vector-based paths and     2.1  Design Representations for Knit Objects
+boundaries. This allows us to specify and manipulate the relation­     There appears to be a general consensus among researchers that
+ships between design elements, translated to groups of low-level      the complexity of knit programming, and the associated lack of
+knitting operations, and use these representations to generate ma­      tractable design primitives, poses a barrier to fully exploring the ex­
+chine knitting instructions. For example, we can design a raster-      tensive design potential of machine knitting. Prior work has looked
+based stitch block that creates a lace texture, then repeat that stitch      to address this challenge, largely through development of high-
+block in a region of a garment as defned by a vector-delineated       level shaping primitives which can be used to represent the overall
+boundary to create a lace patch. By using techniques from computer      surface topology of knit objects while respecting the fabrication
+graphics, we can determine reusable high-level strategies for stitch       constraints of the knitting process. This includes generalized tubes
+block repeats and other rasterization challenges.                   and sheets [45], which was later extended to include splits and
+  To demonstrate how blended primitives support the exploration     merges and deployed in the context of an interactive design tool
+of a knit design space, we contribute an open-source browser-based       [34, 35]. Other representations include stitch meshes [49, 50, 67]
+design environment. Links to the open-source code repository     and coarse template meshes [28].
+and hosted site can be found on the project page: https://depts.      We distinguish our work from prior approaches by emphasising
+washington.edu/machines/projects/blended-primitives/. Our visual      our focus on supporting the design of fabric-level structures as op­
+software supports direct manipulation of knit design patterns, in­     posed to high-level 3D shape. High-level shaping primitives largely
+cluding repeating stitch blocks (which can include knit, purl, tuck,      divorce three-dimensional form from the underlying stitch-level
+miss, and transfer operations), yarn blocks (for techniques such       descriptions; this is advantageous for design tasks which are con­
+as fair isle colorwork), shaped knits (specifed through increases      cerned solely with global fabric topology (such as constructing a
+and decreases boundary conditions or short rows), and transfer     garment silhouette). However, we argue that the task of designing
+operations (for designing cables and other knit textures). To demon­      novel functional and aesthetic fabric-level structures requires fne
+strate our design tool, we have knit several examples that showcase       control over individual loop positions. For example, prior work has
+diferent aspects of the design space.                               demonstrated that small changes to loop positions can have a dra­
+   In summary, in this paper we contribute:                          matic impact on the appearance of slip and tuck colorwork patterns
+    • Blended primitives for designing mid-level knit efects: stitch       [64] and the performance of knit sensors [1, 5]. We therefore think
+       paths, yarn paths, stitch flls, and yarn flls.                               it is crucial to maintain direct access to stitch-level manipulation
+    • An open-source tool for designing with blended primitives,    when designing fabric level efects, which our blended primitives
+       consisting of a chart-based editing environment and yarn-     approach supports by enabling this control via raster-based blocks
+       level simulation.                                               containing stitch-level operations and yarn assignments. Prior work
+    • Examples of mid-level abstractions for common knit design      has explored diferent approaches to surface patterning largely
+       elements, including intarsia and fair-isle colorwork, lace, and      through the development of textual domain-specifc programming
+       cables.                                                    languages [22, 24, 34]; our work instead presents a visual design
+    • Two domain demonstrations: intarsia-based sensing struc­     environment where operation positions can be controlled via direct
+       tures and origami-inspired pleat patterns.                     manipulation of associated vector paths and boundaries. This is
+  We conclude with a discussion of opportunities for HCI systems     more in line with the approach described by [2], which is specifc
+researchers in design tools for knit textiles and what we see as       to brioche knitting.
+promising areas of future work.                                         In parallel with work on design representations, researchers
+                                                            have worked to build out the infrastructure which will be essen­
+                                                                                          tial for future development of robust machine knitting workfows.
+                                                                This includes process-oriented models of yarn topology [31, 32],
+2  RELATED WORK                                        domain-specifc programming languages [22, 23], compilers [39, 45],
+Machine knitting has recently seen a surge of attention from HCI      algorithms for scheduling and transfer planning [34, 39, 40, 48, 68],
+researchers who recognize it as an essential technique for the pro­     and debugging-oriented visualizations [68]. While the work we
+duction of e-textiles, soft interfaces, and functional fabrics, as well      present in this paper is focused less on infrastructure and more on
+as an established outlet for personal expression. In this section      design representations, we found this prior work to be a valuable
+we discuss how our contributions ft into the landscape of prior      reference during implementation of our design tool.
+
+[page 4]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                        Hannah Twigg-Smith, Yuecheng Peng, Emily Whiting, and Nadya Peek
+
+Figure 3: Knitting operations: The charting language in the blended primitives editing environment supports knit, miss, tuck,
+and composite transfer operations.
+
+2.2  Fabric Modeling, Simulation, and Rendering      avoid artifacts such as gaps when projected onto a knitting chart
+Broadly, yarn simulation has been an area of intense interest in HCI,      for consistent folding behavior and appearance.
+computer graphics, and textiles communities [11, 29, 30, 38, 69].         Pixel art has maintained prominence in computer graphics with
+Early work achieved draping behavior in knitted fabrics [6], and      popular editors (e.g., Aseprite and Pixelorama), and algorithms
+proposed animation methods with particle systems [47] and splines      to facilitate pixel art creation through image abstraction [16] or
+with animated control points to model the micro-structure of knit­      rasterizing vector line art with minimal artifacts [26, 27]. Some
+ted fabrics [57]. Kaldor et al. [29, 30] published the frst system      community-built tools aid in the translation of images to a format
+capable of simulating entire garments at the yarn level, with com­      readable by manual knitting machines (e.g., img2track [56] and
+putation of contact response of yarn-yarn collisions. Yuksel et al.    AYAB [4]), but these are focused on translation of existing patterns
+[69] introduced the stitch mesh representation that incorporated      to a knittable format rather than providing a full design environ­
+mesh-based and yarn-level relaxation. Further work has focused on      ment. In contrast, our system integrates editor features such as
+efcient implementations through nodal discretizations [53], com­      layers and tilemaps into charting-specifc workfows.
+bined representations to retain large-scale behaviors of cloth [9],
+and realistic rendering of fabric appearance [10, 70]. Recent work    3  BLENDED PRIMITIVES
+continues to demonstrate new ways in which yarn-level mechan­
+                                                                     Knitting patterns are typically designed in gridded charting envi­
+ics can improve fabric simulations, such as using implicit contact
+                                                              ronments where individual operations are assigned cell-by-cell and
+handling to simulate multi-layer fabric structures [58], animating
+                                                                yarns are assigned row-by-row, similar to a pixel-based painting
+yarn-level geometry on top of a deforming mesh [61], and inverse-
+                                                           workfow. While raster charts are a clear and widely used notation,
+modeling yarn-level mechanics from real-world measurements [62].
+                                                                they are not conducive to higher-level manipulation of groups of
+For a more extensive review of simulation background we refer to
+                                                                        instructions beyond tile-based selection and repetition. Addition­
+Castillo et al. [10] and Casafranca et al. [9].
+                                                                                          ally, many kinds of raster edits can be destructive (such as resizing
+  A challenge with relying on real-time yarn-level simulation as
+                                                              workspace boundaries or translating stitches) and/or highly manual
+part of a design workfow is that computational intensity rapidly
+                                                           and repetitive (such as changing the slope of a line). Vector-based
+increases as pieces get larger. Leaf et al. [38] ofer yarn-level simula­
+                                                                       editing could potentially solve many of these problems, however,
+tion of swatches at interactive rates, but require GPU implementa­
+                                                   many knitting design elements (such as base texture or colorwork
+tion. Our system extends the lightweight browser-based simulation
+                                                                          patterns) are still best specifed in a grid format. Therefore, our goal
+introduced in KnitScape [64]. A topology graph [32] is combined
+                                                                                        is to extend a raster-based charting environment with the ease of
+with a particle-spring simulation to visualize local deformations
+                                                                    vector-based editing.
+in knitted swatches. In our work we demonstrate how mid-level
+                                             We propose blended primitives for knit pattern design: vec­
+efects like color and texture patterns ofer an ideal opportunity to
+                                                                         tor paths and boundaries which can be used to manipulate raster
+deploy yarn-level simulation in the context of an interactive design
+                                                                   blocks of stitch instructions and yarn assignments. In our design
+tool.
+                                                                 environment, blended primitives are layered and rasterized to cre­
+                                                                       ate two charts which are overlaid to form a compact chart view:
+                                                             one which encodes yarn assignments and one which encodes stitch
+2.3  Rasterization                                                  instructions. To enable this compact view where multiple yarns can
+We draw on foundational concepts in computer graphics for ras­     appear in the same row of instructions (as opposed to most editors
+terizing geometric primitives and apply them to this domain of     where only one yarn can appear per row), our system provides au­
+knit chart editing. Line drawing algorithms [7, 52, 66] and scan-      tomatic yarn separation for fair isle and intarsia patterns, described
+line polygon flling [21] were among the earliest graphics methods       in Section 6.
+for efciently approximating exact mathematical representations        Maintaining quick and easy access to low-level stitch and yarn
+of geometry as pixel positions in the frame bufer. Analogously      assignments is one of the core goals of blended primitives. In our
+to rasterization, knitting chart design entails converting geomet­       editor, modifcations to the yarn and stitch charts can occur either
+ric lines and regions into discrete stitch positions. Many desired      through direct manipulation of vector elements (e.g. by dragging
+properties are also shared. For example, in origami pleat patterns      path segments and control points or changing their stacking order)
+(Figure 17) the fold lines should be uniformly one stitch wide and      or via raster edits to their associated stitch and yarn blocks. In
+
+[page 5]
+What’s in a cable? Abstracting Kniting Design Elements with Blended Raster/Vector Primitives                        UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+Figure 4: Blocks are raster bitmaps. Yarn blocks (top) en-
+code yarn assignments, and can be edited with yarns from
+the current yarn palette using pixel editing tools. Similarly,
+stitch blocks (bottom) can be edited with operations from                                                            Figure 5: Boundaries can be used to assign yarns (top) and
+our supported operation set. Blocks can be quickly resized by                                                                    stitch patterns (center) to regions of a chart. They are also
+dragging the arrows at their edges. The block origin can be                                                        used to defne the edges of a knit panel, and can optionally
+easily repositioned using the “move” dragger at the bottom                                                       have shaping instructions attached to them (bottom).
+left corner.
+
+                                                                 For blocks associated with boundaries and paths, the block origin
+the rest of this section, we describe the pattern elements used to                                                                                           is defned as an ofset to the frst point in boundary or path, which
+design knits in our system, give an overview of our tool interface,                                                              can be moved to change the position of block repetitions. For free
+and provide a walkthrough of an intarsia design workfow in our                                                                         blocks, the block origin is an ofset to the global pattern origin.
+system. In following sections, we show how blended primitives can                                                                            Stitch blocks are bitmaps which include supported operations
+be used to design common knitting elements through a series of                                                                     (described in Figure 3) as well as the “transparent” stitch, which
+demonstration examples, including intarsia and fair isle colorwork,                                                                          inherits the stitch assignment of a lower layer. Yarn blocks are
+lace, and cables. Later, we show two domain demonstrations in                                                               bitmaps which include indices of yarns in the global yarn palette.
+which blended primitives are used to design origami-inspired pleat                                                                        Similar to stitch blocks, yarn blocks can also include a “transparent”
+patterns and intarsia-based sensing structures.                                                              yarn which inherits a yarn assignment from a lower layer. A new
+                                                                 block contains a 1x1 bitmap with a transparent stitch and a 1x1
+3.1  Pattern Elements                                    bitmap of a transparent yarn.
+In our design interface, patterns are built from combinations of
+                                                                                  3.1.2  Boundaries. A boundary is a closed polyline path whichthree kinds of primitive elements: blocks, boundaries, and paths.
+                                                                       outlines a region in a chart to be flled with a stitch and/or yarn
+3.1.1  Blocks. A block comprises two bitmaps (one defning yarn      pattern (Figure 5). Figure 12 shows how boundaries can be used
+assignments and one defning operations) which share a common      to position colorwork motifs and a rib texture for a simple doodle
+origin at their lower left corner (Figure 4). All boundaries and paths      cowl. Boundary edits are not destructive to their stitch and yarn
+have an associated block which is used during chart rasterization..       flls, making it easy to use them to lay out and reposition diferent
+Additionally, “free blocks” can be used as a one-of non-destructive      patterning blocks. This means that patterns like the cowl shown in
+override for yarn and stitch instructions on lower layers, which is      Figure 12 are very easy to modify, e.g., by dragging the boundary
+useful when designing an individual colorwork or texture motif.      edges. The tiling origin of a stitch and yarn block can be moved
+
+[page 6]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                        Hannah Twigg-Smith, Yuecheng Peng, Emily Whiting, and Nadya Peek
+
+                                                         3.2  Design Interface
+                                                        Our design tool (Figure 7) consists of a two-view interface showing
+                                                               our compact chart editor on the left and a yarn-level visualization
+                                                        on the right.
+
+                                                                                  3.2.1  Charting Pane. The charting pane contains a layered view
+                                                                          of our overlaid stitch and yarn charts and vector primitives, as well
+                                                                      as other interface elements and toolbars which display contextual
+                                                                       information. Users manipulate vector elements in the charting pane
+                                                           by dragging on points and segments of vector elements (Figures 5
+                                                          and 6) and editing their associated blocks (Figure 4, top). When­
+                                                                  ever a boundary, path, or block is changed, we rasterize pattern
+                                                                elements to create the underlying stitch and yarn charts (our ras­
+                                                                          terization process is described further in Section 6). This means
+                                                                       that the user never makes direct, destructive edits to a global in­
+                                                                         struction chart. This is a core advantage to our blended primitives
+                                                                   approach: changes to a chart which would be labor-intensive under
+                                                                  a traditional pixel-paint workfow (e.g., resizing overall dimensions
+                                                                  or translating groups of operations) are instead rapid, incremen­
+                                                                                              tal, and quickly reversible, recalling foundational principles in the
+                                                                   design of interfaces for direct manipulation [59].
+                                                         The appearance of the chart depends on the active color mode.
+                                                             Each chart cell always contains the symbol of its assigned operation
+                                                             from the stitch chart, but symbols alone can be hard to diferentiate
+                                                                          (especially when zoomed out), so we ofer two color modes for
+                                                                     chart editing. In command mode each cell is colored according to
+                                                                   operations assigned in the stitch chart (shown in Figure 3), and
+                                                                       in yarn mode each cell is colored according to yarns assigned in
+                                                                    the yarn chart. The user can quickly switch between these modes
+                                                                 using hotkeys or a button in the bottom toolbar. When the yarn
+                                                                         color mode is active, we shade back-bed operations to give them the
+                                                                 appearance of depth, which can help give the impression of a rib (an
+                                                             example of this can be seen in Figure 12, B). To enable some visual
+Figure 6: Paths can be used to position stitch and yarn blocks.
+                                                                feedback of yarn color when the command color mode is active,
+We can change path appearance by changing the size of the
+                                                                   the yarn sequence pane at the far left always shows which yarns
+associated block, e.g., to make a single-stitch wide yarn path
+                                                                       are assigned to each row of the chart. The user can also recolor the
+(top left) into a two-stitch wide yarn path. The same applies
+                                                                      current yarn palette in this pane, which updates both the chart and
+for stitch paths (bottom), where we can create a dotted stitch
+                                                              yarn visualization. Finally, the bottom toolbar enables the user to
+path by adding extra transparent space at the edge of the
+                                                                 switch between three editing modes that control which elements
+stitch block.
+                                                                      are able to be selected and edited: boundary, path, and block.
+
+                                                                                   3.2.2  Yarn visualization pane. Our interface includes a yarn-level
+                                                                           visualization to provide constant feedback on design decisions. The
+by dragging the arrows at the bottom left corner of the block. This      yarn visualization consists of layered yarn segment paths, shaded to
+is used to align blocks relative to their boundaries or other blocks,      give the illusion of depth. It can be viewed from the technical front
+e.g., to avoid strange repeat cutofs at the edges or stagger diferent      or back, which can be helpful when inspecting foat position on the
+motifs evenly.                                                 back of the fabric. The visualization updates, (regenerating yarn
+                                                                topology and redrawing yarn segments), on edits in the charting
+3.1.3   Paths. A path is a polyline along which a stitch and/or yarn       interface. For smaller patterns (e.g., below 100x100 stitches) these
+block is tiled. Like boundaries, they are easy to manipulate by drag­     updates are almost instantaneous, but topology generation slows
+ging control points and segments, adding and removing points, and     down for larger patterns and those which include multiple yarns
+reordering layers. Path appearance is easily changed by editing the      and/or short row shaping (and depends on device capability). There­
+associated block (Figure 6). We support four diferent tiling modes      fore we also support a visualization mode where the topology is
+to control block position along the path (described in 6.1.2). The      regenerated on user request, which can be helpful when designing
+block can also be ofset from the associated path using the “move”      larger or more complex patterns which include multiple yarns. The
+dragger at its bottom left corner. This can be used, for example, to      yarn visualization includes a 2D relaxation simulation where con­
+change which side of a path a single-cell wide block appears on.         tacts between yarns are modeled as a particle-spring system. The
+
+[page 7]
+What’s in a cable? Abstracting Kniting Design Elements with Blended Raster/Vector Primitives                        UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+             Figure 7: Our design interface consists of a split-pane view of a chart editor and yarn simulation.
+
+relaxation can be run on request via a button in the visualization       of the circle, preventing the yarn from needing to foat across the
+toolbar, providing a preview of how yarn segments will deform      yellow circle. In our editor, this can be accomplished by simply
+once knit.                                                    drawing a new boundary that is the same height as the circle and
+                                                        moving it to the layer below the circle (Figure 8, D, left). This
+3.3  Example Workfow                                removes most of the long blue foats, but two remain as the blue
+                                                                yarn ends up on the wrong side of the pattern due to an odd number
+In this section we describe an example workfow in which we design
+                                                                          of rows. In this example, this is addressed by shifting the circle and
+a simple intarsia pattern, demonstrating how our yarn visualization
+                                                                    the red boundary down by one row, removing the foats (Figure 8,
+provides rapid feedback on edits made in our charting interface
+                                                                                 E). If this pattern was knit as-is, there would be gaps where the
+(Figure 8). On creating a new pattern, the workspace opens in
+                                                                yarns meet at each row. This is addressed by enabling the “tucks”
+boundary edit mode to show a stockinette swatch: a rectangular
+                                                                   option on the yarn boundaries to add tucks when two yarns meet
+boundary with a knit stitch fll and a single yarn fll (Figure 8, A).
+                                                                            at a boundary. Details on this are shown in Figure 9.
+To begin an intarsia design, the user places control points to defne
+a new boundary (in this case, a circle). By default, all boundaries
+defned after the frst boundary have a transparent stitch and yarn    4 DEMONSTRATION EXAMPLES
+fll, meaning that they will inherit the operations and yarn assign­      In this section we demonstrate how our blended primitives ap­
+ments from prior layers. Therefore, to make the circle a contrasting      proach can be used to recreate common knitting elements.
+color, the user assigns a contrasting yarn fll (Figure 8, B). These
+modifcations immediately update the yarn visualization, which
+now shows the light yellow circle. However, “fipping” the swatch     4.1  Cables, Braids, and Twists
+in the visualization pane shows that the blue yarn leaves long foats      Cable, braid, and twist textures are produced by selectively crossing
+as it crosses behind the yellow circle (Figure 8, C).                   groups of stitches to give the appearance of multiple interwoven
+  While designing intarsia, these foats can be removed by using      strands of fabric. Crossed stitches on their own do not have much
+another yarn to knit the blue segments which appear to the right      depth, and cable strands are typically given more defnition by using
+
+[page 8]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                        Hannah Twigg-Smith, Yuecheng Peng, Emily Whiting, and Nadya Peek
+
+                                                            Figure 9: Boundary conditions: The “join” setting controls
+                                              how yarns are joined at a boundary. When “none” is selected,
+                                                    no change is made. In the case of a vertical join, this will pro­
+                                                         duce a slit (A). The “tucks” option adds a tuck to the previous
+                                                               color in the row, depending on the direction the carriage is
+                                                         moving. These are visible in the simulation view by viewing
+                                                            the back (B).
+
+                                                            Figure 10: Cable knitting: We designed this cabled lattice
+                                                     by frst using a stitch path to make a 1x1 rib (A). A second
+                                                                    stitch path is used to place transfers in a zig-zag (B), which
+                                               we overlay on the rib defnition (C). Together, these create a
+                                                                          lattice efect which can be seen in the yarn visualization (D)
+                                                     and exported for knitting (E).
+Figure 8: Intarsia knitting: The yarn visualization provides
+feedback on design decisions made in the charting environ-
+ment. In this example, it shows the position of yarn foats
+                                                                      knit stitches for the main cable body and purl stitches as a back­across the back of the fabric while designing an intarsia pat-
+                                                                ground. There are multiple ways to design cable structures usingtern.
+                                                                  blended primitives. We found it easiest to control the base knit/purl
+
+[page 9]
+What’s in a cable? Abstracting Kniting Design Elements with Blended Raster/Vector Primitives                        UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+Figure 11: Colorwork cable knitting: To design a colorwork cable lattice, we begin by (A) applying a striped yarn fll and purl
+stitch fll to a rectangular boundary. A (B) yarn-level visualization of the resulting knit gives constant feedback on design
+decisions. Switching to the operation view mode, we add a (C) stitch path to overlay a 1x1 rib texture which includes miss
+stitches every two rows. The (D, top) resulting rib only includes orange yarns, as the blue yarns are (D, bottom) foated across
+the back. Next, we create (E) a stitch path which tiles transfers in a zigzag pattern. When (F) overlaid on the rib texture, the (G)
+transfers move loops between the vertical lattice ribs to give them an interwoven efect.
+
+Figure 12: Colorwork repeats: Yarn blocks are tiled to fll their boundaries (A). Boundaries enable easy positioning of colorwork
+and texture motifs, such as to design this sheep-inspired doodle cowl with ribbed edge (B). The simulation pane shows a
+yarn-level visualization of the resulting knit (C). Yarn foats can be viewed by fipping the visualization to view the technical
+back (D). The resulting time-needle view can be seen in (E).
+
+Figure 13: Lace knitting: We support multiple approaches to lace design. Lace patterns can be designed by using a stitch block
+to fll a boundary (left). This allows the quick application of a repeating lace texture to a region. Stitch paths can also be used to
+design lace textures (right). This method is well-suited to individual lace motifs.
+
+[page 10]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                        Hannah Twigg-Smith, Yuecheng Peng, Emily Whiting, and Nadya Peek
+
+texture separately from the transfers. We did this by defning sepa­
+rate stitch paths for the knit border and the transfers. Example cable,
+braid, and twists can be seen in Figures 1 and 10. By overlaying the
+texture and transfer paths atop a background with a striped yarn
+fll, we can also design and simulate colorwork cable structures
+such as the orange and blue cable lattice in Figure 11.
+
+4.2  Fair Isle Colorwork
+
+Figure 14: Colorwork: We support colorwork patterns which
+include more than two colors per row, such as this motif
+which includes three colors per row (A). The fabric is shown     Figure 15: Path Intarsia: Whereas Figure 8 shows a patch
+in the yarn visualization (B), and the resulting foats can be     defned with a circle boundary, this example uses a path with
+inspected by viewing the back (C).                            a corresponding stitch block to create the letters UIST. “U” in
+                                                         “UIST” requires fve separate yarns to knit it with the intarsia
+                                                             technique: three in the background color (one for each side
+   Fair Isle colorwork (also known as stranded colorwork or foat
+                                                             plus one in the middle) and two for the letter color (one for
+jacquard) is a technique for producing color patterns where multiple
+                                                         each leg).
+yarns are used across a whole row of knitting. For each row, the
+yarn which should appear on the front of the fabric knits, and the
+non-visible yarn (or yarns) foats behind the knit stitches. Figure 12
+shows an example where multiple colorwork motifs are used to     by selecting the “tucks” join mode option on a boundary or path
+pattern a “doodle cowl”, a type of pattern which is currently popular      (Figure 9). By placing a tuck on either the front or back bed depend­
+in the hand knitting community as a sampler of themed colorwork      ing on the position of the joined stitch, we also support design of
+motifs. Our yarn separation can theoretically handle an arbitrary      textured intarsia patterns.
+number of yarns per row, although there are practical limitations
+to this depending on maximum foat length. Figure 14 shows a     4.4  Lace
+colorwork pattern which includes three colors per row. The back of
+                                                               Lace is knit by using diferent operations such as transfers to cre­the fabric can be examined in the yarn simulation, which enables
+                                                                       ate delicate patterns of holes. Blended primitives ofer multipleinspection of the resulting foats.
+                                                               approaches to the design of lace patterns, which can be specifed
+4.3  Intarsia Colorwork                                     using a traditional block-based repeat as a stitch fll of a boundary-
+                                                          defned region (Figure 13, left) or by using a stitch path to tile a
+Intarsia is a colorwork technique appropriate for patterns which                                                                 block of instructions along a vector-based path (Figure 13, right).
+include large, unbroken blocks of color. A separate yarn feed is                                                       The stitch fll approach may be more appropriate for all-over tex­
+used to knit each segment of color which appears in a row. This                                                                                tures, while stitch paths are better suited to the design of individual
+means that a circle which appears in the center of a fabric requires                                                                          motifs.
+three separate yarns (Figure 8), and the “U” in UIST requires fve
+separate yarns (Figure 15). Our editor supports design of intarsia
+                                               5 FURTHER APPLICATIONS: SENSORS ANDpatterns via yarn paths and yarn flls. To prevent gaps from form­
+ing between adjacent blocks of color, the yarns must be joined at      FOLDS
+the color changes. One strategy for joining is to add tucks to the      Blended primitives enable us to build abstractions for applications
+preceding color segment. In our editor, join conditions are specifed     beyond the more traditional knitting techniques described in the
+
+[page 11]
+What’s in a cable? Abstracting Kniting Design Elements with Blended Raster/Vector Primitives                        UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+Figure 16: Knit pressure sensors: Yarn paths and flls can be used to design an interdigital electrode structure in our editor,
+which can be knit via the intarsia technique (A). Note that we have used contrasting colors for the fve separate yarns for
+visualization purposes, but all yarns could be the same color when knit to hide the presence of the sensor. The interdigital
+electrode structure can be used to sense pressure when in direct contact with skin (B), and positioned on a sock pattern in our
+editing environment (C, top) and visualized (C, bottom). Stretched loops in the yarn visualization indicate loop connectivity
+across short rows required to shape the sock heel. The knit sock (D) can sense changes in pressure at the heel and toe.
+
+Figure 17: Self-folding knit pleats: Origami pleat patterns can be defned by layering knit and purl stitch paths over a garter
+stitch region. This takes advantage of diferent stitchs’ tendency to deform to create self-folding patterns.
+
+previous section. We describe two example applications in this sec­     a background boundary with a garter stitch fll (alternating rows
+tion: intarsia-based sensing structures and origami-inspired pleat       of knit and purl stitches). We then defne a mountain fold as a knit
+patterns.                                                                      stitch path, and a valley fold as a purl stitch path. Using these stitch
+                                                                          paths, we can draw mountain and valley folds atop the garter back­
+                                                                ground. This shows how our tool supports the design of folding
+5.1  Origami-Inspired Pleat Patterns
+                                                           and shape-changing knits.
+One technique to design knitted folds or pleats is to take advantage
+of the curling behavior inherent to knit fabric: surfaces made en­
+tirely of knit stitches have a natural tendency to curl towards the     5.2  Intarsia-based Sensing Structures
+back. Staggering knit and purl stitches can even out this curling      Knit textiles can be used to sense environmental changes by incor­
+behavior and make a fabric lie fat. Therefore, to design a pleat, we      porating conductive and other active yarns into the fabric structure.
+can use a base pattern with minimal curl and strategically place     These sensing structures can be used in a variety of ways to sense
+knit or purl stitches where we want the fabric to curl. Blended       stretch, pressure, touch, humidity, and more. This has been an area
+primitives enables us to abstract this core idea into reusable abstrac­      of increasing interest to researchers exploring the intersection of
+tions for mountain and valley folds, which we have used to design     HCI and wearable interfaces [3, 42, 46, 51, 54, 65]. However, the
+origami pleat patterns (Figure 17). Our origami patterns consist of      challenges of low-level knit programming extends to this emerging
+
+[page 12]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                        Hannah Twigg-Smith, Yuecheng Peng, Emily Whiting, and Nadya Peek
+
+                                                             domain. Our design tool is not specifc to the design of knit sen­
+                                                                                sors, but our yarn paths and flls support the design of single-layer
+                                                                   multi-yarn sensing structures based on the intarsia technique.
+                                               We demonstrate how to knit two types of intarsia-based sensors:
+                                                                          capacitive touch sensors, which we use to create the volume control
+                                                             pad in Figure 18, and interdigital electrode sensors, which we use to
+                                                                    sense pressure (to detect foot posture with a pressure-sensing sock
+                                                                       in Figure 16) and stretch/bend (used in the bend-sensing mitten
+                                                                       in Figure 19). For the latter sensor type, interdigital electrodes
+                                                                    are positioned against the skin, where higher pressure, resulting
+                                                                           either from direct contact (sock) or from localized bending (mitten),
+                                                                             will augment skin-electrode contact and thus reduce the resistance
+                                                            measured across the electrodes. We knit these samples by running
+                                                                  a conductive embroidery thread (Madeira HC-40) in the same yarn
+                                                                      feed as the yarns which were intended to be conductive. This shows
+                                                   how our design tool supports the integration of yarns into localized
+                                                                   sensor regions.
+Figure 18: Knit sensors: Knitting an intarsia pattern with
+conductive yarns creates distinct conductive regions that can
+be used for capacitive touch sensing.                     6  SYSTEM IMPLEMENTATION
+                                                         The blended primitives design tool is browser-based and written in
+                                                                              client-side JavaScript. For a link to the open-source code repository
+                                                            and hosted version of the tool, please visit the project page: https://
+                                                                      depts.washington.edu/machines/projects/blended-primitives/. The
+                                                                        tool consists of a split-pane view of our novel pattern-editing in­
+                                                                         terface and a 2D yarn-level simulation based on the open-source
+                                                                KnitScape system [64]. In this section we describe our implemen­
+                                                                         tation of a novel pattern editing interface for design with blended
+                                                                          raster/vector primitives as well as our extensions to the KnitScape
+                                                             yarn model and simulation. We tested our export format on the
+                                                                      Kniterate machine, which supports import of an instruction chart
+                                                           and associated yarn sequence.
+
+                                                         6.1  Stitch and Yarn Chart Rasterization
+                                                        The pattern data structure consists of three arrays (for boundaries,
+                                                                        paths, and free blocks). We begin by computing the bounding box
+                                                                            for all boundaries, and use its dimensions it to initialize two bitmap
+                                                                     charts which will hold the operations and yarn assignments for
+                                                                each cell. We refer to these as the stitch chart (��) and the yarn chart
+                                                                       (��), respectively. The stitch chart is initially flled with the empty
+                                                                                  stitch, and the yarn chart is flled with the empty yarn. We then
+                                                                             rasterize the elements of the boundary, path, and free block arrays
+                                                                         to the stitch and yarn charts. The rasterized charts are overlayed in
+                                                               our chart editor to determine which symbols and colors appear in
+                                                               each cell.
+                                                     One important decision we made was that boundary and path
+                                                                      coordinates refer to the lower left corner of a cell rather than its cen­
+                                                                               ter point. This is to ensure that paths and boundaries will maintain
+                                                                           their geometric magnitude when rasterized, i.e., a line from [0, 0]
+                                                                       to [20, 0] will rasterize to be 20 cells long (as opposed to 21 using
+Figure 19: Knit bend sensors: The interdigital electrode struc-
+                                                                       center points). In our implementation, only the interior of the path
+ture used for the sock shown in Figure 16 can also be used to                                                                                        is rasterized, meaning that the cell at [20, 0] will not be flled. We
+sense stretch, used here as part of a bend-sensing mitten.
+                                                                                        felt this was better suited to chart editing as it is very common to
+                                                                        specify dimensions in stitches (width) and rows (height). Addition­
+                                                                                         ally, defning coordinates in this way makes a clear distinction for
+                                                                              stitch assignment when adjacent regions share a boundary edge.
+
+[page 13]
+What’s in a cable? Abstracting Kniting Design Elements with Blended Raster/Vector Primitives                        UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+  To generate the machine instructions and yarn topology for the      between �1 and �2 and the ����� value of their respective edges and
+yarn simulation, each yarn must be scheduled in its own carriage      write fashioning instructions (transfers) to the prior row to account
+pass. This requires further processing of the stitch and yarn charts       for a diference: either moving a group of loops out (an increase) or
+and is handled during our yarn separation and transfer planning       in (a decrease). Shaping instructions are only applied to single-stitch
+step described in Section 6.2.                                           increases and decreases, i.e., edges where −1 ≤ 1/� ≤ 1.
+
+                                                                                  6.1.2  Path Rasterization. We rasterize each polyline path using
+                                                               a Bresenham approach [7], again modifed to incorporate some
+                                                                      knitting-specifc considerations. Pseudocode can be found in Ap­
+                                                                pendix C. We traverse each polyline segment from [�0, �0] to [�1,
+                                                               �1] and draw the associated stitch and yarn blocks depending on
+                                                                    the tile mode of the path.
+                                                           The “tiled” mode examines the last position of the block and only
+                                                                           plots it if the diference in � or � is greater than the block width or
+                                                                           height, respectively (an example of this can be seen in Figure 10-B).
+                                                       The “dx” and “dy” modes specify whether the tile spacing should
+                                                                                iterate in the horizontal or vertical direction. This can be helpful in
+                                                                       cases where block iterations require exact spacing over a number of
+                                                            rows (or columns), but the other dimension does not matter. Finally,
+                                                                    the “overlap” mode plots the whole block at every location.
+                                                                   Because path coordinates (like boundaries) refer to the lower-left
+                                                                   corner of a cell rather than the center point, the vector path is not
+                                                                        perfectly centered for paths using a block of an odd cell width.
+                                                           While this may be of-putting to the perfectionists among us, it
+                                                                     enables fne control of the path ofset (e.g., to position all iterations
+                                                                         of a block on the inside of a boundary.
+
+Figure 20: When a boundary includes shaping, fashioning in­     6.2  Yarn Separation and Transfer Planning
+structions are written where rows increase and decrease and    When machine knitting complex patterns, loops often must be trans­
+update automatically as the boundary is reshaped. Pictured      ferred from a front bed to a back bed and vice versa. We handle
+here is an oddly-shaped boundary in the charting interface       transfer planning similarly to the schoolbus approach for the fat
+(left), the resulting yarn simulation (center), and the time-      lace transfer problem described by Lin et al. [40]. Full implementa­
+needle view which includes scheduled transfers (right).           tion can be found in our source code repository. However, instead
+                                                                          of transferring all loops between beds, we only transfer those with
+6.1.1  Boundary Rasterization. We rasterize each polyline bound­      target ofsets. A simple example demonstrating our transfer planner
+ary using a scanline fll approach modifed to incorporate some      can be seen in Figure 21. First, we transfer all loops with a target
+knitting-specifc considerations. Pseudocode can be found in Ap­      ofset to the back bed (bright yellow), staggering them so as to not
+pendix C. At a high level we follow a standard scanline polygon       transfer adjacent loops in the same pass of the carriage. Then, for
+fll algorithm [21], initializing an edge table (�� ) and active edge      each target ofset (in this case -1 and 1) we transfer the loops back to
+table (��� ) and processing the intersections between a horizontal      the main bed, again staggering them so as to not transfer adjacent
+scanline and any active edges in pairs. In order to better approxi­      loops.
+mate the boundary, we use a scanline located halfway up the cell
+(� + 0.5). We do this by ofsetting the edge’s current � value during     6.3  Yarn Topology and Simulation
+edge table creation, setting it to �1 + (��/2). For boundaries that     Our yarn simulation extends the open-source KnitScape system
+have shaping instructions, each edge also stores the last x value       [64], which was developed for the design and simulation of slip and
+rounded to the nearest integer (�����), which we examine to detect      tuck colorwork patterns. The yarn simulation uses an approach
+when rows are increasing or decreasing.                            proposed by Kapllani et al. [32] to generate a graph of yarn topology
+   During the main loop, we round the scanline intersection of each      from a chart of knitting instructions that encodes the order in which
+edge pair to the nearest integer to fnd the start and end points      a yarn visits contact nodes where it is intertwined. To draw the
+for the pattern fll (�1 and �2). We then fll the space between �1      yarns, leg and loop segments of a spline which is traced around
+and �2 in the stitch and yarn charts by copying values from the      the contact nodes are separated onto layers and shaded to give
+respective blocks, skipping locations where the block includes the      the illusion of depth. To preview the deformation caused by loops
+“transparent” stitch or yarn. The interior space is patterned using a     which have been stretched across multiple rows of knitting, the
+simple 2d repeat of the base block. It would be straightforward to       visualization also includes a particle-spring simulation where each
+extend support to other repeat modes (e.g., ones that include block      yarn segment tries to contract to a rest length based on the distance
+refection or an ofset between pattern rows or columns). If the         it extends from its original row of instructions. We made a number
+boundary has shaping instructions, we examine the relationship       of extensions to the topology model and yarn simulation in order
+
+[page 14]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                        Hannah Twigg-Smith, Yuecheng Peng, Emily Whiting, and Nadya Peek
+
+                                                         6.4  Challenges and Opportunities
+                                                        Our demonstration examples show that a 2D chart-based notation
+                                                              such as ours can be powerful for designing mid-level texture and
+                                                                colorwork efects, but some design tasks (like 3D shaping) are chal­
+                                                                    lenging due to the convoluted relationship between a 2D notation
+                                                          and 3D result. While it is possible to use our notation to design
+                                                                      surfaces with short row shaping (such as the sock in Figure 16),
+                                                               a 3D shaping primitive like a tube [45] or mesh [50] may be bet­
+                                                                            ter suited to that task. However, changes to fabric structure can
+                                                                      signifcantly impact the fabric gauge (e.g., some textures are short
+                                                          and wide while others are tall and narrow), which may need to
+                                                             be accounted for in the overall shape specifcation. This poses a
+                                                                          practical challenge when building knit design interfaces: overall
+                                                                     shape, colorwork/texture patterning, and the interaction between
+                                                        them determine the aesthetic and functional qualities of the fnal
+Figure 21: We stagger loop transfers so as to not transfer
+                                                                               knit.
+adjacent loops in the same pass of the carriage.
+                                                                   Future design tools must investigate how to support creative
+                                                                       exploration of these diferent dimensions–and their interactions–in
+                                                              tandem. We don’t think that future knitting design tools should
+to support patterns which include transfers (e.g., cables, lace, and
+                                                                                prioritize reconciling disparate, task-specifc representations under
+fully-fashioned shaping), and patterns which include multiple yarns
+                                                          one notation system, as we think such a system would risk sup­
+per row (e.g., intarsia or fair isle colorwork).
+                                                                    porting some tasks far better than others (or worse: being “bad at
+6.3.1  Composite Transfers. Extending the existing knit, purl, slip,      everything”). We think future interfaces should instead focus on
+and tuck operation set, we implemented a composite “knit then      enabling someone to visualize and rapidly work across task-specifc
+transfer” operation where a loop is knit on the front or back bed       notations, such as by providing multiple synchronized editing views.
+and will be moved to its target location on the next transfer pass.     As an example, we can imagine a future version of our system which
+Our full operation set can be seen in Figure 3. Currently, we have      includes a 3D stitch mesh editing pane, in which a stitch mesh [50]
+not implemented commands which enable control over the order      could be used to drive a base “shaping boundary” in our chart editor.
+in which loops end up in their target location (which can afect sur­      Stitch and yarn paths could then be defned in the chart editor and
+face appearance in some cases), and this is determined by carriage      visualized on the mesh surface to give a sense of their position in
+pass direction. We think it would be straightforward to implement      the global fabric. Another way to accomplish this in the context of
+additional composite operations which enable fner control over      our current interface would be to develop domain-specifc block
+transfer planning, and that this should be a priority for future work.      editors which can compile to our charting language. For example,
+In order to visualize the greater depth introduced by a transferred      a “brioche editor” which uses Albaugh et al. [2]’s brioche notation
+loop, we also extended the existing yarn visualization to support      could be opened in place of our current stitch block editor.
+an arbitrary number of shaded layers determined by the maximum       While we have not formally tested the limits of our approach
+stack of yarns at any location in a pattern. To determine the correct       for fabric size, our tool is performant (i.e., changes to the chart
+stacking order for transferred loops, we implemented the approach      update the visualization with minimal delay [<50ms]) on our setup
+described by Kapllani et al. [31]. Our full implementation is included     (Chromium on an i7 laptop with integrated graphics) for charts be­
+in our open-source code repository.                              low 200x200 cells. Currently, update lag is largely due to a bottleneck
+                                                   when performing local searches to fnd the origin of unanchored
+6.3.2  Multiple Yarns. In order to support patterns which include      yarn contacts during yarn topology generation, which particularly
+multiple yarns per pattern row, we had to extend the existing topol­     impacts intarsia patterns (a future iteration of our system may
+ogy model to account for multiple yarn paths and arbitrary carriage     improve this by storing loop origin). However, we have tried to
+pass direction. The direction of the carriage determines the order in      mitigate the impact of this delay on user experience by ofoading
+which nodes are processed during creation of the topology graph.     computation to web workers where possible and adding a setting
+When multiple yarns are assigned to a row (e.g., in intarsia patterns)      to toggle whether the visualization/yarn topology is updated on-
+the pass direction of a particular row will depend on which side      the-fy (on input to the chart). We intend to continue to improve
+the yarn in use was previously. This may result in arbitrary pass      our simulation by incorporating advances made in recent work on
+directions (e.g., right-right-right-left-left-right). We accounted for      efcient yarn-level simulation.
+this by creating an array of carriage pass directions during yarn
+separation, and using that during the topology graph and yarn path
+creation to determine which direction the yarn would be moving    7  DISCUSSION
+in that row. To support multiple yarns in a pattern, we create a sep­     Machine knitting is an incredibly powerful domain with a massive
+arate yarn path for each yarn and use the yarn sequence produced      design space. In order to explore this design space, we need appro­
+during yarn separation to determine which yarn’s path new nodes       priate design representations that enable us to quickly iterate on
+should be added to.                                                  various aspects of the knit object of interest. Our work focuses on
+
+[page 15]
+What’s in a cable? Abstracting Kniting Design Elements with Blended Raster/Vector Primitives                        UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+supporting the design of new knit surface patterning efects such as       knitting, which continues to be beloved by millions around the
+cable structures, colorwork, and texture patterns. This is how our      globe. Hand knitting-oriented design and simulation tools would
+work difers from prior contributions which have largely focused on     have the potential to reach and delight a massive audience. Our
+capturing overall fabric shape, such as tubes and sheets [34, 35, 45]      charting language was designed with machine knitting in mind,
+and stitch meshes [49, 50]. We argue that design of fabric-level      but it already is compatible with a signifcant subset of hand-knit
+efects such as cables is a fundamentally diferent task than design      charting notation, which has had hundreds of years to mature and
+of three-dimensional shaping, which has been the focus of prior      continues to be the primary form of visual pattern sharing among
+work. We think that because such fabric structures deal closely with     hand knitters [8]. We are very interested in building a dedicated
+material behavior on the magnitude of an individual stitch, they      hand-knitting version of our system, as we think that this would
+require design representations which maintain easy access to low-      not only be a good way for hand knitters to take advantage of our
+level stitch operations while also supporting rapid manipulation      blended primitives editing tools and synchronized yarn visualiza­
+of higher-level operation groups. We have implemented a design       tion, but it could also provide an alternative way to edit machine
+representation for knitting patterns we term blended primitives,      knitting patterns that would be accessible to those who are already
+which we contribute alongside our design tool.                      fuent in chart notation.
+   Future directions for our work fall into three high-level cate­      Some related work has already begun in this space, e.g. by for­
+gories, each of which is relevant to research in and beyond HCI.      malizing knitting shorthand [22]. The possibility space of hand
+First, expanding the space of knit objects that can be specifed and      knitting is far greater than that of machine knitting, so develop­
+visualized in our system will be important to enable design of com­     ment of design tools that include some form of simulation presents
+plex fabric structures, supporting ongoing development of novel     some practical development hurdles and open research problems,
+functional fabrics. Currently, only patterned sheets can be designed      although some mesh-based approaches exist [25]. However, such
+in our editor. Through examples, we have demonstrated that a vari­      tools would also provide us with an easy way to import, visualize,
+ety of single-layer sensing structures can be designed this way via     and archive historic charted patterns. This could provide an im­
+intarsia patterning. However, due to a limitation of our underlying      portant cultural snapshot of a craft which, despite its undeniable
+topology model we do not support double-sided or circular-knit       ubiquity, is often overlooked [44, 63].
+fabrics, techniques which have been previously demonstrated to
+also be efective methods for fabricating knit sensors and actuators    8  CONCLUSION
+[3, 36, 42, 43, 54, 55]. We think it will be feasible to extend our editor
+                                            We presented blended primitives, a design representation for knit
+to these areas with reasonable efort, and this is a priority for future
+                                                                              fabric structures where a chart of knitting instructions and yarn as­
+work.
+                                                                signments is rasterized from layers of vector boundaries and paths
+   Second, providing designers with many diferent ways to specify
+                                                                with associated raster stitch and yarn blocks. We further contribute
+and manipulate primitive elements will be crucial for those explor­
+                                                                a chart-based design tool which enables design and simulation of
+ing the intersection of machine knitting and other domains. We
+                                                                       knit objects via blended primitives. We have demonstrated how
+were interested in building a (somewhat) vector-based design envi­
+                                                                 blended primitives can be used to design a variety of common knit
+ronment for knitting in part due to the many possible avenues for
+                                                                          fabric structures, including fair isle and intarsia colorwork, lace,
+interoperability with existing tools and fle formats. For example,
+                                                           and cables. We have also demonstrated how our approach may be
+we think it would be straightforward to implement support for a
+                                                                      useful to support future work on the development of functional
+crease pattern format (such as [12]) that automatically defnes stitch
+                                                                            fabrics through example demonstrations of intarsia-based sensing
+paths along fold creases, enabling knit origami patterns (such as
+                                                                        structures and origami-inspired pleat patterns. We argue that the
+the one in Figure 17) to be specifed in origami-specifc design tools
+                                                                  design of novel fabric-level structures, such as colorwork and tex­
+and imported into our system. We anticipate that keeping an eye
+                                                                      ture patterns, requires diferent design representations than the
+towards interoperability in future tool development will be helpful
+                                                             3d shaping-oriented primitives which have been the focus of prior
+to those venturing into domains with few established design tools,
+                                                                work. We are excited to continue to improve our blended primitives
+such as shape-changing fbers [14].
+                                                                        editing environment and hope our open-source contributions can
+   Third, informing a designer of fabrication constraints and errors
+                                                                   enable future collaborations with researchers across domains.
+during design will always be an important aspect of a design tool.
+We think that the yarn-level visualization included in our tool is
+efective at helping designers navigate some of the challenges of   ACKNOWLEDGMENTS
+low-level knit programming, such removing long foats in the ex­      Special thanks to Afroditi Psarra and the UW DXARTS Softlab
+ample intarsia workfow shown in Figure 8. We think that the goals       for letting us use their Kniterate machine. This research is partly
+of a simulation used alongside a charting environment are diferent      supported by the NSF through awards 2339273 and 2047342.
+from those focused solely on rendering, and should be centered on
+providing efective feedback to the designers. For example, render­   REFERENCES
+ing fber-level detail for more “realistic” yarns might distract from                                                                                                  [1] Roland Aigner, Mira Alida Haberfellner, and Michael Haller. 2024. Loopsense:
+features of yarn topology which may be more relevant to designers,             Low-Scale, Unobtrusive, and Minimally Invasive Knitted Force Sensors for Multi-
+such as loop connectivity and foat position.                                Modal Input, Enabled by Selective Loop-Meshing. In Proceedings of the CHI
+                                                                                          Conference on Human Factors in Computing Systems (CHI ’24). Association for
+   Finally, while we have focused on design for machine knitting in           Computing Machinery, New York, NY, USA, 1–17.   https://doi.org/10.1145/
+this paper, we want to recognize its deep roots in the craft in hand             3613904.3642528
+
+[page 16]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                        Hannah Twigg-Smith, Yuecheng Peng, Emily Whiting, and Nadya Peek
+
+ [2] Lea Albaugh, Scott E Hudson, and Lining Yao. 2023. Physically Situated Tools for        [23] Megan Hofmann, Lea Albaugh, Tongyan Wang, Jennifer Mankof, and Scott E
+     Exploring a Grain Space in Computational Machine Knitting. In Proceedings of            Hudson. 2023. KnitScript: A Domain-Specifc Scripting Language for Advanced
+      the 2023 CHI Conference on Human Factors in Computing Systems. ACM, Hamburg           Machine Knitting. In Proceedings of the 36th Annual ACM Symposium on User In­
+    Germany, 1–14.  https://doi.org/10.1145/3544548.3581434                                       terface Software and Technology (UIST ’23). Association for Computing Machinery,
+ [3] Lea Albaugh, James McCann, Scott E. Hudson, and Lining Yao. 2021. Engineering         New York, NY, USA, 1–21.  https://doi.org/10.1145/3586183.3606789
+     Multifunctional Spacer Fabrics Through Machine Knitting. In Proceedings of the        [24] Megan Hofmann, Jennifer Mankof, and Scott E. Hudson. 2020. KnitGIST: A
+     2021 CHI Conference on Human Factors in Computing Systems. Association for           Programming Synthesis Toolkit for Generating Functional Machine-Knitting
+    Computing Machinery, New York, NY, USA, 1–12.                                         Textures. In Proceedings of the 33rd Annual ACM Symposium on User Interface
+ [4] AYAB Developers. 2024. AYAB - All Yarns Are Beautiful. https://ayab-knitting.             Software and Technology (UIST ’20). Association for Computing Machinery, New
+     com/, accessed 2024.                                                                      York, NY, USA, 1234–1247.  https://doi.org/10.1145/3379337.3415590
+ [5] Emmanuel Ayodele, Syed Ali Raza Zaidi, Jane Scott, Zhiqiang Zhang, Maryam        [25] Yuki Igarashi, Takeo Igarashi, and Hiromasa Suzuki. 2008. Knitty: 3D Modeling
+     Hafeez, and Des McLernon. 2021. The Efect of Miss and Tuck Stitches on a              of Knitted Animals with a Production Assistant Interface. (2008).  https://doi.
+    Weft Knit Strain Sensor. Sensors 21, 2 (Jan. 2021), 358.  https://doi.org/10.3390/             org/10.2312/egs.20081011
+     s21020358                                                                             [26] Tifany C. Inglis and Craig S. Kaplan. 2012. Pixelating vector line art. In Proceed­
+ [6] David E. Breen, Donald H. House, and Michael J. Wozny. 1994. Predicting the              ings of the Symposium on Non-Photorealistic Animation and Rendering (Annecy,
+    Drape of Woven Cloth Using Interacting Particles. In Proceedings of the 21st             France) (NPAR ’12). Eurographics Association, Goslar, DEU, 21–28.
+     Annual Conference on Computer Graphics and Interactive Techniques (SIGGRAPH        [27] Tifany C. Inglis, Daniel Vogel, and Craig S. Kaplan. 2013.  Rasterizing and
+      ’94). Association for Computing Machinery, New York, NY, USA, 365–372.  https:              antialiasing vector line art in the pixel art style. In Proceedings of the Symposium
+     //doi.org/10.1145/192161.192259                                                   on Non-Photorealistic Animation and Rendering (Anaheim, California) (NPAR
+ [7]  J. E. Bresenham. 1965. Algorithm for computer control of a digital plotter. IBM                ’13). Association for Computing Machinery, New York, NY, USA, 25–32.  https:
+     Systems Journal 4, 1 (1965), 25–30.  https://doi.org/10.1147/sj.41.0025                        //doi.org/10.1145/2486042.2486044
+ [8]  J. C. Briar. 2011. Charts Made Simple: Understanding Knitting Charts Visually : A        [28] Benjamin Jones, Yuxuan Mei, Haisen Zhao, Taylor Gotfrid, Jennifer Mankof, and
+     Knitting on Paper Book. Glass Iris Publications.                                         Adriana Schulz. 2022. Computational Design of Knit Templates. ACM Transactions
+ [9] Juan J. Casafranca, Gabriel Cirio, Alejandro Rodríguez, Eder Miguel, and Miguel A.           on Graphics 41, 2 (April 2022), 1–16.  https://doi.org/10.1145/3488006
+     Otaduy. 2020. Mixing Yarns and Triangles in Cloth Simulation. Computer Graphics        [29] Jonathan M. Kaldor, Doug L. James, and Steve Marschner. 2008. Simulating
+    Forum (2020).  https://doi.org/10.1111/cgf.13915                                         Knitted Cloth at the Yarn Level. In ACM SIGGRAPH 2008 Papers (Los Angeles,
+[10] Carlos Castillo, Jorge López-Moreno, and Carlos Aliaga. 2019. Recent advances              California) (SIGGRAPH ’08). Association for Computing Machinery, New York,
+     in fabric appearance reproduction. Computers & Graphics 84 (2019), 103–121.           NY, USA, Article 65, 9 pages.  https://doi.org/10.1145/1399504.1360664
+      https://doi.org/10.1016/j.cag.2019.07.007                                               [30] Jonathan M. Kaldor, Doug L. James, and Steve Marschner. 2010. Efcient Yarn-
+[11] Gabriel Cirio, Jorge Lopez-Moreno, and Miguel A. Otaduy. 2017. Yarn-Level Cloth            Based Cloth with Adaptive Contact Linearization. ACM Trans. Graph. 29, 4,
+     Simulation with Sliding Persistent Contacts. IEEE Transactions on Visualization              Article 105 (jul 2010), 10 pages.  https://doi.org/10.1145/1778765.1778842
+    and Computer Graphics 23, 2 (2017), 1152–1162. https://doi.org/10.1109/TVCG.        [31] Levi Kapllani, Chelsea Amanatides, Genevieve Dion, and David E. Breen. 2022.
+     2016.2592908                                                               Loop Order Analysis of Weft-Knitted Textiles. Textiles 2, 2 (June 2022), 275–295.
+[12] Erik D Demaine, Jason S Ku, and Robert J Lang. [n. d.]. A New File Standard to              https://doi.org/10.3390/textiles2020015
+     Represent Folded Structures. ([n. d.]).                                                  [32] Levi Kapllani, Chelsea Amanatides, Genevieve Dion, Vadim Shapiro, and David E.
+[13] Laura Devendorf, Kathryn Walters, Marianne Fairbanks, Etta Sandry, and Emma R             Breen. 2021. TopoKnit: A Process-Oriented Representation for Modeling the
+     Goodwill. 2023. AdaCAD: Parametric Design as a New Form of Notation for           Topology of Yarns in Weft-Knitted Textiles. Graphical Models 118 (Nov. 2021),
+    Complex Weaving. In Proceedings of the 2023 CHI Conference on Human Factors in             101114.  https://doi.org/10.1016/j.gmod.2021.101114
+     Computing Systems (CHI ’23). Association for Computing Machinery, New York,        [33] Ayelet Karmon, Yoav Sterman, Tom Shaked, Eyal Shefer, and Shoval Nir. 2018.
+     NY, USA, 1–18.  https://doi.org/10.1145/3544548.3581571                               KNITIT: A Computational Tool for Design, Simulation, and Fabrication of Multi­
+[14] Jack Forman, Ozgun Kilic Afsar, Sarah Nicita, Rosalie Hsin-Ju Lin, Liu Yang,              ple Structured Knits. In Proceedings of the 2nd ACM Symposium on Computational
+    Megan Hofmann, Akshay Kothakonda, Zachary Gordon, Cedric Honnet, Kristen              Fabrication. ACM, Cambridge Massachusetts, 1–10.   https://doi.org/10.1145/
+     Dorsey, Neil Gershenfeld, and Hiroshi Ishii. 2023. FibeRobo: Fabricating 4D             3213512.3213516
+     Fiber Interfaces by Continuous Drawing of Temperature Tunable Liquid Crystal        [34] Alexandre Kaspar, Liane Makatura, and Wojciech Matusik. 2019. Knitting Skele­
+     Elastomers. In Proceedings of the 36th Annual ACM Symposium on User Interface              tons: A Computer-Aided Design Tool for Shaping and Patterning of Knitted
+     Software and Technology (UIST ’23). Association for Computing Machinery, New            Garments. In Proceedings of the 32nd Annual ACM Symposium on User Interface
+     York, NY, USA, 1–17.  https://doi.org/10.1145/3586183.3606732                             Software and Technology (UIST ’19). Association for Computing Machinery, New
+[15] Mikhaila Friske, Shanel Wu, and Laura Devendorf. 2019. AdaCAD: Crafting             York, NY, USA, 53–65.  https://doi.org/10.1145/3332165.3347879
+     Software For Smart Textiles Design. In Proceedings of the 2019 CHI Conference        [35] Alexandre Kaspar, Kui Wu, Yiyue Luo, Liane Makatura, and Wojciech Matusik.
+     on Human Factors in Computing Systems (CHI ’19). Association for Computing              2021. Knit Sketching: From Cut & Sew Patterns to Machine-Knit Garments. ACM
+     Machinery, New York, NY, USA, 1–13.                                                       Transactions on Graphics 40, 4 (Aug. 2021), 1–15.  https://doi.org/10.1145/3450626.
+[16] Timothy Gerstner, Doug DeCarlo, Marc Alexa, Adam Finkelstein, Yotam Gingold,            3459752
+    and Andrew Nealen. 2012. Pixelated Image Abstraction. In International Sym­        [36] Jin Hee (Heather) Kim, Kunpeng Huang, Simone White, Melissa Conroy, and
+     posium on Non-Photorealistic Animation and Rendering, Paul Asente and Cindy           Cindy Hsin-Liu Kao. 2021. KnitDermis: Fabricating Tactile On-Body Interfaces
+    Grimm (Eds.). The Eurographics Association.  https://doi.org/10.2312/PE/NPAR/           Through Machine Knitting. In Proceedings of the 2021 ACM Designing Interactive
+    NPAR12/029-036                                                                     Systems Conference (DIS ’21). Association for Computing Machinery, New York,
+[17] Maas Goudswaard, Abel Abraham, Bruna Goveia da Rocha, Kristina Andersen,           NY, USA, 1183–1200.  https://doi.org/10.1145/3461778.3462007
+    and Rong-Hao Liang. 2020. FabriClick: Interweaving Pushbuttons into Fabrics        [37]  Bill King. 2023. Machine Knitting Techniques: Cables. Crowood Press.
+     Using 3D Printing and Digital Embroidery. 393 pages.  https://doi.org/10.1145/        [38] Jonathan Leaf, Rundong Wu, Eston Schweickart, Doug L. James, and Steve
+     3357236.3395569                                                                      Marschner. 2018. Interactive Design of Periodic Yarn-Level Cloth Patterns. ACM
+[18] Bruna Goveia Da Rocha, Oscar Tomico, Panos Markopoulos, and Daniel Tet­             Trans. Graph. 37, 6, Article 202 (dec 2018), 15 pages.  https://doi.org/10.1145/
+      teroo. 2020. Crafting Research Products through Digital Machine Embroidery.            3272127.3275105
+     In Proceedings of the 2020 ACM Designing Interactive Systems Conference. ACM,        [39] Jenny Lin, Vidya Narayanan, Yuka Ikarashi, Jonathan Ragan-Kelley, Gilbert
+     Eindhoven Netherlands, 341–350.  https://doi.org/10.1145/3357236.3395443                 Bernstein, and James McCann. 2023. Semantics and Scheduling for Machine
+[19] Susan Guagliumi. 1990. Hand-Manipulated Stitches for Machine Knitters. GUAGLI­             Knitting Compilers. ACM Transactions on Graphics 42, 4 (Aug. 2023), 1–26.
+    UMIDOTCOM.                                                                             https://doi.org/10.1145/3592449
+[20] Nur Al-huda Hamdan, Simon Voelker, and Jan Borchers. 2018. Sketch&Stitch:        [40] Jenny Lin, Vidya Narayanan, and James McCann. 2018. Efcient Transfer Plan­
+      Interactive Embroidery for E-textiles. In Proceedings of the 2018 CHI Conference            ning for Flat Knitting. In Proceedings of the 2nd ACM Symposium on Computational
+     on Human Factors in Computing Systems (CHI ’18). Association for Computing              Fabrication (SCF ’18). Association for Computing Machinery, New York, NY, USA,
+     Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/3173574.3173656             1–7.  https://doi.org/10.1145/3213512.3213515
+[21] Donald Hearn, Pauline Baker, and Warren Carithers. 2010. Computer Graphics        [41] Zishun Liu, Xingjian Han, Yuchen Zhang, Xiangjia Chen, Yu-Kun Lai, Eugeni L.
+     with Open GL (fourth ed.). Pearson.                                                     Doubrovski, Emily Whiting, and Charlie C. L. Wang. 2021. Knitting 4D Garments
+[22] Megan Hofmann, Lea Albaugh, Ticha Sethapakadi, Jessica Hodgins, Scott E.            with Elasticity Controlled for Body Motion. ACM Transactions on Graphics 40, 4
+    Hudson, James McCann, and Jennifer Mankof. 2019.  KnitPicking Textures:              (July 2021), 62:1–62:16.  https://doi.org/10.1145/3450626.3459868
+    Programming and Modifying Complex Knitted Textures for Machine and Hand        [42] Yiyue Luo, Kui Wu, Tomás Palacios, and Wojciech Matusik. 2021. KnitUI: Fabri­
+     Knitting. In Proceedings of the 32nd Annual ACM Symposium on User Interface              cating Interactive and Sensing Textiles with Machine Knitting. In Proceedings of
+     Software and Technology (UIST ’19). Association for Computing Machinery, New              the 2021 CHI Conference on Human Factors in Computing Systems. Number 668 in
+     York, NY, USA, 5–16.  https://doi.org/10.1145/3332165.3347886                      CHI ’21. Association for Computing Machinery, New York, NY, USA, 1–12.
+
+[page 17]
+What’s in a cable? Abstracting Kniting Design Elements with Blended Raster/Vector Primitives                        UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+[43] Yiyue Luo, Kui Wu, Andrew Spielberg, Michael Foshey, Daniela Rus, Tomás        [65] Richard Vallett, Denisa Qori McDonald, Genevieve Dion, Youngmoo Kim, and Ali
+      Palacios, and Wojciech Matusik. 2022. Digital Fabrication of Pneumatic Actuators            Shokoufandeh. 2020. Toward Accurate Sensing with Knitted Fabric: Applications
+     with Integrated Sensing by Machine Knitting. In CHI Conference on Human Factors           and Technical Considerations.  Proceedings of the ACM on Human-Computer
+      in Computing Systems. ACM, New Orleans LA USA, 1–13.  https://doi.org/10.              Interaction 4, EICS (June 2020), 79:1–79:26. https://doi.org/10.1145/3394981
+     1145/3491102.3517577                                                                 [66] Jerry Van Aken and Mark Novak. 1985. Curve-drawing algorithms for Raster
+[44] Anne L. MacDonald. 2010. No Idle Hands: The Social History of American Knitting.              displays. ACM Trans. Graph. 4, 2 (apr 1985), 147–169.  https://doi.org/10.1145/
+    Random House Publishing Group.                                                      282918.282943
+[45] James McCann, Lea Albaugh, Vidya Narayanan, April Grow, Wojciech Matusik,        [67] Kui Wu, Hannah Swan, and Cem Yuksel. 2019. Knittable Stitch Meshes. ACM
+      Jennifer Mankof, and Jessica Hodgins. 2016. A Compiler for 3D Machine Knitting.             Transactions on Graphics 38, 1 (Jan. 2019), 10:1–10:13.  https://doi.org/10.1145/
+   ACM Transactions on Graphics 35, 4 (July 2016), 49:1–49:11.  https://doi.org/10.            3292481
+     1145/2897824.2925940                                                                 [68] Tianhong Catherine Yu and James McCann. 2020. Coupling Programs and Visu­
+[46] Denisa Qori McDonald, Richard Vallett, Erin Solovey, Geneviève Dion, and Ali               alization for Machine Knitting. In Proceedings of the 5th Annual ACM Symposium
+     Shokoufandeh. 2020. Knitted Sensors: Designs and Novel Approaches for Real-           on Computational Fabrication (SCF ’20). Association for Computing Machinery,
+     Time, Real-World Sensing. Proceedings of the ACM on Interactive, Mobile, Wearable         New York, NY, USA, 1–10.  https://doi.org/10.1145/3424630.3425410
+    and Ubiquitous Technologies 4, 4 (Dec. 2020), 145:1–145:25.  https://doi.org/10.        [69] Cem Yuksel, Jonathan M. Kaldor, Doug L. James, and Steve Marschner. 2012. Stitch
+     1145/3432201                                                                 Meshes for Modeling Knitted Clothing with Yarn-Level Detail. ACM Trans. Graph.
+[47] M. Meißner and B. Eberhardt. 1998.  The Art of Knitted Fabrics, Realis­              31, 4, Article 37 (jul 2012), 12 pages.  https://doi.org/10.1145/2185520.2185533
+       tic & Physically Based Modelling of Knitted Patterns.  Computer Graph­        [70] Junqiu Zhu, Adrian Jarabo, Carlos Aliaga, Ling-Qi Yan, and Matt Jen-Yuan Chiang.
+       ics Forum 17, 3 (1998), 355–362.    https://doi.org/10.1111/1467-8659.00282              2023. A Realistic Surface-based Cloth Rendering Model. In ACM SIGGRAPH 2023
+     arXiv:https://onlinelibrary.wiley.com/doi/pdf/10.1111/1467-8659.00282                     Conference Proceedings (, Los Angeles, CA, USA,) (SIGGRAPH ’23). Association
+[48] Rahul Mitra, Liane Makatura, Emily Whiting, and Edward Chien. 2023. Helix-Free              for Computing Machinery, New York, NY, USA, Article 5, 9 pages.  https://doi.
+      Stripes for Knit Graph Design. In ACM SIGGRAPH 2023 Conference Proceedings (,             org/10.1145/3588432.3591554
+     Los Angeles, CA, USA,) (SIGGRAPH ’23). Association for Computing Machinery,
+    New York, NY, USA, Article 75, 9 pages.  https://doi.org/10.1145/3588432.3591564
+[49] Vidya Narayanan, Lea Albaugh, Jessica Hodgins, Stelian Coros, and James Mc­
+     cann. 2018. Automatic Machine Knitting of 3D Meshes. ACM Transactions on
+     Graphics 37, 3 (Aug. 2018), 35:1–35:15.  https://doi.org/10.1145/3186265      A  KNITTING OVERVIEW
+[50] Vidya Narayanan, Kui Wu, Cem Yuksel, and James McCann. 2019. Visual Knitting      This section provides a high-level overview of the domain of knit­    Machine Programming. ACM Transactions on Graphics 38, 4 (July 2019), 63:1–
+      63:13.  https://doi.org/10.1145/3306346.3322995                                ting and defnitions for terms used in this paper. For a comprehen­
+[51]  Jifei Ou, Daniel Oran, Don Derek Haddad, Joseph Paradiso, and Hiroshi Ishii. 2019.      sive text on knitting technology, we refer to Spencer [60].
+     SensorKnit: Architecting Textile Sensors with Machine Knitting. 3D Printing and
+     Additive Manufacturing 6, 1 (March 2019), 1–11.  https://doi.org/10.1089/3dp.         Knitting refers to the process of manipulating yarn into fabric
+     2018.0122                                                            via interlooping, in which loops of yarn are pulled through other
+[52] M. L. V. Pitteway. 1967.   Algorithm for drawing ellipses or hyperbolae       loops. Knitting is often compared (and confused) with weaving,
+     with a  digital  plotter.   Comput.  J. 10, 3 (01 1967), 282–289.    https://
+     doi.org/10.1093/comjnl/10.3.282 arXiv:https://academic.oup.com/comjnl/article­     where fabric is formed by interlacing two sets of yarns at right
+     pdf/10/3/282/1333509/100282.pdf                                          angles. Both techniques produce diferent attributes in the fabric
+[53] José María Pizana, Alejandro Rodríguez, Gabriel Cirio, and Miguel A. Otaduy.     with diferent applications: knits are typically more breathable and
+      2020. A Bending Model for Nodal Discretizations of Yarn-Level Cloth. Computer
+     Graphics Forum (2020).  https://doi.org/10.1111/cgf.14112                         stretchier (T-shirts, socks), while wovens are frm and stable (denim,
+[54] Andreas Pointner, Thomas Preindl, Sara Mlakar, Roland Aigner, Mira Alida Haber­      bedsheets, towels).
+      fellner, and Michael Haller. 2022. Knitted Force Sensors. In Adjunct Proceedings
+      of the 35th Annual ACM Symposium on User Interface Software and Technology       Hand knitting is at least 1500 years old and continues to be
+     (UIST ’22 Adjunct). Association for Computing Machinery, New York, NY, USA,      extremely popular today. Hand knitting is typically performed on
+     1–3.  https://doi.org/10.1145/3526114.3558656                                  straight pointed needles. As a general rule, hand knitting has a far
+[55] Andreas Pointner, Thomas Preindl, Sara Mlakar, Roland Aigner, and Michael
+      Haller. 2020. Knitted RESi: A Highly Flexible, Force-Sensitive Knitted Textile       larger possibility space than machine knitting, so anything that
+     Based on Resistive Yarns. In ACM SIGGRAPH 2020 Emerging Technologies (SIG­     can be knit on a machine can be knit by hand. However there
+    GRAPH ’20). Association for Computing Machinery, New York, NY, USA, 1–2.      are practical tradeofs in terms of speed, pattern complexity, and     https://doi.org/10.1145/3388534.3407292
+[56] Davi Post. 2024. Img2track. https://daviworks.com/knitting/, accessed 2024.         consistency.
+[57] Yannick Rémion, Jean-Michel Nourrit, and Didier Gillard. 2000. A dynamic         Knitting machines also use needles, but each needle holds only a
+     animation engine for generic spline objects. The Journal of Visualization and
+     Computer Animation 11, 1 (2000), 17–26.  https://doi.org/10.1002/(SICI)1099­      small number of loops at a time (typically only one or two). Knitting
+     1778(200002)11:1<17::AID-VIS213>3.0.CO;2-9                           machine needles are shaped like a small hook with a latch that can
+[58] Rosa M. Sánchez-Banderas, Alejandro Rodríguez, Héctor Barreiro, and Miguel A.     open and close. On the machine, needles are arranged into one
+     Otaduy. 2020. Robust Eulerian-on-Lagrangian Rods. ACM Trans. Graph. 39, 4
+     (Aug. 2020), 59:59:1–59:59:10.  https://doi.org/10.1145/3386569.3392489            or more beds. In this paper we are concerned with V-bed knitting
+[59] Shneiderman. 1983. Direct Manipulation: A Step Beyond Programming Lan­      machines, in which two beds are oriented in an upside-down V
+     guages. Computer 16, 8 (Aug. 1983), 57–69.  https://doi.org/10.1109/MC.1983.      shape, with the needle hooks facing each other at the top. Other     1654471
+[60] David J. Spencer. 2001. Knitting Technology: A Comprehensive Handbook and       classes of knitting machines have diferent bed confgurations. For
+      Practical Guide. CRC Press.                                          example, circular knitting machines have a circular bed.
+[61] Georg Sperl, Rahul Narain, and Chris Wojtan. 2021. Mechanics-Aware Deforma­
+      tion of Yarn Pattern Geometry. ACM Trans. Graph. 40, 4 (July 2021), 168:1–168:11.     A carriage moves along the needle bed to guide the yarn and
+     https://doi.org/10.1145/3450626.3459816                                   actuate the needles according to the pattern. Typically, machines
+[62] Georg Sperl, Rosa M. Sánchez-Banderas, Manwen Li, Chris Wojtan, and Miguel A.     have multiple yarn feeders which the carriage will pick up and drop
+     Otaduy. 2022. Estimation of Yarn-Level Simulation Models for Production Fabrics.
+   ACM Trans. Graph. 41, 4 (July 2022), 65:1–65:15.  https://doi.org/10.1145/3528223.     of according to which yarn is in use. During the carriage movement,
+     3530167                                                          the type of stitch performed by each needle is determined by how
+[63] Joanne Turney. 2009. The Culture of Knitting. Berg Publishers.                      far it moves out and in. To knit a stitch, when the needle moves out
+[64] Hannah Twigg-Smith, Emily Whiting, and Nadya Peek. 2024. KnitScape: Compu­
+      tational Design and Yarn-Level Simulation of Slip and Tuck Colorwork Knitting      the previously-held loop slides back behind the latch, and a new
+      Patterns. In Proceedings of the CHI Conference on Human Factors in Computing      loop of yarn is laid into the open hook. Then, as the needle moves
+     Systems (CHI ’24). Association for Computing Machinery, New York, NY, USA,
+     1–20.  https://doi.org/10.1145/3613904.3642799                           back in, the previous loop slides forward, pushes the latch closed,
+                                                           and drops over the closed latch.
+
+[page 18]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                        Hannah Twigg-Smith, Yuecheng Peng, Emily Whiting, and Nadya Peek
+
+B  GLOSSARY OF TERMS                                   hand knitters typically use an extra needle (a “cable nee­
+stitch Used interchangeably to refer either to: a single loop of yarn                 dle”). Cable knitting is a family of techniques for producing
+      embedded in fabric, the unit operation which produced it,             diferent efects via crossed stitches, including braids, twists,
+       or to a repeating texture pattern (e.g. “seed stitch”).                 and lattices.
+knit   Refers to fundamental knitting operation in which a loop      rib   A texture created by alternating knit and purl stitches in
+        of yarn is pulled through an existing loop. The yarn can be                vertical columns. This produces a very stretchy fabric com­
+       pulled through a loop from either side, producing either a           monly used for cufs, collars, and hems.
+        knit (which resembles a “v”) or a purl (resembling a small                                                                 lace  A technique that incorporates patterns of holes or gaps,
+       bump). In machine knitting, these operations are often re­                                                                           often created by using transfers to move loops to create
+        ferred to by the bed used to create them (“front knit” or                                                                            holes and form intricate designs.
+       “back knit”), while hand knitters refer to them as “knits” and
+        “purls”.
+
+tuck  An operation where a loop of yarn is added to a needle
+       without pulling it through an existing loop (if present)
+
+slip, skip, miss
+     An operation where yarn is passed behind a loop without
+       being pulled through it. In machine knitting, the latch hook
+       needle does not extend to pick up a new loop. In hand
+        knitting, the loop is passed without modifcation from one
+        straight needle to another. In both cases, the extra yarn
+       produces a foat.
+
+transfer
+     An operation where loops are moved from one needle to
+        another, often used to create textures like lace or cables or
+        to shape the fabric.
+
+float A loose bit of yarn not directly worked into the fabric struc­
+        ture. Typically there is an upper limit to the length of a
+        foat, as foats which are too long may snag on fngers or
+        jewellery.
+
+chart A visual representation of a knitting pattern, in which sym­
+        bols and colors are arranged on a grid to communicate the
+       placement of stitches, yarns, and techniques across the rows
+      and columns of the fabric.
+
+colorwork
+     An umbrella term describing knitting techniques where
+       diferent colors of yarn are incorporated into a single piece
+        to create color patterns.
+
+stranded or fair-isle colorwork
+    A colorwork technique for working two or more colors of
+       yarn in the same row by foating the non-showing yarn
+       across the back of the fabric.
+
+intarsia
+     A colorwork technique where each separate block of color
+        in a row is knit by a dedicated yarn. This means that yarns
+       are not foated across the back of the work (as they are
+        in stranded colorwork), making it an ideal technique for
+         larger, solid-colored areas.
+
+cable A texture efect where loops are “crossed”, which can cre­
+        ate the appearance of twisted rope on the fabric surface.
+        Knitting machines use transfers to rearrange the loops, and
+
+[page 19]
+What’s in a cable? Abstracting Kniting Design Elements with Blended Raster/Vector Primitives                        UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA
+
+C PSEUDOCODE FOR BOUNDARY AND PATH RASTERIZATION
+
+ Algorithm 1: Boundary Rasterization
+  Function AddEdge(���������, [�1,�1] ← �1, [�2,�2] ← �2):
+       if �1 = �2: return;
+       if �1 > �2:
+           [�1, �2] ←[�2, �1];
+          [�1,�2] ←[�2,�1];
+     �� ←(�2 − �1)/(�2 − �1);
+      ���� ← edge {
+       x ← �1 + (��/2);
+       dx ← ��;
+       yMin ← �1;
+       yMax ← �2;
+        xLast ← �1;
+          };
+      ���������.insert(����);
+  Function RasterizeBoundary(boundary):
+       ������, �����ℎ�����, ���������, ofset, shaping ← ��������;
+      ��������� ← [];
+      for � ← 0 to points.length:
+         AddEdge(���������, ������ [�], ������ [(� + 1)%������.�����ℎ])
+      ��������� ← ��������� sorted on �;
+      ��������������� ← [];
+     � ← 0;
+     while there are edges left to process:
+       move edges from ��������� to ��������������� where ���� = �;
+         for � ← 0; � < ���������������.�����ℎ; � ← � + 2:
+               ��� � ← ActiveEdgeTable[�];
+              ���ℎ� ← ActiveEdgeTable[� + 1];
+           �0 ← round(left.x);
+           �1 ← round(right.x);
+                if �0 = �1: continue;
+             �����ℎ������ ← (� - ofset.y) % �����ℎ�����.height;
+           ���������� ← (� - ofset.y) % ���������.height;
+            for � ← �0 to �1:
+                �����ℎ������ ← (� - ofset.x) % �����ℎ�����.width;
+              ���������� ← (� - ofset.x) % ���������.width;
+                  �����ℎ ← �����ℎ�����.at(�����ℎ������ , �����ℎ������ );
+               ���� ← ���������.at(���������� , ���������� );
+                    if �����ℎ ≠ � ���������� : DrawStitch(�����ℎ, �, �);
+                    if ���� ≠ TRANSPARENT : DrawYarn(����, �, �);
+                    if �ℎ����� > 0:
+                  ShapeLeft(��� � .����� − �1);
+                   ShapeRight(���ℎ�.����� − �2);
+                  ��� �.����� ← �1;
+                 ���ℎ�.����� ← �2;
+        remove edges from ��������������� where ���� = �;
+        foreach ���� in ���������������do
+             ����.� ← ����.� + ����.��;
+        � ← � + 1;
+
+[page 20]
+UIST ’24, October 13–16, 2024, Pitsburgh, PA, USA                                        Hannah Twigg-Smith, Yuecheng Peng, Emily Whiting, and Nadya Peek
+
+ Algorithm 2: Path rasterization
+  Function PlotPath(�0, �1, �����, ofset, ����):
+      [�0,�0] ← �0;
+      [�1,�1] ← �1;
+     �� ← ��� (�1 − �0);
+      �� ← �0 < �1?1 : −1;
+     �� ←−��� (�1 − �0);
+      �� ← �0 < �1?1 : −1;
+      ����� ← �� + ��;
+       ���� ←[�0,�0];
+     while True :
+        switch ���� do
+            case “overlap“ do
+               DrawBlock(�����, �0 + �� ����.�,�0 + �� ����.�)
+            case “tiled” do
+                    if ��� (�0 − ����.�) ≥ �����.����ℎ or ��� (�0 − ����.�) ≥ �����.ℎ���ℎ� :
+                   DrawBlock(�����, �0 + �� ����.�,�0 + �� ����.�);
+                       ���� ←[�0,�0];
+            case “dx” do
+                    if �0 ≠ last.� :
+                   DrawBlock(�����, �0 + �� ����.�,�0 + �� ����.�);
+                       ���� ←[�0,�0];
+            case “dy” do
+                    if �0 ≠ last.� :
+                   DrawBlock(�����, �0 + �� ����.�,�0 + �� ����.�);
+                       ���� ←[�0,�0];
+            if �0 = �1 and �0 = �1 : break;
+         �2 ← 2 × ����� ;
+            if �2 ≥ �� :
+                if �0 = �1 : break;
+             ����� ← ����� + ��;
+           �0 ← �0 + ��;
+            if �2 ≤ �� :
+                if �0 = �1 : break;
+             ����� ← ����� + ��;
+           �0 ← �0 + ��;
+
+  Function RasterizePath(path):
+      ������, �����ℎ�����,���������, ofset,���� ← ���ℎ;
+      for each segment pair �0, �1 in ������ :
+         PlotPath(�0, �1, �����ℎ�����, ofset, ����);
+         PlotPath(�0, �1, ���������, ofset, ����);

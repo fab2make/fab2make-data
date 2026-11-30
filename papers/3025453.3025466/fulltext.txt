@@ -1,0 +1,762 @@
+[page 1]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+ Illumination Aesthetics: Light as a Creative Material within
+                 Computational Design
+
+                  Cesar Torres, Jasper O’Leary, Molly Nicholas, Eric Paulos
+                                Electrical Engineering and Computer Sciences
+                                   University of California, Berkeley
+                              {cearto, j.oleary, molecule, paulos}@berkeley.edu
+
+                                                           N
+
+ A                           B                    C
+
+Figure 1.  a) an illuminated hairpin (1 led); a tactile ﬂexible diffuser cast with small glass beads creates diffusion and shadow, b) a sun-moon light art
+piece (25 leds); a computationally generated reﬂector controls light rays to form soft and hard edges to blend colored lights, c) a dynamic tactile map of
+an urban center (16 leds); volumetric diffusers indicate building locations; buildings light up in succession to indicate pathways.
+
+ABSTRACT                                 ACM Classiﬁcation Keywords
+Recent digital fabrication tools have enabled new form-giving     H.5.m. Information interfaces and presentation: User Inter-
+using a wide range of physical materials. However, light      faces - Interaction Styles; D.2.2 Design Tools and Techniques:
+as a ﬁrst class creative material has been largely ignored     User interfaces
+within the design of our electronic objects. Our work expands
+the illumination design space by treating light as a physical    INTRODUCTION
+material. We introduce a digital design tool that simulates      Light is a rich, expressive medium that has enabled a tremen-
+and visualizes physical light interactions with a variety of     dous amount of creativity and innovation in engineering, art,
+materials for creating custom luminaires. We further develop     and design. This design space is quickly evolving with the
+a computational design and fabrication process for creating      introduction of smart Light Emitting Diodes (LEDs) (e.g.
+custom secondary optics elements (SOEs), which provides     NeoPixels, dotStars) and electroluminescent materials (e.g.
+additional handles for users to physically shape and redirect    EL wire, OLED). These components are becoming easier to
+light to compose, ﬁll, and evenly diffuse planar and volumetric     program, attach, and control, supporting a new ecology of
+geometries. Through a workshop study with novice electronic      devices appearing in increasingly diverse contexts and uses.
+designers, we show how incorporating physical techniques     However, most of these fundamental lighting elements were
+to shape light alters how users view the role and function     never intended to be used within such designs. In fact most
+of LEDs and electronics. We produce example pieces that     manufactured electronic lighting components are produced for
+showcase how our approach expands the electronics aesthetic      architectural lighting (39%), display backlighting (18%), and
+and discuss how viewing light as material can engender novel,     commercial signage (12%) [1]. Even worse, the most preva-
+expressive artifacts.                                                   lent LED form-factors constrain the LED to the characteristic
+                                                                    electronic point-light aesthetic. For many electronic projects,
+                                                                         this limits the function of LEDs to simple status indicators.
+Author Keywords                                                    Even as the cost of the LED shrinks, the role, function, and
+New Media; displays; lighting; luminaire; digital fabrication                                                                 control of LEDs in electronic devices has remained limited
+                                                                      to blinking, ﬂashing, and color changing via digital manipula-
+                                                                            tion. The physical properties of the LED and light get omitted
+                                                        from the design conversation which unfortunately almost com-
+ Permission to make digital or hard copies of part or all of this work for personal or       pletely ignores the rich, expressive value that light can play
+ classroom use is granted without fee provided that copies are not made or distributed
+ for proﬁt or commercial advantage and that copies bear this notice and the full citation     when treated as a material.
+ on the ﬁrst page. Copyrights for third-party components of this work must be honored.
+ For all other uses, contact the Owner/Author.                      How might we expand the different expressions of light and the
+ Copyright is held by the owner/author(s).                        LED to enable new Illumination Aesthetics — the expansion of
+ CHI 2017,        May 06–11, 2017, Denver, CO, USA                                    light manipulation techniques to produce novel visual effects,ACM      978-1-4503-4655-9/17/05.
+ http://dx.doi.org/10.1145/3025453.3025466
+
+                                                6111
+
+[page 2]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+                                                                             INPUT
+                    ANNOTATED SVG
+
+                        HARD EDGE
+                           SOFT EDGE
+                                                                TARGET    GEOMETRY
+
+                                                                                                LIGHT
+                                                                             SOURCE
+
+                                                                                      TARGET
+
+                                                                                           DIFFUSER
+                        TARGET BEAM PLANE                REFLECTOR
+                                                                                             OPTIMIZED REFLECTOR                                                                               Parametric Optimization
+   FRONTEND ILLUMINATION                                  COMPUTATIONAL DESIGN            FABRICATION
+        DESIGN TOOL                                      BACKEND                       PIPELINE
+
+Figure 2. Luminaire Creation Pipeline. a) Given an SVG graphic, our luminaire design tool aids users with laying out LEDs, visualizing light interac-
+tions, and specifying target areas to ﬁll with light. In the callout, an LED is speciﬁed to ﬁll a moon-shape. b) A computational design backend generates
+an optimal secondary optics system to achieve the desired design using ray tracing to guide a simulated annealing search. All ﬁles for 3D printing
+geometries and milling circuits are produced by the backend, c) an instruction set guides the user to assemble the luminaire.
+
+sensations, and interactions? Lighting designer Brad Hindson       abilities of our technique. Furthermore, through a set of ex-
+suggests four concepts for envisioning light as a material: light     ample luminaires (Figure 1), we show how this fabrication
+as sharp and diffuse, light as refractive and reﬂective, light as     technique enables a novel set of interactive interfaces which
+shadow creator, and light as dynamic element [11]. However      place light as a prime citizen in design.
+within this expressive design landscape we lack accessible
+tools to readily manipulate and creatively form light.                                             RELATED WORK
+In order to foreground light as an equal actor with other physi-     Diverse communities have explored the potential of light and
+cal materials, this work develops techniques for creatively and      optics for creating interactive, aesthetically pleasing, and sens-
+computationally designing and fabricating secondary optics el-     ing artifacts. Below, we describe work that explores light as a
+ements (SOEs). SOEs such as reﬂectors, diffusers, and lenses      physical material and medium.
+are commonly used to manipulate light emitted from a source
+such as an LED. Such secondary optics are commonly used     Light as Medium
+in the lighting industry for applications like collimating LED                                                        There exists a large body of work within the arts and de-
+rays to extend the distance a bicycle headlamp can travel, or                                                               sign community that utilized light as an artistic medium, ex-
+for combining beams from multiple light sources to appear                                                                ploring material-speciﬁc optic properties to create engaging,
+as one. However techniques for making, purchasing, or con-                                                                            critical work. Utilizing projected light, James Turrell inﬂu-
+ﬁguring appropriate materials to control light remains a tacit                                                           ences a viewer’s depth perception by simulating 3D forms
+practice. This work aims to provide an accessible, general-                                                     on 2D spaces (Shallow Space Constructions) [27].  In Ex-
+izable fabrication technique for creating secondary optics to     ploded Views, Jim Campbell creates three-dimensional ani-
+empower users to control and manipulate light and expand the     mated shadows by controlling the intensity of several light
+electronic aesthetic.                                                              sources suspended in a dense irregular grid [3]. Utilizing the
+To explore Illumination Aesthetics, we constructed a pipeline      subtle reﬂective properties of wood, Daniel Rozin’s Wooden
+                                                          Mirror actuated a grid of small wooden “pixels” to differentfor creating luminaires — a device that produces, controls,
+and distributes light. The Illuminating Engineering Society      orientations to create changes in value and form images [25].
+(IES) [13] deﬁnes luminaires as consisting of: one or more      Eliasson’s The Weather Project made use of light’s refractive
+lamps or LEDs, optical devices designed to distribute light,      qualities, adding a ﬁne mist to materialize moving weather
+sockets for supplying electric power, and the mechanical com-     formations indoors [6]. Notably, these works demonstrate a
+ponents required to support or attach the housing.                 material and space-driven exploration of light.
+Speciﬁcally, in this paper we present two contributions:         Dynamic light has been explored in early work such as László
+                                                        Moholy-Nagy’s Light-Space Modulator which spun reﬂective
+• A novel and accessible luminaire design tool for use by non-     geometries to create visceral moving light installations [19].
+   expert electronic designers to visually design, simulate, and     Through long-exposure photography, the persistence of light
+   fabricate non-trivial illumination within physical objects.      was captured as a drawing and painting medium in inﬂuential
+• A computational design pipeline comprising the entire phys-    works like Gjon Mili’s Picasso draws a centaur [9]. Light
+   ical, electronic, and optical design of materials necessary to     has also been explored conceptually; most well known in this
+   fabricate and realize the ﬁnal desired luminaire.                 space, Dan Flavin created light objects that function as systems
+                                                               of investigation [7].  Pierce et al.  further described otherWe evaluated the design tool in a formal user study where
+                                                           phenomenological dimensions of light in electronic objects asparticipants designed their own luminaire. Each of the partici-
+                                                                      tied to the object, its material, and its source [23]. Our workpant’s luminaires were fabricated and used to gauge percep-
+                                                                     particularly explores the design dimensions of illuminationtions of the function and aesthetic of LEDs with the expanded
+                                                                afforded through the optical manipulation of light.
+
+                                                6112
+
+[page 3]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+Light as Interaction and Information                            In order to expand our control of light and its visual properties,
+As an interactive medium, the active, changing nature of light     our approach builds on these printable optics techniques by
+affords playful, information rich interactions. Harrison et al.     exploring methods of controlling light using diverse materials
+surveyed the design space of point lights in modern devices,      in a user-centered design system. We leverage the interactive
+notably linking common actuation behaviors ("On w/ Bright      potential of secondary optics to enable users to explore a
+Flash") to functional evaluations ("Notiﬁcation") [10]. Light      broader set of techniques to work with light.
+has been shown to afford emotional reactions and interpre-
+tations in objects such as luminaires [12]. Design work in
+this space has also explored light as an active patina, assign-    AESTHETIC ILLUMINATION DESIGN OBJECTIVES
+ing visual light patterns to recorded user interaction history     For novice electronic designers, the LED is often seen as an
+and activity with a tabletop surface [8]. While previous work     atomic design element with a rich digital design space – a
+speciﬁcally looked at light that is dynamic and computationally     key factor inﬂuencing the adoption of the LED as a staple
+controlled, this work foregrounds the physical design space of     component of electronic maker culture, art, and education.
+light and addresses the aesthetic development of illumination
+                                        We chose to build a design tool for making luminaires sincebeyond the point-light.
+                                                                   the design space is concentrated around using light in its purest
+Interactive Potential of Secondary optics                           state. This is in contrast to interactive devices that prioritize a
+                                                                      different set of interaction goals centered around user experi-Although digital fabrication technology for optics is in its
+                                                                 ence. The LED is also a principle entry point into electronicsnascent stage, its potential for creating unique interactive expe-
+                                                               design for many users; by making this experience more expres-riences and objects has been explored. WonderLens, a system
+                                                                        sive, we see a pathway for users to gain a deeper familiarityof magnet-embedded optical lenses coupled with magnetic
+                                                            with materials and broaden participation in STEM.sensing, demonstrated a wide range of tangible interactions
+with printed images [15]. In a computational design process,    From our personal experience teaching electronic device de-
+Papas et al. fabricated lenses with refractive geometries to hide,     sign and our survey of online project tutorials, the most com-
+reveal, and obfuscate images placed directly underneath [21].    mon techniques for manipulating physical light from LEDs
+This process utilized simulated annealing to optimize facet ge-     are using the device housing as a diffuser, shielding the light
+ometries to refract light in a pre-described manner. Similarly,     with a material, or even placing the LEDs on the non-user
+our work optimizes geometries to refract and reﬂect light to ad-     facing side of a device so as to create an ambient glow. We
+here to user-supplied illumination designs. Work in optics has      focus this work on expanding physical manipulation of light
+demonstrated the large potential of materials and geometries to     with the objective of aiding a user population consisting of
+efﬁciently transport light (e.g. optic ﬁber), micro-array lenses     novice interactive device designers.
+to homogeneously diffuse light [26], or double-cylindrical
+lenses to shape light into rectangular beams [4]. Interactive     Such an objective prioritizes a material-centric workﬂow
+objects have also been enabled by sensing changes in light     which we deﬁne as a process which utilizes both abstract
+through embedded optomechanics [2, 22, 28]. We see our     and physical interactions with materials. Under this lens, light
+technique working in tandem with optomechanical sensing,     should be represented as a responsive element, adhering to the
+although we focus on expanding illumination aesthetics to      physics of light and convey light’s interactions with different
+enable even richer interactions.                                     materials. Materials and techniques for manufacturing need to
+                                                        be inexpensive and easy-to-use. Furthermore the tool should
+Printed Secondary Optics                                    support an iterative design process, ﬁt into existing practice
+Early work in manipulating light leveraged ﬁber optics to     with tools used by designers, and provide enough creative
+transfer an image from projecters onto speciﬁc geometries     freedom for users to specify minute design parameters (e.g.
+using adjustable wide-angle lenses with short focal lengths      bolt placement, led placement, enclosure shape), but offset
+[16]. Willis et al. [28] further demonstrated the feasibility of      tedious design tasks (e.g. aligning holes, routing traces, sizing
+3D printing light pipes and lenses within geometries to channel     mechanical and electrical components) to the tool.
+light and create novel illumination and sensing capabilities. By                                          We will describe how we designed such a design tool to allow
+bundling light pipes and routing them through a structure, this                                                                   users to creatively and expressively create luminaires that treat
+technique has been shown to create screens on both spherical                                                                         light as a material, and then describe the implementation of a
+geometries [2] and arbitrary geometries [22]. The resolution                                                             computational design backend which produces digital design
+of this display technique is largely dependent on the density of                                                                 ﬁles and instructions for users to digitally fabricate secondary
+light pipes. Ultimately, each individual light pipe terminates                                                                   optic elements (SOEs) and assemble luminaires.
+and forms a pixel. While this allows generalizable image
+creation through programmatic control of the light pipe matrix,
+this type of screen is bound to the digital aesthetic where the
+                                           FRONTEND LUMINAIRE DESIGN TOOL
+expression of light is limited to pixel-based interactions and
+                                                     Our luminaire design tool was designed for users familiar with
+misses the opportunity to consider light as a material.
+                                                                  vector graphics and built as a web application (Figure 2). The
+For reﬂective properties, Matusik et al. [18] demonstrated the    web application allows a user to specify high-level luminaire
+feasibility of matching Bidirectional Reﬂectance Distribution      design speciﬁcations such as LED placement, LED color, and
+Functions (BRDFs) with linear combinations of reﬂective inks.      target areas for the LED to ﬁll. The tool uses the paper.js
+
+                                                6113
+
+[page 4]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+                                                                                 PDMS + Glass
+                                                                                                            DIFFUSION
+
+                                                                                       Reflector                                 Lens
+
+                                                                                         BEAM
+ CONSTRUCTION  COMPOSITION   INTERACTION                                                 SHAPING
+
+Figure 3.  Illumination views.  Each view can be toggled by a user
+when composing their design to showcase different illumination con-
+cerns.  Each light source interacts with neighboring geometries and
+                                                                                                  LED  CONTROLshows light interactions such as mixture and shadow creation.
+                                                                           Power
+vector graphics scripting framework [14] which enables com-
+mon vector editing operations and backwards compatibility1                                                                        Figure 4. The luminaire consists of a light source powered through an
+with vector graphics applications. A computational backend,       external power supply; its rays are captured and redirected upward by
+described in the next section, produces the digital fabrication      a reﬂector, an optional lens is used to further shape the light beam; at
+ﬁles needed to fabricate the end design. An instruction set is       the topmost layer, a PDMS-Glass diffuser scatters light evenly.
+provided to aid with post-processing and assembly.
+                                                           ﬂuid interactions within our design tool to allow creative con-
+From an initial vector graphic, the tool allows the user to       trol of illumination; control is separated into three different
+specify whether paths block light (hard edge) or allow light to      layers which house, redirect, and diffuse one or more LEDs:
+pass through (soft edge). Users can then place, remove, and
+                                                      • DIFFUSION (3-5 mm): consists of materials with light scat-relocate LED elements in a scene. Otherwise, all interactions
+with the design take place in an external vector graphic editor         tering properties that can diffuse or produce an even distri-
+(e.g. Adobe Illustrator) in order to leverage user’s knowledge        bution of light.
+                                                      • BEAM SHAPING (10 mm): shapes light emitted from anof and expertise with existing graphic design tools. Depicted
+in Figure 3, we exposed different views to the user to prioritize     LED using computationally-designed SOEs made with re-
+different illumination aesthetic concerns. In a construction         fractive or reﬂective materials.
+view, users are provided a clear view of housing elements     • CONTROL (1.5 mm): composed of LEDs, a microcontroller,
+(e.g. placement of nuts and bolts). This view allows a user       and a power connector on a printed circuit board (PCB).
+to specify the shape to ﬁll for each LED. In a composition                                               One of the most powerful and useful parts of our approach
+view, white rays are radially emitted from each LED and                                                                               is that it automatically generates digital design ﬁles needed
+interact with geometries, displaying the distribution of light                                                                    to construct each layer of the luminaire. Depicted in Figure
+in a scene as well as casting shadows when light blocking                                                                       4, these ﬁles produce a stacked assembly of components con-
+elements intersect with rays. An interaction view allows users                                                                       sisting of: 1) the 3D enclosure model, 2) a model to cast or
+to assign a unique color to track speciﬁc LED contributions in                                                                      print a diffuser, 3) a 3D reﬂector model, 4) a printed circuit
+the overall illumination. Lastly, a “lights-out” toggle controls                                                          board (PCB) design and microcontroller code. We can addi-
+the background luminance to simulate a lit or unlit scene.                                                                       tionally specify whether the assembly functions as standalone
+                                                                (with a power supply and microcontroller), or as a component
+COMPUTATIONAL DESIGN BACKEND                          (with breakout pins) that can be integrated into more complex
+To support a wide variety of luminaire designs, we built a      electronic designs.
+computational backend to design custom secondary optical
+elements (SOEs) that diffuse, redirect, or focus light and the      Instructions are provided to assist the user with assembly,
+ﬁxtures to appropriately conﬁgure and house them. For in-      speciﬁcally: casting procedures, specifying appropriate mate-
+stance, an SOE can be designed to redirect light rays to run       rial concentrations and estimated curing time to achieve the
+parallel to each other maximizing the lumens over a given area      different effects speciﬁed in their design; printing procedures,
+(i.e. collimating lens). Appropriately conﬁgured, this lens is      providing assistance on the optimal parameters to set for dif-
+the driving technology that allows bike lights to be visibile      ferent printing techniques (FDM/SLA); and post-processing
+from a distance and evenly illuminate the path in front them.     procedures including sanding and ﬁnishing. In the follow-
+While such systems are readily available in consumer products,     ing section, we describe how the diffuser, beam-shaping, and
+almost all manufactured SOEs shape light beams into circular      control layers are designed, fabricated, and evaluated to build
+areas; we expand this to include shape-optimized SOEs that     custom luminaires.
+can redistribute light to diffusely ﬁll arbitrary shapes.
+                                                DIFFUSER DESIGN
+To leverage these new illumination capabilities, our approach     The purpose of a diffuser in a secondary optics system is to
+intergrates these computationally designed components with      scatter light uniformly to control the luminous intensity of
+1                                                  LEDs. A desirable quality of a diffuser is to optimize the  Backwards compatability with custom paper.js applications and
+SVG editors was enabled by encoding application-specifc data in the     amount of light transmitted through the diffuser (referred to
+SVG data attribute as a JSON string.                                as transparency).  Haze, or the measure of scattered light
+
+                                                6114
+
+[page 5]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+due to imperfections on the surface of the diffuser, is also
+commonly used to describe diffusers. Frosting surfaces, a
+standard technique for diffusing light, produces non-smooth
+micro-geometries that scatter light. While this is a effective
+technique for hard materials like acrylic, it also restricts inter-
+actions to a limited range of haptics. Our approach described
+                                              SPACER      REFLECTOR         TIRbelow uses silicone doped with refractive materials to create
+ﬂexible, tactile diffusers. In our evaluation section, we show      Figure 5. Secondary optics parametric models. A scene is constructed
+how our diffusers outperform standard diffusing techniques.       with a light source (yellow), reﬂective materials (red), non-reﬂective ma-
+                                                                                        terials (black), refractive material (light blue), and diffusive material
+                                                                                  (green). LED light rays are modeled and traced with respect to differ-
+Flexible diffusers                                                       ent geometries. Three metrics, efﬁciency, coverage, and directionality,
+We introduce a technique for fabricating ﬂexible diffusers for       are used to characterize these geometries.
+2D geometries. These diffusers are cast from 3D printed molds
+using translucent platinum-cured PDMS (silicone) doped with     • SPACER. Adding a air gap between the light source and
+high-refraction glass beads2(Cole, 150 Micron). This silicone         diffuse material is the most basic geometry for achieving
+mixture is maker-friendly: it cures quickly in about 2 hours,         diffusion. It is highly subject to the light source beam angle:
+is particularly forgiving in the demolding processs even with        although it works well for small diffusion targets, it requires
+complex molds, and its low viscosity is useful for injection        a greater distance for large target diffusion areas limiting
+molding. Furthermore, glass beads are readily available in        the range of possible applications.
+different sizes (from 0.1 mm to 3.0 mm) and can be used to     • REFLECTOR. Parabolic reﬂectors utilize reﬂective geome-
+produce different light textures. Figure 1 luminaires were fab-         tries to bounce light towards a speciﬁc direction. They are
+ricated with 840 micron beads, while Figure 9 were fabricated        generally inefﬁcient, but are the most ubiquitous in lighting
+with 150 micron beads.                                               applications.
+                                                      • TIR. If light traveling from a denser material (glass) escapes
+To ﬁnd the optimal mixture ratios, we doped disks (⊘30mm                                                                      into a less dense material (air), and hits this interface at
+x 3mm) with concentrations from 0% to 50%3 glass by mass                                                          an angle greater than a critical angle, the light is reﬂected.
+mixtures in 5% increments. We extracted luminosity plots                                                               This phenomena, known as Total Internal Reﬂection (TIR),
+from photographs, and found that 40% glass by mass produced                                                                                  is commonly used to efﬁciently transfer light (e.g. ﬁber
+the highest diffusion and transmission rates. We leveraged this                                                                             optics). Lenses which utilize this phenomena typically have
+property to fabricate several tactile and volumetric diffusers                                                               a cavity above the light source for rays of light to enter the
+(Figure 1a,c), which produce visually-pleasing light effects.                                                                      lens medium at critical angles and achieve TIR (Figure 5c).
+While a good diffuser is a key component to a successful                                                         These paramterized models guide our procedure for generating
+luminaire, its effectiveness relies on the shape of the light                                               SOEs for custom illumination designs.
+beam itself. For this reason, diffusers such as frosted acrylic
+require a large distance between the diffuser and light source
+                                                         Generating Shape-Optimized Secondary Optics
+to light up larger areas (see Figure 5, SPACER).
+                                         We decompose the procedure for generating shape-optimized
+                                                SOEs into four stages: 1) proﬁle extraction, 2) scene construc-
+BEAM SHAPER DESIGN                                                                     tion and ray tracing, 3) simulated annealing, and 4) geometry
+To better control the shape of the light beam, or the distribution                                                                   construction. A visual guide is depicted in Figure 2.
+of light emitting from one or more light sources, we utilized
+computationally designed reﬂectors and lenses. Our approach      Input and Proﬁle Extraction
+uses a custom ray tracer to simulate how a beam is manipulated      After a user ﬁnishes their luminaire design, the tool exports an
+by these geometries. The process ﬁrst extracts an entropy      annotated SVG ﬁle. It contains the LED position information
+metric that describes how well a geometry shapes a beam     and the user-speciﬁed shape to ﬁll, henceforth referred to as
+to a desired output to guide a stochastic search through the      the beam plane. For each beam plane, we extract a set of
+parametric space of the geometry until an optimal geometry is      cross-sections, or proﬁles. A circular beam plane for instance
+found. The resulting geometry is then fabricated for use in a     would have a single proﬁle. Given a speciﬁc parametric model,
+luminaire.                                      we then compute the best geometry for each proﬁle. In our
+                                                                  user study, we chose to use a reﬂector model (Figure 5) for its
+Parametric Models                                                  relative ease to fabricate, although more complex secondary
+Reﬂectors and lens designs were derived from commonly     system setups and materials can be used.
+used SOE geometries and materials used in industry. We
+                                                     Scene Construction and Ray Tracing
+constructed models of each geometry as a vector graphic,
+                                                           For each proﬁle, we perform ray tracing by casting rays fromparametrizing bezier curves to adhere to geometric design
+                                                                 the LED out into the materials and geometries described byconstraints depicted in Figure 5 and described below:
+                                                                   the beam-shaping parametric model. This model may include
+2Glass beads are commonly used in reﬂective street paint and signs.      diffusers, reﬂectors, and/or lenses. Each ray is encoded with
+3Mixtures with glass concentrations above 50% by mass suffered     an intensity value that diminishes based on transmission rates
+from curing issues.                                               of materials, and adheres to light physics (Snell & Fresnel
+
+                                                6115
+
+[page 6]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+                                                                                                                                         SIMULATED ANNEALING
+    Total Internal Reflection Lens                   Reflector                                                        user-defined ordering                                      APA102Cfootprint
+
+                                                                                                                                                                                             orientation
+ Clear Resin                                                                                                                                                                    optimization
+                                  Mirror Spray                                                                                            1                  3
+
+                                                                                                                                                                2                 Adobe Illustrator Pattern Brush                                                                                                                                       footprint extension
+
+                                                                        Figure 7. Trace assistance routine. a) user annotates SVG, b) positions
+                                                                          are extraced and LED orientation is optimized, c) optimal path is ex-
+                                                                                 tracted, d) design ﬁles produced for several processes, e) different sub-
+                                                                                   strates can be used to create rigid or ﬂexible PCBs.
+             50mm                         50mm
+
+                                              SOEs and uneven diffusion. Our pipeline alerts the user of
+Figure 6. Fabricated reﬂectors. A total internal reﬂection (TIR) reﬂector      luminaire quality issues when the LED density of the luminaire
+printing in clear resin (left). Light enters through an air cavity above the
+                                                             reaches a threshold above a reﬂector’s efﬁciency. Since 3DLED and is reﬂected internally, spreading light throughout the lens. A
+parabolic reﬂector printing in clear resin, with a coat of mirror spray      printing with reﬂective materials is currently not achievable
+and acrylic coating (right).                                         with commercial digital fabrication tools, we created reﬂective
+                                                              geometries by spraying 3D prints with a coat of Mirror Spray
+Laws). We computed a metric to describe the quality of exiting                                                        (Rust-Oleum 267727). This provided a low-cost approach to
+light: coverage, or the amount of area covered by the light;                                                               achieving the desired reﬂectance.
+directionality, or the deviation of the light’s exiting direction
+to the surface normal; and efﬁciency, or the ratio of exiting
+intensity versus the initial intensity of all the rays. These    CONTROL LAYER DESIGN
+metrics are used to select optimal geometries in a stochastic     While powering and controlling one LED is a relatively trivial
+search.                                                               task, as the number of LEDs increases, so does the circuit
+                                                              complexity. Such designs do not scale well since each LED
+Simulated Annealing                                                                 requires an individual control wire or a special LED driver
+A powerful part of our technique is the use of a computational                                                             chip that usually enforces a matrix layout. We leverage an
+design backend engine to iteratively improve the luminaire                                                         advancement in LED technology — dotStar (APA102C) RGB
+designs within a complex higher-dimensional solution space.                                         LED — that allows both simpliﬁed routing, individual RGB
+Using simulated annealing, we ﬁnd acceptable solutions in                                                                   control of each LED, and uses the 5050 SMD package which
+our non-linear search space as follows: we initially generate                                                                                 is still large enough for hand-soldering. With the right circuit
+a random geometry that satisﬁes the model’s optical proper-                                                                      footprint, routing devolves to connecting each LED as links
+ties. Following the similated annealing metaphor, we extract                                                      on a single strip.
+an annealing factor α representing the relative temperature
+of the system. A “neighbor” geometry is produced by com-   We aid users by providing a trace-assistance mechanism which
+puting a neighborhood of size α around the each parameter     produces appropriate conﬁgurable ﬁles for PCB milling, etch-
+in the model, and then choose a random position within that      ing, or sketching, custom to their luminaire design. This mech-
+neighborhood. An annealing factor of 1 would span the full     anism automates the PCB design process connecting LEDs
+parametric space, while an annealing factor approaching 0      using a “strip” routing algorithm. The strip can be represented
+would pick a nearby parameter conﬁguration. During each      as the shortest route that passes through each LED once and
+time step, we compute the energy of the system from the ray     only once. As additional graph drawing constraints, LED
+tracer light metrics which determine whether a geometry is      orientation is unconstrained, no path overlaps can exist, and
+stored as an optimal solution.                              no acute turns should exist. Our trace assistance mechanism
+                                                                requests the user draw a path that connects all LEDs (Fig-
+Geometry Construction                                        ure 7b). From this we obtain an ordering schema; to prevent
+Unlike circular beam planes with a single proﬁle curve, we    LEDs from resting on a curve or turn, we extend the LED foot-
+require stitching together a hybrid geometry. We do this by      print to rest on parallel tracks (Figure 7a). To optimize LED
+treating each proﬁle as an “elevation”. We then make a 2.5D      orientation, we stochastically explore different orientations
+geometry by creating level sets which act as a heightmap. This     and utilize simulated annealing to ﬁnd the design which mini-
+ensures that all geometries are moldable and produce the least     mizes overall strip length. The routine produces an editable
+amount of artifacts from the printing process.                    path that allows users to add additional anchors and correct
+                                                             overlapping segments highlighted by our tool. Using Adobe
+Fabrication                                                              Illustrator’s Pattern Brush, we then convert this trace into the
+Once the digital modeling ﬁles are produced, they are printed       circuit footprint required by the LED speciﬁcation (Figure 7c).
+using various 3D printing techniques (Figure 6). In our case, a     For logical control, we add a footprint for an 8-pin socket to
+Type A FDM printer at 0.1mm resolution was used for most     hold an ATTiny85 microcontroller (DIP) and a 3.1mm DC
+luminaires. When higher quality reﬂection or refraction was      barrel jack for external power at the start of the strip. This is
+required, a Form 1+ SLA printer at 0.025mm resolution was      then milled, hand-soldered, and assembled to form the ﬁnal
+used with clear resin. Resolution is an important factor since      luminaire. A certain degree of experience is needed to sol-
+ridging artifacts from stereolithography can cause low quality      der SMD LEDs; we found that once the technique is learned,
+
+                                                6116
+
+[page 7]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+                           0°  10°  20°  30°    40°
+Axis                                                                  (diffusemore luminositythe LED),toourtheopticalextremesystemsangleswere(at able60◦, to0.43distribute(PLA)
+                                                   50°     compared to 0.3 (Acrylic)), and reduce glare at the beam axis
+                                                                       (0◦, 0.74 for TIR). We expect fabrication limitations to haveBeam                                                           caused lower efﬁciency and a bright halo in the outer regions                                                   60°
+                                                                 of                                                                     the TIR lens.from            PLA                              Reflector
+                  SLA                              Reflector                                     70°                                                                    Participants                                                                                 in our study ranked the perceived diffuseness of
+                        TIR Reflector
+                          Diffuser Only                                              each optical system, excluding the TIR system. Due to a small
+                        Control:                              OptiGrafix                                             Film                                 80°
+                        Control:                                Frosted                                         Acrylic                                                        sample size, we report descriptive statistics and summarize
+                        Control:                             Bare LED
+                                                                        results in Table 1:Degrees
+                                      0.2  0.4  0.6  0.8  1.0
+                                                                0.005 mm SLA  0.10 mm PLA    Diffuser Only
+              Relative Luminous Intensity                 1.4±.56       2.1±1.1        2.7±0.71
+Figure 8. Polar Luminous Intensity Graph. The diagram indicates the        OptiGraﬁx      Frosted Acrylic  Bare LED
+distribution of relative luminous intensity of the luminaire. Control sys-        3.8±1.1       4.9±0.3      6±0
+tems are marked with dashed lines.                                            Table 1. Qualitative Ranking of Diffusement by Participants.
+one can comfortably solder 10 LEDs in 10-20 minutes. Sol-     Notably, the system printed at the highest resolution (0.025
+der paste techniques also exist which would greatly speed up    mm) was ranked as the most diffuse; the perceived difference
+and simplify the process, although the actual paste is a more     between SLA and PLA printed reﬂectors, although quantita-
+hazardous material.                                                  tively similar, was subject to stronger discrimination by par-
+                                                                       ticipants (1.4 versus 2.1, rank). Frosted acrylic, while it only
+The hardware address of each LED is relative to the position
+                                                                did better than an uncovered LED, had an aesthetic that many
+from the microcontroller on the strip. We use this informa-
+                                                                     participants enjoyed. Furthermore, the tactile qualities of the
+tion to produce code for programming the LEDs to display
+                                                   PDMS-Glass diffusers were perceived as playful and interac-
+user-deﬁned colors and brightness. In particular, we translate
+                                                                             tive. Many participants desired the ability to design around
+spatial and hardware indexes, extract associated RGB values
+                                                                 these haptic features.
+for each LED, convert the values into appropriate API com-
+mand for the dotStar LED speciﬁcation, and populate a code
+                                                  EVALUATION: DESIGN TOOL + LUMINAIRE
+template that uses an ATTiny85 to send the appropriate signal.
+                                        We also invited the 11 participants to design their own lu-
+EVALUATION: SECONDARY OPTICS SYSTEM                  minaires. The main goal of this user study was to obtain
+                                                                     qualitative feedback on how the design tool facilitated lumi-In order to quantify the effectiveness of our design tool and fab-
+                                                                     naire design. We were especially interested in understanding arication technique, we quantitatively evaluated our secondary
+                                                                      user’s mental model of light, and what functions and aestheticoptic systems against established material and diffusion tech-
+                                                               choices this understanding would afford.niques. We also invited 11 participants (described in the next
+section) to provide qualitative feedback on the overall look
+and feel of the diffusers and reﬂectors.                           Participants
+                                        We conducted the study with eleven participants who had
+Setup                                                           previously used LEDs and had experience with vector graphic
+We constructed 7 secondary optic systems to assess luminaire      design. Participants were recruited from university mailing
+quality. Each system had a circular beam plane 50 mm in       lists in Art, Architecture, and Design. The average age of
+diameter, positioned 10 mm above a 1 watt LED (APA102C)      participants was 22 ± 3 (7 female). Participants were selected
+with a 120◦viewing angle. The systems varied by the follow-     based on self-reported expertise with vector graphic design
+ing conditions: (control) a bare uncovered LED; (control) a     and previous exposure working with LEDs and electronic
+3mm acrylic diffuser hand-frosted with 300 grit sandpaper;     device design. Most users reported limited experience with
+(control) two layers of 120 micron OptiGraﬁx Light Diffuser    3D printing or digital fabrication tools.
+Film. The remaining four systems each had a 3 mm PDMS
+glass diffuser with: no reﬂector, a 0.1 mm resolution PLA     Procedure
+reﬂector; a 0.005 mm resolution SLA reﬂector, and a 0.005     Each user participated in a 1 hour workshop and 30 minute
+mm resolution SLA TIR reﬂector.                             followup interview and was compensated $40. Each session
+                                                                     resulted in a completed luminaire which was given to the user.
+Each system was photographed in a dark room at ISO200
+18mm f/11 1/100 sec; a 10 px Gaussian smoothing ﬁlter was     Workshop Each workshop consisted of an electronics back-
+applied to a 500 x 500 px downsampled grayscale image.     ground questionnaire, a showcase of luminaires, a diffuser
+A luminosity plot was constructed from the image’s relative     ranking task, a design tool tutorial, and a 40 minute design
+luminosity values relative to the angle from the beam axis.         task. Each participant was tasked with creating a luminaire
+                                                              graphic with 5-7 LEDs not to exceed a 5" x 5" area.  Par-
+Results                                                             ticipants were also asked to reﬂect aloud on the example lu-
+Figure 8 depicts the resulting luminosity plot for each system.     minaires, the design tool, and their design process. Due to
+While frosted acrylic and diffuser ﬁlm do distribute luminosity      fabrication time limitations, each luminaire was fabricated by
+
+                                                 6117
+
+[page 8]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+the investigators after the workshop; some degree of experi-      Participants also described uncertainty relating to how their
+ence is needed to solder surface mount components, although      designs would appear in the ﬁnal state, having difﬁculty proto-
+components are relatively large (>5mm) and with practice eas-     typing and testing out various options:
+ily hand-solderable. Additional steps were taken to demystify                                                                         Participant 169: Sometimes LEDs just don’t look that good. It’s
+the process during the followup.                                                                       hard to know what they’re going to look like to the user . . . I’d love
+Followup After the luminaire was constructed, participants        to make something that just diﬀused all of the lights together so
+were invited back to reﬂect on the ﬁnal design. To avoid        that I could make a really nice transition between colors.
+blackboxing the process, participants were given a tour of the    One participant so disliked seeing the mechanics of the LEDs
+fabrication machines and provided an explanation of the mate-      that she took the opportunity to design in physical barriers to
+rials and techniques involved in producing their luminaire. We      her luminaire to obfuscate the light source (Figure 9 #134),
+asked users a series of questions regarding their experiences      opting for an edge/rim light that emphasized the silhouette,
+with the design tool, as well as the ﬁnal fabricated devices.        despite the fact that our luminaires have built-in diffusers:
+                                                                         Participant 134: [I don’t want to] have that eﬀect of seeing that
+RESULTS: DESIGN TOOL + FINAL LUMINAIRE                      bright LED directly.  I feel like [seeing the LED underneath] reveals
+All participants successfully completed their designs; some       too much about how it functions.
+designs are represented in Figure 9. We ﬁrst report survey    Many participants never considered placing anything over the
+responses, then present qualitative results from participant    LEDs to affect the production of light. Some had attempted
+interactions with the luminaire design tool during the work-     maneuvering around the bright lights by diffusing them with
+shop, and ﬁnally discuss interview responses once participants     opaque or semi-transperent sheets, a plastic enclosure, or pre-
+received their fabricated luminaires. We synthesize these ﬁnd-      fabricated lampshades. Despite strong negative experiences,
+ings into common themes and insights for future physical      users quickly warmed to the illumination aesthetic of the show-
+design tools.                                                   case luminaires:
+                                                                         Participant 179:  It’s very aesthetically pleasing. And I like...the
+Barriers of Entry to LED Design                                    blend of colors that goes through it.  It kind of reminds of seeing
+In our survey, participants reported experience with through-         cities at night.
+hole component LEDs, while a few had interacted with ad-
+dressable LED strips. The majority of users (8 of 11) had not     User Designs
+worked with smart LEDs. Prior to being introduced to our tool,                                                     Even in a brief workshop-style experience with limited expo-
+users described their projects involving LEDs in simple, binary                                                               sure to the tool and this method of working with light, users
+terms. Their LEDs were used for behaviors like ﬂashing and                                                                    readily generated unique light interactions. User-designed lu-
+fading. Even for more hardware and software-proﬁcient users,                                                                minaires ranged from ﬁgurative to abstract (Figure 9). Several
+the language used to talk about light was limited to the bi-                                                                      participants motivated their design decisions to elicit surprise,
+nary “on/off”. Other difﬁculties included hardware-to-design                                                              hiding elements in their design that would only be discov-
+translation issues, especially in more complex designs like                                                                 erable when power was supplied to luminaire (#150, #179,
+arranging LEDs in a circle:                                                         #163, and #199). Others used the design task as a sandbox,
+  Participant 170: I remember it being tricky to address the LEDs        for example using a Venn diagram to explore color interactions
+  . . . we wanted the level of the circle to go up . . . there was endless       (#134). Overall participant’s assessment of their experience is
+ debugging with the strips.                                  summarized in Table 2. In particular, participants associated
+                                                                          their perception of creative freedom with the tool (4.3) tied toUsers cited the cost of smart LEDs and the difﬁculty to pro-
+                                                                 the tool incorporating software (e.g. Adobe Illustrator) andgram complex behaviors as the primary barriers to LED usage.
+                                                              design patterns that they are already familiar with.
+
+Perceptions of the LED Aesthetic                                      Creative Freedom  Object Quality  Agency
+Functionally, participants reported that LEDs used in personal      Rating  4.3±1.0          3.9±1.2       4.3±0.7
+projects were mostly used to indicate status. Aesthetics was      Table 2. Qualitative Assessment Luminaire Design Tool and Fabricated
+the principle reason limiting LEDs to this speciﬁc use case.      Luminaire Objects. Responses are semantically anchored on a 5-point
+A majority of our participants mentioned that the aesthetics       Likert scale, positive responses = 5.
+of LEDs, even in strip form, were unpleasant, and physically
+painful: “they hurt your eyes if you look directly at [them].”                                                  Expanded Vocabulary Mirrors New Understanding
+Users universally criticized the “characteristic look” of LEDs                                                                In our tool workﬂow, participants had to create and annotate
+and how their overpowering presence and salience in designs                                                                        their design geometries in an external vector graphics editor.
+forced their user to focus on the mechanics of the light rather                                                  Once a base design was created, our tool would load their
+than the design or overall experience:                                                                 graphics and apply treatments to more clearly indicate physical
+  Participant 160: You look at them and you think “those are      and conceptual geometries. Participants did have difﬁculty
+  LEDs”...  I don’t like the characteristic look of LEDs. And I don’t       conceptualizing these distinctions in the abstract, however
+ want to look at something and go “there’s an LED inside that’s        direct manipulation of light sources grounded their mental
+ making that light up.”                                     model of how the design tool worked:
+
+                                                6118
+
+[page 9]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+ #170                 #165                      #150                #179                    #134                   #163
+
+   Figure 9. Luminaires fabricated from user designs: (top) simulated results from the luminaire design tool, (bottom) the ﬁnal physical luminaire.
+
+ Participant 170: I’m thinking about the way the light is going to      conceded they had never really thought about light interac-
+ work.  I wanted to deﬁne shapes and I wanted to play with where        tions before, and the tool represented a new engaging type of
+ the light was going to be placed.                                   thinking that they were eager to pursue in future designs.
+One assumption we made was that participants would prior-
+itize an arrangement of LEDs such as to produce a diffuse     Followup Reactions
+luminaire. However, for some, the light ray interactions be-     In the followup, participants shared a new awareness of LEDs
+came a formal element to consider. User #179 wanted to place      in their daily life. Diffusion was a particularly salient trait that
+LEDs in an arrangement that would create new shapes and     began to take form in new design projects.
+forms from shadow and color interaction.                             Participant 134: I’m trying to make a tube of light  ...   I was
+ Participant 179: There might be some leakage, if the [rays] inter-         thinking about what kind of considerations I have to make to get
+  sect [geometries] at an interesting angle.                                 the light to spread all around.
+This approach exposed the positive and negative spaces that     Even participants sensitive to the LED aesthetic were moti-
+arose from the shadows created from different geometries. As      vated by the diffusion of their luminaires:
+users gained familiarity with the new capabilities afforded by        Participant 134: I previously hadn’t even thought about incorpo-
+the tool, they frequently returned to edit their base vector ﬁle,        rating LEDs, but now I’m thinking about how we might incorporate
+further developing their understanding of what effects their      LEDs to make things more user friendly.
+choices would have, and beginning to conceptualize light as a
+                                                             Expectations from the tool’s simulated results and the ﬁnal
+physical medium:
+                                                               physical luminaire formed a hard contract with user’s end
+ Participant 170:  I’m noticing the other shape that you made,       perception of the tool. Notably, participants were satisﬁed
+ these sides were diﬀerent, so I could direct it to this edge, or this      with the ﬁdelity of the tool to the fabricated design results of
+ edge only. Instead I’m kind of diﬀusing it through the whole thing.       their design (3.9). Speciﬁcally, users responded positively to
+  I want to make one edge that encapsulates the shape but then also       the texture and ﬂexibility of the diffusers. Users were intrigued
+  allows me to direct the light wherever I want.                       with the way the tool allowed emergent shapes to appear, and
+For expert users, the largest amount of design time was spent      expressed interest in the construction process. Some physical
+on examining light interactions with geometries. We saw      luminaires failed to meet expectations:
+different light aesthetic concerns arise from the different simu-       Participant 179:  I can’t really tell the diﬀerent shapes that were
+lated views. The composition view inﬂuenced more thinking          initially in the design . . . besides the hard sharp boundaries.  It is
+around light decay/falloff.                                                  interesting [that] these cut oﬀon each other a lot harder than I
+ Participant 169: Also you can see a diﬀerence in the light intensity         expected, like the yellow meeting the blue there’s a sharp line of
+ based on how concentrated the light beams are. I’m surprised that          contrast – I thought there would be more of a mixing zone.
+ the light spreads so clearly in this [white ray view].                   Despite this, participants reported feeling agency (4.3) to in-
+whereas the interaction (colored ray) view elicited more think-      tegrate their designs into more domain-speciﬁc projects upon
+ing about blending and LED color interactions:                  understanding the limitations of the tool.
+
+ Participant 170: A second ago, the light was down here and it was
+                                                    Renewal of Light as a Medium
+ covering more space but it wasn’t really blending. So it’s helpful
+                                                                      Participants began to consider light as a physical medium over to see that there might be some blending up here if I put the light
+                                                      which they could wield control. Users emphasized blending up here...
+                                                       and mixing of colors to achieve novel effects and indicated a
+Participants verbalized a new consideration of the physical      desire to “paint with light”, rather than simply add LEDs:
+factors of the LED. A shift in vocabulary reﬂected this new un-
+                                                                         Participant 160 I’ve never even tried blending LED colors together
+derstanding of the aesthetic potential of light. All participants
+                                                                         so this facilitates a little more advanced thinking:  I don’t want to
+
+                                                6119
+
+[page 10]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+  just use LEDs separately;  I want to blend them together to use      power bring the cost to $12. Study participants all conﬁrmed
+  color eﬀects and make them brighter.                                  that design opportunities well deserved the cost; many cited
+                                                                access to fabrication facilities as the main issue to adoption. InThe tool allowed users to rapidly prototype their concepts,
+                                                                          this work, we described an approach for designing light emit-visualizing how the ﬁnal piece would appear with the LEDs in
+                                                                   ted from the more ubiquitous and low-cost LED. We envisionplace. Users readily incorporated soft and hard edges, mixing
+                                                             our tool as supporting a wider ecology of materials, includingcolors and delineated conceptual boundaries in their designs;
+                                                              electroluminescence (EL) wire and panels, and organic poly-users expressed a desire to play around with the tool more and
+                                                   mer LEDs [29], to foreground the physical design of light indiscover new light interactions.
+                                                                       interactive devices, wearables, and urban architecture.
+ Participant 169: I’d play around more with hard edges and soft
+  edges, to see if I could get some nice mixing. I’d love to see how      LIMITATIONS
+ the color is actually changing and change it with more intention.        In this work, we showed that we can generate geometries that
+                                                     more effectively diffuse a point light across a shape. However,
+DISCUSSION                                                            our technique needs at least (5 mm) above the light source to
+Although this work discusses, explores, and expands the role                                                        be effective. We see our technique used in conjunction with
+of light in design, we see these insights and principles guiding                                                                        light pipe structures that can transport light more efﬁciently
+the design of future tools for physical making.                                                                         that could reduce the footprint currently required to illuminate
+                                                              luminaires with large surface areas and complex geometries
+LED as Hybrid Practice                                                                                     (i.e. twists-and-turns). Current 3D printing resolution still
+Viewing and working with light as material presents a possible                                                                 introduces artifacts into fabricated lenses; an efﬁcient transfer
+hybrid practice, or the conversation that arises from working                                                               of light would be possible with smooth surfaces, however
+with both digital and physical processes. This type of practice                                              we found aesthetically acceptable results using SLA printing
+often strikes a tension largely motivated by traditional media’s                                                                techniques. As printing resolution improves, we foresee our
+nearness-of-hand and digital media’s distributed, fast, and ran-                                                                    tool as a preliminary step to designing custom non-imaging
+dom access. We see such a tension manifest in a common                                                            secondary optics for illumination design.
+critique that electronics in visual design are overpowering, dis-
+tracting from any other visual elements. On the other hand, this    FUTURE WORK
+saliency has been largely leveraged by interaction designers to     While this work explores light’s properties of diffusion, sev-
+engage and captivate audiences. Often, this “tacking on of me-      eral opportunities exist for expanding Illumination Aesthet-
+dia” [20] limits the exploration of the physical design space       ics. For instance, more advanced optics geometries such as
+to instead focus on designing through digital manipulation.     side-emmision or phase masks can be used to ﬁnely redirect
+This line of thinking aligned with the mental model and LED       light to speciﬁc locations and produce expressive inteference
+interaction patterns of participants in our workshop. This work      patterns [30]; other techniques might incorporate motorized,
+provides an alternative viewpoint that positions a medium so      high-powered, or architectural elements to produce interactive
+closely aligned with the digital-aesthetic and provides handles     urban lighting. We touch on this with our tactile illumination
+to explore physical characteristics and interactions with light.    map in Figure 1c, where an urban area is modelled using a 3D
+The sun-moon artifact in Figure 1b demonstrates one such      diffuser; buildings can be selectively illuminated to provide
+break in the digital aesthetic – the hard edge characteristic      directions or materialize hidden energies from geophysical
+of graphic display; by allowing an analog mixture of light      data feeds. While the work focuses on physical design, explor-
+sources in the sun ﬂames, a richer more organic aesthetic can      ing the intersection of physical and digital control of light and
+arise. We envision this physical approach used in concert with      other actuators could greatly expand electronic aesthetics.
+digital exploration of smart materials.
+                                            CONCLUSION
+LED Media Architectures                                      In Illumination Aesthetics, we expanded a user’s ability to
+The demand for an expanded LED aesthetic is present and      physically manipulate and shape light through computational
+growing. As ﬂexible electronics develop, LEDs can be inte-     design and fabrication of secondary optics. We demonstrated
+grated as tattoos on skin using maker-friendly processes [17].      that our computational design pipeline can support a wide
+In its most subversive role, low-cost LED “throwies” [24] have      range of geometric conﬁgurations. In our workshop study, we
+gained traction as urban grafﬁti. LEDs may also make their      fabricated 11 custom luminaires designed by our participants
+way into clothing and wearables should it be able to operate     found that our tool altered existing perceptions of the role
+in a design space of ambiguity, slowness, and other physical     and function of the LED in interactive objects and displays.
+characteristics [5]. For instance, with the wearable luminaire    We contribute design principles for supporting the expanding
+headpin depicted in Figure 1a, we might be able to have greater     ecology of illumination design in order to fully leverage light
+synergy with the complex texture of hair and clothing with the      as an expressive medium.
+shadows cast by a tactile diffuser. This work supports these
+diversifying uses of the LED, providing handles to manipulate    ACKNOWLEDGMENTS
+the LED as a material and expand the electro-aesthetic. Our    We thank Ryan Kapur, Niraj Rao, Jacqueline Garcia for their
+fabrication technique, although bound by bed size, results in a      aid with early design, implementation, and fabrication, and
+ﬁnal cost of 5" x 5" display component with 10 LEDs in the      the anonymous reviewers for their valuable feedback. This
+$6-7 price range; as a standalone device, logical control and      research was supported by funding from Adobe and Nokia.
+
+                                                6120
+
+[page 11]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+REFERENCES                                                  15. Rong-Hao Liang, Chao Shen, Yu-Chien Chan, Guan-Ting
+ 1. 2015. LED Lighting in the US. Dossier. Statista.                Chou, Liwei Chan, De-Nian Yang, Mike Y. Chen, and
+                                                           Bing-Yu Chen. 2015. WonderLens: Optical Lenses and
+ 2. Eric Brockmeyer, Ivan Poupyrev, and Scott Hudson.
+                                                                 Mirrors for Tangible Interactions on Printed Paper. In
+    2013. PAPILLON: Designing Curved Display Surfaces
+                                                               Proceedings of ACM SIGCHI Human Factors in
+    with Printed Optics. In Proceedings of ACM Symposium
+                                                          Computing Systems (CHI ’15). ACM, New York, NY,   on User Interface Software and Technology (UIST ’13).
+                                                   USA, 1281–1284. DOI:   ACM, New York, NY, USA, 457–462. DOI:
+                                                                    http://dx.doi.org/10.1145/2702123.2702434
+    http://dx.doi.org/10.1145/2501988.2502027
+                                                                16. Gordon E. Liljegren and Eugene L. Foster. 1990. Figure 3. Jim Campbell. 2011. Exploded Views. (2011).
+                                                                 with back projected image using ﬁber optics. (Dec. 1990).
+ 4. Hsi-Chao Chen, Jun-Yu Lin, and Hsuan-Yi Chiu. 2013.           http://www.google.com/patents/US4978216 U.S.
+    Rectangular illumination using a secondary optics with            Classiﬁcation 353/28, 353/74; International Classiﬁcation
+    cylindrical lens for LED street light. Optics Express 21, 3         G09F19/00, G09F19/18, G09F19/08, A63H33/22,
+    (Feb. 2013), 3201. DOI:                                   G03B21/00, A63H3/36, G09F19/02, G03B21/62;
+    http://dx.doi.org/10.1364/OE.21.003201                         Cooperative Classiﬁcation G09F19/02, G09F19/18,
+                                                            G09F19/08, G09F2019/086, G09F19/00, G09F2019/088; 5. Laura Devendorf, Joanne Lo, Noura Howell, Jung Lin
+                                                            European Classiﬁcation G09F19/18, G09F19/08.    Lee, Nan-Wei Gong, M. Emre Karagozler, Shiho
+    Fukuhara, Ivan Poupyrev, Eric Paulos, and Kimiko           17. Joanne Lo, Doris Jung Lin Lee, Nathan Wong, David Bui,
+    Ryokai. 2016. "I Don’t Want to Wear a Screen": Probing         and Eric Paulos. 2016. Skintillates: Designing and
+    Perceptions of and Possibilities for Dynamic Displays on          Creating Epidermal Interactions. In Proceedings of
+    Clothing. In Proceedings of ACM SIGCHI Human               Designing Interactive Systems (DIS ’16). ACM, New
+    Factors in Computing Systems (CHI ’16). ACM, New            York, NY, USA, 853–864. DOI:
+    York, NY, USA, 6028–6039. DOI:                               http://dx.doi.org/10.1145/2901790.2901885
+    http://dx.doi.org/10.1145/2858036.2858192
+                                                                18. Wojciech Matusik, Boris Ajdin, Jinwei Gu, Jason
+ 6. Olafur Eliasson. 2003. Olafur Eliasson the Weather              Lawrence, Hendrik P. A. Lensch, Fabio Pellacini, and
+    Project. (2003).                                      Szymon Rusinkiewicz. 2009. Printing Spatially-varying
+    http://www.tate.org.uk/whats-on/exhibition/                   Reﬂectance. In ACM SIGGRAPH Asia 2009 Papers
+    unilever-series-olafur-eliasson-weather-project/           (SIGGRAPH Asia ’09). ACM, New York, NY, USA,
+    olafur-eliasson-weather-project                               128:1–128:9. DOI:
+ 7. Dan Flavin. 1963. Diagonal of May 25, 1963. (1963).             http://dx.doi.org/10.1145/1661412.1618474
+    http://www.themodern.org/collection/                        19. László Moholy-Nagy. 2016. Moholy-Nagy, László:
+    Diagonal-of-May-25-1963/1126                                  Light-Space-Modulator. (Sept. 2016). http:
+ 8. William Gaver, John Bowers, Andy Boucher, Andy Law,         //www.medienkunstnetz.de/works/licht-raum-modulator/
+    Sarah Pennington, and Nicholas Villar. 2006. The History                                                                20. Michael Nitsche, Andrew Quitmeyer, Kate Farina,
+    Tablecloth: Illuminating Domestic Activity. In In: DIS.                                                         Samuel Zwaan, and Hye Yeon Nam. 2014. Teaching
+ 9. Gjon Mili. 1949. Picasso draws a centaur. (1949).                  Digital Craft. In CHI ’14 Extended Abstracts on Human
+                                                                  Factors in Computing Systems (CHI EA ’14). ACM,
+10. Chris Harrison, John Horstman, Gary Hsieh, and Scott                                                             719–730. DOI:
+    Hudson. 2012. Unlocking the expressivity of point lights.                                                                    http://dx.doi.org/10.1145/2559206.2578872
+    In Proceedings of ACM SIGCHI Human Factors in
+   Computing Systems. 1683–1692.                             21. Marios Papas, Thomas Houit, Derek Nowrouzezahrai,
+    http://dl.acm.org/citation.cfm?id=2208296                   Markus Gross, and Wojciech Jarosz. 2012. The Magic
+                                                                Lens: Refractive Steganography. ACM Trans. Graph. 31,
+11. Brad Hindson. 2013. Light as Material – Rethinking How                                                         6 (Nov. 2012), 186:1–186:10. DOI:
+   We Use Light. (2013).                                                                    http://dx.doi.org/10.1145/2366145.2366205
+12. Jettie Hoonhout, Lillian Jumpertz, Jon Mason, and Tom
+                                                                22. Thiago Pereira, Szymon Rusinkiewicz, and Wojciech
+   Bergman. 2013. Exploration into Lighting Dynamics for
+                                                                  Matusik. 2014. Computational Light Routing: 3D Printed
+    the Design of More Pleasurable Luminaires. In
+                                                                    Optical Fibers for Sensing and Display. ACM Trans.
+    Proceedings of Designing Pleasurable Products and
+                                                            Graph. 33, 3 (June 2014), 24:1–24:13. DOI:
+    Interfaces (DPPI ’13). ACM, New York, NY, USA,
+                                                                    http://dx.doi.org/10.1145/2602140
+   185–192. DOI:
+    http://dx.doi.org/10.1145/2513506.2513526                   23. James Pierce and Eric Paulos. 2013. Electric Materialities
+                                                           and Interactive Technology. In Proceedings of the
+13. Illuminating Engineering Society. 2011. Discover
+                                                    SIGCHI Conference on Human Factors in Computing
+    Lighting: An Introduction to Lighting Basics. (2011).
+                                                                Systems (CHI ’13). ACM, New York, NY, USA, 119–128.
+    http://www.ies.org/lighting/sources/luminaires.cfm
+                                                                  DOI:http://dx.doi.org/10.1145/2470654.2470672
+14. Juerg Lehni and Jonathan Puckey. 2011. Paper.js. (2011).
+
+                                                6121
+
+[page 12]
+Explorative Engineering                                          CHI 2017, May 6–11, 2017, Denver, CO, USA
+
+24. Evan Roth and James Powderly. 2006. LED Throwies.         NY, USA, 589–598. DOI:
+    (2006).                                                         http://dx.doi.org/10.1145/2380116.2380190
+25. Daniel Rozin. 1999. Wooden Mirror. (1999).                 29. Tomoyuki Yokota, Peter Zalar, Martin Kaltenbrunner,
+26. Peter Schreiber, Serge Kudaev, Peter Dannberg, and              Hiroaki Jinno, Naoji Matsuhisa, Hiroki Kitanosako,
+   Uwe D. Zeitner. 2005. Homogeneous LED-illumination          Yutaro Tachibana, Wakako Yukita, Mari Koizumi, and
+    using microlens arrays, Vol. 5942. 59420K–59420K–9.          Takao Someya. 2016. Ultraﬂexible organic photonic skin.
+    DOI:http://dx.doi.org/10.1117/12.618747                       Science Advances 2, 4 (2016). DOI:
+                                                                    http://dx.doi.org/10.1126/sciadv.1501856
+27. James Turrell. 1968. Shallow Space Constructions.
+    (1968).                                                     30. Qiang Zhou, Wenzheng Yang, Fengtao He, Razvan
+                                                                       Stoian, Rongqing Hui, and Guanghua Cheng. 2013.
+28. Karl Willis, Eric Brockmeyer, Scott Hudson, and Ivan
+                                                           Femtosecond multi-beam interference lithography based
+    Poupyrev. 2012. Printed Optics: 3D Printing of
+                                                         on dynamic wavefront engineering. Optics Express 21, 8
+   Embedded Optical Elements for Interactive Devices. In
+                                                                      (April 2013), 9851. DOI:
+    Proceedings of ACM Symposium on User Interface
+                                                                    http://dx.doi.org/10.1364/OE.21.009851
+    Software and Technology (UIST ’12). ACM, New York,
+
+                                                6122

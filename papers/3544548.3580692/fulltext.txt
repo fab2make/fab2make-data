@@ -1,0 +1,974 @@
+[page 1]
+uKnit: A Position-Aware Reconfigurable Machine-Knited
+  Wearable for Gestural Interaction and Passive Sensing using
+                Electrical Impedance Tomography
+
+ Tianhong Catherine Yu∗      Riku Arakawa         James McCann        Mayank Goel
+       ty274@cornell.edu        rarakawa@cs.cmu.edu       jmccann@cs.cmu.edu      mayankgoel@cmu.edu
+       Cornell University       Carnegie Mellon University   Carnegie Mellon University   Carnegie Mellon University
+            Ithaca, USA                Pittsburgh, USA              Pittsburgh, USA              Pittsburgh, USA
+
+Figure 1: uKnit is a scarf-like reconfgurable wearable which can recognize its current body location placement and perform a
+variety of gesture recognition and sensing tasks.
+
+ABSTRACT                                                        identifes respiratory rate with an error rate of 1.25 bpm and detects
+A scarf is inherently reconfgurable: wearers often use it as a neck      binary sitting postures with an average accuracy of 86.2%.
+wrap, a shawl, a headband, a wristband, and more. We developed
+uKnit, a scarf-like soft sensor with scarf-like reconfgurability, built   CCS CONCEPTS
+with machine knitting and electrical impedance tomography sens­       • Human-centered computing → Interaction devices.
+ing. Soft wearable devices are comfortable and thus attractive for
+many human-computer interaction scenarios. While prior work   KEYWORDS
+has demonstrated various soft wearable capabilities, each capability      Reconfgurable Wearable, Smart Textile, Machine Knitting, Electri­
+is device- and location-specifc, being incapable of meeting users’       cal Impedance Tomography, Gestural Interaction
+various needs with a single device. In contrast, uKnit explores the
+                                           ACM Reference Format:
+possibility of one-soft-wearable-for-all. We describe the fabrication
+                                                                 Tianhong Catherine Yu, Riku Arakawa, James McCann, and Mayank Goel.
+and sensing principles behind uKnit, demonstrate several exam­
+                                                                               2023. uKnit: A Position-Aware Reconfgurable Machine-Knitted Wearable
+ple applications, and evaluate it with 10-participant user studies                                                                                  for Gestural Interaction and Passive Sensing using Electrical Impedance
+and a washability test. uKnit achieves 88.0%/78.2% accuracy for 5­     Tomography . In Proceedings of the 2023 CHI Conference on Human Factors in
+class worn-location detection and 80.4%/75.4% accuracy for 7-class      Computing Systems (CHI ’23), April 23–28, 2023, Hamburg, Germany. ACM,
+gesture recognition with a per-user/universal model. Moreover, it     New York, NY, USA, 17 pages. https://doi.org/10.1145/3544548.3580692
+
+∗Also with Carnegie Mellon University.                           1  INTRODUCTION
+                                                       Our clothes are soft, comfortable, and familiar to us. Thus, textile-
+                                                               based soft wearables also feel natural, seamless, and are widely
+                                                                popular (e.g., [56]). This familiarity and seamlessness aford con­
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                             tinuous, always-on interactions and, over the years, researchers
+                                                              have proposed many diferent form factors (e.g., [23, 31, 35, 41, 76]).
+CHI ’23, April 23–28, 2023, Hamburg, Germany                              These devices can sense gestures, postures, and health outcomes,
+© 2023 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9421-5/23/04.                                        while remaining soft and comfortable. One challenge remains that
+https://doi.org/10.1145/3544548.3580692                                 most soft wearables are rigid in their form-factor and utility. A
+
+[page 2]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                            Yu, Arakawa, McCann and Goel
+
+Figure 2: The uKnit includes a machine-knitted sensor using resistive yarn, sensed via electrodes attached to the borders of the
+resistive patches (gray) using EIT, and signal conditioning and modeling which run on a laptop that interprets the EIT data to
+detect the sensor location, recognize gestures, and does passive sensing.
+
+glove (e.g., [70]) can only be efectively used when worn on hands.      rate with an error rate of 1.25 bpm and detect if the wearer is
+Similarly, a smart sock has limited utility when the user wears shoes.      slouched or sitting straight in a chair with an average accuracy of
+Given the wearables’ potential, there is a need for soft wearables      86.2%. Furthermore, we performed a washability test to study the
+that can deform and adapt to the user’s context and requirements.      durability of uKnit: although remained mechanically intact after 12
+A user should be able to customize their wearables and reconfgure     washes of increasing destructiveness, it lost its electrical functional­
+them to their exact use case. This idea of customizable wearables       ity after a single mild wash. Lastly, we showed example applications
+is not new. Jarusariboonchai and Häkkilä [21] studied the space       to demonstrate uKnit’s potential as a reconfgurable wearable. The
+of commercial wearables that aford some form of customizability.     main contributions of this paper are:
+Similarly, Seyed et al. [59] and Khurana et al. [30] have explored         • a process to prototype a novel reconfgurable machine-knitted
+the reconfgurability of smartwatches. However, a reconfgurable              soft wearable sensor with spatial awareness using of-the­
+wearable that is soft, comfortable, and conforms to the user’s body              shelf yarns;
+can be signifcantly more customizable than a watch, particularly         • validation of using electrical impedance tomography (EIT)
+in terms of form factors, worn locations, and interaction modalities.          on anisotropic knitted resistive fabric;
+Thus, it can ofer a wide range of capabilities.                          • machine-learning (ML) models that show the feasibility of (a)
+  We draw inspiration from a reconfgurable accessory: gaiter           on-body localization, (b) gesture recognition, and (c) passive
+scarves. Gaiter scarves are multi-functional tubular scarves that             sensing; and,
+can be wrapped, folded, and scrunched to put on diferent places         • example applications and demonstrations of uKnit’s utility
+of human bodies. These scarves are popular for outdoor activities             in a wearer’s daily life.
+where it is inconvenient or infeasible to carry many accessories,
+                                                          Though this paper focuses on using uKnit as a wearable device,
+such as a wristband, a headband, or a balaclava. Similar scenarios
+                                                                                            its strengths stem from a fexible, deformation- and stretch-sensitive
+could occur with smart accessories.
+                                                                                 fabric. The fabric could be used to make other devices of diferent
+  We present uKnit, a knitted wearable that can morph into difer­
+                                                                              sizes and purposes, and the techniques can be generalized to those.
+ent functional forms and aford unique spatial awareness. uKnit is
+                                                                  For example, a smart swaddle for babies can track the baby’s move­
+position-aware and adapts its sensing capabilities as users wear it on
+                                                          ments and breathing, as well as tell if their hands are out of the
+diferent parts of the body (Figure 1). It enables sensing active ges­
+                                                             swaddle or if the baby has rolled over. Removable accessories for
+tures such as touch and deformations, as well as passive respiratory
+                                                                     physical objects like smart water bottle sleeves or sofa covers can
+rate and body posture monitoring. The sensor is machine-knitted
+                                                                     track daily water consumption or augment furniture. We believe
+and thus can be manufactured at scale. Knitted fabric is also light­
+                                                              our work paves the way for unlocking a wealth of such everyday
+weight, stretchable, and breathable and thus is comfortable to wear
+                                                                          applications.
+for a long time.
+  To achieve such a device, we used electrical impedance tomog­    2  USER STORY AND DESIGN REQUIREMENTS
+raphy (EIT) as the sensing approach to capture impedance changes
+                                            We present an example user story here to convey how a reconfg­of the knitted fabric to open up the possibilities of a rich set of
+                                                                    urable soft wearable can be multi-functional and can augment agestures with a small number of rigid components. To design and
+                                                            day in the user’s life. This example also highlights the design andbuild models for diverse sensing tasks, we collected data from 10
+                                                                        technical requirements for the wearable.participants for each study. Our machine-learning (ML) models
+achieved 88.0 % and 78.2 % accuracy for 5-class location detection            Kate wakes up on a winter morning with uKnit wrapped
+for a per-user and universal model, respectively. For 7-class gesture           around her waist. While she was sleeping, uKnit mon­
+recognition, our models achieved 80.4 % and 75.4 % accuracy for a             itored her sleep quality by tracking her belly move­
+per-user and universal model, respectively. Our signal conditioning          ment and respiration rate. She gets out of bed, and
+and modeling algorithms can also identify the user’s respiratory           uKnit detects her body posture, inferring Kate has
+                                                                               started her day. Afterward, she goes for a run while
+
+[page 3]
+uKnit: A Position-Aware Reconfigurable Machine-Knited Wearable ...                                           CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+      wearing uKnit as a headband. While running, she              eforts, smart textile can now be augmented with many capabilities,
+      changes songs and volumes on her wireless earphones             including sensing, displaying [11, 13], mechanically actuating [2],
+      using presses and directional swipes on uKnit, with­             self-cleaning [8], wireless communicating [22], and energy harvest­
+      out taking out her smartphone. Later, as Kate prepares            ing [26].
+      her breakfast, she puts uKnit on her elbow so that          We divide relevant prior work into: (1) sensing with smart tex­
+     when her hands get dirty, she can press her elbow                 tiles; (2) reconfgurable interfaces; (3) Electrical Impedance Tomog­
+      against her torso to scroll the recipe on her smart           raphy (EIT), which we used as a sensing principle for uKnit; (4)
+     home hub. Then on her way to work, she wears it as             knitted user interfaces; and (5) on-body localization.
+      a scarf that keeps her warm and functions as a music
+       player. The input modalities could be switched to a                                                         3.1  Sensing with Smart Textiles
+      hands-free control or remain the same as touch and
+                                                                 Researchers have experimented with various sensing techniques      swipes recognition. When she gets to work, she puts
+                                                       on textiles [23, 66, 76]. Project Tasca combines inductive sensing,         it on her waist, and uKnit helps her maintain a good
+                                                                       capacitive sensing, resistive sensing, and NFC to create a smart       sitting posture. After work, she goes to the gym, she
+                                                                  pocket that can take user inputs and recognize objects [75]. Capac­      puts uKnit on diferent body parts to log each exercise.
+                                                                                 itive sensing on e-textiles allows for gesture recognition [56, 74],      Kate can also put uKnit around her waist to monitor
+                                                                 proximity sensing [50], nutrition monitoring [10], contact-based      the respiratory rate while taking a rest between ex­
+                                                                       object recognition [77], motion tracking [6], etc. ThreadSense em­        ercises. At the end of the day, she puts it back on her
+                                                                     ploys impedance sensing to localize 1D touch input on a thread [34].      waist before she goes to bed.
+                                                                      In this work, we use impedance sensing to enable a diverse set of
+If Kate had one device for each application, she would need to carry
+                                                                       gestural interactions on the knit surface while also making the
+several distinct devices throughout the day, even when they are
+                                                             system automatically adapt to diferent on-body locations for re­
+not needed at the moment. In contrast, uKnit allows her to carry
+                                                                        confgurability.
+only a single wearable that can be used just as an accessory but
+functions as an alternative input and sensing channel on demand.
+To enable this vision, uKnit has the following design requirements:     3.2  Reconfgurable Interfaces
+    (1) maximize the resemblance to an ordinary accessory so    Many everyday objects are reconfgurable and inspire reconfg­
+       that the wearable remains familiar and afords reconfgura­      urable user interfaces [31]. Many shape-confgurable interfaces
+        bility;                                                         are modular and involve disassembling: game controllers [49]  ,
+    (2) ensure the wearable is optimally-sized, such that it is      screens [16], haptic devices [69], smartwatches [30], soft wearable
+       large enough to be worn comfortably around the waist, but      prototyping kits [25, 35], etc. SensorNets is a soft multimodal elec­
+      not become bulky after multiple wraps on smaller body parts,      tronic skin composed of distributed sensor networks [72]. It can
+         e.g., knee or elbow;                                            sense a multitude of gestures and can be easily customized to adapt
+    (3) minimize the number and sizes of hard components       to its curvatures; however, the system requires fabricating sensors
+      so that the device remains fexible and easily reconfgurable;      for diferent applications. Another approach to implementing re­
+    (4) supports a wide range of sensing capabilities to enable      confgurable wearables is through miniaturized locomotion robots
+      diferent applications in diferent confgurations.                 that can move along users’ bodies on demand [12, 58]. Our work
+                                                                    achieves shape reconfguration by deformation, an intrinsic prop­  To satisfy these requirements, we chose machine knitting as
+                                                                      erty of textiles. I/O braid is an interactive textile cord that canthe fabrication technique. Knitting is a popular fabrication tech­
+                                                        augment everyday objects, e.g., touch-sensitive headphones andnique used in accessories, and thus meeting (1). Knitted fabrics are
+                                                                         interactive drawstrings in garments [50]. In contrast, uKnit pro­
+stretchable, and thus satisfying (2). Furthermore, knitted fabrics are
+                                                                       vides larger interaction areas and afords frequent location changes.
+breathable, and thus make the device comfortable while performing
+                                                      Somewhat similar to uKnit, the smart handkerchief [61] is a de­diferent activities over a long time. To meet (3) and (4), we chose
+                                                                formable user interface that can recognize its physical form and
+electrical impedance tomography as the sensing technique to mini­
+                                                                    allow simple gestural interactions. It was designed to lay fat, folded
+mize the number of wires and rigid components while enabling a
+                                                                  along a certain axis and/or held in hands to sense touch and strain
+large interaction area with multiple sensing capabilities.
+                                                                    changes. With this regard, uKnit ofers a greater degree of freedom
+                                                                         in deformation as it can be deformed into any irregular shape, just3 BACKGROUND AND RELATED WORK
+                                                                                 like an ordinal scarf. This property allows uKnit to be a fexible and
+Metallic threads have been used for decorating garments for cen­                                                                    pervasive wearable for diferent tubular body parts.
+turies. In 1883, an illuminated hair accessory was part of a ballet
+costume [68]. Researchers started prototyping electronic textiles
+in the 1990s [17, 55]. Conductive materials and electronic com­     3.3  Electrical Impedance Tomography
+ponents can be integrated into fabrics during the manufacturing       Electrical impedance tomography (EIT), a non-invasive imaging
+processes [1, 32, 38, 52, 56]. Industrial weaving [56] and knitting      technique to infer internal conductivity characteristics, was frst
+machines [14, 38, 46] make E-textiles fabrication scalable. Textile      proposed for medical imaging [20] and geophysical imaging [54].
+technologies opened up opportunities for soft robotics, autonomous      In recent years, EIT gained traction in the human-computer inter­
+garments, and wearable devices [57]. Thanks to recent research      action (HCI) community for, e.g., hand gesture recognition [82],
+
+[page 4]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                            Yu, Arakawa, McCann and Goel
+
+paper-based interfaces [83], and touch localization on irregular ob­
+jects [3, 84]. EIT is now an accessible and versatile sensing method
+for a conductive surface thanks to open-sourced toolkits [86] and
+projects [85], but applying EIT onto conductive textile remains
+underexplored. In soft robotics research, EIT is used to create artif­
+cial skin that senses deformation and tactile distributions [29, 47].
+MultiSoft uses a multi-layer soft and stretchable sensor with silicon
+substrate for real-time contact localization and deformation clas­
+sifcations [78]. Though MultiSoft is a customizable soft sensing
+approach, diferent sensors still need to be fabricated for difer­
+ent applications. In contrast, uKnit uses a single reconfgurable
+piece of fabric for all applications. In other words, it is the frst to
+enable reconfgurable touch and deformation sensing on knitted
+wearables that automatically adapt to diferent physical placements,
+thus enabling a plethora of applications with the same physical
+device.
+
+3.4  Knitted User Interfaces
+Knitted fabric is lightweight, breathable, fexible, stretchable, and
+conforming, making it a great ft for a reconfgurable soft wearable
+interface. Machine knitting design tools [24, 28, 48, 79] facilitate
+prototyping knitted interfaces, and we refer readers to McCann
+et al. for a thorough overview of machine knitting [45]. Knitted
+sensors have a variety of sensing approaches [51]. Earlier works
+explored the loop structures for strain/stress sensing [81] and en­
+abled respiratory rate monitoring [7, 19]. More recently, Knitted
+Keyboard combines capacitive and piezoresistive sensing for a mul­     Figure 3: A: a small (0.2x) version of the knitting program
+timodal interaction [73]. KnitUI employs resistive sensing to create      for our scarf, visualized with [79]. Each color represents yarn
+customizable interfaces [39]. uKnit can duplicate many of the in­    from a single carrier, showing the intarsia technique used
+teractions mentioned above with a single reconfgurable knitted      to knit the conductive-yarn patches. B: The beginning of
+sensor. Closer work was proposed by Alirezaei et al. who used     the machine knitting program once converted for use in
+EIT on knitted fabric that has conductive paint sprayed as a post­     KnitPaint [60]. C: The resistive yarn (grey), non-conductive
+proccess [4]. In contrast, we embed conductive yarn using intarsia,      acrylic yarn (green), and decorative rayon yarn (blue) used
+a knitting technique used to incorporate areas of colors, thereby      in producing the wearable. D: The low-level knit structure
+making our approach more scalable, and the fnal wearable more      of our sensor- conductive yarn patches (a) are connected to
+comfortable than using conductive paint.                          non-conductive patches (c) by columns of plated stitches (b);
+                                                      and plating is also used in the border (d) for decorative efects.
+3.5  On-body Localization                         The entire scarf is a 2x2 rib for stretchiness.
+Since we are creating a wearable device that can be put on diferent
+body parts, two key factors to consider are placement and form
+language [15, 80]. Such a reconfgurable wearable device needs to be
+contextually aware of the physical confguration information [71]
+                                                                          structure, the connection methodology, and the data acquisition
+and body placement locations [65]. In our case, the placement
+                                                                                   circuit.
+decides the form because wrapping the same scarf around the
+waist and the wrist results in a diferent number of wraps. From
+the localization perspective, the form can predict the placement.     4.1  Machine-knitted Structure
+Prior work on on-body localization used IMU sensors [33, 67] or                                                       The structure of our sensing textile was knitted on an industrial
+vision sensors [5] to recognize the position passively. Our location                                                               v-bed knitting machine (Shima Seiki SWG091N2, 15 gauge). We
+detection algorithms use the fact that the wrapped sensor responds                                                                 chose machine knitting because it allowed for the repeatable fabri­
+to the same gesture diferently when it is located on diferent body                                                                     cation of large fabric structures under programmatic control. For
+parts.                                                            an introduction to v-bed knitting machines, we refer the interested
+                                                                      reader to [45]. The overall knitting program and the yarns used are
+4  FABRICATION                                   shown in Figure 3. We measured 17 cm and 14 cm in the course
+Our reconfgurable sensing wearable prototype (shown in Figure 2)     and wale direction of each patch in an unstretched state. Resistance
+consists of a machine-knitted structure connected to an EIT-based     measurements between opposite electrodes in the course and wale
+data acquisition circuit. This section provides more detail on the knit       direction of each patch are around 2.3M Ω and 50K Ω respectively.
+
+[page 5]
+uKnit: A Position-Aware Reconfigurable Machine-Knited Wearable ...                                           CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+              Figure 4: The layout of the connections between the EIT sensing board and the fabric electrode.
+
+                                                             Table 1: Estimated duration of uKnit’s fabrication steps.
+
+                                                                                         Fabrication Step                   Time (hours)
+                                                                                  automatic knitting machine operation   4
+                                                                                         electrode ↔ wire connections            0.5
+Figure 5: Attaching a wire to our sensor, left-to-right: a                  fabric ↔ electrode connections           0.5
+washer from a ring terminal, wrapped with enameled wire,                 fabric ↔ electrode curing              6
+soldered, and conductive-epoxied to the fabric.                             wire routing                         6
+                                                                                 wire ↔ sensing board connections       0.5
+                                                                                 wire ↔ sensing board curing             0.5
+                                                                         magnet attachment                       0.5   For our conductive yarn, we used Baekert BK 90361291, a Bekinox­
+                                                                         magnet attachment curing                0.5
+polyester blend in 50/2 Nm with a specifed resistance of 20 Ω/cm.
+                                                                                                    total                                19
+For non-conductive yarn, we used Tamm Petit 2/30 in Lime (T4285),
+a basic acrylic yarn. For decoration, we used a thin, blue rayon yarn
+from Winning.
+                                                                        knits and 25 (with leading 20) for conductive knits. The stitch set­
+  The scarf was knitted in courses along its long axis, using the
+                                                                           tings are diferent because the yarn diameters are diferent, leading
+intarsia technique – a knitting technique used to incorporate areas
+                                                                         to diferent overall loop sizes with the same stitch size setting. The
+of colors by assigning one carrier to each block of same-type yarn,
+                                                              complete pattern is generated in the knitout language [44] by a
+for a total of nine carriers, fve threaded with insulating yarn, and
+                                                                         JavaScript program, which is included in the supplemental material.
+four with conductive yarn – to fabricate the electrode patches.
+Plating (running two yarn carriers over the same stitch) was used
+for decoration in the border and to connect the conductive and                                                         4.2  Connectors
+non-conductive patches together at course-wise edges. The overall
+                                                     One of the challenges in working with any soft electronics projectscarf structure is 2×2 rib – an alternating pattern of two front-
+                                                                                           is making hard-soft connections [64]. For our sensor, we settled onand two back-bed knit wales – for stretchability while keeping the
+                                                                    the following strategy, as shown in Figure 4:loops tight enough to reduce hysteresis in sensing. These structures
+and techniques are shown in an up-close synthetic rendering in         • Electrode ↔ Wire connections: We frst soldered thin enam­
+Figure 3(D).                                                                  eled wires (Remington PN155 28AWG) to conductive wash­
+  The knitting program uses two diferent stitch size settings2 for              ers harvested from ring terminals (Wirefy Heat Shrink Ring
+the majority of the scarf: 35 (with leading 25) for non-conductive            Terminals #6),
+                                                               • Fabric ↔ Electrode connections: We then glued these elec­
+1Though this is an old catalog number, with BK 9028098 being the substantially similar            trodes to the edges of the conductive fabric patches with
+current replacement.
+2Numbers in machine-specifc units that correspond to loop sizing on the machine,            conductive epoxy (MG Chemicals 8331D) for a strong and
+with large numbers resulting in larger loops.                                           consistent connection. We placed eight electrodes on each
+
+[page 6]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                            Yu, Arakawa, McCann and Goel
+
+Figure 6: Our conjecture as to why diferent gestures change the impedance. A: touches compress stitch-stitch contacts, lowering
+contact impedance for a few stitches. B: in-plane stretching lowers contact impedance and also drags yarn between courses/wales,
+modifying along-the-yarn impedances. C: grabs apply pressure to many stitch-stitch contacts, lowering contact impedance
+over many stitches; D:pinch-and-pull stretches yarn along both courses and wales, modifying contact and along-the-yarn
+impedances over a large area. Note that the relative changes to stitch-stitch contact impedance are much larger than along-the­
+yarn impedance because contact impedance is initially much higher.
+
+        resistive patch, four on the corners and four in the midpoints
+       of the edges.3
+    • Wire Routing: We then routed the thin enameled wires
+      from the electrodes to the EIT sensing board connectors by
+       hand-stitching in serpentine traces.
+    • Wire ↔ Sensing Board connections: Finally, to minimize
+      the noise introduced by changes in capacitance in the wires
+      between the EIT sensing board and the scarf, we used short
+      connection wires, held in place with silicone (GE Supreme
+       Silicone) for insulation and strain relief.
+                                                              Figure 7: Our sensor uses the four-pole EIT sensing scheme.
+   In addition, we used silicone to glue sewable hidden magnets                                                  The EIT sensor board injects alternating current into every
+onto the prototype to allow the scarf to connect to itself mechani­                                                             adjacent pair of electrodes and measures the voltage difer­
+cally in various confgurations when worn. The entire fabrication                                                          ences on the fve other pairs of adjacent electrodes in the
+of uKnit takes roughly 19 hours, and Table 1 details the estimated                                                                 patch; this results in 160 pair-pair impedance measurements.
+time of each fabrication step. We further discuss the limitations in
+Section 11.
+                                               5  SENSING
+4.3  Data Acquisition                                          In this section, we explain the uKnit’s theory of operation, interac­
+We used an existing EIT sensing board design originally developed       tion space, and signal conditioning and modeling.
+by Zhang et al. for interactive paper interfaces [84]. This sensing
+board uses a Voltage Controlled Current Source (VCCS) and Di­     5.1  Theory of Operation
+rect Digital Synthesis (DDS) IC which produces 200 kHz sinusoidal     Though we do not model uKnit’s yarn-level circuit, we include an
+waves. These signals are injected into VCCS to produce a constant      overview of impedance and conjecture why impedance measure­
+AC current that can drive up to 6 Vpp while outputting 3.3V AVDD     ment works on uKnit. Impedance, �, is a complex number that
+with 1.65V bias between a pair of electrodes selected by two multi­       relates the current in a circuit to the applied AC voltage at a given
+plexers. Then it measures the voltage diferences between another      frequency, �, and phase �:
+pair of electrodes selected by another two multiplexers. We set
+                                                                                                |� |� � (�� +�� ) = � |� |� � (��+�� )                   (1)up the sensing board to use a four-pole EIT measurement scheme
+                                                 √
+(Figure 7), injecting current into each pair of neighboring electrodes            , where � =  −1 denotes the complex unit and � and � are voltage
+(8 per patch) and measuring the impedance to all non-adjacent pairs     and current phasors, respectively. The impedance of a passive RLC
+(5 per patch), for a total of 160 measurements (4 patches × 8 sources       circuit with resistance �, capacitance �, and inductance � is the
+× 5 measurements) per frame. We confgured the device to wait for     sum of the resistance, capacitive reactance, and inductive reactance:
+80 microseconds for each reading to stabilize and to use 500 sam­                                                                                             1
+                                                                   � = � +                                                                               + ���                        (2)ples for its root-mean-square measurements; resulting in a 16 Hz                                                                                ���
+measurement frame rate. The board sends these measurements via
+                                                        Our system works by measuring changes in impedance. As shownserial-over-USB to a host computer for further analysis.
+                                                                         in Figure 6, we conjecture that these changes are primarily due to
+3While conventional wisdom for EIT suggests avoiding corners [18], our prototype      changing resistance in yarn-yarn contacts [81], which have lower
+seems to work well in its current confguration.                                    resistance when force is applied. Preliminary observations with an
+
+[page 7]
+uKnit: A Position-Aware Reconfigurable Machine-Knited Wearable ...                                           CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+Figure 8: Relative impedance change experiment with an oscilloscope. The top plots show the changes in the amplitude of
+the AC signal for the “rest” gesture and other example gestures. The bottom plots are zoom-in views that show the phase
+change comparisons. The peak moments shifts indicate phase shifts. The faded-colored vertical lines are references to the peak
+moments of the “rest” gesture. Gestures induce signifcant amplitude changes and small phase changes. Note that the time axis
+is in femtoseconds (1e-15 seconds).
+
+                                                                induce signifcant amplitude changes and small phase shifts. As
+                                                                   explained in Section 4.3, uKnit measures the root-mean-square of
+                                                                 500 samples, so the changing amplitude is the major factor and the
+                                                                        biggest contributor to signal change that our algorithms model. The
+                                                                   small capacitive changes present in the signals make uKnit more
+                                                                            sensitive to light touches, with little deformation, compared with a
+                                                                   purely resistive tomography approach.
+                                                              However, knit fabric is not a simple, uniform, resistive sheet.
+                                                                        Rather, it is an anisotropic resistor network (Figure 9), having rea­
+Figure 9: A circuit model of the fabric in our sensor.                                                                 sonably conductive paths along yarns in the course direction and
+Impedance along yarns (��, �� ) is generally much lower than                                                   much higher resistance paths via yarn-yarn contacts in the wale
+between yarns (�� ), leading to lower impedance in the course                                                                           direction. Furthermore, the hysteresis efect in resistance caused
+(horizontal) direction than in the wale (vertical) direction.                                                           by friction and structural changes in the knitted fabric [62] makes
+In use, local impedance changes are dominated by contact                                                                                                   it difcult to study the absolute impedance values. Therefore, in­
+forces (which lower �� ), and deformation (which change the                                                                      stead of using the traditional inverse tomography algorithms that
+length of yarn between contact points, altering ��, �� ).                                                                 attempt to reconstruct a distribution of impedance values, we use
+                                           ML algorithms with the measured voltage diferences directly.
+
+oscilloscope (SIGLENT SDS 1202X-E) using a single pair of injection
+electrodes and two measurement electrodes (Figure 8) show visible
+phase shift and suggest some capacitive4 efects. However, gestures                                                         5.2  Interaction Space
+4Both capacitors and inductors cause a phase shift as per (2); but the direction of the     The EIT signals measured by our system depend on where, how
+shift we observed suggested that capacitance was the dominant efect.              much, and for how long the sensor is deformed. Accordingly, we
+
+[page 8]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                            Yu, Arakawa, McCann and Goel
+
+                                                                continuous touch location tracking is unlikely to work accurately
+                                                                    as the movement has a short duration, low magnitude, and small
+                                                                             spatial extent while requiring high spatial precision. Like this, the
+                                                                 introduced three axes provide a good framework for designing
+                                                                         interactions with uKnit.
+
+                                                         5.3  Signal Conditioning and Modeling
+                                                             Given that the captured impedance changes depend on the spatial
+                                                                           distribution, magnitude, and duration of the sensor deformation,
+                                                  we perform signal conditioning and modeling for recognition and
+                                                                monitoring purposes.
+
+                                                                                  5.3.1  Worn Location and Gesture Recognition. To distinguish dif­
+                                                                       ferent classes of the measured signals (i.e., location and gesture),
+                                                  we trained ML models. The location model and the gesture model
+                                                              have the same architecture (Figure 11). We provide data in 3-second
+                                                         windows of the continuously sampled 160 channels of signals trans­
+                                                            formed into a matrix of size (the number of channels) × (the num­
+                                                                  ber of samples). For each row (i.e., time-series data per channel),
+                                                 we calculate the following nine statistical features: mean, median,
+                                                           standard deviation, skewness, kurtosis, max, min, argmax, and
+                                                                argmin. Then all 160 × 9 = 1440 features are aggregated and input
+                                                                          into the respective Random Forest Classifer5 for training/predicting.
+                                                                 For real-time predictions to enable the demonstrated applications,
+Figure 10: The efects of spatial distribution, magnitude,    we use the latest 3s of data as the input window to the model.
+and duration on EIT signals (only 5 of the 40 signals with    We do not perform any post-processing on the output of these
+the same injecting electrodes from one patch are shown for      window-level results.
+clarity). (A) Spatial Distribution: events in diferent area im­
+                                                                                 5.3.2  Passive Sensing. For sensing the wearer’s respiratory ratepacts signal diferently. (B) Magnitude: larger strain creates
+                                                          and body posture, we condition and process the received signalslarger signals. (C) Duration: longer touches/gestures allow
+                                                       more than for gesture or location recognition (Figure 12). Addi­the signals to settle. Combining the identifed axis ofers
+                                                                             tional signal conditioning helps us identify useful channels withoutmore capabilities like directional awareness, shown in (D).
+                                                    much training data. For example, respiratory rate sensing involvesuKnit is more sensitive to changes in the wale direction ow­
+                                                        no ML. We initially flter out the low- and high-frequency compo­ing to the higher starting resistance. Example applications
+                                                                 nents with detrending, demeaning using a Butterworth low-passare mapped to the space spanned by the identifed three axes.
+                                                                          flter (cut-of = 0.2 Hz, order = 2) and a median flter of size 11.
+                                                            Given all 160 channels of uKnit would not react uniformly to the
+look at interaction events from three axes: spatial distribution,      expansion and contraction of the wearer’s torso, we then identify
+magnitude, and duration, which is illustrated in Figure 10.             the most sensitive signals. Here, we only use signals with a lower
+   Defnition 5.1. Spatial Distribution. The location and size of the      than the 20th percentile number of zero crossings and higher than
+area being impacted by the event. A pin-point press has a small      the 80th percentile of the overall variance. This approach helps us
+spatial distribution since only a tiny part of the scarf is impacted;     fnd signals that are not noisy (noisy signals will have higher zero
+respiratory rate monitoring has a large spatial distribution because      crossings due to noise and lower amplitude and, thereby, variance).
+the entire scarf is stretched. Localizing two pin-point presses far     The selected signals are again median fltered (size = 25). We per­
+away from each other is easier than localizing two larger presses     form this additional and more aggressive fltering after identifying
+near each other.                                                        signals of interest because otherwise the zero crossing estimates
+                                                        became inaccurate. The signal conditioning process remains the
+   Defnition 5.2. Magnitude. How much deformation is induced by                                                       same for posture detection. The signals in Figure 12 show three
+the event. A slice of angel food cake resting on the sensor is a low-                                                              examples of original and conditioned signals.
+magnitude event – the cake is airy and doesn’t press the sensor very                                                                  For estimating respiratory rate, we identify peaks in all condi­
+hard; a slab of cheesecake resting on the sensor is a high-magnitude                                                                   tioned and selected signals using SciPy’ fndpeaks function6 and
+event – it applies a much greater deformation owing to its greater                                                                           calculate the median estimate. For recognizing posture, we calculate
+load.                                                            fve features on a window of size 155 samples (9s of data, 50% over­
+   Defnition 5.3. Duration. How long the event lasts. A quick tap       lap): (1) 5th percentile of the window, (2) sign of the mean value,
+is a low duration; a dwell touch is a higher duration.                       (3) slope, and (4) intercept of a line ftted to the window values, and
+
+   Generally, events that are further along one or more of these        5Default scikit-learn (v1.1.2) parameters: 1000 trees, 30 max depth
+axes are easier for uKnit to detect, and vice versa. For example,        6ScipPy.Signal v1.9.1. Default parameters.
+
+[page 9]
+uKnit: A Position-Aware Reconfigurable Machine-Knited Wearable ...                                           CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+   Figure 11: ML models pipeline for worn-location and gesture recognition. The two models share the same architecture.
+
+Figure 12: Signal conditioning and modeling pipeline for passive sensing. The signals show examples of original signals and
+conditioned signals.
+
+(5) median of the values in the middle of the window (sub-window    we chose is informed by the form factor of our scarf device as well
+of size 60 samples). These features aim to capture the amplitude,      as prior work about on-body localization [37, 80].
+direction of change, and any big signal shifts due to a change in
+posture. We then use the frst straight and slouched posture of each
+                                                         6.1  Procedure
+trial as a training gesture for a kNN classifer with k = 1. Finally,
+                                                       The experiment used an Apple MacBook Pro 15” (2019), and datawe do a majority vote on outputs among all selected signals.
+                                                       was transmitted from the sensor board using a USB serial connec­
+                                                                               tion. We recruited ten participants (fve male and fve female) via
+                                                                     online communication and word-of-mouth. They were all in their
+6  STUDY 1: LOCATION DETECTION                     20’s and right-handed. For each of the fve body parts, there are
+First, we conducted a study to verify the reconfgurability of our      three sessions. Before each session, an experimenter helped the
+system, that is, whether the system can identify where on the       participant put uKnit on because wiring makes it slightly unwieldy.
+body it is attached. We collected data while the user wore uKnit     Between the sessions, the participant rewore the device to add natu­
+on diferent body parts and performed gestures with the device.       ral variability. For each session, there are three trials for performing
+We plan to use these gestures as a calibration step where users      diferent gestures. We chose a set of four gestures (Figure 13): touch,
+perform a quick action (e.g., a touch) to let the system know the      swipe, grab, and pinch.
+attached location on the body. We evaluated reconfgurability on        For each body part, we frst showed a brief demonstration of each
+fve diferent body parts: head, neck, waist, leg, and arm. The arm      gesture to the participants. We then generated a randomized order
+label is an aggregation of the wrist, elbow, and upper arm. The leg       of the gestures and the participants performed them in order. After
+label is an aggregation of the knee and thigh. The set of locations    we repeated this process three times for one location, we asked
+
+[page 10]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                            Yu, Arakawa, McCann and Goel
+
+                                                         6.3  Discussion
+                                                When generating the across-user model for the location detection,
+                                                                     there is a consistent around 10% accuracy decrease. We suspect
+                                                                   the major reason is diferent body sizes. Shown in the confusion
+                                                                   matrix in Figure 13: within user, neck is never confused with head,
+                                                           and head is confused 5.6% of the time with neck; but across users,
+                                                              neck is confused with head 14.4% of the time, and head is confused
+                                                              with neck 8.9% of the time. Similar results showed between legs
+                                                          and arms as the body sizes vary across users. Another possible
+                                                                    contributing factor is diferent human body impedance [42], but
+                                                                     the high contact impedance makes this unlikely. Participants wore
+                                                               a mix of long and short sleeve tops of diferent materials. There
+                                                         was one participant who wore shorts, uKnit lying on the skin when
+                                                                  placed on the leg, and all others wore trousers. We found there
+                                                                       are no signifcant diferences with respect to participants’ clothing.
+                                                                 Furthermore, given our universal model adapts well across users,
+                                                  we believe the calibration gesture is the dominant factor for signal
+                                                                      diferences.
+
+Figure 13: Top: Bar chart shows the accuracy of the within­    7  STUDY 2: GESTURE RECOGNITION
+/across-user models for the location detection by the four
+                                                                   Next, we conducted a study to examine the system’s ability to
+diferent calibration gestures. Error bars indicate standard er­
+                                                                     recognize gestures. Here, we attached our device to the participants’
+ror. Bottom: Confusion matrices of location detection using
+                                                                       wrists and collected data while they performed diferent gestures.
+“touch” as the calibration gesture. Within-user cross valida­
+                                              We tested gesture recognition on the wrist because this is a common
+tion (left) achieves 88.0 % and across-user cross validation
+                                                                        location for varied on-body interactions. We included six gestures:
+(right) achieves 78.2 %.
+                                                                  top touch, middle touch, bottom touch, swipe, pinch, and grab; as
+                                                                    well as a no-gesture case, which we call “rest.” Top, middle, and
+                                                            bottom touches are along the mid-line of the sensor, with the top
+the participants to take of and attach the device to the next body
+                                                                             closest to the hand and the bottom furthest from the hand; grab and
+part. While performing gestures, the participants heard instructions
+                                                               pinch happen at the center of the sensing patch; and swipe runs
+from the computer regarding when to start and end the gesture.
+                                                           from the top touch area to the bottom touch area. These gestures
+We recorded 3 seconds for each gesture and the instruction began
+                                                                      are shown in Figure 14.
+and ended at the 0.5- and 2.5-seconds points within the range.
+Most of the data were collected while the participants were seated
+except for some participants who felt easier to perform the gestures
+standing when uKnit placed on their waists. All participants were     7.1  Procedure
+free to move between gesture trials. It took roughly 2 hours to                                            We recruited ten participants (fve male and fve female) in the
+complete the three sessions. The participants were paid $15 for                                                        same manner as in Study 1. Two of them had also participated in
+their participation.                                                               Study 1. They were all in their 20’s and right-handed. There were
+                                                                      three sessions in the data collection and each session consisted of
+6.2  Results                                                    ten trials. We showed a brief demonstration of each gesture to the
+For each calibration gesture, we trained and evaluated two mod­      participants before the frst session started. Note that there were
+els: within-user model and across-user model. For the within-user     no explicit visual indications on the device for the gesture locations
+model, we used a leave-one-session-out cross validation to simulate         (e.g., dots) and the participants performed each gesture as they
+a situation where users who have already completed the calibration      thought matched the given instructions.
+step put on the device to a body location later. For the across-user      We used the same apparatus as we used in Study 1. Before start­
+model, we used a leave-one-participant-out cross validation to sim­      ing each session, the participants attached or re-attached the device
+ulate a situation where new users who have not done the calibration      to their left wrist. Within a session, they performed randomly-
+put on the device. Figure 13 presents the results. All four gestures      presented gestures in order until we obtained ten trials for each of
+had similar performances. Since “touch” is the simplest gesture with      the seven gestures. In the same manner as Study 1, we recorded 3
+the potential to seamlessly integrate into the process of putting      seconds for each gesture and the participants were instructed to
+on uKnit, we conclude that “touch” is the best calibration gesture.     begin and end a gesture at the 0.5- and 2.5-seconds points within
+“touch” has location detection accuracy of 88.0 % for the within-user      the range. Throughout the data collection, we let the participants
+model and 78.2 % for the across-user model. The confusion matrices       rest their left forearm on a fat plane. The study took roughly 30
+can also be found in Figure 13.                                    minutes and the participants were paid $15 for their participation.
+
+[page 11]
+uKnit: A Position-Aware Reconfigurable Machine-Knited Wearable ...                                           CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+                                                                      location and there was no reason to believe that the recognition
+                                                         would not work at any of the tested locations. In the confusion
+                                                                   matrices (Figure 14), we observe that “top touch” was often con­
+                                                                     fused with “rest”, but the symmetric “bottom touch” did not exhibit
+                                                                         similar behavior. We conjecture that the fabrication variation and
+                                                                 proximity to electrodes could be contributing factors. Figure 14
+                                                          shows that within-session calibration samples efectively increase
+                                                                   the recognition accuracy as the sensor orientation highly afects
+                                                                   sensor readings.
+
+                                               8  STUDY 3: PASSIVE MONITORING
+                                              We conducted a study to validate the system’s capability for passive
+                                                                        sensing. While many useful applications could already be built on
+                                                                     the gestures from the studies, we also fnd it useful to think beyond
+                                                                    these tested gestures. The two tasks we investigated are respira­
+                                                                     tory rate monitoring and posture detection. uKnit is placed on the
+                                                                     waist for both tasks and the participants are seated. For respiratory
+                                                                         rate monitoring, participants performed guided breathing at two
+                                                                   diferent rates: 10 and 15 breaths per minute (bpm), given normal
+                                                                        adult resting number of respiration is between 12 and 20 bpm [43].
+                                                                For posture detection, participants were instructed to sit straight
+                                                          and slouched while using their phones to simulate a real-world
+                                                                         scenario.
+
+Figure 14: Confusion matrices of 7-gesture recognition.
+Within-user cross validation (left) achieves 80.4 % and across-     8.1  Procedure
+user cross validation (right) achieves 75.4 %. Gesture recogni­                                              We recruited ten participants (fve male and fve female) in the same
+tion becomes more accurate when calibration gestures are                                                         manner as Study 1 & 2. Two of them had also participated in Study
+added. For example, adding three calibration gestures results                                                                                    1, and another participant participated in Study 2. They were all
+in a 5% accuracy increase. Note that the Y-axis starts from                                                                        in their 20’s. There were three sessions in the data collection, and
+70%. Error bars indicate standard error.                                                              each session consisted of three trials for each task. Again, before
+                                                                          starting each session, the experimenter helped the participants to
+                                                                      attach or re-attach the device to their waist.
+7.2  Results
+                                             We used the same apparatus as used in the frst two studies.
+Similar to Study 1, we trained a within-user model and an across-     Within a session, the users performed randomly-presented tasks
+user model, and evaluated with leave-one-session-out and leave-      until we obtained three trials each for two respiratory rate tasks
+one-user-out cross validation, respectively. When training the model,     (10 bpm and 15 bpm) and the posture task. For respiratory rate
+we used 40 channels instead of 160 channels to calculate features.      tasks, participants were instructed to breathe with their normal
+The sensor placement made all 4 patches overlap since one patch is      patterns but listen to the audio cue for inhale/exhale. For 10 bpm,
+wide enough to wrap our wrists. The used 40 channels correspond       participants breathed in/out for 3s each and repeated it fve times.
+to a single patch. The accuracy of the two models was 80.4 % and      For 15 bpm, participants breathed in/out for 2s each and repeated
+75.4 %, respectively. Confusion matrices are shown in Figure 14.           it fve times. For the sitting posture detection task, we instructed
+   Additionally, the within-user within-session model was intro­      participants to sit straight/slouched for 10s based on audio cues.
+duced to see how much accuracy could be gained in a scenario     The study took roughly 30 minutes and the participants were paid
+where a user is willing to provide calibration data after reconfg­     $15 for their participation.
+uring the sensor. We trained this model by using a few samples
+from one session of the participant and all data outside of that
+session, including the other participants’ data. Figure 14 presents     8.2  Results
+how the accuracy increases as we increase the number of trials for      For detecting respiratory rate, uKnit does not use any ML model
+the calibration.                                              and directly counts peaks on conditioned signals (Section 5.3.2).
+                                                                     uKnit’s algorithms recognized respiratory rate with an average
+7.3  Discussion                                                   error of 1.25 bpm (�� = 0.75). There was no signifcant diference
+This study demonstrated gesture recognition feasibility at the wrist      in performance between the two breathing rates. uKnit detected
+location. Collecting data at all locations would have made data col­     a user’s body posture while sitting (straight vs. slouched) with an
+lection uncomfortably long, so we decided to only test one location.      accuracy of 86.2%. Figure 15 shows the example signal of breathing
+In our pilots, the signal changed predictably for each gesture at each     and changing postures.
+
+[page 12]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                            Yu, Arakawa, McCann and Goel
+
+Figure 15: When worn on the waist, uKnit’s outputs (zoomed in on 40 channels on one patch) refect respiration rate (left) and
+correlates with posture (right).
+
+8.3  Discussion                                        9.1  Procedure
+The study provides a preliminary feasibility of using uKnit for    We used a newly fabricated machine-knitted sensing textile and
+measuring respiratory rate and sitting posture. We believe that      attached 8 connectors to a single patch as described in Section 4.
+the sitting posture detection accuracy could have improved if the     The only component that was left out of the washing test was the
+data labels were more accurate. During our data collection process,      detachable sensor board. uKnit was washed 12 times in the order
+participants were instructed to react to audio cues to change their      of 3 hand washes in clear water, 3 hand washes in soapy water7,
+posture or breathe in or out. The labels are aligned with the start      3 machine8 washes (delicate mode, 45 minutes) with clear water,
+of the cues. We observed that many participants had inconsistent     and 3 machine washes with detergent9. After each wash, uKnit was
+reaction times and thus the data and labels had inconsistent ofsets.      frst press-dried with paper towels and then left to air-dry. Before
+Though minor, we observed that the errors clustered around the     and after each wash, we measured (a) the resistance in the course
+timestamps where the labeled posture changes. For the respiratory      (horizontal) and wale (vertical) directions; and (b) the number of
+rate data collection, we asked the participants to breathe at a fxed       intact connectors. These two measurements evaluated the sensing
+rate for a short period of time, but for uKnit to further demonstrate       capability of the textile and the connectors, respectively.
+its ability as a passive sensor, we need to deploy it in everyday
+settings for longer periods. Such studies will allow the evaluation     9.2  Results
+of uKnit against factors critical to practical uses: rain, dust, heat,     The resistance measurements are plotted in Figure 16. We observed
+mud, stain, sweat, etc. It will be insightful to see how the signals       similar trends between vertical and horizontal measurements. Dur­
+change when the wearer’s breathing is natural/irregular at very      ing the initial hand-wash cycles, regardless of whether the soap
+diferent rates (e.g., when the user is on the move or exercising),     was used, the resistance was not heavily afected. After machine-
+and how the signals shift over time. This remains an important     washing with clear water, the resistance increased drastically, and it
+future work.                                                                 stabilized after one wash. When we added detergent to the machine-
+                                                                  washes, the resistance slowly decreased. Note the vertical resistance
+                                                        became so large that it was out of the measurement range for
+                                                                   the digital multimeter used after machine-washes with clear wa­
+                                                                                         ter, so we were not able to observe the exact behavior. After two
+9  DURABILITY OF UKNIT                             machine-washes with detergent, the resistance decreased enough
+Textile sensors need to be durable if they are to be worn every      to be back in the range. We are unsure of the source of this resis­
+day. While a complete durability test would require longitudinal      tance increase-then-decrease behavior; it certainly requires further
+deployment, we tested uKnit’s washability. Washability is integral      study if wearable textile sensors are to be widely deployed. Regard­
+for daily uses and prolonged device lifetimes. Although it was not      ing the connectors, they all remained mechanically intact after 12
+a key design consideration for uKnit, we conducted a washing test
+                                                                                       7Nécessaire The Body Bar
+to observe the behaviors of the machine-knitted sensing textile and        8a standard home washing machine, Samsung SuperSpeed Stream VRT
+connection mechanisms after washes.                                         9Tide Pods
+
+[page 13]
+uKnit: A Position-Aware Reconfigurable Machine-Knited Wearable ...                                           CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+                                                             Headband Music Player. uKnit can be wrapped around the head
+                                                                     as a headband. When running, it can be a music player to control
+                                                                      wireless headphones. The gestures we used are: right press →
+                                                                     play/pause, right back-to-front swipe → increase volume, right
+                                                                      front-to-back swipe → decrease volume, back right press → next
+                                                                      song, and back left press → previous song. Including the rest state,
+                                                                     the 6-class classifer classifes gestures that control the music player.
+
+                                                                        Neck-scarf Music Player. On a cold winter morning, uKnit can
+                                                               be worn as a neck-scarf that not only keeps the user warm but also
+                                                                   function as a hands-free music player so that the user can keep
+                                                                          their hands warm. The gestures we used are: shoulder shrug →
+Figure 16: Resistance measurements from the washing test:      play/pause, back head-tilt → increase volume, front head-tilt →
+vertical resistance (green) and horizontal resistance (blue).      decrease volume, left head-tilt → next song, and right head-tilt
+Washing methods include (A) hand-washes with clear water,  → previous song. As in the headband music player, the 6-class
+(B) hand washes with soapy water, (C) machine-washes with       classifer classifes gestures that control the music player.
+clear water and (D) machine washes with detergent.
+                                                                 Knee-band Squat Counter. When uKnit is placed at joints, it can
+                                                               be used to log exercises. We demonstrate a knee-band squat counter.
+washes. However, the conductive epoxy lost its conductivity at the     The two gestures used here are rest and squat. When the user
+Fabric ↔ Electrode connections. To further evaluate the sensing      returns to the rest condition after a squat, the logger increments
+performance, we applied additional conductive epoxy to reconnect      the counter.
+the connectors with the fabric electrically, collected preliminary
+                                                                  Elbow-band Recipe Scroll Controller. uKnit can be placed at difer­data for a single user, and trained a within-user gesture recognition
+                                                                     ent body parts when the hands are unavailable. The user’s hands getmodel as described in Section 5.3. The leave-one-session-out cross
+                                                          wet and dirty from cutting vegetables. We demonstrate an elbow-validation was not comparable with the results in the user study.
+                                                            band recipe scroll controller, but modifying the mapping can easily
+9.3  Discussion                                      make the same setup and calibration suitable for other applications
+                                                                                                 (e.g., picking up a phone call). The two gestures used here are rest
+We selected a set of washing methods and conducted them in the or­
+                                                            and pressing the elbow against the body. When the user returns to
+der of increasing destructiveness because knitted goods are typically
+                                                                    the rest condition after a press, the recipe is scrolled.
+delicate and have a range of washing limitations for commercial
+products. However, uKnit lost its functionality after the mildest    11  LIMITATIONS AND FUTURE WORK
+wash. The obvious shortcoming was the conductive epoxy’s loss
+                                                       The three formal studies and anecdotally-tested example applica­of conductivity, even though the product we used is supposed to
+                                                                         tions highlight the broad sensing potential of uKnit. In the rest ofbe water-resistant10. The other issue lies in the resistance changes
+                                                                     the section, we will discuss the limitations of the current implemen­in the sensing textile. The brochure11 of the conductive yarn used
+                                                                               tation.in uKnit states that the performance maintains after 200 industrial
+washes, but because the yarn is originally designed for anti-static         Knitted resistive sensor. We noticed that when the knitted fabric
+textile fabrication, the performance metrics vary. This highlights        is slightly stretched, the signals are the cleanest and most respon­
+the need for continuing work on robust materials and connectors        sive. By design choice, we wanted the fabric to be stretchable so that
+for sensing textiles.                                               a single scarf can ft on body parts of diferent sizes without being
+                                                                    too bulky. Shyr et al. discovered that a mock rib with less horizontal
+10 EXAMPLE APPLICATIONS                               stretch minimizes hysteresis in knitted sensors [62]. Thus, a system­
+We implemented real-time predictors using the ML model discussed       atic evaluation of diferent types of resistive yarn, knitted patterns,
+in Section 5.3 to demonstrate uKnit’s potential as a reconfgurable     and stitch sizes can potentially improve the system’s performance.
+wearable (Figure 17). The live predictor inputs the latest 3-second
+                                                                       Knitted fabric with EIT. Silvera-Tawil et al. identifed that EIT
+of data to the ML model which takes a matrix of size 48 (the number
+                                                                                        is not suitable for high temporal frequencies and millimetric spa­
+of samples in 3s)× 160 (the number of data channels) and continu­
+                                                                                        tial resolution, which are limitations for our system as well [63].
+ously predicts the gesture. Some of the demonstrated gestures (e.g.,
+                                                            However, our system has lower temporal resolution and spatial
+head-tilt, shoulder shrug) were not evaluated formally in the above
+                                                                      resolution compared with other EIT-based systems for a few rea­
+studies, which suggests extended use cases of uKnit. Gestures are
+                                                                       sons. First, knitted sensors have a hysteresis efect, which could
+then mapped for controlling and logging. Since the mappings can be
+                                                               be mitigated with elastic yarns for higher sensitivity [9]. Secondly,
+conveniently modifed, future work could develop a uKnit platform
+                                                                       knitted fabric is an anisotropic material so equal physical distance
+with user-defned customizable scenarios and functionalities.
+                                                              does not correlate to equal impedance distribution; and our elec­
+10https://www.mgchemicals.com/products/adhesives/electrically-conductive­          trode placement could be redesigned to address this anisotropic
+adhesives/silver-conductive-epoxy
+11https://www.bekaert.com/-/media/Files/Download-Files/Basic­                      structure. Another potential solution is to try anisotropic EIT [36].
+Materials/Textile/Bekaert-anti-static-textiles-brochure.pdf                 We also plan to investigate the possibility of reducing the number
+
+[page 14]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                            Yu, Arakawa, McCann and Goel
+
+Figure 17: Example applications: neck-scarf and headband music players (the mapping between gestures and the instructions
+can be conveniently customized), elbow-band hands-free recipe scroll controller, and a knee-band squat counter.
+
+of wires by reducing the number of electrodes while maintaining      using the method detailed in Section 4 had all 32 connectors intact
+high accuracy [40].                                                          after around 30 hours of testing, pilot studies, and user studies. Our
+                                                             washing test further demonstrates the mechanical robustness of the
+  EIT drive pattern. uKnit’s read-back scheme only measures EIT                                                                      current connectors mechanisms. Future revisions will need to seek
+within electrodes on the same patch. However, when the scarf is                                                                  out more durable and water-resistant connection designs [56, 64].
+wrapped or folded over, multiple patches can come into contact
+(indeed, the resultant decrease in impedance likely enables uKnitto         Sensing patches & electrodes. The number of resistive patches is
+detect sensor location so efectively). It might be interesting, in      currently limited by the number of carriers on the knitting machine.
+these scenarios, to switch to a mode that measures between-patch      Increasing the number of patches can potentially improve uKnit’s
+impedances (giving, potentially more useful signals for gesture      sensing performance. In this initial prototype, we chose four rectan­
+recognition).                                                          gular patches with eight electrodes each. Using four instead of one
+                                                                       rectangular patch provides an initial coarse interaction localization
+  Form factor. We only took advantage of wrapping and folding
+                                                                       to improve sensing accuracy. Eight is conventionally the small­in our test gestures but it is also natural to scrunch and twist the
+                                                                           est number of electrodes used in EIT systems, and smaller thanscarf-like accessory. A study of further afordances might turn
+                                                                         that relies on optimal driving patterns. With thirty-two electrodes,up even more interesting use cases. As the shape confgurations
+                                                           EIT still is the most efective solution to minimize the number ofdiversify, a comparison among sensing performances of diferent
+                                                                        wires. With an efective resistive/capacitive matrix approach thatshape confgurations will further inform future implementation
+                                                                             fully covers the interactive wearable, given uKnit’s size, ∼ 952choices.
+                                                               cm2, and the number of electrodes, 32, the fnest sensing unit area
+  Beyond a wearable, uKnit can also be a removable accessory for
+                                                                                        is 952 ÷ 16 ÷ 16 =∼ 4 cm2, too large for gestures like pinch and
+physical objects, like water bottles, table tops, etc. Future works can
+                                                                    short swipes. For reference, the resistive matrix-based sleeve forexpand uKnit’s context-awareness using diferent object impedance
+                                                                      gesture recognition by Parzer et al. has a sensing unit area of ∼ 0.81and parasitic capacitance.
+                                                        cm2 [53]. The dimension of our prototype was informed by average
+   Connectors. Connecting soft materials with electronics remains       adult body size measurements and roughly estimated in our design.
+a difcult mechanical problem owing to the required stifness gra­     The evaluated prototype was able to ft all recruited participants.
+dients and the propensity of metals to fatigue. We did encounter      Future works on customizing patch shapes, sizes, and the number of
+wire fatigue and breakage in testing our prototype, especially at       electrodes within a patch need to consider the trade-of between the
+the electrode↔wire connections with early prototypes using very      sensing capability and wearability; an increasing number of elec­
+fne conductive wires that are compatible with sewing machines.      trodes to the optimal electrode-number-to-area ratio could increase
+After we changed to thicker durable wires, the prototype fabricated      accuracy but also increase the number of hard components.
+
+[page 15]
+uKnit: A Position-Aware Reconfigurable Machine-Knited Wearable ...                                           CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+  Adding actuators. One could add actuators to uKnit at (1) the      proposed fabrication and sensing techniques will pave the way for
+surface level: using uKnit as a substrate to attach actuators (e.g.,      smart garments that can be manufactured at scale and accepted for
+LEDs, vibration motors, and EMS electrodes) similar to the mag­     everyday use.
+nets on uKnit; and (2) fber/yarn level: integrating other functional
+fber/yarn into (e.g., optical fbers, shape-changing fbers, and textile   ACKNOWLEDGMENTS
+EMS electrodes) similar to the conductive yarn in uKnit. Additional                                                         Thanks are owed to Prof. Chris Harrison and the FIGLAB (CMU)
+sensing components such as temperature sensors and IMUs could                                                                          for open-sourcing and providing the hardware, especially to Dae­
+be integrated in a similar fashion. This would make uKnit a more                                                  hwa Kim and Prof. Yang Zhang for their guidance. This research
+full-featured input/output system.                                                        was partially supported by the National Science Foundation grant
+   Manufacturability. One beneft of using machine knitting is that      1955444.
+it is an established manufacturing technique – so producing the knit­
+ted portion of our design could readily be done at scale. However,   REFERENCES
+the connector fabrication remains manual. The overall estimated          [1] Roland Aigner, Andreas Pointner, Thomas Preindl, Patrick Parzer, and Michael
+                                                                                                      Haller. 2020.  Embroidered resistive pressure sensors: A novel approach for
+fabrication time of a uKnit prototype is 19 hours (Table 1): 4 hours of                textile interfaces. In Proceedings of the 2020 CHI Conference on Human Factors in
+automatic machine knitting, 14 hours of connector fabrication (in­           Computing Systems. ACM, New York, 1–13.
+cluding 6.5 hours of curing time), and 1 hour of magnets attachment          [2] Lea Albaugh, James McCann, Scott E. Hudson, and Lining Yao. 2021. Engineering
+                                                                                               Multifunctional Spacer Fabrics Through Machine Knitting. In Proceedings of the
+(including 0.5 hours of curing time).                                                2021 CHI Conference on Human Factors in Computing Systems. ACM, New York,
+  The bottleneck of the fabrication efort is at the wire routing step             1–12. https://doi.org/10.1145/3411764.3445564
+where we manually hand-sew enameled wires because machine-         [3] Hassan Alirezaei, Akihiko Nagakubo, and Yasuo Kuniyoshi. 2007. A highly                                                                                                     stretchable tactile distribution sensor for smooth surfaced humanoids. In 2007 7th
+sewing (e.g., [53]) or machine-embroidery of wires requires a denser           IEEE-RAS International Conference on Humanoid Robots. IEEE, IEEE, New York,
+fabric to avoid tension problems. Wash-away stabilizer [27] might             167–173.
+                                                                                                  [4] Hassan Alirezaei, Akihiko Nagakubo, and Yasuo Kuniyoshi. 2009. A tactile
+be one solution to the problem. Furthermore, the couching embroi­              distribution sensor which enables stable measurement under high and dynamic
+dery technique grants more freedom in routing pattern design and               stretch. In 2009 IEEE Symposium on 3D User Interfaces. IEEE, New York, 87–93.
+wire choices compared with machine sewing: fastening wires us­             https://doi.org/10.1109/3DUI.2009.4811210
+                                                                                                  [5] Riku Arakawa, Azumi Maekawa, Zendai Kashino, and Masahiko Inami. 2020.
+ing small stitches of normal embroidery threads instead of directly          Hand with Sensing Sphere: Body-Centered Spatial Interactions with a Hand-
+machine-sewing with conductive yarn allows customizable zigzag          Worn Spherical Camera. In SUI ’20: Symposium on Spatial User Interaction, Virtual
+patterns and durable thick wire usages.                                                Event, Canada, October 31 - November 1, 2020. ACM, New York, 1:1–1:10.  https:                                                                                               //doi.org/10.1145/3385959.3418450
+                                                                                                  [6] Asli Atalay, Vanessa Sanchez, Ozgur Atalay, Daniel M. Vogt, Florian Haufe,
+   Aesthetic customizability. On-demand machine knitting enables            Robert J. Wood, and Conor J. Walsh. 2017. Batch Fabrication of Customizable
+customizable patterns. We already demonstrated that uKnit’s aes­              Silicone-Textile Composite Capacitive Strain Sensors for Human Motion Tracking.
+thetics can be customized by using extra plating carriers in the           Advanced Materials Technologies 2, 9 (2017), 1700136.  https://doi.org/10.1002/
+                                                                                       admt.201700136
+non-conductive area, but plating can also be used in the conductive          [7] Ozgur Atalay, William Richard Kennon, and Erhan Demirok. 2014. Weft-knitted
+area to visually hide the gray conductive patches. In fact, Bozali et               strain sensor for monitoring respiratory rate and its electro-mechanical modeling.
+                                                                                       IEEE Sensors Journal 15, 1 (2014), 110–122.
+al. demonstrated that plating conductive yarn with elastic yarn          [8] Fiona Bell, Alice Hong, Andreea Danielescu, Aditi Maheshwari, Ben Greenspan,
+reduces the hysteresis in knitted sensors [62]. This customization             Hiroshi Ishii, Laura Devendorf, and Mirela Alistar. 2021. Self-DeStaining Textiles:
+could also be extended to the electrode layout, specializing a given            Designing Interactive Systems with Fabric, Stains and Light. In Proceedings of the
+                                                                                            2021 CHI Conference on Human Factors in Computing Systems (Yokohama, Japan)
+scarf for a given use-case (while still providing a general-purpose            (CHI ’21). Association for Computing Machinery, New York, NY, USA, Article
+sensing device).                                                                               631, 12 pages.  https://doi.org/10.1145/3411764.3445155
+                                                                                                  [9] B. Bozali, J. J. F. van Dam, L. Plaude, and K. M. B. Jansen. 2021. Development of
+   Recycling and reuse. One of the exciting features of knitted items              hysteresis-free and linear knitted strain sensors for smart textile applications. In
+                                                                                            2021 IEEE Sensors. IEEE, New York, 1–4. https://doi.org/10.1109/SENSORS47087.
+is that they can be unraveled and re-knitted into diferent items             2021.9639613
+– allowing yarn-level reuse. This might allow uKnit to be re-knit        [10] Jingyuan Cheng, Bo Zhou, Kai Kunze, Carl Christian Rheinländer, Sebastian Wille,
+as fashion trends or personal preferences shift; though testing is            Norbert Wehn, Jens Weppner, and Paul Lukowicz. 2013. Activity Recognition
+                                                                               and Nutrition Monitoring in Every Day Situations with a Textile Capacitive
+needed to see if the wear this process induces on the yarn would be            Neckband. In Proceedings of the 2013 ACM Conference on Pervasive and Ubiquitous
+detrimental to uKnit’s sensing performance. At a higher level, the           Computing Adjunct Publication (Zurich, Switzerland) (UbiComp ’13 Adjunct).
+form-factor of uKnit means that it retains utility as a comfy scarf             Association for Computing Machinery, New York, NY, USA, 155–158.  https:                                                                                               //doi.org/10.1145/2494091.2494143
+even if its electrical sensing properties are no longer working or        [11] Kunigunde Cherenack, Christoph Zysset, Thomas Kinkeldei, Niko Münzenrieder,
+necessary.                                                                     and Gerhard Tröster. 2010. Wearable Electronics: Woven Electronic Fibers with
+                                                                                          Sensing and Display Functions for Smart Textiles (Adv. Mater. 45/2010). Advanced
+                                                                                                 Materials 22, 45 (2010), 5071–5071.  https://doi.org/10.1002/adma.201090145
+12  CONCLUSION                                                            [12] Artem Dementyev, Hsin-Liu (Cindy) Kao, Inrak Choi, Deborah Ajilo, Maggie
+                                                                                    Xu, Joseph A. Paradiso, Chris Schmandt, and Sean Follmer. 2016.  Rovables:
+We built uKnit, a reconfgurable soft wearable sensor with unique             Miniature On-Body Robots as Mobile Wearables. In Proceedings of the 29th Annual
+spatial awareness, using a machine-knitted structure and electri­           Symposium on User Interface Software and Technology (Tokyo, Japan) (UIST ’16).
+cal impedance tomography sensing. The scarf-like prototype is a             Association for Computing Machinery, New York, NY, USA, 111–120.  https:                                                                                               //doi.org/10.1145/2984511.2984531
+proof of concept for a universal soft wearable: one wearable which        [13] Laura Devendorf, Joanne Lo, Noura Howell, Jung Lin Lee, Nan-Wei Gong, M. Emre
+afords and enables various capabilities. Our series of user studies             Karagozler, Shiho Fukuhara, Ivan Poupyrev, Eric Paulos, and Kimiko Ryokai.
+                                                                                                 2016. "I Don’t Want to Wear a Screen": Probing Perceptions of and Possibilities
+confrmed uKnit’s ability to detect on-body location, recognize ges­             for Dynamic Displays on Clothing. In Proceedings of the 2016 CHI Conference
+tures, monitor respiratory rates, and detect sitting postures. Our           on Human Factors in Computing Systems (San Jose, California, USA) (CHI ’16).
+
+[page 16]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                            Yu, Arakawa, McCann and Goel
+
+     Association for Computing Machinery, New York, NY, USA, 6028–6039.  https:             //doi.org/10.1145/3313831.3376779
+     //doi.org/10.1145/2858036.2858192                                                     [35] Mannu Lambrichts, Jose Maria Tijerina, and Raf Ramakers. 2020. SoftMod: A Soft
+[14] Wenjing Fan, Qiang He, Keyu Meng, Xulong Tan, Zhihao Zhou, Gaoqiang Zhang,           Modular Plug-and-Play Kit for Prototyping Electronic Systems. In Proceedings
+      Jin Yang, and Zhong Lin Wang. 2020. Machine-knitted washable sensor array               of the Fourteenth International Conference on Tangible, Embedded, and Embodied
+      textile for precise epidermal physiological signal monitoring. Science Advances 6,              Interaction (TEI ’20). Association for Computing Machinery, New York, 287–298.
+     11 (2020), eaay2840. https://doi.org/10.1126/sciadv.aay2840                                 https://doi.org/10.1145/3374920.3374950
+[15]  F. Gemperle, C. Kasabach, J. Stivoric, M. Bauer, and R. Martin. 1998. Design        [36] Hyosang Lee, Donguk Kwon, Haedo Cho, Inkyu Park, and Jung Kim. 2017. Soft
+      for wearability. In Digest of Papers. Second International Symposium on Wearable           Nanocomposite Based Multi-point, Multi-directional Strain Mapping Sensor
+     Computers (Cat. No.98EX215). IEEE Comput. Soc, New York, 116–122.  https:            Using Anisotropic Electrical Impedance Tomography. Scientifc reports 7, 1 (2017),
+     //doi.org/10.1109/ISWC.1998.729537                                                      1–10.
+[16] Alix Goguey, Cameron Steer, Andrés Lucero, Laurence Nigay, Deepak Ranjan        [37] Seol-Yee Lee, Md. Tahmidul Islam Molla, and Cindy Hsin-Liu Kao. 2021. A 10­
+     Sahoo, Céline Coutrix, Anne Roudaut, Sriram Subramanian, Yutaka Tokuda, Tim­            Year Review of the Methods and Purposes of On-Skin Interface Research in ACM
+     othy Neate, Jennifer Pearson, Simon Robinson, and Matt Jones. 2019. PickCells: A            SIGCHI. Association for Computing Machinery, New York, NY, USA, 84–90.
+      Physically Reconfgurable Cell-composed Touchscreen. Association for Computing              https://doi.org/10.1145/3460421.3480424
+     Machinery, New York, 1–14.  https://doi.org/10.1145/3290605.3300503                  [38] Yiyue Luo, Yunzhu Li, Pratyusha Sharma, Wan Shou, Kui Wu, Michael Foshey,
+[17] Chandramohan Gopalsamy, Sungmee Park, Rangaswamy Rajamanickam, and            Beichen Li, Tomás Palacios, Antonio Torralba, and Wojciech Matusik. 2021. Learn­
+     Sundaresan Jayaraman. 1999. The Wearable Motherboard™: The frst generation             ing human–environment interactions using conformal tactile textiles. Nature
+     of adaptive and responsive textile structures (ARTS) for medical applications.              Electronics 4, 3 (2021), 193–201.
+      Virtual Reality 4, 3 (1999), 152–168.                                                    [39] Yiyue Luo, Kui Wu, Tomás Palacios, and Wojciech Matusik. 2021. KnitUI: Fab­
+[18] LJ Gray and E Lutz. 1990. On the treatment of corners in the boundary element              ricating Interactive and Sensing Textiles with Machine Knitting. Association for
+     method. J. Comput. Appl. Math. 32, 3 (1990), 369–386.                                Computing Machinery, New York, 1–12. https://doi.org/10.1145/3411764.3445780
+[19] Li Guo, Joel Peterson, Waqas Qureshi, Adib Kalantar Mehrjerdi, Mikael Skrifvars,        [40] Gang Ma, Zhiliang Hao, Xuan Wu, and Xiaojie Wang. 2020. An optimal elec­
+     and Lena Berglin. 2011. Knitted wearable stretch sensor for breathing monitoring                trical impedance tomography drive pattern for human-computer interaction
+      application. In Ambience’11, Borås, Sweden, 2011. MDPI, Basel, 5.                             applications. IEEE transactions on biomedical circuits and systems 14, 3 (2020),
+[20] Ross P Henderson and John G Webster. 1978. An impedance camera for spatially             402–411.
+     specifc measurements of the thorax. IEEE Transactions on Biomedical Engineering        [41] Eric Markvicka, Guanyun Wang, Yi-Chin Lee, Gierad Laput, Carmel Majidi, and
+    BME-25, 3 (1978), 250–254.                                                            Lining Yao. 2019.  ElectroDermis: Fully Untethered, Stretchable, and Highly-
+[21] Pradthana Jarusriboonchai and Jonna Häkkilä. 2019. Customisable wearables:            Customizable Electronic Bandages. In Proceedings of the 2019 CHI Conference
+     exploring the design space of wearable technology. In Proceedings of the 18th           on Human Factors in Computing Systems (Glasgow, Scotland Uk) (CHI ’19).
+      International Conference on Mobile and Ubiquitous Multimedia. ACM, New York,            Association for Computing Machinery, New York, NY, USA, 1–10.   https:
+     1–9.                                                                                      //doi.org/10.1145/3290605.3300862
+[22] Yutong Jiang, Lulu Xu, Kewen Pan, Ting Leng, Yi Li, Laith Danoon, and Zhirun Hu.        [42] Ivan Martinovic, Kasper B. Rasmussen, Marc Roeschlin, and Gene Tsudik. 2017.
+     2019. e-Textile embroidered wearable near-feld communication RFID antennas.            Pulse-Response: Exploring Human Body Impedance for Biometric Recognition.
+     IET Microwaves, Antennas & Propagation 13, 1 (2019), 99–104.                   ACM Trans. Priv. Secur. 20, 2, Article 6 (may 2017), 31 pages.  https://doi.org/10.
+[23] Haojian Jin, Zhijian Yang, Swarun Kumar, and Jason I. Hong. 2018. Towards            1145/3064645
+    Wearable Everyday Body-Frame Tracking using Passive RFIDs. Proceedings of        [43] Kathryn L McCance and Sue E Huether. 2018. Pathophysiology-E-book: the biologic
+     the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies 1, 4 (Jan              basis for disease in adults and children. Elsevier Health Sciences, Amsterdam.
+      2018), 145:1–145:23. https://doi.org/10.1145/3161199                                   [44] James McCann. 2017. The “Knitout” (.k) File Format. [Online]. Available from:
+[24] Benjamin Jones, Yuxuan Mei, Haisen Zhao, Taylor Gotfrid, Jennifer Mankof,              https://textiles-lab.github.io/knitout/knitout.html.
+    and Adriana Schulz. 2021.  Computational Design of Knit Templates. ACM        [45] James McCann, Lea Albaugh, Vidya Narayanan, April Grow, Wojciech Matusik,
+     Transactions on Graphics (TOG) 41, 2 (2021), 1–16.                                            Jennifer Mankof, and Jessica Hodgins. 2016. A compiler for 3D machine knitting.
+[25] Lee Jones. 2019. A Co-Design Toolkit for Wearable e-Textiles. In Adjunct Pro­        ACM Transactions on Graphics (TOG) 35, 4 (2016), 1–11.
+     ceedings of the 2019 ACM International Joint Conference on Pervasive and Ubiq­        [46] Denisa Qori McDonald, Richard Vallett, Erin Solovey, Geneviève Dion, and Ali
+     uitous Computing and Proceedings of the 2019 ACM International Symposium            Shokoufandeh. 2020. Knitted Sensors: Designs and Novel Approaches for Real-
+    on Wearable Computers (London, United Kingdom) (UbiComp/ISWC ’19 Ad­            Time, Real-World Sensing. Proceedings of the ACM on Interactive, Mobile, Wearable
+      junct). Association for Computing Machinery, New York, NY, USA, 363–366.           and Ubiquitous Technologies 4, 4 (Dec 2020), 145:1–145:25.  https://doi.org/10.
+     https://doi.org/10.1145/3341162.3349303                                                1145/3432201
+[26] Kristy Jost, Genevieve Dion, and Yury Gogotsi. 2014. Textile energy storage in        [47] Akihiko Nagakubo, Hassan Alirezaei, and Yasuo Kuniyoshi. 2007. A deformable
+     perspective. Journal of Materials Chemistry A 2, 28 (2014), 10776–10787.                 and deformation sensitive tactile distribution sensor. In 2007 IEEE International
+[27] Hsin-Liu Cindy Kao, Abdelkareem Bedri, and Kent Lyons. 2018.  SkinWire:            Conference on Robotics and Biomimetics (ROBIO). IEEE, New York, 1301–1308.
+     Fabricating a self-contained on-skin PCB for the hand. Proceedings of the ACM             https://doi.org/10.1109/ROBIO.2007.4522352
+     on Interactive, Mobile, Wearable and Ubiquitous Technologies 2, 3 (2018), 1–23.           [48] Vidya Narayanan, Kui Wu, Cem Yuksel, and James McCann. 2019. Visual knitting
+[28] Alexandre Kaspar, Kui Wu, Yiyue Luo, Liane Makatura, and Wojciech Matusik.           machine programming. ACM Transactions on Graphics (TOG) 38, 4 (2019), 1–13.
+     2021. Knit sketching: from cut & sew patterns to machine-knit garments. ACM        [49] Nintendo. 2021. Nintendo Labo Toy-Con 04 VR Kit  | Nintendo Switch  | Nin­
+     Transactions on Graphics (TOG) 40, 4 (2021), 1–15.                                         tendo. [Online]. Available from: https://www.nintendo.com/my/switch/adfx/
+[29] Yo Kato, Toshiharu Mukai, Tomonori Hayakawa, and Tetsuyoshi Shibata. 2007.             index.html.
+      Tactile Sensor without Wire and Sensing Element in the Tactile Region Based on        [50] Alex Olwal, Jon Moeller, Greg Priest-Dorman, Thad Starner, and Ben Carroll.
+    EIT Method. In 2007 IEEE SENSORS. IEEE, New York, 792–795.  https://doi.org/              2018. I/O Braid: Scalable touch-sensitive lighted cords using spiraling, repeating
+     10.1109/ICSENS.2007.4388519                                                            sensing textiles and fber optics. In Proceedings of the 31st Annual ACM Symposium
+[30] Rushil Khurana, Mayank Goel, and Kent Lyons. 2019. Detachable Smartwatch:            on User Interface Software and Technology. Association for Computing Machinery,
+    More Than A Wearable. Proc. ACM Interact. Mob. Wearable Ubiquitous Technol. 3,         New York, 485–497.
+      2, Article 50 (jun 2019), 14 pages. https://doi.org/10.1145/3328921                      [51]  Jifei Ou, Daniel Oran, Don Derek Haddad, Joseph Paradiso, and Hiroshi Ishii. 2019.
+[31] Hyunyoung Kim, Celine Coutrix, and Anne Roudaut. 2018. Morphees+: Studying             SensorKnit: Architecting Textile Sensors with Machine Knitting. 3D Printing and
+     Everyday Reconfgurable Objects for the Design and Taxonomy of Reconfgurable              Additive Manufacturing 6, 1 (Mar 2019), 1–11.  https://doi.org/10.1089/3dp.2018.
+      UIs. Association for Computing Machinery, New York, 1–14.  https://doi.org/10.            0122
+     1145/3173574.3174193                                                                 [52] Patrick Parzer, Florian Perteneder, Kathrin Probst, Christian Rendl, Joanne
+[32] Konstantin Klamka, Raimund Dachselt, and Jürgen Steimle. 2020. Rapid Iron-On             Leong, Sarah Schuetz, Anita Vogl, Reinhard Schwoediauer, Martin Kaltenbrunner,
+     User Interfaces: Hands-on Fabrication of Interactive Textile Prototypes. Association              Siegfried Bauer, and Michael Haller. 2018. RESi: A Highly Flexible, Pressure-
+      for Computing Machinery, New York, NY, USA, 1–14.  https://doi.org/10.1145/              Sensitive, Imperceptible Textile Interface Based on Resistive Yarns. In Proceed­
+     3313831.3376220                                                                           ings of the 31st Annual ACM Symposium on User Interface Software and Tech­
+[33] N. Kostikis, G. Rigas, N. Tachos, S. Konitsiotis, and D. I. Fotiadis. 2020. On-            nology (UIST ’18). Association for Computing Machinery, New York, 745–756.
+    Body Sensor Position Identifcation with a Simple, Robust and Accurate Method,             https://doi.org/10.1145/3242587.3242664
+     Validated in Patients with Parkinson’s Disease. In 2020 42nd Annual International        [53] Patrick Parzer, Adwait Sharma, Anita Vogl, Jürgen Steimle, Alex Olwal, and
+     Conference of the IEEE Engineering in Medicine Biology Society (EMBC). IEEE, New            Michael Haller. 2017. SmartSleeve: Real-time Sensing of Surface and Deformation
+     York, 4156–4159. https://doi.org/10.1109/EMBC44109.2020.9175913                       Gestures on Flexible, Interactive Textiles, using a Hybrid Gesture Detection
+[34] Pin-Sung Ku, Qijia Shao, Te-Yen Wu, Jun Gong, Ziyan Zhu, Xia Zhou, and Xing-              Pipeline. In Proceedings of the 30th Annual ACM Symposium on User Interface
+    Dong Yang. 2020. ThreadSense: Locating Touch on an Extremely Thin Interactive             Software and Technology (UIST ’17). Association for Computing Machinery, New
+     Thread. Association for Computing Machinery, New York, NY, USA, 1–12.  https:             York, 565–577.  https://doi.org/10.1145/3126594.3126652
+
+[page 17]
+uKnit: A Position-Aware Reconfigurable Machine-Knited Wearable ...                                           CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+[54] W Hallof Pelton, SH Ward, PG Hallof, WR Sill, and P Hi Nelson. 1978. Min­        [73] Irmandy Wicaksono and Joseph Paradiso. 2020. KnittedKeyboard: Digital Knitting
+      eral discrimination and removal of inductive coupling with multifrequency IP.             of Electronic Textile Musical Controllers. In Proceedings of the International
+     Geophysics 43, 3 (1978), 588–609.                                                          Conference on New Interfaces for Musical Expression, Romain Michon and Franziska
+[55] E.R. Post and M. Orth. 1997. Smart fabric, or “wearable clothing”. In Digest of             Schroeder (Eds.). Birmingham City University, Birmingham, UK, 323–326.  https:
+      Papers. First International Symposium on Wearable Computers. IEEE Comput. Soc,             //doi.org/10.5281/zenodo.4813391
+    New York, 167–168. https://doi.org/10.1109/ISWC.1997.629937                         [74] Tony Wu, Shiho Fukuhara, Nicholas Gillian, Kishore Sundara-Rajan, and Ivan
+[56] Ivan Poupyrev, Nan-Wei Gong, Shiho Fukuhara, Mustafa Emre Karagozler,            Poupyrev. 2020.  ZebraSense: A double-sided textile touch sensor for smart
+     Carsten Schwesig, and Karen E. Robinson. 2016.  Project Jacquard: Interac­             clothing. In Proceedings of the 33rd Annual ACM Symposium on User Interface
+      tive Digital Textiles at Scale. In Proceedings of the 2016 CHI Conference on Hu­             Software and Technology. Association for Computing Machinery, New York, 662–
+    man Factors in Computing Systems (San Jose, California, USA) (CHI ’16). As­              674.
+     sociation for Computing Machinery, New York, NY, USA, 4216–4227.  https:        [75] Te-Yen Wu, Zheer Xu, Xing-Dong Yang, Steve Hodges, and Teddy Seyed. 2021.
+     //doi.org/10.1145/2858036.2858176                                                           Project Tasca: Enabling Touch and Contextual Interactions with a Pocket-based
+[57] Vanessa Sanchez, Conor J. Walsh, and Robert J. Wood. 2021. Textile Technology              Textile Sensor. In CHI ’21: CHI Conference on Human Factors in Computing Systems,
+      for Soft Robotic and Autonomous Garments. Advanced Functional Materials 31, 6              Virtual Event / Yokohama, Japan, May 8-13, 2021, Yoshifumi Kitamura, Aaron
+      (2021), 2008278.  https://doi.org/10.1002/adfm.202008278                                  Quigley, Katherine Isbister, Takeo Igarashi, Pernille Bjørn, and Steven Mark
+[58] Anup Sathya, Jiasheng Li, Tauhidur Rahman, Ge Gao, and Huaishu Peng. 2022.           Drucker (Eds.). ACM, New York, 4:1–4:13.   https://doi.org/10.1145/3411764.
+      Calico: Relocatable On-Cloth Wearables with Fast, Reliable, and Precise Locomo­            3445712
+      tion. Proc. ACM Interact. Mob. Wearable Ubiquitous Technol. 6, 3, Article 136 (sep        [76] Te-Yen Wu, Shutong Qi, Junchi Chen, MuJie Shang, Jun Gong, Teddy Seyed, and
+      2022), 32 pages. https://doi.org/10.1145/3550323                                    Xing-Dong Yang. 2020. Fabriccio: Touchless Gestural Input on Interactive Fabrics.
+[59] Teddy Seyed, Xing-Dong Yang, and Daniel Vogel. 2016. Doppio: A Reconfgurable             Association for Computing Machinery, New York, 1–14.  https://doi.org/10.1145/
+     Dual-Face Smartwatch for Tangible Interaction. In Proceedings of the 2016 CHI             3313831.3376681
+     Conference on Human Factors in Computing Systems. ACM New York, NY, USA,        [77] Te-Yen Wu, Lu Tan, Yuji Zhang, Teddy Seyed, and Xing-Dong Yang. 2020. Ca­
+    New York, 4675–4686.                                                                              pacitivo: Contact-Based Object Recognition on Interactive Fabrics Using Capacitive
+[60] Shima Seiki. 2011. SDS-ONE Apex3 Design System. [Online]. Available from:             Sensing. Association for Computing Machinery, New York, NY, USA, 649–661.
+     http://www.shimaseiki.com/product/design/sdsone_apex/fat/.                              https://doi.org/10.1145/3379337.3415829
+[61] Kazuhiro Shinoda, Wakako Yukida, Tomoyuki Yokota, Takao Someya, and Koji        [78] Sang Ho Yoon, Luis Paredes, Ke Huo, and Karthik Ramani. 2018.  MultiSoft:
+      Yatani. 2021. A Deformable Handkerchief Interface Using Conductive Yarn. SIG              Soft Sensor Enabling Real-Time Multimodal Sensing with Contact Localization
+     (Special Interesting Group) Ubiquitous Computing System (UBI) in IPSJ 2021, 2           and Deformation Classifcation. Proceedings of the ACM on Interactive, Mobile,
+      (2021), 1–8.                                                                       Wearable and Ubiquitous Technologies 2, 3 (Sep 2018), 145:1–145:21.  https://doi.
+[62] Tien-Wei Shyr, Jing-Wen Shie, and Yan-Er Jhuang. 2011. The efect of tensile             org/10.1145/3264955
+     hysteresis and contact resistance on the performance of strain-resistant elastic-        [79] Tianhong Catherine Yu and James McCann. 2020.  Coupling Programs and
+     conductive webbing. Sensors 11, 2 (2011), 1693–1705.                                       Visualization for Machine Knitting. In SCF ’20: Symposium on Computational
+[63] David Silvera-Tawil, David Rye, Manuchehr Soleimani, and Mari Velonaki. 2014.              Fabrication, Virtual Event, USA, November 5-6, 2020. ACM, New York, 7:1–7:10.
+      Electrical impedance tomography for artifcial sensitive robotic skin: A review.             https://doi.org/10.1145/3424630.3425410 Available at https://textiles-lab.github.
+     IEEE Sensors Journal 15, 4 (2014), 2001–2016.                                                   io/knitout-live-visualizer/.
+[64] Jessica Stanley, John A. Hunt, Phil Kunovski, and Yang Wei. 2021. A review of        [80] Clint Zeagler. 2017. Where to Wear It: Functional, Technical, and Social Consid­
+     connectors and joining technologies for electronic textiles. Engineering Reports              erations in on-Body Location for Wearable Technology 20 Years of Designing for
+      4, 6 (Dec. 2021), 24. https://doi.org/10.1002/eng2.12491                                       Wearability. In Proceedings of the 2017 ACM International Symposium on Wearable
+[65] Steven Strachan, Roderick Murray-Smith, and Sile O’Modhrain. 2007. BodySpace:           Computers (Maui, Hawaii) (ISWC ’17). Association for Computing Machinery,
+     inferring body pose for natural control of a music player. In CHI ’07 Extended         New York, NY, USA, 150–157.  https://doi.org/10.1145/3123021.3123042
+     Abstracts on Human Factors in Computing Systems (CHI EA ’07). Association for        [81] Hui Zhang and Xiaoming Tao. 2012. From wearable to aware: Intrinsically
+    Computing Machinery, New York, 2001–2006.  https://doi.org/10.1145/1240866.            conductive electrotextiles for human strain/stress sensing. In Proceedings of 2012
+     1240939                                                                     IEEE-EMBS International Conference on Biomedical and Health Informatics, Hong
+[66] Yuta Sugiura, Masahiko Inami, and Takeo Igarashi. 2012. A thin stretchable            Kong, China, January 5-7, 2012. IEEE, New York, 468–471.  https://doi.org/10.
+      interface for tangential force measurement. Association for Computing Machinery,            1109/BHI.2012.6211618
+    New York, 529–536.  https://doi.org/10.1145/2380116.2380182                          [82] Yang Zhang and Chris Harrison. 2015. Tomo: Wearable, Low-Cost Electrical
+[67] Timo Sztyler and Heiner Stuckenschmidt. 2016. On-body localization of wearable           Impedance Tomography for Hand Gesture Recognition. In Proceedings of the
+     devices: An investigation of position-aware activity recognition. In 2016 IEEE             28th Annual ACM Symposium on User Interface Software & Technology (UIST ’15).
+      International Conference on Pervasive Computing and Communications (PerCom).             Association for Computing Machinery, New York, 167–173.  https://doi.org/10.
+     IEEE, New York, 1–9. https://doi.org/10.1109/PERCOM.2016.7456521                      1145/2807442.2807480
+[68] T.C. 1883. The Illustrated London News. Vol. 83. William Little, London. 607 pages.         [83] Yang Zhang and Chris Harrison. 2018. Pulp Nonfction: Low-Cost Touch Tracking
+[69] Eric Whitmire, Hrvoje Benko, Christian Holz, Eyal Ofek, and Mike Sinclair. 2018.              for Paper. Association for Computing Machinery, New York, NY, USA, 1–11.
+     Haptic Revolver: Touch, Shear, Texture, and Shape Rendering on a Reconfgurable              https://doi.org/10.1145/3173574.3173691
+     Virtual Reality Controller. Association for Computing Machinery, New York,        [84] Yang Zhang, Gierad Laput, and Chris Harrison. 2017. Electrick: Low-Cost Touch
+     1–12.  https://doi.org/10.1145/3173574.3173660                                            Sensing Using Electric Field Tomography. Association for Computing Machinery,
+[70] Eric Whitmire, Mohit Jain, Divye Jain, Greg Nelson, Ravi Karkar, Shwetak Patel,         New York, NY, USA, 1–14.  https://doi.org/10.1145/3025453.3025842
+    and Mayank Goel. 2017. Digitouch: Reconfgurable thumb-to-fnger input and        [85] Yang Zhang, Robert Xiao, and Chris Harrison. 2016. Advancing Hand Ges­
+      text entry on head-mounted displays. Proceedings of the ACM on Interactive,             ture Recognition with High Resolution Electrical Impedance Tomography. In
+     Mobile, Wearable and Ubiquitous Technologies 1, 3 (2017), 1–21.                             Proceedings of the 29th Annual Symposium on User Interface Software and Tech­
+[71] Irmandy Wicaksono, Juliana Cherston, and Joseph A. Paradiso. 2021. Electronic            nology (UIST ’16). Association for Computing Machinery, New York, 843–850.
+      Textile Gaia: Ubiquitous Computational Substrates Across Geometric Scales. IEEE              https://doi.org/10.1145/2984511.2984574
+     Pervasive Computing 20, 3 (Jul 2021), 18–29.  https://doi.org/10.1109/MPRV.2021.        [86] Junyi Zhu, Jackson C Snowden, Joshua Verdejo, Emily Chen, Paul Zhang, Hamid
+     3078107                                                                           Ghaednia, Joseph H Schwab, and Stefanie Mueller. 2021. EIT-kit: An Electrical
+[72] Irmandy Wicaksono, Elena Kodama, Artem Dementyev, and Joseph A. Paradiso.           Impedance Tomography Toolkit for Health and Motion Sensing. In The 34th
+     2020. SensorNets: Towards Reconfgurable Multifunctional Fine-grained Soft and           Annual ACM Symposium on User Interface Software and Technology (UIST ’21).
+     Stretchable Electronic Skins. In Extended Abstracts of the 2020 CHI Conference on             Association for Computing Machinery, New York, 400–413.  https://doi.org/10.
+    Human Factors in Computing Systems (CHI EA ’20). Association for Computing             1145/3472749.3474758
+     Machinery, New York, 1–8.  https://doi.org/10.1145/3334480.3382866

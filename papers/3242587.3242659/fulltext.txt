@@ -1,0 +1,893 @@
+[page 1]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+     Dynablock: Dynamic 3D Printing for Instant and
+           Reconstructable Shape Formation
+
+               Ryo Suzuki1, Junichi Yamaoka2, Daniel Leithinger1, Tom Yeh1
+                Mark D. Gross1, Yoshihiro Kawahara2, Yasuaki Kakehi2
+                        1University of Colorado Boulder, 2The University of Tokyo
+                     {ryo.suzuki, daniel.leithinger, tom.yeh, mdgross}@colorado.edu
+                 {yamajun, kakehi}@iii.u-tokyo.ac.jp, kawahara@akg.t.u-tokyo.ac.jp
+
+Figure 1. Dynablock is a rapid and reconstructable shape formation system, comprised of a large number of small physical elements. A) Dynablock’s
+shape consists of 9 mm blocks which can be connected with omni-directional magnets. B-D) Dynablock leverages the 24 x 16 pin-based shape display
+as a parallel assembler of blocks, Dynablock is able to construct three-dimensional shapes in seconds. E) The example shows the output of a miniature
+model of table and a chair. The constructed shape is graspable and reconstructable.
+
+ABSTRACT                                      INTRODUCTION
+This paper introduces Dynamic 3D Printing, a fast and re-    What if 3D printers could form a physical object in seconds?
+constructable shape formation system. Dynamic 3D Printing    What if the object, once it is no longer needed, could quickly
+assembles an arbitrary three-dimensional shape from a large     and easily be disassembled and reconstructed as a new object?
+number of small physical elements. It can also disassemble the     Today’s 3D printers take hours to print objects, and output a
+shape back to elements and reconstruct a new shape. Dynamic      single static object. However, we envision a future in which
+3D Printing combines the capabilities of 3D printers and shape    3D printing could instantly create objects from reusable and
+displays: Like conventional 3D printing, it can generate arbi-      reconstructable materials.
+trary and graspable three-dimensional shapes, while allowing
+                                                      With these capabilities, a 3D printer would become an inter-
+shapes to be rapidly formed and reformed as in a shape display.
+                                                                   active medium, rather than merely a fabrication device. ForTo demonstrate the idea, we describe the design and imple-
+                                                          example, such a 3D printer could be used in a Virtual Real-mentation of Dynablock, a working prototype of a dynamic
+                                                                           ity or Augmented Reality application to dynamically form a3D printer. Dynablock can form a three-dimensional shape in
+                                                                 tangible object or controller to provide haptic feedback andseconds by assembling 3,000 9 mm blocks, leveraging a 24 x
+                                                        engage users physically. For children, it could dynamically16 pin-based shape display as a parallel assembler. Dynamic
+                                                      form a physical educational manipulative, such as a molec-3D printing is a step toward achieving our long term vision
+                                                                    ular or architectural model, to learn and explore topics, forin which 3D printing becomes an interactive medium, rather
+                                                       example in a science museum. Designers could use it to ren-
+than the means for fabrication that it is today. In this paper we
+                                                              der a physical product to present to clients and interactivelyexplore possibilities for this vision by illustrating application
+                                                        change the product’s design through direct manipulation. Inscenarios that are difﬁcult to achieve with conventional 3D
+                                                                          this vision, Dynamic 3D printing is an environment in whichprinting or shape display systems.
+                                                                  the user thinks, designs, explores, and communicates through
+                                                       dynamic and interactive physical representation.
+CCS Concepts
+•Human-centered computing →Interaction devices;          This paper develops this vision by proposing Dynamic 3D
+                                                                       Printing, a class of systems for rapid and reconstructable shape
+                                                                formation. We deﬁne “reconstructibility” as the ability to dis-Author Keywords
+                                                          assemble a shape back to individual material elements anddynamic 3d printing; shape displays; digital materials
+                                                              reuse them to construct a new shape from scratch. Dynamic
+                                             3D Printing assembles digital material elements to form recon-
+ Permission to make digital or hard copies of part or all of this work for personal or       structable physical objects. Each element can be connected
+ classroom use is granted without fee provided that copies are not made or distributed      with and disconnected from neighboring elements, and ele-
+ for    proﬁt          or           commercial                       advantage                              and that copies                                                bear this                                                            notice                                                        and                                                                      the full                                                                                    citation      ments can be formed into an arbitrary three-dimensional phys- on the        ﬁrst           page.                Copyrights                               for third-party                                     components                                                       of this                                                  work                                                          must                                                                be honored.
+ For all other uses, contact the owner/author(s).                                     ical object. Dynamic 3D printing differs from existing 3D
+ UIST ’18 October 14–17, 2018, Berlin, Germany                                printing in speed and reconstructability: Dynamic 3D printing
+© 2018 Copyright held by the owner/author(s).                            forms shapes in seconds, rather than minutes. In addition,
+ACM ISBN 978-1-4503-5948-1/18/10.
+ DOI: https://doi.org/10.1145/3242587.3242659
+
+                                                  99
+
+[page 2]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+because individual elements can be disconnected, the shape     To demonstrate this design, we introduce Dynablock, a hard-
+can be easily disassembled into its basic building blocks once     ware and software prototype of dynamic 3D printing. Shapes
+the object is no longer needed.                           made with Dynablock consist of 9 mm blocks, which connect
+                                                                    to neighboring blocks with embedded permanent magnets.
+The idea of dynamic three-dimensional shape formation is not                                                         Dynablock’s hardware employs a 24 x 16 pin-based shape
+new. Shape formation by assembling discrete elements has                                                                display as a parallel assembler. 3,072 (= 24 x 16 x 8 layers)
+been investigated through several approaches, such as modular
+                                                               blocks are stacked atop the shape display, and each motorized
+self-assembly robots [55] and robotic construction [42, 56].                                                              pin pushes up blocks to assemble the object layer by layer.
+However, existing approaches have three key limitations. 1)                                                             Figure 2 depicts the assembly process. When blocks are in-
+Limited cost scalability: Realistic rendering of 3D objects                                                                 side the assembler, separators keep their horizontal magnets
+with modular self-assembly would require thousands of tiny                                                               disconnected. As the blocks are pushed upwards and out of
+modules, but due to the cost and complexity of individual                                                                   the assembler, they connect with their neighbors magnetically
+modules, each of which employs motors and sensors, most                                                                    to form an object. Due to weaker vertical magnetic connec-
+current proof-of-concept systems are limited to no more than                                                                        tions, blocks can disconnect vertically during this process to
+100 modules. 2) Limited time scalability: In terms of assem-                                                      form overhangs. Therefore, Dynablock can assemble arbi-
+bly time, rendering at higher resolutions takes signiﬁcantly                                                                        trary and graspable 3D shapes with overhangs, rather than the
+longer. For example, building a 10 x 10 x 30 cm3 cube using 1
+                                                      2.5D shapes of existing shape displays [6]. Given a shape of
+cm3 elements requires 3,000 elements. With linear assembly                                                           3,000 elements, Dynablock drastically reduces the assembly
+methods [13, 26, 43], even at an assembly speed of 1 sec-                                                           time to seconds, which enables interactive applications that
+ond per element, the total time would be close to an hour, far                                                              conventional 3D printing techniques do not support. More-
+from being able to support interactive applications. 3) Limited
+                                                                      over, the generated objects can be disassembled into individual
+resolution: The size of individual elements in most existing                                                             elements for our system to reuse to assemble the next shape.
+systems are at centimeter-scale. To achieve higher resolution
+by reducing both the individual elements and the assembler to    We describe several application scenarios, such as dynamic
+millimeter scale requires overcoming signiﬁcant engineering      physicalizable textbooks, on-demand haptic proxy objects for
+challenges  [2]. Thus, due to these design and engineering   VR and AR, and direct interactive fabrication. These applica-
+challenges, fast and high resolution dynamic shape formation      tion scenarios leverage the fast speed and reconstructability
+still remains an unrealized goal.                                 of Dynamic 3D Printing and illustrate new opportunities for
+                                                             using printers as interactive media and design exploration
+To address these problems, we propose a design for Dynamic
+                                                                          tools.
+3D Printing by introducing two key design components: 1) a
+parallel assembler and 2) a rapid connection and disconnection      Finally, this paper contributes:
+mechanism. Drawing inspiration from recent Digital Light
+                                                                       1. A concept of Dynamic 3D Printing for fast and recon-Projector (DLP) 3D printing, we explore an assembly method
+                                                                      structable shape formation and its design with a parallelto form entire layers in parallel, instead of assembling each
+                                                               assembler and rapidly switchable connection mechanism;individual element in sequence, which signiﬁcantly reduces
+the per-layer construction time. In addition, a fast (i.e., 0.1      2. An implementation of Dynablock, a prototype system of
+sec) connection and disconnection mechanism allows layers to       Dynamic 3D Printing comprised of 3,000 9 mm blocks that
+be quickly stacked into a stable shape. Combining these two       can be assembled with a 24 x 16 pin-based actuator; and
+design components enables fast shape formation independent
+of vertical and horizontal resolution.                                3. Three application scenarios that illustrate the potential use
+                                                                   of dynamic 3D printers as an interactive medium.
+
+                                             RELATED WORK
+
+                                                   Programmable Matter
+                                                                In 1965, Ivan Sutherland envisioned the “Ultimate Display”,
+                                                           a computer that could control the existence of matter [46].
+                                                               Sutherland’s radical concept of computationally controlled
+                                                               matter has driven recent Human-Computer Interaction (HCI)
+                                                                  research, which explores computer interfaces with dynamic
+                                                               physical materials [9, 14]. Toward this vision, researchers
+                                                           have investigated various approaches to dynamic shape chang-
+                                                                     ing, including shape-displays [6] and shape-changing inter-
+                                                                  faces [38, 2], self-reconﬁgurable modular robots [55], robotic
+                                                                 construction [42, 56], and digital 3D printing [12, 36].
+
+                                                  Shape Displays
+Figure 2.  Side view of Dynablock: The parallel assembler creates a     Shape displays are user interfaces that can dynamically render
+shape with an overhang from magnetically connected blocks.             a physical shape on a table-top surface [6, 15, 23, 37, 44].
+                                               One advantage of shape displays over other shape-changing
+
+                                                 100
+
+[page 3]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+interfaces is their ability to render an arbitrary shape. By     shape into another), a fast refresh rate of reconstruction (disas-
+leveraging this ability, Project FEELEX [15] and Lumen [37]     semble a shape and construct a new shape from its elements)
+introduced a shape-changing surface for tangible interaction     can achieve similar beneﬁts to modular self-assembly. We
+and haptic feedback to enhance visual information. Recent     show that this approach can quickly and repeatedly construct
+work also began exploring techniques for interacting with     and reconstruct different structures with nearly real-time user
+shape displays. For example, inFORM [6] investigates how      interaction.
+shape displays can provide physical affordances by leveraging
+shape or object manipulation. shapeShift [44] explores spatial      Digital 3D Printing
+interactions and haptic feedback for VR with a shape display.                                                                     Digital materials and digital printers [12, 36] are an alternative
+However, existing shape displays are limited to rendering                                                         paradigm for 3D printing in which physical objects are made
+2.5D shapes, which makes it impossible to grasp the generated                                                                  of discrete elements like LEGO blocks. The materials are con-
+shapes, as the pins that drive the shape must remain attached                                                                sidered “digital” in contrast to today’s 3D printing processes
+to the table-top surface.                                                                    in which objects are produced using a continuous material
+To overcome this limitation, recent work explores using shape     such as plastic. Digital materials have advantages over con-
+displays to assemble stand-alone objects. For example, Kinetic      tinuous materials, notably that shapes can be disassembled
+Blocks [42] investigates constructive assembly by actuating      [4] and that shape information can be replicated or transferred
+passive objects with the inFORM system. However, for robust     without loss. Researchers have proposed different methods
+assembly, the size of each block must be four times bigger      of connecting the discrete elements of digital materials such
+than the size of each pin. Thus, it is difﬁcult to achieve ﬁner      as press ﬁtting or bonding, and various means to assemble
+resolutions with smaller blocks, because miniaturization of     and disassemble the elements have been investigated, such as
+the pins poses signiﬁcant engineering challenges. In addition,     pick-and-place [43].
+as the number of blocks increases, the space required for as-                                                   The most similar approach is VoxLayer system proposed by
+sembly also increases. Therefore, the construction of arbitrary                                                                    Hiller [11]. In contrast to pick-and-place methods, a paral-
+geometries still remains an unrealized goal. Our goal is to                                                                               lel assembling approach like VoxLayer scales linearly with
+explore an alternative approach that enables a construction                                                                 the number of components used for making objects. Since
+mechanism that can achieve a higher and thus more realistic                                                       VoxLayer uses water solvable bonding, the printed object can
+resolution. To achieve this, we use a shape display as a parallel                                                          be also disassembled. However, its chemical connection mech-
+actuator to assemble the form layer by layer, inspired by recent                                                         anism requires melting and drying of bonding material, which
+3D printing mechanisms. This enables fast construction with                                                                takes 90 minutes to complete a 10-layer build [11]. In con-
+9 mm blocks; and we show this can be scaled down to 3 mm                                                                                 trast, the rapid connection mechanism of Dynablock enables
+blocks without changing the design.                                                                          faster assembling and disassembling, taking less than a minute
+                                                                    to complete a 10-layer build. Moreover, users can easily in-
+Self-reconﬁgurable Modular Robots                           tervene during the printing process or reconﬁgure assembled
+One approach to achieving reconﬁgurable three-dimensional      objects with their hands. These novel properties enable inter-
+shapes is self-reconﬁgurable modular robots [8, 29, 39, 55].      esting interactive applications that have not been possible with
+These robots typically consist of a number of identical unit      existing systems.
+modules that can arrange themselves into different forms to
+reconﬁgure the shape. For example, M-Blocks [39] are self-    DYNAMIC 3D PRINTING
+reconﬁgurable robots that use an internal ﬂywheel to move
+themselves and magnetic force to connect with neighboring     Deﬁnition of Dynamic 3D Printing
+robots.                                      We deﬁne Dynamic 3D Printing as a class of systems that have
+                                                                  the following properties:
+While modular self-reconﬁgurable robots are mostly explored
+in applications such as space explorations [41] and rescue     • Immediate: The system can form a physical shape in sec-
+operations [54], recent works in HCI have started exploring        onds.
+using these robots for tangible interaction and haptic feed-
+back.  For example, Zhao et al. [56] investigates the self-     • Reconstructable: Rendered shapes can be disassembled
+and robotic-assembly of small robots (e.g., Zooids [21]) to       and reconstructed by hand or with the system, and the blocks
+generate on-demand haptic proxy objects for VR. However, re-        are reusable.
+conﬁgurability comes at a higher cost, larger size, and heavier
+                                                      • Arbitrary Shapes: It can create arbitrary three dimensionalweight for individual modules because each requires indepen-
+dent actuation, sensing, power, and communication. Moreover,        shapes.
+it is challenging to generate shapes quickly enough for inter-
+                                                      • Graspable: The output shapes and structure are graspableactive applications because the construction time increases
+                                                          and solid.linearly with the number of blocks. Instead, we explore an
+approach to using an external assembler to construct an object,
+by leveraging low-cost, light-weight, and easy-to-fabricate     Challenges
+elements as a passive physical element. While this approach     To meet the requirements of Dynamic 3D Printing, several
+cannot achieve the reconﬁgurability (directly transforming one      challenges in design and engineering must be overcome:
+
+                                                 101
+
+[page 4]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+Resolution                                                          actuators. The elements, which are the same size as the pins,
+To render physical objects realistically, Dynamic 3D Printing      are stacked on top of the pins (Figure 3 A). When stacked,
+must support relatively high resolution.  For example, for      the elements are connected in vertical direction, while discon-
+objects that can be held in the hand, each physical element     nected with nearby elements in horizontal direction. Similar
+must be millimeter scale, and ideally one order of magnitude      to existing pin-based shape displays  [6], the assembler can
+smaller.                                                       incrementally generate 2.5D shapes by individually moving
+                                                               pins to push elements to the surface. Once the elements are
+Scalability                                                          pushed onto the surface, each element connects to neighboring
+Resolution also dictates the number of elements that are used                                                           elements to form one layer of the shape. As the elements in
+to form the object. For example, if an element is 1 mm in size,                                                                         this layer are now connected horizontally, the next layer can
+then on the order of one million (= 100 x 100 x 100) elements                                                        be formed by the same process while the previously formed
+are needed to build a 10 cm3 structure. Therefore each element                                                                  layer lies on top of the next layer (Figure 3 B). To go from
+must be inexpensive and easy to manufacture.                                                      2.5D to 3D, the elements can be disconnected in the vertical
+Speed                                                            direction (Figure 3 C). Thus, if the pin simply pushes each
+Rendering objects with thousands or tens of thousands of       layer, it can construct an overhang or inner hole structure with-
+                                                               out needing support structures. By repeating this process, theelements places stringent constraints on speed.  If the time
+                                                                 desired three-dimensional shape can be formed.needed to render an object scales linearly with the number of
+elements then it will be difﬁcult to support uninterrupted and        It can also disassemble a rendered shape with a similar process.
+seamless interaction.                               By selectively moving pins down or manually pushing the
+                                                                 object from the top, each layer will be buried to its initialStability
+                                                                       position. When clearing the object, the horizontal connector isObjects produced by the Dynamic 3D Printer must be sufﬁ-
+                                                             disconnected so that each element can move down (Figure 3ciently stable and robust for users to grasp them. Thus, the
+                                                                E-F). Then, the system can reconstruct a new shape from theconnection between the elements should be strong.
+                                                               beginning, or possibly reconﬁgure an existing shape through
+Designing a System for Dynamic 3D Printing                     partial clearing and reconstruction.
+In this section, we outline a design for a hardware system to
+enable Dynamic 3D Printing. We describe the two key com-        A               B     Connect      C             D    Connect
+ponents to achieve the requirements: 1) A parallel assembling
+method and 2) a fast connection and disconnection mechanism.
+We outline the design considerations and possible methods for
+both features.
+                                                                                               E                   F     Disconnect     G               H    Disconnect
+Parallel Assembler
+Dynamic 3D printing deploys a large number of small dis-
+crete material elements, which are assembled to form arbitrary
+shaped macro-scale objects. Individual elements are passive,
+which requires an external actuator to perform the assembly.        Figure 4. Illustration of parallel assembly using a horizontal feeder.
+A straightforward way to assemble these material elements is
+                                                         Another design for a parallel assembler is to use a horizontalthe pick-and-place [26, 43] method or depositing single ele-
+                                                                     feeder. As illustrated in Figure 4, the system is composed ofments [13] (e.g., using a 3DOF robot arm), similar to an FDM
+                                                           a binary linear actuator in the vertical direction and material3D printer. However, in this method assembly time scales with
+                                                               feeder in the horizontal direction. The system can actuatethe cube of the dimensions and assembling many elements
+                                                                 individual pins, while each pin can only go back and forth.would take a long time. Alternatively, we explore a parallel
+                                                   The system prepares a stack of layers and feeds them to theassembly method that can create an entire layer of an object at
+                                                                 build platform, then similarly assembles one layer at a time,once. We considered several designs for parallel assembly.
+                                                          pushing each layer up with a linear actuator. Similar to the
+        Connect    Disconnect   Connect         Disconnect                  ﬁrst design, each layer is connected horizontally to prevent
+                                                        from falling apart while feeding the next layer. By sequentially
+   Blocks                                                         feeding and forming each layer, the system can assemble a 3D
+                                                                      object.
+
+                                                      Each proposed design has both advantages and disadvantages.
+                                                   The design using a pin-based display enables fast and inter-
+  Linear                                                             active rendering of 3D shapes, regardless of resolution. The
+ Actuator       A       B      C      D       E        F      G          construction time depends only on the speed of the motorized
+                                                                  pins and the number of layers, assuming the connection speed
+  Figure 3. Illustration of parallel assembly using a pin-based display.         is negligible. However, it can only support elements of a sin-
+The ﬁrst design uses a pin-based display to push elements into      gle material as there is no way to change the element during
+place and then connect them. As illustrated in Figure 3, the as-     production. In addition, miniaturizing shape displays is also
+sembler consists of an N x N grid of motorized pins and linear     an engineering challenge. Compared to the pin-based design,
+
+                                                 102
+
+[page 5]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+the second design is a simpler in mechanism, thus can be more      pealing due to their speed and size, for millimeter scale (e.g.,
+easily scaled, as it requires only a binary linear actuator for     1 mm [17] to 10 mm [8]), manufacturing complexity presents
+vertical displacement. This design also could support multi-      difﬁculty for large numbers of elements.
+material elements by switching the material for each layer or
+                                                       Thermal and photochromic bonding are other reversible con-
+computationally compound multiple elements for each feeder.
+                                                                nection methods. These bonding mechanisms leverage phaseOn the other hand, the assembly time could increase linearly
+                                                          change of materials between liquid and solid to bond elements.
+as the number of vertical layers becomes larger, because even
+                                                                Similar to soldering, thermal bonding uses heating to changeif the connection can be switched instantly, there is still a
+                                                                 the phase of a material from liquid to solid, and cooling tobottleneck of the horizontal feeder having to travel the entire
+                                                                     solidify the bond. For fast phase changing, it is common tolength of one dimension for each layer.
+                                                              use a low-temperature melting metal such as Galium or Field’s
+We prototyped both designs, but in this paper we focus on the      metal, which melts at 40-80C degree [20, 29]. Thermal bond-
+ﬁrst design with a pin-based display due to its fast assembly      ing is used in recent work on liquid metal 3D printing [20, 50].
+time.                                                            Existing systems use a heater (e.g., resistive heating [29]), but
+                                                             cooling the metal at room temperature takes time. An alter-
+                                                                  native phase-changing connection is photochromic bonding,Connection and Disconnection Mechanism
+                                                        which leverages UV or visible light to change the phase of ma-The next key design component is the connection and dis-
+                                                                             terials such as azobenzene [1] or liquid crystal materials [40].connection mechanism. A switchable connector is the key to
+                                        We also expect that reversible dry adhesion, which can con-allow the material elements to be reusable for reconstructable
+                                                               nect elements with Van der Waals force, could be anothershape formation. An appropriate design and selection of the
+                                                         approach [22, 31]. Although these methods are promising,connection mechanism is important for several reasons. First,
+                                                                they have not been substantially explored for connecting mod-the speed of switching between connection and disconnec-
+                                                                     ular robots or digital assembly.tion signiﬁcantly affects the entire assembly time because the
+formation of each layer depends on the switching time. For    We prototyped 10 mm blocks with three different connectors
+example, if switching between connection and disconnection     (permanent magnet, electro-permanent magnet, and thermal
+takes 10 seconds, constructing each layer takes more than 10     bonding using Field’s metal). We decided to further explore
+seconds, and therefore it would take N x 10 seconds to build     and implement a design using permanent magnetic connectors
+N-layer objects, which is too slow for real-time interaction.     due to the simple manufacturing and faster speed of connection
+Moreover, the connection mechanism would have the great-     and disconnection of this approach.
+est impact on the cost and complexity of manufacturing the
+elements. Thus, the connector design must be carefully con-    MAGNETIC CONNECT-DISCONNECT MECHANISM
+sidered with regard to speed and manufacturing complexity.      Block Design
+
+A variety of switchable connectors have been proposed in the
+literature of modular self-reconﬁgurable robots. We summa-
+rize some of these approaches in Table 1.
+
+Mechanical latching is the simplest and most common way
+for reversible connection (e.g., LEGO blocks). While existing
+systems in modular robots usually achieve mechanical latching
+with internal motors and actuators [30], past work in digital
+materials has explored micro-scale mechanical latching by
+press ﬁtting [4]. As mechanical latching can be achieved with
+simple mechanical force, elements can be simple to fabricate.
+However, depending on the design the external assembler can
+be complicated and switching the connection may be slow.
+
+Magnetic force is another option. The simplest connection
+uses a permanent magnet to connect and uses external force                     Figure 5. Design of a single Dynablock.
+to push or rotate the magnet to disconnect. This approach has     Each element of Dynablock is a 9.4 mm 3D printed block. We
+been explored in several systems [42, 56]. Electromagnetic     chose a simple magnetic connection for easy and fast manu-
+connection can be faster as it can switch states by running      facturing. It is also inexpensive, which allows for scalability.
+current, and it can be fabricated with a standard PCB man-     Systems, like ours, that employ ﬁxed magnets for connection
+ufacturing [34, 45, 48]. However, one notable disadvantage     must address the problem of polarity: in order to attract and
+of using electromagnets is power consumption: The electro-     connect, the two mating faces must always have opposite po-
+magnet requires continuous current to hold the magnetic force.       larity. Inspired by [42], we use an omni-directional magnetic
+On the other hand, electrostatic and electro-permanent mag-     connector for horizontal connection to address this problem.
+netic connection can maintain the connection. For example,     Each horizontal face has a spherical pocket containing an N35
+an electro-permanent magnet can be switched to the connec-      spherical magnet with a 3 mm diameter. The diameter of the
+tion state with pulse current without requiring continuous     pocket is slightly larger (3.3 mm) than the magnet inside, al-
+current [19]. Although these connection mechanisms are ap-     lowing the magnet to rotate freely within the pocket, while
+
+                                                 103
+
+[page 6]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+ Type                    Connection          Disconnection         Time    Manufacturing  Examples
+ Mechanical Latching       Push / Rotate          Pull / Rotate            1 - 10s   Simple              [4, 36]
+ Permanent Magnet        None               Push / Rotate              0.1 - 1s  Simple             [28, 39, 42, 56]
+ Electromagnet           Run Current          Turn off Current         0 - 0.1s  Complex            [3, 18, 51]
+ Electrostatic             Apply Voltage        Turn off Voltage         0 - 0.1s  Complex           [16, 17]
+ Electro-permanent magnet  Run Pulse Current     Pulse Current           0 - 0.1s  Complex           [8]
+ Thermal bonding          Heat and Cool        Heat                  1 - 30s   Simple             [10, 20, 29, 53]
+ Photochromic bonding     Expose Visible Light  Expose UV Light / Heat   1 - 10s   Simple              [1, 40]
+ Dry Adhesion              Surface Contact      Reduce the Contact Area  1 - 10s   Simple             [22, 31]
+                                                  Table 1. A list of switchable connectors.
+
+the (2.5 mm) hole on the face is small enough to prevent the    We found that the 1 mm thick spacer and 0.5 mm thick slit
+magnet from escaping. Because each spherical magnet can      are thick enough to reduce the magnetic attraction, while thin
+rotate freely, when two faces are brought together, their two     enough to allow stable connection when the spacer is removed.
+magnetic connectors can rotate and align their polarities. Each
+horizontal face also has a slit with 0.5 mm in depth and 4 mm
+in width, which receives a spacer to separate blocks during
+assembly. To support vertical connection, we embed a thin
+(φ3 mm x 0.5 mm thickness) disc-shaped magnet in both top
+and bottom faces. Each block has four studs (φ1 mm x 1
+mm thickness) on the top and mating cylindrical holes (φ1.4
+mm x 1.2 mm thickness) on the bottom. These studs prevent
+horizontal rotation between vertically stacked blocks.
+
+Mechanism for Horizontal Connection and Disconnection
+Next, we describe the mechanism for connection and discon-
+nection using the shape-display. The block elements of Dyn-                                                                                  Figure 7. Mechanism for horizontal connection.
+ablock are stacked on top of the pin arrays. As described in
+the design section, each pin can push the vertically connected     Figure 7 shows a photo of the system viewed from the side,
+stacked blocks.                                                along with an illustration of the horizontal magnet connections.
+                                                               In the stacked state, all ﬁve magnets on the top layer are
+    Disconnected              Connected              disconnected due to the white 1 mm spacer. Therefore, an
+ (Two magnets are separated)         (The spacer is now removed)        actuated pin can individually push up the blocks on top of it
+                                                            without affecting neighboring blocks. The photo in ﬁgure 7
+                                                                 depicts the state after the three center blocks are pushed up
+                                                             with the pin. At the top of the block holder, there is no longer
+                                                              a spacer to prevent the magnets from forming a connection, so
+                                                                   the three blocks connect horizontally. Note that the separating
+                                                              spacer only exists at the center to ﬁt within each slit, so that
+                            Pin             Spacer          the blocks can be densely packed within the block holder and
+                                     (1mm thickness)      don’t shift when pushed up.
+
+Figure 6. Horizontal connection is achieved by a pair of rotatable sphere
+magnets.                                            Mechanism for Vertical Connection and Disconnection
+                                             By default, the blocks connect vertically when stacked in
+Figure 6 illustrates the mechanical design. As described above,      the block holder.  Thus, to create an overhang or internal
+each block has a 0.5 mm deep slit, which receives a 1 mm      hole structure, blocks must be disconnected in the vertical
+thick spacer attached to the bottom of the plate that serves as     dimension.
+an obstacle to horizontal connection. Although there is still
+magnetic attraction between blocks, it is too weak to connect                       Stay Connected
+the blocks. This horizontal separation mechanism allows each                                    (Strong Connection)
+pin to individually push the stacked blocks without interfering
+with nearby stacks.
+
+For stable connection and disconnection, a careful design must
+be considered. For example, if the spacer and slit are too thin,
+then the distance between two magnets could be too short to
+maintain strong magnetic attraction. On the other hand, if the                      Disconnected                                                                                             Push
+spacer and slit are too thick, then it can be difﬁcult to attract                                (Weak Connection)
+and connect with nearby magnets once the spacer is removed.                   Figure 8. Sketch of vertical disconnection.
+
+                                                 104
+
+[page 7]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+For vertical disconnection, we take advantage of the difference
+in the attraction force between slightly different magnets on
+horizontal and vertical surfaces. We use N35 3 mm sphere
+magnets for horizontal connection, and N45 3 mm with 0.5
+mm thick disc magnets for vertical connection. The attraction
+force of the vertical connections is smaller than that of the
+horizontal connections. The pull force and surface ﬁeld of
+the vertical connection (N45 3 mm x 0.5 mm disk magnet)
+are 0.10 kgf and 1,650 gauss, while the horizontal connection
+(N35 3mm sphere magnet) achieves 0.16 kgf and 8,060 gauss
+respectively. This allows the vertically connected blocks to be
+detached while maintaining the horizontal connection.
+
+Figure 8 shows a side view of this mechanism. On the left, the
+two top blocks are horizontally connected while also vertically
+connected to the blocks in the layer below. When pushing
+up only one block, the horizontal connection is stronger than
+the vertical connection. This makes it possible to create an
+overhanging structure without needing a support structure.
+
+Note that the vertical disconnection is only invoked to detach
+blocks from the underlying layer, but in an assembled object
+the vertical connection between blocks is maintained. This
+allows the rendered object to be stable without breaking when
+grasped.
+
+To disassemble the rendered object, the system drops each pin
+to its initial position. Then, the object is pushed down into      Figure 9. Dynablock’s parallel assembler implemented using a shape
+the block holder, breaking the horizontal connections between       display. Perspective (A) Front (B) Side (C)
+the blocks. Once the blocks are in their initial positions, the
+system can reconstruct and render a new shape.
+
+DYNABLOCK: SYSTEM AND IMPLEMENTATION
+In this section, we describe the design and implementation of
+Dynablock.
+
+Parallel Assembly with a Pin-based Shape Display
+For the parallel assembler, we built a pin-based shape display.
+Taking inspiration from FEELEX [15] and shapeShift [44],
+we used a geared DC motor and a motorized lead screw for
+linear actuation.
+The blocks are held within the 3D printed block holder, as        Figure 10. The shape display with the block holder on the right half.
+shown in Figure 10. In each cell, the block holder has a 4 mm
+wide, 1 mm thick spacer to separate neighboring blocks. This    We fabricated the pins, the lead screws, and blocks with an
+spacer prevents them from connecting horizontally.                 inkjet 3D printer (Keyence Agilista 3200) with water soluble
+                                                              support material. In total, we fabricated 384 (= 24 x 16) pins
+The assembler consists of a 24 x 16 array of motor-driven pins.
+                                                       and lead screws, and 3,072 (= 24 x 16 x 8 layers) blocks. To
+Each pin moves up and down, driven by a small DC motor                                                                   create the magnetic blocks, we embedded spherical magnets
+(TTMotors TGPP06-D700) and a 3D printed lead screw (2
+                                                                       in each block by hand and inserted disk magnets using a bench
+mm pitch, 4 starts, 120 mm in length). TGPP06-D700 is 6                                                                      vice.
+mm in diameter and 29 mm in length and can rotate 47 rpm
+with 1:700 gear ratio. The 2 mm 4 starts lead screw can travel      In order to connect motors to a printed circuit board (PCB), we
+12 mm per second without load, and each motor consumes     designed and fabricated a custom motor holder. A 3D printed
+approximately 60 mA. The pins are 3D printed with a nut at     motor holder is attached to each DC motor, soldered with a
+the bottom to travel along the lead screw. Each pin is 120     2.54 mm pitch female pin header at the bottom for simple
+mm long and has a 7mm square cross section with a 5 mm      fabrication and assembly. Each motor holder is ﬁxed with
+diameter hole from top to bottom, and an N45 disk magnet (φ      a 3mm acrylic plate with an 8mm hole. The motor holder
+3mm x 2.4 mm thickness) is attached at the top. Guide grids at     has clutches to ﬁx the motor’s position and prevent it from
+the top prevent pins from rotating and ensure that pins travel      rotating. The motor is connected to a printed circuit board
+vertically. The 24 x 16 guide grids have 7.5 mm square holes     and aligned vertically through an L-shaped male pin header,
+with 10.16 mm pitch and are cut from a 5 mm acrylic plate.     aligned horizontally with a 10.16 mm (= 2.54 mm x 4) pitch.
+
+                                                 105
+
+[page 8]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+                                                   The user interface of the software is built using Three.js
+                                                       and React.js, and communicates with the Arduino controller
+                                                            through a Node.js server. The Node.js server logs commands
+                                                                    sent to the Arduino, such as the running time and the direction
+                                                                of each motor. The log is stored as JSON data and tracks the
+                                                                 duration of pushing each pin, and based on these data we can
+                                                       compute the pin positions. The Node.js server feeds the infor-
+                                                         mation to the front-end to simulate and visualize the current
+                                                                    positions of the pins in a browser through websocket. To track
+                                                                 the user interaction and vertical displacement, we mounted a
+                                                           Kinect depth camera above the system. Figure 13 illustrates
+                                                                   the entire architecture of software and hardware of Dynablock.
+
+                                                                                                      Depth Camera
+                                                                                       Motion Tracking
+
+Figure 11. Components of our implementation of Dynablock’s parallel
+assembler.
+
+Motor holders are fabricated with the Form 2 3D printers using
+standard clear resin.
+                                                                                                                                               External
+Each controller PCB comprises twelve dual motor drivers                                                        Power Supply
+(TB6612FNG) and six shift registers (74HC5959). Each mo-
+tor driver can switch the direction of two motors using an
+H-bridge and each shift register can individually control three                                                           x384 (24x16)
+                                                                                          Position Tracking
+of the dual motor drivers (i.e., six motors). Thus, for each row,
+one PCB can independently control the direction of 24 mo-        Pin    : Position                                         x96 (6x16)
+tors. The speed of each motor can be also controlled through         PinPin 1:2:    27
+                                                                                                      Daisy-chained Shift Register                                                                                                                                                                                                                     ...                                                                                                                                                                                                  ...pulse-width modulation (PWM). The shift register is con-                                                                                3                         (Serial-in Parallel-out)                                                                                         Pin                                                                                                 N:
+trolled through a daisy-chained serial-in parallel-out signal,
+sharing the latch and clock among all PCBs. Thus, all the       Figure 13. System architecture of our dynamic 3D printing prototype.
+shift registers are controlled with three digital pins from an Ar-
+duino Uno. The VCC of the controller is connected to 5V and
+the external voltage for DC motors is connected to a DC 5V      Stability of Connection
+power supply . These low-cost components support scalable     Dynablock has a unique ability to assemble a 3D shape with
+production (in our prototype, a DC motor, a motor driver, and     overhanging parts. However, it depends on the stability of
+a shift register costs US $3.10, $0.90, and $0.30 respectively).     the magnetic connectors.  Our prototype uses N35 3mm
+                                                  neodymium sphere magnets. The force required to detach
+                                                     two magnets was 80 g. We conducted a test to ﬁnd out how
+Software
+                                                many magnets can hold each other horizontally without col-
+We built an interactive voxel editor and simulator (Figure 12).                                                                   lapsing. We found that the maximum number of blocks in
+The voxel editor allows the interactive design of objects that                                                                 horizontal cantilever was eight (Figure 14). We also tested
+can be formed by Dynablock. The user imports an 3D design                                                            a vertical overhanging structure like an icicle growing down-
+as an STL ﬁle which our software converts to voxels at an                                                             wards: these magnets hold together at most 25 blocks.
+appropriate resolution. The user also can interactively edit the
+shape of imported object or create a shape from scratch. Once
+the user conﬁrms the shape to be rendered, then the simulator
+shows and tracks the current position of the array of 24 x 16
+actuated pins.
+
+                                                                                        Figure 14. Horizontal overhanging.
+
+                                                 APPLICATION SCENARIOS
+                                                               In this section, we illustrate several possible application sce-
+          Figure 12. Interactive voxel editor and simulator.               narios with dynamic 3D printers.
+
+                                                 106
+
+[page 9]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+Dynamic Physicalizable Textbook                           deﬁne variables or abstract attributes for parametric design
+Today, an augmented reality system can show an interactive 3D      through direct and gestural interaction [24, 47]. By leveraging
+image for a textbook. For example, a natural history textbook      this capability, the user could interactively design and fabri-
+can show an animated Brontosaurus, a chemistry textbook can      cate in a physical space, similar to the man-machine dialogue
+show a water molecule, and an architecture textbook can show     proposed by Frazer et al. and later tangible CAD interfaces [5,
+Mies van der Rohe’s Barcelona Pavilion.                             7].
+
+                                                                       A             B           C          D              E
+
+                                                                                      Figure 16. Direct interactive fabrication.
+
+                                                          For example, when designing a table, a user can ﬁrst create a
+                                                                     large disk for the table top (Figure 16 A), then create a cylinder
+                                                                       for the table’s leg (Figure 16 B). The user can easily attach the
+                                                                       table top and the leg (Figure 16 C). If the table top is too small,
+                                                                 the user can detach and disassemble it (Figure 16 D), then
+Figure 15. Airplane model rendered with dynamic physicalizable text-     design and generate a larger version (Figure 16 E). This new
+book.                                              workﬂow can introduce direct touch interaction to the current
+                                                                     interactive fabrication workﬂow [52]. Moreover, similar toWhat if a textbook could generate physical 3D shapes with
+                                                                  faBrickation [27], the user can attach 3D printed parts into thewhich a student can interactively explore a concept? For ex-
+                                                                 object rendered by Dynablock to achieve a higher resolutionample, imagine a student reading a design textbook explaining
+                                                                or embed different materials.the aerodynamics of an airplane. The student pushes a “ren-
+der” button, and the book immediately generates a physical
+                                                DISCUSSIONaircraft model. The actual physical object can leverage di-
+rect manipulation. For example, the system can synchronize      Resolution
+a projector and a depth camera to visualize a computational     While our current implementation uses 9 mm blocks, the size
+ﬂuid dynamics simulation and project the air ﬂow around the      of blocks depends on the size of embedded magnets.  Our
+model. In contrast to using only visual information, a student      ﬁrst prototype uses 3 mm sphere magnets, but the block size
+can explore complex ideas by directly manipulating tangible     can be reduced by using smaller magnets. For example, we
+objects. We can also leverage a Hall effect sensor array like      prototyped 3 mm size blocks with commercially available N50
+GaussSense [25] to detect the position and the orientation of     1 mm sphere neodymium magnets. However, to reduce the
+the assembled object on a ﬂat surface. This way, the phys-     element size, the parallel assembler must also be scaled down,
+ical object can be used as a tangible controller for various     which requires overcoming the engineering problem to minia-
+education and design applications.                                   turize the assembler’s various electrical and mechanical parts.
+                                                    The geared motor used in our prototype has a 6 mm diameter,
+On-demand Haptic Proxy Objects for VR                        so in our current design the pitch between two blocks cannot
+While virtual reality is emerging in various applications, a key     be smaller than 6 mm. To further reduce the pitch size, we
+research topic is how to provide rich and high resolution haptic     might use push-pull ﬂexible linkages, similar to the inFORM
+feedback synchronized with visual information [44, 56]. For     system [6]. Alternatively, prior work suggests that it is pos-
+example, when playing a game in virtual reality, a controller      sible to implement a more closely packed, higher resolution
+may be used to represent different objects depending on the      pin-based display using a fusible alloy clutch array [35]. Thus,
+situation: a steering wheel, a ﬁshing rod, or a guitar. In such    we believe our design of Dynablock can be scaled to 3 mm
+cases, dynamic 3D printing could create on-demand haptic     block resolution without fundamental design changes.
+proxy objects for VR. Inspired by the the robotic assembly
+of haptic proxy objects [56], we envision that a dynamic 3D     Speed
+printer enables a user to immediately create a custom phys-     While our current prototype can form a shape in seconds, the
+ical object and use it as a haptic proxy for the visual image     shape has at most only eight layers. However, if the element
+presented in the head-mounted display. While this object      size becomes smaller, the required number of layers would
+would not dynamically change its shape in real-time, the user      also increase. Then, does the assembly time also increase
+could form different physical controllers to match the visual      linearly with resolution? We note that the assembly time would
+appearance.                                                 only depend on the travel speed of actuated pins (i.e., how
+                                                           long it takes to go up eight layers), assuming the connection
+Direct Interactive Fabrication                               and disconnection time is negligible.  For example, if the
+Dynamic 3D printing would enable a new design workﬂow     time to push each layer is longer than the time to switch the
+for digital fabrication. One notable advantage of dynamic      connection, then the completion time of one layer depends
+3D printing is the capability of connecting and disconnecting      solely on the actuation speed. Assuming the assembly time
+building blocks through direct manipulation. The user can also      of one layer is constant and independent of the horizontal
+
+                                                 107
+
+[page 10]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+resolution, we expect the speed of formation in dynamic 3D      three blocks higher, so that the tool can hold an additional
+printing would be fast enough even in higher resolution.           three blocks for each pin). Moreover, the tool cannot currently
+                                                             scan the precise shape of the modiﬁed object. However, if we
+Regarding the actuation speed, faster motors exist with the                                                           can add a sensor in the separator to detect the block, we could
+same 6 mm diameter (1:24, 1:136). Although using these fast
+                                                              scan the three dimensional shape while clearing the object. As
+geared motors may decrease the compilation time to a speed                                                                   future work, we plan to address these limitations.
+comparable to current shape displays [44], there is a trade-off
+between travel speed and torque as the faster geared motors
+may be too weak to lift the magnetic blocks. Thus, faster     Smart Blocks with Embedded Electronics
+motors may require a different connection method or design.     Although the ultimate goal of dynamic 3D printing is to create
+                                                                   objects that can dynamically transform, as discussed in previ-
+Connector                                                  ous sections, a self-reconﬁguring module is out of scope in the
+As we discussed, the connection mechanism plays an impor-     near future. Miniaturized ﬂying or wheel-based robots [21]
+tant role in assembly speed. If it takes a long time for elements     have been explored in the literature, but it is still difﬁcult for
+to connect or disconnect with neighbors, assembly will be     them to assemble and disassemble in seconds. However, it
+too slow. In this prototype, we chose permanent magnets and    may be possible to create “smart” block elements in this size,
+mechanical disconnection for simplicity and ease of construc-    by embedding micro-electronic components. For example,
+tion. While we note this method works at the millimeter scale,    we can embed a multi-colored LED into each block to dy-
+further reduction in size to sub-millimeter or even micrometer     namically change the appearance of the printed object. One
+scale may require a different connection mechanism. There      technological challenge to achieve this is power supply, but
+are several promising alternatives. For example, one possible         it should be possible by creating a path similar to [10] or by
+connection mechanism is dry adhesion leveraging the Van der     using wireless power supply [49]. Similar to prior work that
+Waals force in a hair or gecko-like structure [31]. Another      integrates electronic components into 3D printed objects [32,
+possible solution is to use MEMS or ASIC based electro-      33], we are also interested in embedding sensors into individ-
+permanent magnets discussed in  [8]. We are interested in      ual components for touch sensing or distributed shape detec-
+exploring these alternative connection methods.                     tion. In the future, this may enable digital clay, which can be
+                                                         assembled through direct manipulation, and shapes that can
+LIMITATIONS AND FUTURE WORK                         be synchronously detected and encoded digitally for further
+Error Handling and Correction                                  computation.
+The current implementation is an open-loop system in both
+pin positioning and error handling. We plan to implement
+a limit switch for each motorized lead screw and reset the    CONCLUSION
+position when it reaches the bottom. This would enable the      In this paper, we proposed Dynamic 3D Printing, a new class a
+software to detect the pin positions for more reliable actuation.      class of systems for rapid and reconstructable shape formation.
+Also, in our prototype, we did not implement a mechanism to     Our main contribution is the design exploration of a Dynamic
+detect errors. By using more sophisticated computer vision    3D Printing system, by introducing two key elements: 1)
+techniques or embedded sensing, we plan to implement more     a parallel assembler and 2) fast switchable connectors. To
+advanced error correction. Such a closed-loop system will     demonstrate the idea, we developed Dynablock, a proof-of-
+increase the stability and reliability of the assembly.             concept prototype that leverages a 24 x 16 pin-based shape
+                                                                display as a parallel assembler. Dynablock assembles andUsefulness and Stability of the Objects
+                                                              disassembles 3,000 9 mm individual blocks. We describe theAlthough the printed objects can be held and manipulated
+                                                               design and implementation of a switchable connection methodwithout falling apart, they are not as sturdy as conventional
+                                                             using permanent magnets, which enables small and low-cost3D printed objects. Thus, we do not think the current system
+                                                              block elements. We discussed how the Dynablock’s capabilitycould immediately replace conventional 3D printing. However,
+                                                               of fast and reconstructable shape formation can open newwe think our tool could better support design and prototyping
+                                                                 application scenarios, which have not been explored in the(playing a similar role to LEGO or clay), which does not
+                                                                  current fabrication research. In the future, we envision that arequire a stable ﬁnal product.
+                                                      dynamic 3D printer could become an interactive medium, in
+Process for Reconstruction                                which the user can think, design, explore, and communicate
+To disassemble the printed object, the tool currently requires     through dynamic and interactive physical representation.
+the user to manually push the blocks down to below the table.
+This process is tedious and error prone. In the future, this
+could be automated using a single plate that automatically    ACKNOWLEDGMENTS
+clears the object by moving from the top of the table to the    We thank Alexa Siu for her advice on the pin-based shape
+surface. Another limitation of the object clearing is that the      display. We also thank Shin Hanagata, Ryosuke Nakayama,
+user cannot add external blocks after printing since there is     Naomichi Fujiuchi, Natsuki Katayama, Shohei Aoki, and
+no additional room to clear the added external blocks, which     Kunro Hino for their help on building blocks.  This re-
+results in the different level after the clearing. We could alle-     search was supported by the JST ERATO Grant Number
+viate this problem by changing the initial position of the pins    JPMJER1501, NSF CAREER award IIS 1453771, and the
+to provide additional free space (e.g., set the initial position     Nakajima Foundation.
+
+                                                 108
+
+[page 11]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+REFERENCES                                                  11. Jonathan Hiller. 2011. Digital Materials: Voxel Design,
+ 1. Haruhisa Akiyama and Masaru Yoshida. 2012.                 Rapid Assembly, Structural Properties, And Design
+    Photochemically Reversible Liquefaction and                  Methods. (2011).
+    Solidiﬁcation of Single Compounds Based on a Sugar
+                                                                12. Jonathan Hiller and Hod Lipson. 2009a. Design and
+    Alcohol Scaffold with Multi Azo-Arms. Advanced
+                                                                       analysis of digital materials for physical 3D voxel
+    Materials 24, 17 (2012), 2353–2356. DOI:
+                                                                           printing. Rapid Prototyping Journal 15, 2 (2009),
+    http://dx.doi.org/10.1002/adma.201104880
+                                                             137–149. DOI:
+ 2. Jason Alexander, Anne Roudaut, Jürgen Steimle, Kasper          http://dx.doi.org/10.1108/13552540910943441
+   Hornbæk, Miguel Bruns Alonso, Sean Follmer, and
+                                                                13. Jonathan D Hiller and Hod Lipson. 2009b. Fully
+   Timothy Merritt. 2018. Grand Challenges in
+                                                                      recyclable multi-material printing. In Solid Freeform
+    Shape-Changing Interface Research. , Article 299 (2018),
+                                                                   Fabrication Proceedings. Citeseer, 98–106.
+   14 pages. DOI:
+    http://dx.doi.org/10.1145/3173574.3173873                   14. Hiroshi Ishii, Dávid Lakatos, Leonardo Bonanni, and
+                                                                     Jean-Baptiste Labrune. 2012. Radical Atoms: Beyond
+ 3. Byoung Kwon An. 2008. Em-cube: cube-shaped,
+                                                                  Tangible Bits, Toward Transformable Materials.
+    self-reconﬁgurable robots sliding on structure surfaces. In
+                                                                        interactions 19, 1 (Jan. 2012), 38–51. DOI:
+    Proceedings of the 2008 IEEE International Conference
+                                                                    http://dx.doi.org/10.1145/2065327.2065337
+   on Robotics and Automation (ICRA ’08). IEEE,
+    3149–3155. DOI:                                           15. Hiroo Iwata, Hiroaki Yano, Fumitaka Nakaizumi, and
+    http://dx.doi.org/10.1109/ROBOT.2008.4543690               Ryo Kawamura. 2001. Project FEELEX: Adding Haptic
+                                                                  Surface to Graphics. In Proceedings of the 28th Annual
+ 4. Kenneth C Cheung and Neil Gershenfeld. 2013.
+                                                              Conference on Computer Graphics and Interactive
+    Reversibly assembled cellular composite materials.
+                                                                Techniques (SIGGRAPH ’01). ACM, New York, NY,
+    science (2013), 1240889. DOI:
+                                                   USA, 469–476. DOI:
+    http://dx.doi.org/10.1126/science.1240889
+                                                                    http://dx.doi.org/10.1145/383259.383314
+ 5. Bruno R. De Araùjo, Géry Casiez, and Joaquim A. Jorge.
+                                                                16. Mustafa Emre Karagozler, Jason D Campbell, Gary K
+    2012. Mockup Builder: Direct 3D Modeling on and
+                                                                  Fedder, Seth Copen Goldstein, Michael Philetus Weller,
+   Above the Surface in a Continuous Interaction Space. In
+                                                           and Byung Woo Yoon. 2007. Electrostatic latching for
+    Proceedings of Graphics Interface 2012 (GI ’12).
+                                                                  inter-module adhesion, power transfer, and
+    Canadian Information Processing Society, Toronto, Ont.,
+                                                            communication in modular robots. In Proceedings of the
+    Canada, Canada, 173–180.
+                                                         2007 IEEE/RSJ International Conference on Intelligent
+    http://dl.acm.org/citation.cfm?id=2305276.2305305
+                                                              Robots and Systems (IROS ’07). IEEE, 2779–2786. DOI:
+ 6. Sean Follmer, Daniel Leithinger, Alex Olwal, Akimitsu           http://dx.doi.org/10.1109/IROS.2007.4399492
+   Hogge, and Hiroshi Ishii. 2013. inFORM: Dynamic
+                                                                17. Mustafa Emre Karagozler, Seth Copen Goldstein, and
+    Physical Affordances and Constraints Through Shape and
+                                                                         J Robert Reid. 2009. Stress-driven mems assembly+
+    Object Actuation. In Proceedings of the 26th Annual
+                                                                              electrostatic forces= 1mm diameter robot. In Proceedings
+  ACM Symposium on User Interface Software and
+                                                                         of the 2009 IEEE/RSJ International Conference on
+    Technology (UIST ’13). ACM, New York, NY, USA,
+                                                                            Intelligent Robots and Systems (IROS ’09). IEEE,
+    417–426. DOI:
+                                                            2763–2769. DOI:
+    http://dx.doi.org/10.1145/2501988.2502032
+                                                                    http://dx.doi.org/10.1109/IROS.2009.5354049
+ 7. John Frazer. 1995. An evolutionary architecture. (1995).
+                                                                18. Brian T Kirby, Burak Aksak, Jason D Campbell, James F
+ 8. Kyle Gilpin, Ara Knaian, and Daniela Rus. 2010. Robot         Hoburg, Todd C Mowry, Padmanabhan Pillai, and
+    pebbles: One centimeter modules for programmable             Seth Copen Goldstein. 2007. A modular robotic system
+    matter through self-disassembly. In Proceedings of the            using magnetic force effectors. In Proceedings of the
+   2010 IEEE International Conference on Robotics and           2007 IEEE/RSJ International Conference on Intelligent
+    Automation (ICRA ’10). IEEE, 2485–2492. DOI:                Robots and Systems (IROS ’07). IEEE, 2787–2793. DOI:
+    http://dx.doi.org/10.1109/ROBOT.2010.5509817                    http://dx.doi.org/10.1109/IROS.2007.4399444
+
+ 9. Seth Copen Goldstein and Todd C. Mowry. 2004.             19. Ara Nerses Knaian. 2010. Electropermanent magnetic
+    Claytronics: A scalable basis for future robots. (Nov             connectors and actuators: devices and their application
+    2004).                                                              in programmable matter. Ph.D. Dissertation.
+                                                                Massachusetts Institute of Technology.
+10. David H Gracias, Joe Tien, Tricia L Breen, Carey Hsu,
+    and George M Whitesides. 2000. Forming electrical          20. Collin Ladd, Ju-Hee So, John Muth, and Michael D
+    networks in three dimensions by self-assembly. Science          Dickey. 2013. 3D printing of free standing liquid metal
+    289, 5482 (2000), 1170–1172. DOI:                              microstructures. Advanced Materials 25, 36 (2013),
+    http://dx.doi.org/10.1126/science.289.5482.1170               5081–5085. DOI:
+                                                                    http://dx.doi.org/10.1002/adma.201301400
+
+                                                 109
+
+[page 12]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+21. Mathieu Le Goc, Lawrence H. Kim, Ali Parsaei,              30. Martin Nilsson. 2002. Heavy-duty connectors for
+    Jean-Daniel Fekete, Pierre Dragicevic, and Sean Follmer.         self-reconﬁguring robots. In Proceedings of the 2002
+    2016. Zooids: Building Blocks for Swarm User              IEEE International Conference on Robotics and
+     Interfaces. In Proceedings of the 29th Annual Symposium         Automation (ICRA ’02), Vol. 4. IEEE, 4071–4076. DOI:
+   on User Interface Software and Technology (UIST ’16).           http://dx.doi.org/10.1109/ROBOT.2002.1014378
+   ACM, New York, NY, USA, 97–109. DOI:
+                                                                31. Michael T Northen, Christian Greiner, Eduard Arzt, and
+    http://dx.doi.org/10.1145/2984511.2984547
+                                                            Kimberly L Turner. 2008. A Gecko-inspired reversible
+22. Haeshin Lee, Bruce P Lee, and Phillip B Messersmith.            adhesive. Advanced Materials 20, 20 (2008), 3905–3909.
+    2007. A reversible wet/dry adhesive inspired by mussels          DOI:http://dx.doi.org/10.1002/adma.200801340
+    and geckos. Nature 448, 7151 (2007), 338. DOI:
+                                                                32. Hyunjoo Oh, Tung D. Ta, Ryo Suzuki, Mark D. Gross,    http://dx.doi.org/10.1038/nature05968
+                                                                  Yoshihiro Kawahara, and Lining Yao. 2018. PEP (3D
+23. Daniel Leithinger and Hiroshi Ishii. 2010. Relief: A               Printed Electronic Papercrafts): An Integrated Approach
+    Scalable Actuated Shape Display. In Proceedings of the            for 3D Sculpting Paper-Based Electronic Devices. In
+    Fourth International Conference on Tangible, Embedded,         Proceedings of the 2018 CHI Conference on Human
+   and Embodied Interaction (TEI ’10). ACM, New York,           Factors in Computing Systems (CHI ’18). ACM, New
+   NY, USA, 221–222. DOI:                                     York, NY, USA, Article 441, 12 pages. DOI:
+    http://dx.doi.org/10.1145/1709886.1709928                       http://dx.doi.org/10.1145/3173574.3174015
+24. Daniel Leithinger, David Lakatos, Anthony DeVincenzi,                                                                33. Simon Olberding, Sergio Soto Ortega, Klaus Hildebrandt,
+   Matthew Blackshaw, and Hiroshi Ishii. 2011. Direct and                                                           and Jürgen Steimle. 2015. Foldio: Digital Fabrication of
+    Gestural Interaction with Relief: A 2.5D Shape Display.                                                                          Interactive and Shape-Changing Objects With Foldable
+    In Proceedings of the 24th Annual ACM Symposium on                                                                     Printed Electronics. In Proceedings of the 28th Annual
+   User Interface Software and Technology (UIST ’11).                                         ACM Symposium on User Interface Software &#38;
+   ACM, New York, NY, USA, 541–548. DOI:                                                               Technology (UIST ’15). ACM, New York, NY, USA,
+    http://dx.doi.org/10.1145/2047196.2047268                    223–232. DOI:
+25. Rong-Hao Liang, Kai-Yin Cheng, Chao-Huai Su,                 http://dx.doi.org/10.1145/2807442.2807494
+    Chien-Ting Weng, Bing-Yu Chen, and De-Nian Yang.                                                                34. Fabrizio Pece, Juan Jose Zarate, Velko Vechev, Nadine
+    2012. GaussSense: Attachable Stylus Sensing Using                                                                  Besse, Olexandr Gudozhnik, Herbert Shea, and Otmar
+    Magnetic Sensor Grid. In Proceedings of the 25th Annual                                                                           Hilliges. 2017. MagTics: Flexible and Thin Form Factor
+  ACM Symposium on User Interface Software and                                                            Magnetic Actuators for Dynamic and Wearable Haptic
+    Technology (UIST ’12). ACM, New York, NY, USA,                                                               Feedback. In Proceedings of the 30th Annual ACM
+    319–326. DOI:                                                        Symposium on User Interface Software and Technology
+    http://dx.doi.org/10.1145/2380116.2380157
+                                                          (UIST ’17). ACM, New York, NY, USA, 143–154. DOI:
+26. Yusuke Maeda, Ojiro Nakano, Takashi Maekawa, and             http://dx.doi.org/10.1145/3126594.3126609
+    Shoji Maruo. 2016. From CAD models to toy brick
+                                                                35. Benjamin J Peters. 2011. Design and fabrication of a
+    sculptures: A 3D block printer. In Proceedings of the
+                                                                             digitally reconﬁgurable surface. Ph.D. Dissertation.
+   2016 IEEE/RSJ International Conference on Intelligent
+                                                                Massachusetts Institute of Technology.
+    Robots and Systems (IROS ’16). IEEE, 2167–2172. DOI:
+    http://dx.doi.org/10.1109/IROS.2016.7759340                 36. George A Popescu, Tushar Mahale, and Neil Gershenfeld.
+                                                               2006. Digital materials for digital printing. In NIP &27. Stefanie Mueller, Tobias Mohr, Kerstin Guenther,
+                                                                      Digital Fabrication Conference, Vol. 2006. Society for    Johannes Frohnhofen, and Patrick Baudisch. 2014.
+                                                            Imaging Science and Technology, 58–61.    faBrickation: Fast 3D Printing of Functional Objects by
+    Integrating Construction Kit Building Blocks. In              37. Ivan Poupyrev, Tatsushi Nashida, Shigeaki Maruyama,
+    Proceedings of the SIGCHI Conference on Human              Jun Rekimoto, and Yasufumi Yamaji. 2004. Lumen:
+    Factors in Computing Systems (CHI ’14). ACM, New              Interactive Visual and Shape Display for Calm
+    York, NY, USA, 3827–3834. DOI:                           Computing. In ACM SIGGRAPH 2004 Emerging
+    http://dx.doi.org/10.1145/2556288.2557005                      Technologies (SIGGRAPH ’04). ACM, New York, NY,
+                                                   USA, 17–. DOI:28. Satoshi Murata, Eiichi Yoshida, Akiya Kamimura,
+    Haruhisa Kurokawa, Kohji Tomita, and Shigeru Kokaji.           http://dx.doi.org/10.1145/1186155.1186173
+    2002. M-TRAN: Self-reconﬁgurable modular robotic         38. Majken K. Rasmussen, Esben W. Pedersen, Marianne G.
+    system. IEEE/ASME transactions on mechatronics 7, 4            Petersen, and Kasper Hornbæk. 2012. Shape-changing
+    (2002), 431–441. DOI:                                              Interfaces: A Review of the Design Space and Open
+    http://dx.doi.org/10.1109/TMECH.2002.806220                   Research Questions. In Proceedings of the SIGCHI
+29. Jonas Neubert, Arne Rost, and Hod Lipson. 2014.               Conference on Human Factors in Computing Systems
+    Self-soldering connectors for modular robots. IEEE            (CHI ’12). ACM, New York, NY, USA, 735–744. DOI:
+    Transactions on Robotics 30, 6 (2014), 1344–1357. DOI:         http://dx.doi.org/10.1145/2207676.2207781
+    http://dx.doi.org/10.1109/TRO.2014.2344791
+
+                                                 110
+
+[page 13]
+Session 3: Fabrication                                       UIST 2018, October 14–17, 2018, Berlin, Germany
+
+39. John W Romanishin, Kyle Gilpin, and Daniela Rus. 2013.     48. Ryo Suzuki, Abigale Stangl, Mark D. Gross, and Tom
+    M-blocks: Momentum-driven, magnetic modular robots.         Yeh. 2017. FluxMarker: Enhancing Tactile Graphics with
+    In Proceedings of the 2013 IEEE/RSJ International            Dynamic Tactile Markers. In Proceedings of the 19th
+    Conference on Intelligent Robots and Systems (IROS ’13).          International ACM SIGACCESS Conference on
+    IEEE, 4288–4295. DOI:                                   Computers and Accessibility (ASSETS ’17). ACM, New
+    http://dx.doi.org/10.1109/IROS.2013.6696971                    York, NY, USA, 190–199. DOI:
+                                                                    http://dx.doi.org/10.1145/3132525.3132548
+40. Shohei Saito, Shunpei Nobusue, Eri Tsuzaka, Chunxue
+    Yuan, Chigusa Mori, Mitsuo Hara, Takahiro Seki,             49. Yuki Uno, Hao Qiu, Toru Sai, Shunta Iguchi, Yota
+    Cristopher Camacho, Stephan Irle, and Shigehiro                 Mizutani, Takayuki Hoshi, Yoshihiro Kawahara, Yasuaki
+   Yamaguchi. 2016. Light-melt adhesive based on dynamic         Kakehi, and Makoto Takamiya. 2018. Luciola: A
+    carbon frameworks in a columnar liquid-crystal phase.            Millimeter-Scale Light-Emitting Particle Moving in
+    Nature communications 7 (2016), 12094. DOI:                 Mid-Air Based On Acoustic Levitation and Wireless
+    http://dx.doi.org/10.1038/ncomms12094                         Powering. Proc. ACM Interact. Mob. Wearable
+                                                                Ubiquitous Technol. 1, 4, Article 166 (Jan. 2018), 17
+41. Behnam Salemi, Mark Moll, and Wei-Min Shen. 2006.
+                                                                    pages. DOI:http://dx.doi.org/10.1145/3161182
+   SUPERBOT: A deployable, multi-functional, and
+    modular self-reconﬁgurable robotic system. In                50. Lei Wang and Jing Liu. 2014. Liquid phase 3D printing
+    Proceedings of the 2006 IEEE/RSJ International                   for quickly manufacturing conductive metal objects with
+    Conference on Intelligent Robots and Systems (IROS ’06).        low melting point alloy ink. Science China Technological
+    IEEE, 3636–3641. DOI:                                        Sciences 57, 9 (2014), 1721–1728. DOI:
+    http://dx.doi.org/10.1109/IROS.2006.281719                      http://dx.doi.org/10.1007/s11431-014-5583-4
+
+42. Philipp Schoessler, Daniel Windham, Daniel Leithinger,      51. PJ White, Kris Kopanski, and Hod Lipson. 2004.
+   Sean Follmer, and Hiroshi Ishii. 2015. Kinetic Blocks:            Stochastic self-reconﬁgurable cellular robotics. In
+    Actuated Constructive Assembly for Interaction and             Proceedings of the 2004 IEEE International Conference
+    Display. In Proceedings of the 28th Annual ACM              on Robotics and Automation (ICRA ’04), Vol. 3. IEEE,
+   Symposium on User Interface Software &#38;                  2888–2893. DOI:
+    Technology (UIST ’15). ACM, New York, NY, USA,              http://dx.doi.org/10.1109/ROBOT.2004.1307499
+    341–349. DOI:
+                                                                52. Karl D.D. Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin,    http://dx.doi.org/10.1145/2807442.2807453
+                                                           and Mark D. Gross. 2011. Interactive Fabrication: New
+43. Keita Sekijima and Hiroya Tanaka. 2015. Reconﬁgurable           Interfaces for Digital Fabrication. In Proceedings of the
+    Three-dimensional Prototype System Using Digital                Fifth International Conference on Tangible, Embedded,
+    Materials. In ACM SIGGRAPH 2015 Posters                  and Embodied Interaction (TEI ’11). ACM, New York,
+   (SIGGRAPH ’15). ACM, New York, NY, USA, Article         NY, USA, 69–72. DOI:
+    89, 1 pages. DOI:                                               http://dx.doi.org/10.1145/1935701.1935716
+    http://dx.doi.org/10.1145/2787626.2792657
+                                                                53. Zhou Ye, Guo Zhan Lum, Sukho Song, Steven Rich, and
+44. Alexa F. Siu, Eric J. Gonzalez, Shenli Yuan, Jason B.            Metin Sitti. 2016. Phase change of gallium enables highly
+    Ginsberg, and Sean Follmer. 2018. shapeShift: 2D                 reversible and switchable adhesion. Advanced Materials
+    Spatial Manipulation and Self-Actuation of Tabletop              28, 25 (2016), 5088–5092. DOI:
+   Shape Displays for Tangible and Haptic Interaction. ,             http://dx.doi.org/10.1002/adma.201505754
+    Article 291 (2018), 13 pages. DOI:
+                                                                54. Mark Yim, David G Duff, and Kimon Roufas. 2000.    http://dx.doi.org/10.1145/3173574.3173865
+                                                          Modular reconﬁgurable robots, an approach to urban
+45. Evan Strasnick, Jackie Yang, Kesler Tanner, Alex Olwal,          search and rescue. In Proceedings of the 1st International
+    and Sean Follmer. 2017. shiftIO: Reconﬁgurable Tactile         Workshop on Human-friendly Welfare Robotics Systems,
+    Elements for Dynamic Affordances and Mobile                  Taejon, Korea.
+    Interaction. In Proceedings of the 2017 CHI Conference
+                                                                55. Mark Yim, Wei-Min Shen, Behnam Salemi, Daniela Rus,   on Human Factors in Computing Systems (CHI ’17).
+                                                     Mark Moll, Hod Lipson, Eric Klavins, and Gregory S   ACM, New York, NY, USA, 5075–5086. DOI:
+    http://dx.doi.org/10.1145/3025453.3025988                         Chirikjian. 2007. Modular self-reconﬁgurable robot
+                                                               systems [grand challenges of robotics]. IEEE Robotics &
+46. Ivan E Sutherland. 1965. The ultimate display.                  Automation Magazine 14, 1 (2007), 43–52. DOI:
+    Multimedia: From Wagner to virtual reality (1965),               http://dx.doi.org/10.1109/MRA.2007.339623
+    506–508.
+                                                                56. Yiwei Zhao, Lawrence H. Kim, Ye Wang, Mathieu
+47. Ryo Suzuki, Jun Kato, Mark D. Gross, and Tom Yeh.          Le Goc, and Sean Follmer. 2017. Robotic Assembly of
+    2018. Reactile: Programming Swarm User Interfaces             Haptic Proxy Objects for Tangible Interaction and Virtual
+   Through Direct Physical Manipulation. In Proceedings of           Reality. In Proceedings of the 2017 ACM International
+    the 2018 CHI Conference on Human Factors in                 Conference on Interactive Surfaces and Spaces (ISS ’17).
+   Computing Systems (CHI ’18). ACM, New York, NY,         ACM, New York, NY, USA, 82–91. DOI:
+   USA, Article 199, 13 pages. DOI:                                                                    http://dx.doi.org/10.1145/3132272.3134143
+    http://dx.doi.org/10.1145/3173574.3173773
+
+                                                 111

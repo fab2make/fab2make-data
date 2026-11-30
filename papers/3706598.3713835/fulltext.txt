@@ -1,0 +1,1159 @@
+[page 1]
+RheoMap: Mapping Inks, Gels, Pastes, and Slurries within a
+   Rheological Embedding Space using Retraction-Extrusion
+                   Pressure Sensor Vectors
+
+               Hoang Vuong                                 Cesar Torres
+                 The Hybrid Atelier                                The Hybrid Atelier
+               University of Texas at Arlington                        UT Arlington
+                    Arlington, Texas, USA                                     Arlington, Texas, USA
+                 hxv6892@mavs.uta.edu                                    cearto@uta.edu
+
+Figure 1: (A) Viscous materials such as honey, water, and peanut butter are pneumatically retracted and extruded through an air
+tube; (B) air pressure readings collected during this process are used to generate sensor vectors that encode distinct rheological
+information; (C) a repository of 26 viscous materials with 12 sensor vectors is used to construct a rheological embedding space,
+or RheoMap; (D) reference materials serve as landmarks to design interactive tools for navigating the rheological space.
+
+Abstract                                CCS Concepts
+Viscous materials such as inks, gels, pastes, and slurries are ubiq­       • Computer systems organization Sensors and actuators; •
+uitous across domains like food science, smart materials, digital     Human-centered computing  Interactive systems and tools.
+fabrication, and the arts. However, their dynamic and unpredictable
+behavior—shifting over time and in response to environmental fac-    Keywords
+tors—poses challenges, often requiring costly equipment for accu­                                                                      rheology, viscosity, material sensing, digital fabrication
+rate rheological analysis. This paper presents a low-cost, accessible
+sensing routine that retracts and extrudes viscous materials through    ACM Reference Format:
+an air tube, generating sensor vectors rich in rheological data. By      Hoang Vuong and Cesar Torres. 2025. RheoMap: Mapping Inks, Gels, Pastes,
+embedding data from 26 rheologically diverse materials into a two-      and Slurries within a Rheological Embedding Space using Retraction-Extrusion
+                                                                              Pressure Sensor Vectors. In CHI Conference on Human Factors in Computingdimensional space, we create RheoMaps that allow for tracking
+                                                                           Systems (CHI ’25), April 26–May 01, 2025, Yokohama, Japan. ACM, New York,
+material changes over time, distinguishing concentrations, and tun­
+                                                                    NY, USA, 24 pages. https://doi.org/10.1145/3706598.3713835
+ing rheological behaviors. These maps offer practical benefits for
+detecting preparation errors, guiding material design and documen­
+tation, and providing tutorial waypoints. We further discuss how    1  Introduction
+this approach can be extended to extract relational insights from      In digital fabrication, the ability to manipulate and handle diverse
+sensor data, improving material literacy and manipulation across a       materials such as liquids, inks, pastes, slurries, and gels is becoming
+range of applications.                                                 increasingly important as the field expands beyond plastics. This
+                                                                     evolution introduces more complex, functional, aesthetic, and sus­
+                                                                       tainable material options, particularly through advancements in
+                                                  3D printing technologies. Viscous mediums, unlike their plastic
+                                                                        counterparts, are much more stubborn to work with. The materials
+                                                                    are more prone to change from often unintended chemical and
+This work is licensed under a Creative Commons Attribution 4.0 International License.      physical processes such as curing, drying, decaying, melting, or
+CHI ’25, Yokohama, Japan                                                          falling out of suspension. With these more dynamic characteristics,
+© 2025 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-1394-1/25/04                                      such materials require a different level of quality control, care, pa­
+https://doi.org/10.1145/3706598.3713835                                          tience and understanding [4]. Expertise in handling such materials
+
+[page 2]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+is often the domain of material whisperers — those with both hands-          To enhance interpretability and relational insights, we gener­
+on skills and theoretical knowledge to address the interdisciplinary             ated RheoMaps from this embedding, extending the concept
+demands of design, engineering, computation, material science, and             of latent space cartography (LSC) [27] from its traditional
+manufacturing.                                                             application in semantic spaces to a physically grounded,
+   Several factors further complicate working with viscous materi­            sensor-based domain. These RheoMaps are used to demon­
+als beyond their dynamic behaviors. Ambiguities in protocols or un­              strate the practical utility of the embedding space, offering a
+clear instructions can exacerbate these challenges, leading to issues              clear visual tool for analyzing and interpreting rheological
+with material compatibility, consistency, and dispersion [12, 38].             data.
+When working with rheological modifiers, such as thickeners or         • Dynamic Mapping Interaction Coupled with easy-to-
+thinners, many practitioners are left to rely on subjective obser­            obtain REP sensor vectors, RheoMaps can be used to uniquely
+vations of before-and-after effects. Unfortunately, these insights             serve as an actionable tool that can be integrated into making
+are rarely documented, often forgotten over time, and difficult to           and fabrication workflows. Unlike traditional static visualiza­
+replicate [37]. While sensor readings can provide immediate data on               tions, RheoMaps allow practitioners to plot new data points,
+a material’s properties, they often require a wide breadth of costly             situating their materials within rheological space in real
+equipment (e.g., viscometer, texture analyzer, rheometer) and fail to            time (Figure 1D). We demonstrate three dynamic mapping
+capture how different materials relate, interact, and perform under              interactions: (1) neighborhood mapping enables verification
+varying conditions. Scientific scales, such as the viscosity range of             of critical properties such as extrudability by determining
+honey (2,000 to 10,000 cP), demand significant recall and expertise,           whether a material aligns with the appropriate cluster of rhe-
+adding yet another layer of complexity to the process.                         ologically similar materials; (2) route guidance and detours
+  As a result, integrating these materials into digital fabrication and             allows practitioners to evaluate the effects of modifiers such
+more broadly within tangible computing, material-centered design,             as thickeners or thinners or processes like curing, observing
+and human-food interaction pose substantial challenges. To better              shifts towards target reference material landmarks; and (3)
+navigate this evolving landscape and support work with viscous             rheofencing enables real-time monitoring of material behav­
+mediums in HCI, new approaches are needed for troubleshooting              ior during processing, detecting if a material deviates from a
+and engaging with these materials such as inks [20, 34, 36, 56],             target rheological region.
+gels (silicone [38], gelatin [35], hydrogel [19], mousse [66]), pastes         In this paper, we first review sensing and sensemaking tech­
+(biomaterials [2, 49], chocolate [21, 22, 24]), and slurries (clay [3, 29]      niques for working with viscous materials in HCI. Next, we intro­
+and concrete [60]). These challenges highlight the need for a more      duce the REP sensing routine and our RheoMap generation method.
+accessible, systematic method for understanding viscous materials.    We then present a set of RheoMaps and their characterization, and
+This work contributes:                                           demonstrate how these maps can be used in dynamic mapping
+    • Rheological Sensing Routine. Inspired by the action of       interactions. Finally, we discuss opportunities to expand RheoMaps,
+      drawing a milkshake through a straw (Figure 1A), we in­      including adding environmental factors like humidity and temper­
+      troduce a simple, low-cost rheology sensing technique that      ature as map layers, developing shared RheoMaps for ecological
+      uses an off-the-shelf pneumatic system (Programmable Air -      validation of material recipes across different users, materials, tools,
+      PA) and a sensing system (ThingPlus with Micro Pressure     and techniques, and improving documentation by incorporating
+       Sensor) to record pressure data as small material samples (20-      reference waypoints.
+      50 mL) are retracted and extruded through interchangeable
+        air tube probes, with minimal material loss (0-5 mL). These
+       retraction-extrusion pressure pulses (REPs) provide a quick    2  Related Work
+      snapshot of a material’s rheological properties within 1-2      Material detection, classification, and characterization have a unique
+      seconds (Figure 1B). The sensing technique requires no re­      history within the HCI community. We review works within the
+       setting and can be automated for cyclic sampling, making it       tangible computing, ubiquitous computing, and digital fabrication
+      highly efficient for both open-air and integrated applications.     communities that specifically work with material sensing and ex­
+      Formal characterization of the REPs demonstrates sufficient      plore studies outside of HCI, especially in rheology, as the study of
+       variability across different materials and reliable signal qual­      flow behavior, that focus specifically on fluid materials sensing.
+        ity for various tasks, including classifying materials by their
+       rheological behaviors, monitoring material stability over
+      time (e.g., during curing or setting), and distinguishing fluid     2.1  Materials Sensing in HCI
+      compositions (e.g., concentrations).                          Within HCI, the ability to explore the intricate connection between
+    • Rheological Embedding Space By treating REPs as sen­     humans and materials has been spurred by innovations in physical
+      sor vectors, we applied t-SNE to embed 12 sensor vectors     computing and material science [47]. These efforts have sought
+       of 26 viscous materials into a two-dimensional space (Fig­      to understand how technology can support human-material dia­
+      ure 1C). This embedding spans a wide range of rheological      logue to enable new functional and aesthetic expressions [14, 57]. A
+      types commonly used in digital fabrication, physical com­      consistent challenge, however, has been the diverse materials that
+       puting, and human-food interaction, providing a unified      have entered the purview of HCI practices. Niholt et al. described
+      framework for comparing and analyzing material properties.      the need for Smart Material Interfaces (SMIs) that allowed users to
+                                                                  dynamically alter material properties in response to stimuli such as
+
+[page 3]
+RheoMap                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+electricity, magnetism, and temperature, yet sensing and monitor­     used a commercially accessible pneumatic system [51], which ef­
+ing material properties remain an open question. Feinberg et al. [13]       fectively minimizes material consumption, accomplishes prompt
+argued that interactions should prioritize the ability of designers to      outcomes within a time frame of 1-2 seconds, and enables iterative
+see and understand the potential of materials, or material vision.        testing to evaluate the system’s performance across multiple cycles.
+  A suite of sensing techniques shows promise toward achiev­        Recent improvements in machine learning (ML) have opened up
+ing this vision, yet liquids and liquid-like materials are often left     new ways to study rheology, especially in predicting how materials
+out of human-material interaction design. Liquid material sens­      will behave. Mahmoudabadbozchelou et al. [31, 33] demonstrated
+ing techniques show positive signs towards supporting material      that machine learning models could be used to identify complex
+practices. Chi et al. [8] introduced a real-time, cost-effective, and      rheological properties from a small dataset of cone-and-plate vis­
+minimal waste texture scanning technique capable of detecting      cometer measurements. When coupled with a rheology-informed
+the fluid states of slurry-like materials. Other techniques have im­      neural network (RhINN) [32], a few empirical measurements have
+proved the robustness of liquid sensing through contactless sens­     been shown to be capable of recovering more constitutive models
+ing. Leveraging the transparency of materials, SensiCut [11] and      that explain how materials behave more generally to stress and
+SpecTrans [50] applied optical sensing for contact-less material       strain. When formulating new materials, the Random Forest al­
+identification. Radio techniques such as WiFi/LiDAR sensing [6],     gorithm has shown value in identifying qualitative and physical
+mSense [63], and FG-LiquID [25] were used to demonstrate that       factors in material formulas influencing the printability of hydro-
+electromagnetic material properties can be recovered from the re­      gels as soft ink and bio-ink materials [42]. While a promising route
+flection of radio frequency signals and used to detect materials       for material sensing, these models remain specialized. In-the-wild
+in ubiquitous computing settings. Vibration and acoustic material      data collection is needed to adapt these models to a wider breadth of
+sensing such as Vi-liquid [17], Akte-Liquid [54], and sound simula­      materials. We view our sensing technique working in synergy with
+tion with VR/AR [61] also demonstrated strong accuracy; however,     machine learning approaches, specifically providing a feature rich
+these techniques remain limited to sensing static material. Within      rheological profile from a sensing mechanism that is repeatable,
+micro-electromechanical systems (MEMS), microcantilevers [39]      reproducible, precise, low-cost, and portable.
+have proved capable of odor and material sensing [43]. Despite
+advances in material sensing and its applications within HCI have     2.3  Latent Space Mapping
+been underexplored. Since many of the sensing techniques involve
+                                                                     Latent space cartography has proven useful in helping users explore
+minimizing contact between the material and electronics, the ability
+                                                          and verify relationships between data points in various domains.
+to sense flow behaviors in liquids has been limited. Our technique
+                                                                  For instance, Liu et al. [27] demonstrated how users could discover
+leverages pneumatics to maintain the integrity of electronics, pro­
+                                                                 connections within an emoji latent space by interacting with fea­
+vide flexibility in its usage across a variety of fluid sensing condi­
+                                                                       tures like nearest neighbors or reprojecting the space along an
+tions, and obtain rheological data previously uncaptured by prior
+                                                                           attribute of interest. Similarly, VideoMap[26] applied latent space
+work.
+                                                                 cartography to organize videos based on properties such as color,
+                                                                      content, or motion, introducing interactions like districts, paths,
+                                                            and landmarks to support video editing. RecipeScape [7] expanded
+2.2  Conventional Measurement of Fluid                 this concept into the culinary domain, creating a map for high-
+     Viscosity                                                         level exploration of recipes that visualized usage patterns through
+                                                                  stacked trees and provided statistical displays of co-occurrence
+In rheology, the measurement of a fluid’s viscosity, its resistance to
+                                                                          patterns.
+flow or deformation, is a critical aspect of materials science, fluid
+                                                              While these methods have significantly improved the visibility
+dynamics, and many other fields. The flow rates of highly viscous
+                                                           and explainability of latent spaces, they primarily focus on explor­
+fluids, such as honey, are considerably slower than those of low-
+                                                                  ing pre-existing data. What remains underexplored is how users
+viscosity fluids, like water. Several traditional methods for viscosity
+                                                               can actively engage with latent spaces to generate new data points
+testing exist, each with its specific set of advantages, limitations,
+                                                            and use these spaces for sensemaking. This gap highlights the need
+and most suitable applications (showed as in Figure 2). Some of the
+                                                                           for approaches that allow users not only to navigate and interpret
+most common methods include rotational, capillary, falling ball,
+                                                                             latent spaces but also to actively contribute to and manipulate them
+back-extrusion, and oscillatory viscometer [53].
+                                                                           for more meaningful insights.
+   Rotational, cone-and-plate and falling ball viscometers, are good
+for measuring for steady-flow conditions but may lack accuracy
+in complex behaviors, such as time-dependent materials; while os­     2.4  Sensor Data Display
+cillatory viscometers provide insights into visco-elastic properties       Traditionally, sensor data has been displayed using familiar meth­
+but are limited in low-viscosity fluids and complication usage. The      ods such as classic readings and time series data (e.g., line graphs).
+retraction-extrusion pulses generated using our system are simi­     While effective, these approaches often limit the ways in which
+lar to back-extrusion viscometry or capillary viscometer [10]; in      users can interact with or interpret the data. Researchers have ex­
+contrast, our method draws materials into an air tube probe and      plored alternative ways of making sense of sensor data through
+subjects them to forces from changes in air pressure. The pressure      data visceralization approaches. For instance, sonification has been
+is distributed over the cross-section of the air tube and material,      used to provide auditory feedback during processes like crocheting,
+thereby applying a shear force to the material upon extrusion. We     where the sound reflects the movement of the needle, encouraging
+
+[page 4]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+         a                b                    c                   d
+
+Figure 2: Traditional Methods for Measuring Viscosity Common industrial methods for viscosity measurement include: (A) A
+rotational viscometer, which determines viscosity by measuring the torque required to maintain a spindle’s constant speed in a
+liquid; (B) A cone-and-plate viscometer, which calculates viscosity based on the force needed to rotate a cone at a set speed
+while a small volume of liquid is positioned between the cone and a flat plate; (C) Capillary viscometry (flow cup), which
+measures the time it takes for a liquid to flow through a small hole at the bottom of a cup; (D) Falling ball viscometry, which
+determines viscosity by timing how long it takes for a ball to fall through a fluid under gravity [41].
+
+practitioners to reflect on their craft [52]. Tian et al. [55] employed      material sample (stress) and measure its deformation or displace­
+simulated ambient particles to visualize data, offering a more im­     ment [30]. Our sensing technique is inspired by the back-extrusion
+mersive and experiential way to engage with information, moving      technique where a material sample is deposited in a cylindrical
+beyond the limitations of traditional graphs and bar charts. Sensor       receptacle that is unobstructed at its upper end [9, 16, 45]. A piston
+data from multiple sensors have been used to create spaces to fa­     with a reduced diameter is then used to apply a force to the material,
+cilitate greater sensemaking. For example, microfluidic chips have      leading to its displacement into the space between the piston and
+been utilized to juxtapose colorimetric responses for plant health      the cylinder (annulus) [1]. Our approach uses a plastic air tube as
+diagnostics, visualizing critical metrics such as nitrate levels, pH,     a receptacle and pneumatic actuator as an "invisible" piston that
+and hardness [28]. These novel approaches highlight a shift toward     can apply a constant force to both draw and expel material from
+more embodied, interactive data representations. However, a gap      the tube. The air tube ensures that forces are constrained to the
+remains in actively using sensor data to guide material processes       cross-sectional area of the air tube, while pneumatic sensing allows
+in real time. While visualizations have advanced, direct integration      us to indirectly measure material displacement by sensing the air
+of sensor feedback into workflows — beyond static readings and      pressure over time within the tube. For instance, the amount of
+time-series graphs — presents a critical opportunity to explore how      time it takes for a material to be expelled (air pressure equal to
+sensor data can shape and enhance material workflows dynamically.      atmospheric pressure) from the tube indicates how far the material
+                                                                       traveled within the tube.
+
+3  Rheological Sensing Technique
+
+Working with fluid, viscoelastic, or slurry materials presents dis­
+                                                         3.2  Sensing Routinetinct challenges due to their dynamic nature. These materials are
+especially temperamental – they can dry out, cure, become con­     The RheoMap sensing routine is driven by an off-the-shelf Arduino-
+taminated, or undergo rapid changes, making real-time monitoring      based pneumatic system (Programmable Air (PA) [51]) that houses
+essential. However, existing systems often lack the capability to     motor pumps for blowing, sucking, and venting operations. A sepa­
+capture the rheology of such materials at the moment of interest.      rate air pressure sensor module (Qwiic MicroPressure Sensor) has
+To address these limitations, we designed RheoMap, a novel wire­     a pressure detection range of absolute pressure from 0 to 30psi
+less sensing system to track rheological material inquiries using       (206.84kPa). A WiFI-enabled microcontroller (ESP32 Thing Plus) is
+off-the-shelf components; to explore fluids interaction, enhancing      connected via serial to the Programmable Air’s Arduino Nano to
+our understanding and interaction with their properties for creative      support wireless sensing and data streaming. The sensing routine
+applications and fabrication in HCI.                                       retracts and extrudes materials connected to the pneumatic system
+                                                              with a 100 cm tube with an inner diameter of 4.7 mm split evenly
+                                                                with a quick-release connector. We use a serial interface to specify
+3.1  Sensing Rationale                                        material sample names; collected data from the sensing routine is
+Sensing rheological properties of materials requires a need to under­     then timestamped and saved to a csv file.
+stand how material behaves under external forces. The challenge        Air pressure readings are sampled at a rate of 20 samples per
+lies in how to apply a force to a uniform area of a liquid or liquid like      second (20 Hz); sampling occurs during a non-blocking delay (NBD).
+
+[page 5]
+RheoMap                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 3: Rheological Sensing. (A) pneumatic retraction and extrusion for sampling fluid materials with detachable air tube
+probes; (B) by sensing air pressure over time, the method is capable of extracting a retraction-extrusion pulse (REP) that
+captures rheological properties of liquid materials; these REPs can be used to (C) support interactive material classification to
+support design practices, (D) detect rheological properties to support digital fabrication, (E) detect different material stages to
+support material practices, and (F) characterize concentrations of solutions for biomaterial fabrication.
+
+Figure 4: The Retraction-Extrusion Pulse (REP) - Pressure and time (P/T) features are used to characterize how materials behave
+when retracted into an airtube probe and extruded at a constant rate. The sampling technique takes about 1000 ms; a short
+pause between samples is needed for the system to stabilize.
+
+    (1) Probe Preparation Insert an air tube probe into the quick      system. For portability and compatibility, a standard tubing size was
+      connector (standard 4.7 mm ID, 100 cm). Submerge the probe      used. The motor power was set to maximum (2L/min) to produce
+       into the material sample without touching the bottom of the      the strongest forces, allowing us to observe and analyze rheological
+       container.                                                   behaviors effectively across materials.
+    (2) Retraction Set the vacuum motor to 100% power (2L/min)
+      and sample during a 250 ms NBD.
+    (3) Extrusion Set the pump motor to 100% power (2L/min) and         Calibration Routine. To support diverse system configurations
+      sample during a 250 ms NBD.                             and sensing routines, we incorporated a calibration routine using
+    (4) Cycling To improve the reliability of the data, the routine      water as a reference material to improve measurement accuracy.
+      can be repeated without intervention and support cycle test­      This routine involves comparing air pressure data from water sam-
+       ing. The same probe can be left in the material, rinsed and      ples in a new system setup (e.g., using different air tubes, motor
+       reused, or otherwise disposed for food-safe applications.        power, or sensors) to data from our reference system. First, we ex-
+  The 250 ms sampling interval was empirically selected as suf­      tracted features computed base on statistical, shape, and frequency-
+ficient for capturing both high-viscosity (e.g., honey) and low-     domain by using mean, standard deviation, median, and dominant
+viscosity (e.g., water) samples within the probe segment of the      frequency. With those features, an error function were constructed
+
+[page 6]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+to apply a phase shift, scaling transformation, and intercept adjust-      Figure 4, the REP first captures the retraction phase – during this
+ments, minimizing the area difference between new and reference      phase, the pneumatic vacuum is expelling air from the tube until
+signals. To further enhance alignment, we used Polynomial trans-     enough of a pressure differential (retraction min) is achieved to
+formation [5, 44] with 3 degree for amplitude scaling, capturing      cause the material to enter the tube (stress). Pressure will rise as the
+both linear and non-linear variations in the signal. K-means cluster-      material is drawn further into the tube (strain). When entering the
+ing (n=2) from Scikit-learn [5, 44] was applied to group materials       extrusion phase (stress), the REP shows two drops. The shorter drop
+by intercept values and baseline offsets, enabling targeted inter-      describes the period in which the material is being expelled from
+cept corrections based on the distinct characteristics of each fluid      the tube (strain), while the following more acute drop represents a
+materials. We employed Powell optimization [44, 46] to minimize       stabilization phase where the system returns to equilibrium. The
+this error term, allowing us to learn an optimal scaling, phase shift       final feature set baseline, extrusion, retraction, and equilibrium
+parameters, intercept, and polynomial coefficients to better align      phase sensor value ranges and time periods.
+the data. We then extracted features from new data and applied clas-
+sification based on those feature with Random Forest [44] to predict
+the appropriate intercept adjustments, thereby aligning data more    4  Sensor Routine Evaluation
+closely with the reference materials and tested the performance of                                                            Data collected from our sensing routine was stored in a sensor
+our transformer and calibration. We applied train on the old con-                                                                          vector. We conducted a series of characterizations to understand
+figuration dataset; then test the new sensor data before and after                                                                   the effectiveness of our sensing routine. First, we explored our
+transformed with split cross-validation across of calibration dataset                                                                   sensing routine’s signal quality. We examined the precision of the
+with materials (n=5). The evaluation showed an F1-weighted score                                                                        signal during cycle testing, identified the frequency of outliers
+36% without calibration and 86.4% with calibration, which indicated                                                                          for different material samples, and assessed the robustness of the
+the model’s ability to maintain precision and recall across materials                                                              system given different configurations. To understand the material
+after calibration. Note that, the calibration routine is only necessary                                                                         detection power, we trained simple decision tree models to detect
+when the system has been reconfigured.                                                                             different rheological types and predict material properties such as
+                                                                               viscosity, solution concentration, and curing stage. Lastly, we look
+   Rationale. Our sensing routine mirrors the rapid alternation be-
+                                                                           at the overall usability of the technique and report the system’s
+tween the suction and expulsion phases method proposed by Perrot
+                                                                              size and weight, cost, data management practices, collection times,
+et al. [45]. This pattern induces a continual flow and counter-flow
+                                                           and the interpretability of the results.
+within the material sample, generating rich data on the material’s
+flow behavior and other rheological properties under variable stress
+conditions. In contrast to a mechanical piston, pneumatic actuation          Protocol. The experiments described below follow a common
+allows us to repeat measurements, reducing the need for extensive      experimental protocol for collecting retraction-extrusion pulses
+cleaning or re-calibration procedures, and further enhances the      (REPs) from material samples using the RheoMap system:
+versatility and efficiency of rheological sensing.                        • Setup Any residual material was first dispelled from the air
+                                                                      tube probe by using the air pump to release the material
+   Limitations. The system does not have a check valve to prohibit
+                                                                              into a waste beaker; the exterior of the air tube was wiped
+material backflow since the valve was observed to affect the air pres-
+                                                                                clean. Air tube probes (100 cm, 4.7 mm ID) were reused to
+sure readings. A short NBD and longer air tube probe are important
+                                                                       emulate conditions. For stickier materials like peanut butter,
+to prevent motor damage. The power of the motors needs to also be
+                                                                          the probe was repeatedly rinsed with soapy water.
+commensurate with the size of the air tube; otherwise, it is possible
+                                                               • Material Sample: About 100 mL of a material sample (enough
+for the material to escape the air tube probe . The Programmable
+                                                                             to submerge the air tube probe) was collected in a glass
+Air motors are not food safe, therefore, it is recommended that food
+                                                                            beaker. The air tube probe was suspended over the beaker
+samples be disposed.
+                                                                         using a beaker clamp; the probe was placed in the center of
+                                                                         the material sampled, avoiding contact with the bottom of
+3.3  Data Cleaning and Feature Extraction                    the beaker.
+In order to extract REPs from sensor time series data, we first seg­         • Data Collection: Sensor readings were collected with a
+mented the data into individual pulses. The pulse was marked when           1000 ms pause in between cycles to allow the material to
+a running average was observed to deviate (start) and return to                settle; each sensing cycle lasted 1000 ms. Each sensing rou­
+the baseline condition (end), respectively. For our experiments, the               tine, unless otherwise noted, was sampled within 60 cycles.
+baseline range of 490 to 510 represented the system at equilibrium            Collected data was annotated with a material description
+(atmospheric pressure; 10-bit resolution). A set of data validation             including the concentration of constituent parts (%), volume
+checks were used to ensure the pulses were in acceptable ranges           (mL) of the sample, length (cm) of the tube, pump power
+(e.g., duration, amplitude); lastly, collected pulses were padded and              (%), type of container, liquid temperature, and qualitative
+truncated appropriately to match the average pulse length; the             notes. Collected data was streamed to a NoSQL database
+pause in our sensing routine was used to ensure that only baseline           (MongoDB).
+values were padded.                                                   All resulting data was analyzed using computational notebooks
+  We then extracted total 12 pulse features that could be used to      (Google Collaboratory) that pulled sensor readings from the data­
+represent the stress and strain of sampled material. As depicted in      base into pandas data frames.
+
+[page 7]
+RheoMap                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+   Rheological Materials Dataset. Inks, gels, pastes, and slurries are      reinforced by Figure 7 which depicts how the majority of the noise
+ubiquitous across domains in HCI and are often dynamic, tricky, and      occurred during the extrusion phase of the REP pulses. In retrospect,
+unpredictable. Understanding their behaviors and characteristics      features derived over repeated REP pulses with different forces,
+are essential when working with fluid materials in makerspaces.     such as PSNR, could be useful to improve the ability to discriminate
+To ensure we covered a wide range of fluids and captured their     between thixotropic and dilatant materials. For further analysis, we
+representative properties, we used our sensing system to collect      applied the classic material classification method, Random Forest
+retraction-extrusion pulses (REPs) from different materials and       [44], based on features extracted from REPs across all materials.
+analyze their rheological behavior.                              The model successfully classified different materials based on their
+  A classification dataset was collected to evaluate the sensitiv­      feature characteristics, achieving an accuracy score of up to 96%
+ity of the sensing routine, comprising 26 unique material classes      cross validation (see in Figure 6).
+selected for their distinct rheological behaviors, including liquids
+with three levels of viscosity (inks, syrups, thick), mediums with          Durability. First, to gauge the durability of the system in main­
+non-newtonian properties (gels, pastes), and compositions with      taining signal quality, we performed periodic material sampling,
+large and fine particles in suspension (slurries) (see Figure 5). A     with 30-day intervals between sessions. A PSNR value of 12 dB
+total of 1.2k pressure readings (REPs) were recorded.               was observed. The REP (Figure 7) indicate that raw sensor data is
+                                                                         subject to periodic drift; the distance when projected on PCA space
+4.1  Signal Quality                                                              still indicate that water, milk, and honey had a 88%, 79%, and 57%
+   Measures. To measure the precision of the retraction-extrusion       similarity with its earlier counterpart, respectively.
+pulses and ascertain the noise level in the signal, we used Peak      When comparing the REP of water sampled with a lower motor
+Signal-to-Noise Ratio (PSNR) to measure the noisiness of the REP     power (Figure 7) versus the original and 30-day REPs, it appears
+pulses. Given a set of REP pulses for a given material 𝑚, we treated      that part of the noise can be attributed to degradation in the Pro­
+the mean REP pulses as the representative signal 𝑚ˆ , and quantified     grammable Air itself. This indicates that for REPs to be reliable,
+noise using the Mean Squared Error (MSE) as follows:                         it is best to capture the REPs of reference solution in the same
+                                                𝑡                                  sensing session. The calibration process was simplified using a
+                           1 ∑︁ (𝑚 𝑖 − 𝑚𝑖ˆ )            MSE (𝑚) =                                                 2                   (1)      pressure sensor (SparkFun Qwiic MicroPressure Sensor), which is
+                         𝑡𝑖=1                                         self-calibrating. Specifics regarding calibration can be found in the
+                                                                    datasheet and user’s manual for the PA and pressure sensor [15].The PSNR value for each class was computed as:
+                                               We observed that while the system consistently produced similar
+                                                                    max (𝑚)                 REP signals, it experienced periodic drift over time, with a PSNR
+           PSNR (𝑚) = 20 · log 10                              (2)
+                                           √︁MSE(m)                       of 12 dB for samples collected over 30 days. Specifically, motor
+                                                         power degradation was observed, which could affect the system’swhere max(𝑚) is the maximum intensity value of the signal. As a
+                                                                 long-term stability.
+rule of thumb, a PSNR value of 20dB or lower is considered poor,
+while a 40dB or higher value is deemed excellent.
+                                                                   System Configurations. Two different system configurations were
+  To further understand the reliability of the sensor during sam-
+                                                                               tested. The first involved using a larger air tube probe (8 mm - 3/8"
+pling, we conducted a cycle test to detect outliers. Each material
+                                                                            ID); this would alter the shear rates that could be applied on a
+was sampled consecutively for 60 trials. We examined the min re-
+                                                                   given sample – consequently, this caused a low PSNR of 19 dB and
+traction and max extrusion pressure within a material class and
+                                                          an outlier rate of 30.6%. This significant reduction highlights the
+detected outliers using the 1.5 * interquartile range (IQR) method.
+                                                           need to adjust the system to achieve target shear rates. With the
+  PSNR and outlier rates were computed for our material space
+                                                            Programmable Air, the air tube probe needs to be smaller that (4 mmdataset 𝑀 (|𝑀 | = 26; n=60+ samples each), different configurations
+                                                                                         - 3/16" ID) with the max pump and vacuum power. The second used
+of our system, and samples there taken 30 days apart.
+                                                          an inline check valve that plays a crucial role in controlling fluid
+   Material Range. Across 26 different materials, the average PSNR      flow and averting reverse flow that can damage electronic system.
+value was found to be 40.4 ± 6.6 dB with an outlier rate of 6.9%.     The poor signal quality (19 dB) indicate that standard "duckbill"
+Specifically, the PSNR reached as high as 43 dB for Newtonian      check valves are incompatible with the technique since they impede
+materials; this trend is corroborated by the small outlier rate found      airflow and therefore pressure readings.
+in canola oil and water samples; tomato sauce and honey also
+exhibited smaller outlier rates (2%). In contrast, the PSNR values of          Calibration. To address system robustness and durability issues,
+dilatant and thixotropic materials like lotion and jam were notably    we applied a calibration routine similar to the one described in
+lower, ranging between 31 and 32 dB. More viscous materials like      Section 3.2 to evaluate system performance under different con­
+peanut butter and hot fudge exhibited an outlier rate of 14%; this       figurations. This evaluation was conducted on five fluid materi-
+could be attributed to both limitations in the power capabilities of      als—milk, canola oil, honey, ketchup, and hot fudge—alongside
+the system, but also to the proclivity of these materials to trap air     water as a reference material. These materials were selected to
+bubbles; notably, thixotropic materials and dilatant materials exhibit      capture a broad range of viscosity and flow behaviors, ensuring
+increased or decreased viscosity, respectively, with different shear      generalization across diverse material properties. The system was
+rates; since forces as applied when extruded, these behaviors can be      tested under two distinct sensing configurations: (1) a (2.4 mm -
+used to explain the greater variability. These behaviors are further      3/32" ID) small tube and (2) a reduced power configuration with
+
+[page 8]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+Figure 5: Materials Studied using RheoMap. Materials list was chosen based on the range of viscosity fluid materials. Note that
+all materials that are not labeled as Newtonian are non-Newtonian.
+
+[page 9]
+RheoMap                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 6: Material Classification Confusion Matrix The confusion matrix for 26 materials base on the Random Forest classifier to
+identify different materials on their features of REPs. Using a stratified 70-30 train-test split, the classifier achieved a weighted
+F1-score of 0.958, with 5-fold cross-validation yielding 0.943 ± 0.015 (95% CI), demonstrating robust and consistent performance
+in identifying materials across diverse feature profiles.
+
+50% of pump and motor power. Using water as the reference mate­     26 materials can be extended to other system configurations while
+rial, the system was calibrated, and cross-validation was performed      maintaining classification accuracy. The calibration process enables
+on the extracted REP features for classification of the five fluid      the REP signals to adapt to system changes with minimal error,
+materials. The evaluation demonstrated an F1-weighted score of      supporting the scalability and generalization of our approach across
+74.69% for the small tube configuration and 88.18% for the reduced       different tube diameters, power levels, and motor configurations.
+power configuration, indicating the effectiveness of the calibration
+technique in maintaining classification performance under differ­
+ent system conditions. These results suggest that our dataset of
+
+[page 10]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+Figure 7: Signal Quality Experiments A) Signal Quality (PSNR) of REP - Water (41 dB), Milk (48 dB), Jam (31 dB) and Oatmeal
+(32 dB); shaded regions indicate the 68% confidence interval for the signal. B) Depicts the retraction-extrusion pulse patterns
+for water and honey, with data collected at two distinct times 30 days apart, to evaluate the system’s robustness. C) Illustrates
+the retraction-extrusion pulse space for water, highlighting variations over time and power.
+
+5  RheoMap                                                      corresponding class labels among the 𝑘-nearest neighbors
+To facilitate the navigation, interpretation, and manipulation of             in the reduced space. A higher score indicates that points
+rheological behaviors, we employ latent space cartography to gen­            belonging to the same class remain closely grouped.
+erate a “map” that projects the rheological sensor vectors onto a           (2) Spearman’s Rank Correlation evaluated the monotonic rela­
+more interpretable 2D embedding space. We outline the process of             tionship between pairwise distances in the high-dimensional
+creating these maps, present the resulting visualizations derived           and reduced spaces. This metric computes the correlation
+from multiple datasets, and demonstrate how to interpret the maps           between ranked distances in both spaces, with higher values
+to uncover meaningful insights into rheological behavior.                     indicating that the relative ordering of distances is better
+                                                                            preserved.
+                                                                                       (3) Separation Distance evaluated the degree of separation be­5.1  Map Making Method
+                                                                  tween clusters in the reduced space by calculating the mean
+   Datasets. The original classification dataset was used to gener­                                                                           pairwise distance between points from different classes. This
+ate the primary RheoMap, categorizing each sample by its material                                                          mean inter-cluster distance is normalized by the maximum
+class (n=26) and corresponding rheological class (m=6).                                                                                possible distance in the dataset. Higher separation distances
+                                                                                          reflect greater spatial segregation of clusters, reducing over­
+  Mapping Technique. The goal of map generation was to create
+                                                                              lap and enhancing clarity between distinct classes.
+an interpretable two-dimensional representation of fluid material
+                                                                                       (4) Cluster Compactness measured the density of clusters in the
+behaviors that highlights clusters and patterns of rheological prop­
+                                                                      reduced space by evaluating how tightly points within each
+erties. To construct this embedding space, we tested several popular
+                                                                               rheological class are grouped. This is calculated by determin­
+dimensionality reduction techniques, including Principal Compo­
+                                                                         ing the average distance of points in each class to the class
+nent Analysis (PCA), Linear Discriminant Analysis (LDA), Uniform
+                                                                                 center, normalized by the number of points and the maxi­
+Manifold Approximation and Projection (UMAP), and t-distributed
+                                             mum pairwise distance in the dataset. Lower compactness
+stochastic neighbor embedding (t-SNE). For each technique, we re­
+                                                                             scores indicate more dispersed clusters, while higher scores
+duced the dimensionality of the classification dataset and visualized
+                                                                                       reflect tighter, more cohesive clusters, which are desirable
+the cluster contours of each rheological class using a kernel den­
+                                                                                 for better interpretability.
+sity estimation (KDE) contour plot. Specifically, the KDE contour
+                                                         The results for each dimensionality reduction methods are de­
+method [62] estimates the probability density function of the data
+                                                                        picted in Figure 8). For RheoClass Preservation and MatClass Preser­
+and uses Gaussian kernels to smooth the distribution and creates
+                                                                         vation, t-SNE achieves the highest scores (0.730 and 0.612, respec­
+a continuous probability surface. Contour lines represent regions
+                                                                                  tively) with comparable results from UMAP. As expected, the Spear-
+of equal probability density, effectively visualizing the spatial dis­
+                                                             man’s Rank Correlation is best preserved by PCA (0.963), however
+tribution and overlap of each rheological class in the latent space.
+                                                             t-SNE was able to preserve distance relationships better than the
+The following metrics were used to assess cartographic utility of
+                                                                   other methods (0.796). For Separation Distance, t-SNE (0.426) and
+the dimensionality reduction techniques:
+                                          UMAP (0.423) effectively segregate clusters, outperforming PCA
+    (1) RheoClass and MatClass Preservation was used to measure
+                                                            and LDA. In Cluster Compactness, t-SNE achieves the densest clus­
+     how effectively the reduced-dimensional representation main­
+                                                                            ters (0.188), followed by UMAP. Overall, t-SNE was found to be
+       tains the grouping of rheological classes or material classes.
+                                                                   the most effective for clustering and preserving global and local
+      This metric is calculated by evaluating the consistency of
+
+[page 11]
+RheoMap                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 8: Rheological Embedded Map A) Resulting embedding spaces from dimensionality reduction techniques Principal
+Component Analysis (PCA), Linear Discriminant Analysis (LDA), Uniform Manifold Approximation and Projection (UMAP),
+and t-distributed stochastic neighbor embedding (t-SNE); B) Performance of each embedding space as a cartographic map.
+
+relationships. It is used for all subsequent RheoMaps developed in     5.2  Newtonian versus Non-Newtonian
+this work.                                                The most prominent distinction in rheological types is associated
+                                                              with Newton’s Law of Viscosity. Newtonian (N) materials, like
+                                                                     water, have a constant viscosity regardless of the applied shear
+  Map Rendering. Murray et al. spatial design principles [40] were
+                                                                                   rate, meaning their resistance to flow remains unchanged whether
+applied to improve the map’s sensemaking qualities; the resulting
+                                                                               stirred slowly or quickly. In contrast, Non-Newtonian (NN) materi­
+t-SNE RheoMap is displayed in Figure 8. To create a sense of place,
+                                                                                 als change viscosity based on the force or speed applied. Depending
+or recognizable and memorable spaces that users can easily identify
+                                                        on the type, these fluids can thin out, thicken, or exhibit a combi­
+and orient themselves, we first centered the embedding around
+                                                                     nation of behaviors, such as honey that becomes less viscous when
+the origin point. A grid-based coordinate system, akin to classic
+                                                                               stirred faster or cornstarch-water mixtures that thicken upon quick
+maps, were used to better reference and localize areas on the map.
+                                                                             agitation.
+We also enabled the zoom in functionality that would preserve
+                                               We evaluated the ability of RheoMap for mapping different fluid
+the reference grid system. Next, we applied reference materials                                                                     materials in rheological embedding space, including Newtonian
+as landmarks, using known fluids with well-known properties                                                                              fluids (e.g., water, milk, india inks) (m=5, n=22) and NN fluids
+as anchor points on the map. We enabled the map to toggle be­
+                                                                                                (e.g., honey, ketchup, cornstarch, pottery plaster) m=21, n=210. As
+tween showing materials as points (centroid of the cluster), or as
+                                                       shown in Figure 9, both rheological classes occupy distinct regions
+neighborhoods (contours that captures all members of the clus­
+                                                                          of the RheoMap. Newtonian fluids such as water, milk, and canola
+ter). Each rheological classes were assigned a unique hue based                                                                                    oil span the B5:D5 column. In contrast, NN fluids exhibited two
+on the closest semiotic connection (e.g., ink → blue ink; gel →                                                                            isolated band-shaped clusters: a smaller D-band and a larger F-band.
+translucent green) that also distinguished it from the other classes.                                                           The small D-band, spanning D2:D4 notably overlapped with the
+Each material of a rheological classes was assigned a unique marker
+                                                          Newtonian region, which was expected since these fluids are sus­
+and color within the hue family. To create waypoints or marks                                                           pended in water, such as pre-made clay, pottery plaster, and corn­
+that help users understand where they are, where they have been,                                                                           starch. The larger F-band of NN fluids, extends from F2:F4 and
+and where they can go next, we plotted routes (lines with colored                                                       moved up to E5:D6. Similar to Newtonian behavior, the less viscous
+segments) for samples that had ordinal relationships (e.g., samples                                                                              fluids are localized in the upper region of the band (D6), such as
+of silicone at different curing times).
+
+[page 12]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+Figure 9: Newtonian versus Non-Newtonian RheoMap. The map of Newtonian (e.g., water, milk, india inks; m=5; n=22) and
+Non-Newtonian fluids (e.g., honey, ketchup, cornstarch, pottery plaster; m=21; n=210)
+
+egg white, corn syrup, and lotion. Notably, honey formed a distinct       silicone are located in the lower region, with honey at E6 and F5 and
+cluster in E7, positioned close to other NN fluids, likely due to its      small amounts of silicone at C4, demonstrating their higher viscosity
+unique ability to mimic Newtonian behavior at the measured tem­      values. Additionally, these two materials exhibit Non-Newtonian
+perature, while still exhibiting traits that set it apart, such as its      behavior, not due to changes in viscosity from shear-force but
+lack of particulate structures commonly found in other NN fluids      rather from temperature and time factors. These behaviors may
+like ketchup or mayonnaise. These characteristics reflect honey’s      require further study and improvements in future systems. How­
+homogeneous molecular structure and sensitivity to external forces,       ever, RheoMap demonstrated a clear distinction among the three
+distinguishing it within the broader group of complex fluids. The      types of materials—ink, syrup, and thick-like—corresponding to
+RheoMap is effective in distinguishing between Newtonian and NN       their respective increasing viscosity; more generally, these findings
+fluids from the t-SNE coordinates alone – a decision tree classifier,      indicate that the A-H axis (t-SNE component 2) can be interpreted
+trained on t-SNE-transformed data, achieved a mean weighted F1      as encoding viscosity.
+score of 0.98 using stratified k-fold cross-validation (k=5).
+                                                         5.4  Gels and Pastes
+5.3  Viscosity                                          Non-Newtonian (NN) materials are further distinguished by their
+Viscosity is one of the most widely studied and commonly used      behaviors over time. Time-dependent NNs (TD-NNs) exhibit a
+rheological properties. To examine how effectively RheoMap dis­     change in viscosity that evolves over time, whereas time-independent
+cerns viscosity, we clustered materials into three distinct rheological     NNs (TI-NNs) depend only on the applied shear stress. Many mod­
+classes based on their viscosity: inks (e.g., water, milk, alcohol; m=5),      ern paints are thixotropic, similar to pastes, meaning they become
+syrups (e.g., corn syrup, egg white; m=3), and thick substances (e.g.,       less viscous when stirred or shaken and return to their original,
+honey, silicone; m=2). These materials were selected from majority      thicker state when at rest. When painting a wall for example, this
+from food-materials based on their well know viscosity values from      allows the paint to rolled on and easily spread, but thickens once
+food and materials science.                                                      left to dry (over a period of time) preventing unsightly drips. In
+  From Figure 10, the three sets of materials were distinctly rep­      contrast, time-independent NNs, such as (Bingham plastic), as we
+resented. Ink-like materials were primarily located in the higher      categorized as gels, behave differently (gelatin and silicone). They
+region, spanning B5:C5 and D4, reflecting their low viscosity prop­      require a certain force to flow out of a container, but revert to their
+erties and Newtonian behavior. Syrup-like materials (corn syrup       original viscosity once the force is removed (yield stress behavior).
+and canola oil) were more distributed in D5:D6 and E5, correspond­        Using RheoMap, we visualized gels (e.g., gelatin, lotion, yogurt;
+ing to their medium viscosity values. Egg white was concentrated     m=4; n=113) and pastes (e.g., ketchup, shampoo; m=7; n=137) in the
+in E5 and G4, indicating its noisy signals, as egg white could create       rheological embedding space. The t-SNE analysis revealed a shared
+bubbles by the movement forces of RheoMap. Notably, honey and       cluster encompassing both gel-like and paste-like materials, with
+
+[page 13]
+RheoMap                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 10: Viscosity RheoMap The map of materials categorized by viscosity, ranging from inks (e.g., water, milk, India ink;
+m=5) to syrups (e.g., canola oil, corn syrup, egg white; m=3) to thick materials (e.g., honey, silicone; m=2). A decision tree
+classifier, trained on t-SNE-transformed data, achieved a mean weighted F1 score of 0.99 using stratified k-fold cross-validation
+(k=5).
+
+each material type occupying distinct locations within the cluster       distinctions place paste-like materials in the outer contour of the
+(Figure 11).                                                     embedding.
+  We observed that paste-like materials are located in the outer con­        Cornstarch presented an interesting outlier, occupying the up­
+tour of the rheological embedding, characterized by shear-thinning      per region of D4. Its behavior depends significantly on the ratio
+and solid-like behavior. Variations in particle concentration, struc­      of cornstarch to water, allowing it to transition between gel-like
+ture, and flow resistance within this group resulted in a slight spread     and paste-like states. In this study, a 1:1 ratio resulted in a thick
+across the F2:F5 and F5:D6 bands. In contrast, gel-like materials       fluid that primarily exhibited paste-like behavior but also shared
+cluster tightly within the inner contour, reflecting their viscoelastic       characteristics with syrup-like or slurry-like materials.
+properties. These materials demonstrate a balance of liquid-like flow         Despite these nuanced behaviors, our approach achieved an F1­
+and solid-like deformation depending on applied force conditions.     weighted score of up to 88% (t-SNE decision tree; r=2; stratified
+  The tight clustering of gel-like materials around F4 suggests      k-fold cross-validation; k=5), demonstrating the effectiveness of
+a structured network that traps liquid, maintaining firmness un­     RheoMap in distinguishing between gel-like and paste-like materi­
+til disturbed. For example, gelatin retains its form until a force        als. This differentiation highlights the capability of the embedding
+disrupts its network. Gel-like materials often behave as Bingham      space to capture both shared and unique rheological properties of
+plastics, requiring a yield stress to initiate flow, and may exhibit     complex fluids.
+thixotropy—viscosity decreases under shear and gradually recovers
+when shear is removed. This time-dependent behavior is exempli­     5.5  Particle-Suspension (Slurries)
+fied by lotion, which appears firm at rest, flows under shear (e.g.,
+                                                             Another important consideration in the rheological characteristics
+rubbing on skin), and recovers viscosity when the shear ceases.
+                                                                       of fluids is particle size and the uniformity of the mixture, which
+   In contrast, paste-like materials, while similarly solid-like, exhibit
+                                                                       distinguishes fine particle slurries and large chunky particle slur­
+time-independent behavior. Their viscosity decreases under applied
+                                                                                       ries. Slurries are generally NN fluids, where viscosity decreases as
+shear but recovers immediately once the stress is removed. These
+                                                                    shear stress increases, and consist of solid particles suspended in a
+
+[page 14]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+Figure 11: Gels versus Pastes. The t-SNE rheological embedded area of gels (e.g., gelatin, lotion, yogurt; m=4; n=113) and pastes
+fluid materials (e.g., ketchup, shampoo; m=7; n=137). A decision tree classifier, trained on t-SNE-transformed data, achieved a
+mean weighted F1 score of 0.88 using stratified k-fold cross-validation (k=5).
+
+non-uniform liquid medium. The size and concentration of these       effectively identified, achieving a weighted F1 score of 95% (t-SNE
+suspended particles significantly influence flow behavior, altering      decision tree; r=2; stratified k-fold cross-validation; k=5). However,
+the viscous response and shear stress characteristics of the mixture.      challenges arise when particle size changes while viscosity remains
+   Figure 12 illustrates distinct clusters of slurry types, categorized      constant or in extreme cases involving micro- or larger particles.
+based on their viscous medium and particle size. For example, fine     Such variations can produce complex fluid behaviors that test the
+particle slurries (e.g., clay, pottery plaster; m=4, n=210), formed a      system’s limits. Additionally, particle size detection in RheoMap is
+tight cluster in the D3:D4 region, reflecting their rheological prop­      constrained by the dimensions of the tube and the system’s pump
+erties as small-particle, low-viscosity, water-based mixtures. In      power. Addressing these limitations may require future iterations
+contrast, chunk particle slurries (e.g., tomato sauce and peanut but­     with stronger pumps and larger tubes. More significantly, analyzing
+ter; m=2; n=112) clustered in the lower right region (E5 and F4),     complex fluids, particularly those involving micro- to nanoscale
+indicative of higher viscosity and larger particle sizes. Both clusters       particles, will necessitate further intensive study and advanced
+exhibited shear-thinning behavior, a hallmark of NN fluids. Notably,      techniques.
+tomato sauce and peanut butter exhibited some overlap within the
+F-band, likely due to noisy signals arising from sampling different
+regions of the non-homogeneous tomato sauce. This highlights an     5.6  Concentration: Corn Syrup-Water
+opportunity to enhance the REP signal by incorporating feature      Concentration is a critical property to measure because it can influ­
+fusion – extracting and synthesizing features over multiple samples      ence a substance’s various physical and chemical characteristics.
+– to better capture rheological qualities that differ in heterogeneous     A concentration dataset of corn syrup-water solutions, com­
+materials.                                                              prising 586 samples with corn syrup content ranging from 10% to
+   In contrast, large chunky particle slurries primarily clustered in     100% by mass, was developed. Corn syrup was chosen due to its
+the lower region (F3:F4), reflecting their higher viscosity, larger     widespread use as a viscosity benchmark. This dataset was used
+particles, and chunkiness, which made them clearly distinguish­      to create a specialized RheoMap, applying t-SNE embedding ex­
+able from other materials. Generally, an increase in particle size       clusively on the concentration dataset, to enable tracking of fluid
+in fluids correlates with higher viscosity—a trend that RheoMap      composition. This approach was designed to capture and highlight
+
+[page 15]
+RheoMap                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 12: Particle-Suspension RheoMap. The rheological embedded area of slurries (heterogeneous) and non-slurries (ho-
+mogenous) fluids based on two group: slurries (eg. tomato sauce, industrial slip casting clay, peanut butter; m=4; n=210) and
+non-slurries (jam and oatmeal; m=2; n=112)
+
+more minute changes in rheological properties across varying con­       Due to the more complex spatial clusters on the t-SNE RheoMap,
+centrations.                                         we trained a decision tree classfier on the LDA dimensionality-
+   In this experiment, the solute (corn syrup) and the solvent (water)      reduced data (3 discriminants, 97.76% variance explained) in con­
+exhibited markedly different rheological profiles (NN and Newto­       trast to prior t-SNE classifiers; the classifier was validated using
+nian, respectively). As established in our rheology experiments,      k-fold cross-validation (k=10). The classifier confusion matrices are
+this distinction is prominently captured by the RheoMap (Figure 9).      depicted in Figure 13B. The model was able to distinguish between
+We anticipate that the sensitivity of the retraction-extrusion pulses      the ten concentration classes (each corresponding to differences
+might be affected if the components of mixtures or solutions exhibit      in 10% concentration) with 83.33% accuracy. This indicates that
+similar rheological characteristics (e.g., Newtonian - Newtonian     RheoMap could provide a robust method for visualizing and predict­
+solutions). The concentration route on the Rheomap (Figure 13A)      ing fluid concentrations, especially in situations where solutions
+illustrates the progression of corn syrup concentration, with lower     change over time from evaporation.
+concentrations mapped to higher regions , starting from B5 moving
+down to C-band as the corn syrup ratio increases. Higher concentra­
+tions shifted downward into F-band to G-band, ultimately ending     5.7  Time Dynamic of Silicone and Gelatin
+at F6 . The clear separation of regions reflects the transition from
+                                                                         Fluids often exhibit changes in behavior and properties during thewater-like (Newtonian) behavior at lower ratios to thicker, non-
+                                                                         factor of time. These changes can result from alterations in theirNewtonian behavior at higher corn syrup ratios. This sensitivity
+                                                                components, such as drying or due to chemical transformations liketo rheological changes allows for an accurate representation of
+                                                                  curing or setting. To understand the temporal sensitivity of REP,viscosity as a function of concentration and provides predictive
+                                                 we examined the ability for the RheoMap system to distinguishcapability in understanding rheological behavior. understanding
+                                                               such fluid shifts. Two time-shift datasets were collected to trackthe thresholds for achieving equivalent rheological behaviors (e.g.,
+                                                          dynamic material changes. For silicone (EcoFlex 00-50; 18 minutehow much water to add before the material no longer behaves as a
+                                                                pot time), samples were taken every 3 seconds over a 50-minutepaste).
+                                                                   cure at room temperature. The resulting dataset was grouped into
+                                                                     the 6 stages of 8-minute intervals. For gelatin (unflavored), samples
+                                                          were taken hourly over a 2–3 hour setting period in a 40 °F (4.4
+                                                                       °C) refrigerator. These datasets were used to produce specialized
+
+[page 16]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+Figure 13: Concentration Sensitivity. A) The route map of corn syrup-water concentrations (by volume) with 10% increments in
+latent space; with starting at 10% and destination at 100% . B) The heatmap prediction with 83.33% accuracy. The confusion
+matrices illustrate true versus predicted concentration ratio (%) for classifications, C) retraction-extrusion pulses for collected
+samples.
+
+Figure 14: RheoMap of Silicone Curing Sensitivity. A) The route curing map of EcoFlex-50 silicone curing over time, divided
+into 6 incremental curing stages (8 minutes per stage) at a rate of 20 samples per minute in latent space. The process starts at 8
+minutes and ends at 48 minutes with centroid data line. B) The heatmap predicts the curing time for each stage with 76.95% 𝑅 2
+accuracy. Note that EcoFlex-50 has an 18-minute pot time at room temperature. The confusion matrices illustrate true versus
+predicted classifications.
+
+[page 17]
+RheoMap                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+RheoMap that reveal material property transitions during curing     6.1  Localization
+and setting.                                        New smart materials often need to be adapted for different applica­
+  A specialized RheoMap was developed applying t-SNE embed­       tions. By displaying landmarks representing functional referents
+ding exclusively on the respective time-shift datasets to improve the         (e.g., gels, pastes, inks) on the map, makers can see how close their
+granularity of the map; we added routes for the respective curing     unknown material is to these established categories. Moreover,
+and setting processes.                                                users often need a starting point to locate where they are and ori­
+  The resulting RheoMap clusters curing stages into distinct tempo­      entation in the embedded space. This where our tool could helps as
+rally interconnected regions (Figure 14A). During the early curing       localization and navigation fluids materials through different type
+stages (8, 16, and 24 minutes), the silicone clustered in the lower-left       of fluids in rheological embedded space.
+region from D5:D6 and E5:E7, exhibiting gel-like behavior with        For instance, we analyzed a sample of Liquid Crystal (LC) ma­
+lower viscosity and yield stress, with the curing route (centroid       terial (SFSX) that had been in storage for nearly a year, raising
+datapoints) moving in E6:E5. This is expected behavior of silicone      questions about possible degradation in its material properties or
+where slowly curing in beginning, soft and flowable under applied        its position in the embedded space relative to other fluids, as no one
+force but firms up when undisturbed (gels behavior). The later     remembered its characteristics anymore. As a paint medium, the
+stages (32, 40, and 48 minutes) appeared in the upper leftward, sug­      behavior of LC is largely determined by its binder – the component
+gests paste-like behavior, and moving rapidly from F4:E4 and end       that enables it to be worked and applied in specific ways.
+at D3:C4; indicates an increase in viscosity and curing rates. This is       Our lab environment revealed potential relatives: a vial of india
+reflective of silicone curing faster during later cross-linking stages.      ink, a bottle of fluid medium, a jar of screen-printing paint, and a
+Since the curing rate can be influenced by environmental factors      tube of heavy body acrylic paint. By finding the closest material
+(temperature, humidity, etc.), this presents a potential improvement       relative, the Rheomap can be used to determine the types of tools
+area for RheoMap to reveal factors like temperature or humidity     and techniques developed by relative material practices to handle,
+through the curing rate, enabling customized curing route maps       coerce, and co-create with similar materials. On the RheoMap, we
+for silicone based on different environments.                          projected potential relatives as landmarks. We then projected a
+   Also, we trained a decision tree classifier on the LDA dimen­     sample of the liquid crystal.
+sionality reduced data (3 discriminants, 97.76% variance explained;           16).
+k-fold cross-validation; k=10) to classify the curing stage of sili­        Experimentally, we tested small amounts of LC using our sens­
+cone. The classifier performed with 54.62% accuracy. The confusion      ing system to collect samples and map them on the RheoMap. We
+matrix indicates that adjacent stages account for the bulk of mis­      discovered that LC was centered in C4 (Figure 16), similar to fluid
+classification errors (Figure 14B). A regression model trained on the       acrylic paint, and positioned higher compared to ink in D4. The LC
+curing time of silicone achieved an 𝑅 2 score of 76.95%. While not     was also distanced from the region of water (B5:E5) and alcohol in
+at the level of a scientific instrument, the REP pulses demonstrate      lower D4, clearly highlighting differences in fluid characteristics, as
+enough granularity to achieve high-level characterization of curing    LC was thicker like thick or syrup-like; also more complex com­
+stages.                                                          pared to water, alcohol, and inks. Notably, screen printing ink and
+   For gelatin, we tracked four different curing times in 1-hour incre­     heavy acrylic were thicker than all the other materials, shifting to
+ments. In Figure 15 revealed transitions from gel-like to paste-like       D3, indicating their high viscosity. This also suggests that adding
+behavior, moving from lower region E7 to higher regions D4 in the      rheological modifiers such as CMC, xanthan gum, or cornstarch
+map. However, unlike silicone, which was sampled continuously,     would shift the LC to these regions, providing guidance for recipe
+gelatin indicates that the setting process is largely concentrated      or map navigation within the embedded latent space.
+to the first hour. Despite this, the decision tree classifer on gelatin        Through this experiment, we documented these as potential flu­
+setting stage achieved a score of an F1-weighted score of 74% (r=3;       ids material to aid in navigating the rheological space and achieving
+stratified k-fold cross-validation; k=5). The map and confusion ma­      desired rheological behaviors. We found that RheoMap could sup­
+trix (Figure 15 show that overlapping clusters and misclassification      port the testing, recording, and annotating recipes using various
+occurred when the gelatin was already set, still indicating a mate­      rheological modifiers (e.g., thickeners, stabilizers, wetting agents).
+rial state changes. These findings indicate that RheoMap can still      This approach facilitated understanding whether LC could be piped
+function to detect state changes when not continuously sampling.     from an inkjet head, dispersed through an atomizer, or manipulated
+                                                                with a palette knife. This further supported material polymorphism,
+                                                                 allowing for greater flexibility in adapting materials into differ­
+                                                                  ent forms to enhance their compatibility with a wider range of
+                                                                       application techniques.
+
+6  Exemplars
+
+Exemplars serve as powerful tools to contextualize the diverse
+applications of a system, showcasing its potential in novel and     6.2  Rheofencing
+innovative ways [23]. To motivate the utility of RheoMap within     To help makers monitor material consistency over time and ensure
+the HCI community, we describe a series of exemplars through a      expected behavior, we introduce a geofencing-inspired interaction
+vignettes to illustrate the real-world use cases that can leverage       called rheofencing. By leveraging REP readings from an established
+RheoMaps.                                                           reference or ground truth, RheoMaps can track whether materials
+
+[page 18]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+Figure 15: RheoMap of Gelatin Curing Sensitivity. A) The route curing map of gelatin curing over time, divided into 4 incremental
+curing stages (60 minutes per stage) in latent space. The map starts at initial mixing gelatin with hot water and ends at 3 hours
+later for curing. B) Details data of four gelatin curing stages with 0, 1 hour, 2 hour, and 3 hour respectively
+
+Figure 16: Where in the RheoWorld is Liquid Crystal? A Liquid Crystal material is compared against four common mediums:
+heavy body acrylic, fluid medium (used as a ink-paint), screen printing ink, and inkjet printer ink. A) The Retraction-Extrusion
+Plot shows the rheological profile of each viscous medium. B) Illustration of the experiment, collecting data from RheoMap to
+analyze and provide feedback through a phone app. C) Mapping Liquid Crystal in rheological embedded space indicates that it
+has similar rheological characteristics to inks and viscous materials. Based on collected samples through the app, RheoMap
+showed currently located material and suggest directions to reach the desired destination based on different fluid types, such
+as inks, gels, pastes, and slurries.
+
+deviate during curing or setting processes. For instance, a com­        Rheofencing enables early detection of deviations and integrates
+mon issue occurs when platinum-cure silicone is mixed with a      with end-user programming paradigms like trigger-action program­
+wooden implement – the natural oils in the wood inhibit proper     ming [58] to automate responses such as logging, SMS notifications,
+curing. Using reference readings from a successful cure, RheoMaps      or alarms as materials transition through the map. For example,
+can assess whether a new curing routine aligns with the expected         it can trigger alerts (e.g., "Curing Error") to warn makers of po­
+neighborhoods corresponding to different curing or setting stages.       tential or ongoing material failures, enhancing temporal visibility
+When monitoring a wood-mixed silicone, RheoMaps detected sig­     and tracking of material interactions. Beyond monitoring, these
+nificant variations during curing stage 4. The contour maps for this       virtual fences can also be employed to detect material failure more
+stage showed reduced overlap and greater distinction compared to      rapidly and adapt to challenging conditions, such as changes in
+the reference silicone, indicating a deviation in the curing process      temperature, humidity, or contamination.
+(Figure 17).
+
+[page 19]
+RheoMap                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+     4:21                          A                             B                         C                          D                              E
+     RheoMap
+
+     I need cured
+   silicone.
+
+                           I’ll monitor.
+
+             Stage 1
+
+             Stage 2
+
+              It looks like your
+       material deviated.
+
+     Target material?
+
+Figure 17: Curing Silicone with Rheofences Drawing from software debugging methods, we use the rheological embedding
+space to place makers in a rheological map that allows users to apply “geofences” for monitoring material workflows such as
+curing silicone. A) Showing message for monitoring wooden stirrer silicone curing overtime. B-E) Top row shows air pressure
+dynamics over time for curing stages. Bottom row displays t-SNE for the same curing stages, highlighting the distinctiveness of
+data patterns for each stirrer type.
+
+Figure 18: Biofilament Neighborhood Mapping A recipe for a biofilament from spent coffee grounds is replicated. A) A silicone
+piping pen was used to conduct an extrusion test to understand 3D printing behaviors. B) Extrusion tests for each SCG recipe
+based on recipe from Rivera et al. [48]; by adding 35g of water, an additional 40g of water (added in two 20g increments), and 2g
+of CMC, C) The REPs for each samples display in postive-space and negative space compare to reference: Rivera’s SCG recipe
+and peanut butter, D) Mapping SCG in rheological embedded space. Based on collected samples, RheoMap showed currently
+located material and neighborhood boundaries between positive and negative space . Contours on the map are thresholded
+to show density from 10% to 100%, highlighting the most populated parts of the space. Based on addition mixing material,
+RheoMap showed.
+
+6.3  Neighborhood Mapping                           and negative spaces. This enables flexibility in exploring and cus­
+RheoMaps present materials not as distinct points, but as neighbor­      tomizing recipes while improving replicability by identifying viable
+hoods. These neighborhoods, more generally, can be extended to      variations that maintain desired properties. For this study, we se­
+represent positive spaces where a material meets desired charac­      lected a biofilament recipe from Rivera et al. [48], which offers a
+teristics, while negative spaces denote regions where materials       sustainable alternative to thermoplastics by using readily available
+fail to achieve these properties, resulting in unusable or unstable      materials like spent coffee grounds (SCG) and viscosity modifiers
+outcomes. A recipe, in this framework, can be seen as a single point     (CMC, xanthan gum) to create a deposition-extrudable material
+within the positive space. However, deviations are often inevitable      with a "peanut-butter-like consistency."
+when following or modifying recipes, leading to uncertainty about         In this experiment, we replicated the original SCG biofilament
+whether a new formulation remains within the positive space or      recipe and produced four deviations by progressively adding wa­
+drifts into the negative space. This uncertainty presents challenges       ter until the mixture failed, then reintroducing CMC to restore
+for customizing and optimizing material formulations.                a paste-like consistency. Each variation was tested using manual
+  We demonstrate how RheoMaps can chart a broader neighbor­      extrusion tests with a 10 mm nozzle silicone injector syringe to
+hood of fluid materials, clarifying the boundaries between positive      assess extrusion behavior (Figure Figure 18A). The results were
+                                                                    categorized into positive and negative spaces: positive spaces in­
+                                                                   cluded formulations closer to the original recipe, exhibiting peanut
+
+[page 20]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+butter-like consistency and extrudability, while negative spaces       "listen" to their position within the map, helping them understand
+represented formulations that deviated further, resulting in non-     where they are in relation to the overall space. This method would
+extrudable biofilaments.                                        enhance the usability and engagement of the embedding maps,
+  Using RheoMap to map recipe variations (Figure 18C), we ob­      offering an interactive way to monitor and analyze the materials in
+served shifts in positive and negative spaces. Positive spaces moved       real time.
+leftward on the map, from E5 to E4, while negative spaces shifted
+rightward, remaining outside the positive zone. This highlighted
+                                                         7.2  Comparison to Traditional Viscosity
+RheoMap’s ability to distinguish subtle changes in material be­
+havior and assess extrudability limits. Through this exploration,        Methods
+RheoMap identified how far deviations from the original recipe     Range: Our experiments demonstrated the capacity for reliable and
+could maintain biofilament extrudability and revealed the signifi­      replicable experimentation but also enabled convenient monitoring
+cant role of xanthan gum and CMC in the mixture. Fine-tuning the     and controlling of materials. RheoMap successfully captured REP
+recipe showed that adding CMC unexpectedly reduced viscosity,      for various materials, demonstrating its potential to distinguish
+demonstrating the value of the map’s relational insights. Expand­     between multi-material fluid mixtures from Newtonian to NN (0.5
+ing RheoMaps to include more recipe variations could provide a      cps to 250000 cps) which could hold promise for applications in
+reliable reference for extrudable materials, reducing costly and time-       fields such as HFI and inkjet printing. Khot et al. [21] described
+intensive tests. Additionally, RheoMaps could track material shifts     how printing chocolate requires care and attention to maintain the
+over time (e.g., due to drying) and guide adjustments needed to      quality of food and its printable characteristics; under tempered
+restore variants to the positive space, supporting iterative material      chocolate could lead to watery prints. Lee et al. [24] also explored
+optimization.                                                      the internal structure of chocolate using 3D printing. Similarly,
+                                                     Khan et al. [20] noted that in addition to nozzle and surface, ink
+7  Discussion                                                        viscosity is one of the most important factors in multi-ink functional
+                                                                            printing. The repeatability of our sensing method offers the ability
+7.1  Map-Centered Exploration                              to continually monitor and track the quality of such materials before
+Material development often relies on tracking variations, which     and during the fabrication process.
+frequently evolve from established recipes. For example, in creating        Material Limits: Our method heavily relies on reference ma­
+a support bath for 3D-printed self-standing structures made from       terials for our sensitivity to be effective and improve accuracy.
+chocolate, jelly, alginate, and puffpastry, Yang et al. [64] first repli­      Furthermore, the accuracy of MEMS pressure sensors and the effec­
+cated an existing hydrogel recipe, adapting it for use with gelatin       tiveness of air-pump power are also constrained. We found that our
+and creating a variant with carbopol. For that, it is important that       air pump did not have sufficient force to distinguish dilatants effec­
+users can track, follow, and annotate the recipe, allowing them to       tively. This leads to reduced accuracy and challenges in handling
+compare their progress more accurately and make adjustments if      extreme materials, such as those with high viscosity or chunky con­
+things go offtrack, making it easier to learn and experiment. We      sistency like peanut butter, hot fudge and other dilatant materials,
+see that the RheoMap could allows makers to set a destination     which compared to traditional viscosity methods that typically em­
+in the latent space representing a material reference point. When      ploy cylinders or metal pistols. However, tube size and air pressure
+following a recipe, makers can monitor and compare their progress       force is the most critical parameter to obtaining a clean and reliable
+against the original recipe author’s breakpoints, or readings taken       signal.
+at specific steps in the recipe. When designing or exploring a new        Rheological Tuning: RheoMap device was effective in distin­
+material, makers can document their progress step-by-step through      guishing between various concentrations of corn syrup and more
+routes, or specify detours that split the developing recipe into two      generally to solutions where two different rheological types are
+branches (version control) to facilitate systematic experimentation.      present. Since water and oil (Newtonian) are often used as solvents,
+  Moreover, the embedding sensor vector technique we used can      a wide variety of solutions fall under this purview. For the many
+be applied in various other fields beyond rheology. For instance, we     HCI applications that leverage conductive ink (e.g., [65]), dialing in
+employed air pressure as a means to gather data, but this approach      the flow of the material impacts its ability to be handled as a spray,
+could be extended to biomaterials, where parameters like pH, color,       paint, or 3D printed material.
+and turbidity are crucial. By embedding these measurements, one        Moreover, despite its success in differentiating between various
+could generate maps that track changes across different phases      concentrations of material, such as corn syrup solutions, our sys­
+of the cultivation or fabrication cycle. These maps would help     tem demonstrated limitations when trying to distinguish between
+highlight neighborhoods where biomaterials are either thriving or      water (1 cPs) and other Newtonian materials like milk (3 cPs). This
+deteriorating, offering valuable insights into their health over time.      could be attributed to similarities in their behavior under identical
+   Additionally, the technique could be used to monitor and verify      environmental conditions or limitations within our current sensor
+the state of biomaterials. For example, by identifying regions in the     and algorithm setup; coupling classic chromatography techniques
+map where materials are dying, alerts could be sent directly to a      could be used to help disambiguate similar rheologies. Although
+phone, notifying users to take action.                               with our current experiments, we the implementation of this tech­
+  For more dynamic, real-time feedback, the use of RheoMaps      nology presents certain challenges and requires further research, it
+could provide visual and multi-modal feedback based on the map’s      has suggested effective with potential applications across various
+data. One could generate spatial audio cues that allow users to      rheological substances and scenarios.
+
+[page 21]
+RheoMap                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+  Extendability and Portability: Even though the rheological       distinguishing between various slurries and non-slurries. However,
+sensing demonstrates significant potential, it still requires custom      the system encounters difficulties when trying to analysis strong
+hardware. We used off-the-shelf components to mitigate this; how­     and thick fluids or large particles. It also could not reavel further
+ever, some of these components may become unavailable over time       details characteristic of slurries and non-slurries, since some com­
+(e.g., Programmable Air). To improve extendability and portability,      plex fluid could also Newtonian and NN, gels and pastes in both
+we introduced a calibration routine that uses water as a reference       slurries and non-slurries type. Moreover, the small or larger mi-
+to adjust signals based on deviations in system configuration, such       crostructures, and even color, would be important fluid literacy,
+as motor power, air tube size, and sensor type, each demonstrating      since RheoMap fail to detect. Moreover, to obtain accurate data
+around 80% accuracy. This indicates that the calibration routine can      during testing, stirring is often essential. This intricacy underscores
+facilitate the use of our material datasets to initialize other systems’     a notable challenge for RheoMap which could be resolved by ap­
+RheoMap while supporting the creation of specialized RheoMap      plying variable forces to the material versus when extruded.
+for more precise and granular applications.                         The major challenges are in comprehending how fluid materials
+  Extending the Sensing Routine: We confirmed that [45] strat­     respond to various stresses, environmental factors, manipulation,
+egy of alternating between retraction and expulsion provides a      time and costly; requires specialized equipment to conduct mea­
+rich rheological profile, however some rheological types remain      surements. Generally, measuring viscosity is a common method for
+out of reach. Distinguishing more complex rheological properties      analyzing its properties like rheology, concentration, curing time,
+gels (time-dependent) and pastes (time-independence) in NN fluid     and extrudability. However, while exploring new fluid materials
+requires incorporating non-linear forces into the RheoMap sensing        is often a slow and difficult process. The workflows vary widely,
+routine; we view this additional distinction helping HCI researchers      from fast-paced to day-long processes, adding another layer of com­
+further tune the user-friendliness of materials. Similarly, difficulties       plexity to manage fluid material behaviors. For example, printing
+were encountered when dealing with inks, gels, pastes, and slurries      edible films made from gelatin or starch required dissolving the
+materials within Newtonina and NN. However, in reality, depend­      material, reforming it as a gel, curing it for 5 minutes, and drying
+ing on the aspect that users measure—such as time, shear rate, or         it for 12-18 hours [59]. Moreover, the dynamic qualities of mate­
+particle size; fluids can belong to either one or multiple categories.       rials often inhibit their adoption; a gelatin bath must be prepared
+   Furthermore, fluid materials are mixed and the mixing technique,      in large batches to be worth the effort; even then, it can only be
+whether it be stirring, shaking, or using an ultrasonic homegenizer,      preserved for only 7 days [64]. Even though some practitioners
+are essential to creating new materials. Our classification model      have adopted scientific methods, these remain largely inaccessible.
+leveraged features gathered from an individual pulse, but when     As a result, they lose the opportunity to innovate when working
+examining cycle level, such as PSNR, or from multi-site sampling      with “blackboxed” materials. With our system, we believe RheoMap
+shows potential increase the detection power. Our experiments      could shine in this by annotating recipes and tutorials with way-
+with foam (whipped egg whites) showed distinct and more varied       points, enabling a more accessible, open-source approach to fluid
+REP pulses (20% outlier rate), indicating a need to expand how REP      materials for replicating processes, testing, and debugging fluids.
+features are encoded into machine learning models.                  Furthermore, by integrating open-source resources, we envision
+  Cost and Access: We prioritized the use of off-the-shelf com­     enhanced collaboration through experimentation, innovation, and
+ponents such as the Programmable Air to encourage the adoption     knowledge sharing, supported by DIY repositories and tutorials.
+of REP sensing 1 . While this places the cost of the toolkit at $200          Lastly, material tuning, which involves adjusting a material’s
+USD, we see additional potential to make RheoMap low-power by      composition to produce a specific mixture, can significantly alter
+using everyday syringes retrofitted with an air sensor to manually        its rheological properties. While RheoMap shows promise in iden­
+conduct the REP routine and further extend the ability to sense       tifying and classifying a broad spectrum of materials to assist this
+materials everywhere. Furthermore, as mentioned in the calibra­      process, it still faces challenges. For instance, distinguishing be­
+tion section, our calibration routine is easy to use and accessible.     tween closely similar materials like mayo and ketchup remains
+Users could leverage our existing library in open source, which      a hurdle. Also, during our tests on the behavior of foams using
+enables quick calibration using water as a reference material. We     whipped egg white, distinct REPs were observed. However, these
+demonstrated how specialized rheology maps could be generated      samples presented a 20% outlier rate. This result was expected
+using a cycling routine to capture temporal data, offering a more     due to the fluid-air composition of foams, causing them to behave
+comprehensive understanding of the material’s rheological proper­      differently from other fluids.
+ties. This approach provides flexibility in both cost and precision,        Material Verification and Exploration Toolkits: Fluid mate­
+supporting a broad range of sensing applications.                          rials offer an extremely versatile design space, and consequently
+                                                            an even larger error space. We demonstrated RheoMap capacity to
+7.3  Material Sensing in HCI                                 identify the curing state of materials such as silicone and gelatin.
+                                                                              Silicone’s curing time can be reduced by curing at a higher temper­In ceramic and clay making, when formulating materials for applica­
+                                                                              ature, but its curing can also be inhibited by simply using a woodentions like slip casting or for fluid-like substances such as silicone or
+                                                             implement to stir the mixture (platinum cure) [38]. When workingcarbon filament, it’s imperative to understand their microstructure
+                                                               with a new material, these unknowns can prohibit material explo­and particle properties. RheoMap has showcased its proficiency in
+                                                                           ration. The RheoMap could assist exploring new composites and
+1Open-source  with  provide  software  and  firmware   files  for  RheoMap:      fabrication techniques by verifying intermediate stages of these
+https://github.com/The-Hybrid-Atelier/RheoMap
+
+[page 22]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+materials’ production and better document creative process with an­      system, we aim to be as support tutorial tool-kits that allow access
+notated prototypes. We viewed this freedom to play and experiment     complex fluid materials and reveal materials literacy.
+with material properties as a critical factor for enabling creativity
+in material practices.                               Acknowledgments
+  Smart Materials: The materials sampled in our experiments                                              We thank the reviewers for their insightful feedback, Ciara Sorrells
+were drawn from traditional material practices, however there                                                                           for helping with ceramics and figures, and, importantly, our peers
+is also the potential to use the REP method to characterize how                                                            from The Hybrid Atelier at UTA for their invaluable support.
+smart materials respond to electro-magnetic, chemical, and me­
+chanical stimulation. For instance, Jansen [18] found that magneto-                                                 References
+rheological fluid (MR-fluid) can change viscosity when exposed to
+                                                                                                  [1] Texture Analyzers. 2023. Extrusion. N/A. https://www.textureanalyzers.com/
+a magnetic field, but the change is invisible and can only be felt             extrusion
+or observed. Haptic design tool-kits could leverage RheoMap to          [2] Fiona Bell and Mirela Alistar. 2022. Designing with Alganyl: A Hands-on Ex­
+provide a profile to assist users in rapidly testing and tuning haptic              ploration of Biodegradable Plastics. In Proceedings of the Sixteenth International
+                                                                                             Conference on Tangible, Embedded, and Embodied Interaction (Daejeon, Republic
+expression by continually sampling (cycle testing) the viscosity              of Korea) (TEI ’22). Association for Computing Machinery, New York, NY, USA,
+of fluid while simultaneously being affected by different levels of              Article 56, 5 pages. doi:10.1145/3490149.3503669
+                                                                                                  [3] Fiona Bell, Erin Mcclure, Camila Friedman-Gerlicz, Ruby Ta, and Leah Buechley.
+magnetic stimulation.                                                                    2024. Shape-Changing Clay-Dough: Taking a Material-Oriented Approach to
+                                                                    3D Printing Ceramic Forms. In Proceedings of the CHI Conference on Human
+                                                                                                   Factors in Computing Systems (Honolulu, HI, USA) (CHI ’24). Association for
+7.4  Limitations                                                       Computing Machinery, New York, NY, USA, Article 864, 19 pages. doi:10.1145/
+                                                                                         3613904.3642246
+We are limited by our pump’s power, preventing us from producing          [4] Fiona Bell, Netta Ofer, Ethan Frier, Ella McQuaid, Hyelin Choi, and Mirela Alistar.
+REP pulses for thicker fluids, like those used in cement and clay              2022. Biomaterial Playground: Engaging with Bio-based Materiality. In Extended                                                                                                Abstracts of the 2022 CHI Conference on Human Factors in Computing Systems
+3D printing. The current air pump shows power deficits, especially          (New Orleans, LA, USA) (CHI EA ’22). Association for Computing Machinery,
+with larger tubes, resulting in noisy and unreliable pressure data.         New York, NY, USA, Article 171, 5 pages. doi:10.1145/3491101.3519875
+                                                                                                  [5] Christopher M. Bishop. 2006. Pattern Recognition and Machine Learning. Springer,
+The system currently works only with small, predefined tubes and            N/A.
+cannot operate with a check valve, which is crucial to prevent          [6] Justin Chan, Ananditha Raghunath, Kelly E. Michaelsen, and Shyamnath
+materials from entering the pump and electrical components. How­             Gollakota. 2022.    Testing a Drop of Liquid Using Smartphone LiDAR.
+                                                                                             arXiv:2203.07567 [cs.CY]
+ever, hydrophobic check valves, commonly used in medical devices,          [7] Minsuk Chang, Leonore V. Guillain, Hyeungshik Jung, Vivian M. Hare, Juho Kim,
+could provide a solution by venting gases while preventing liquid           and Maneesh Agrawala. 2018. RecipeScape: An Interactive Tool for Analyzing
+passage.                                                                         Cooking Instructions at Scale. In Proceedings of the 2018 CHI Conference on Human
+                                                                                                    Factors in Computing Systems (Montreal QC, Canada) (CHI ’18). Association for
+  Our sensing method can sense material concentrations but is           Computing Machinery, New York, NY, USA, 1–12. doi:10.1145/3173574.3174025
+currently restricted to material versus water. Future improvements          [8] Wei Wei Chi and Daragh Byrne. 2020. Cultivating Material Knowledge: Experi-
+                                                                                 ments with a Low Cost Interface for 3D Texture Scanning. In Proceedings of the
+may include exploring alternative components, varying air tube            2020 ACM Designing Interactive Systems Conference (Eindhoven, Netherlands)
+dimensions, and regular calibration. Maintaining system robustness             (DIS ’20). Association for Computing Machinery, New York, NY, USA, 1089–1102.
+while protecting electronic components without affecting the REP             doi:10.1145/3357236.3395579
+                                                                                                  [9] T.G. Chuah, H. Hairul Nisah, S.Y. Thomas Choong, N.L. Chin, and A.H. Nazimah
+signal remains a challenge. One possible way to minimize electri­             Sheikh. 2007. Effects of temperature on viscosity of dodol (concoction). Journal
+cal components is by replacing the pneumatic pump with manual               of Food Engineering 80 (2007), 423–430. Issue 2. doi:10.1016/j.jfoodeng.2006.04.051
+air controls, such as a syringe, to create a nearly passive system.        [10] Rafael M. Digilov. 2011.  Pressure-driven capillary viscometer: Fundamental                                                                                             challenges in transient flow viscometry. Review of Scientific Instruments 82, 12
+Further enhancing durability may require integrating waterproof              (12 2011), 125111. doi:10.1063/1.3671572 arXiv:https://pubs.aip.org/aip/rsi/article-
+air pressure sensors or improving calibration detection.                          pdf/doi/10.1063/1.3671572/8827425/125111_1_online.pdf
+                                                                                            [11] Mustafa Doga Dogan, Steven Vidal Acevedo Colon, Varnika Sinha, Kaan Akşit,
+                                                                                  and Stefanie Mueller. 2021. SensiCut: Material-Aware Laser Cutting Using Speckle
+                                                                                        Sensing and Deep Learning. In The 34th Annual ACM Symposium on User Inter­
+8  Conclusion                                                                         face Software and Technology (Virtual Event, USA) (UIST ’21). Association for
+                                                                                Computing Machinery, New York, NY, USA, 24–38. doi:10.1145/3472749.3474733
+RheoMap has demonstrated significant potential mapping and nav­        [12] Shreyosi Endow and Cesar Torres. 2023. Tacit Descriptions: Uncovering Ambi-
+igating a diverse range of fluid materials such as inks, gels, pastes             guity in Crowdsourced Descriptions of Motions and Materials. In Proceedings
+and slurries in rheological embedded latent space. Leveraging a               of the 2023 ACM Designing Interactive Systems Conference (Pittsburgh, PA, USA)
+                                                                                                (DIS ’23). Association for Computing Machinery, New York, NY, USA, 2522–2536.
+retraction-extrusion pulse approach with off-the-shelf pneumatic             doi:10.1145/3563657.3596048
+systems, our system minimizes material consumption and allows        [13] Melanie Feinberg. 2017. Material Vision. In Proceedings of the 2017 ACM Confer­
+                                                                                             ence on Computer Supported Cooperative Work and Social Computing (Portland,
+for quick-repeatable cycle testing. However, dealing with complex            Oregon, USA) (CSCW ’17). Association for Computing Machinery, New York, NY,
+materials or substances with close similarities presents challenges.           USA, 604–617. doi:10.1145/2998181.2998204
+To address these, advancements in hardware and sensing routines        [14]  Elisa Giaccardi and Elvin Karana. 2015. Foundations of Materials Experience: An
+                                                                                 Approach for HCI. In Proceedings of the 33rd Annual ACM Conference on Human
+are crucial, particularly in scenarios involving intricate microstruc-             Factors in Computing Systems (Seoul, Republic of Korea) (CHI ’15). Association
+tures and heterogeneous materials. RheoMap’s ability to navigating               for Computing Machinery, New York, NY, USA, 2447–2456. doi:10.1145/2702123.
+between unique fluid types: inks, gels, pastes and slurries, as well as            2702337
+                                                                                            [15] Honeywell 201.  MicroPressure Board Mount Pressure Sensors Compact, High
+tracking fluid’s concentration, time-shifting and extrudability. This             Accuracy, Compensated/Amplifie. Honeywell, Honeywell Sensing and Internet
+properties has good implications for its practical use in many ar­             of Things, 9680 Old Bailes Road Fort Mill, SC 29707.  Available online: https:
+                                                                                              //cdn.sparkfun.com/assets/2/e/8/0/9/honeywell-mpr-datasheet.pdf.
+eas for monitoring and controlling, especially in digital fabrication        [16]  T. Hoshino. 2020. Analysis of viscosity measurements obtained using the short
+and interaction design. By releasing RheoMap as an open-source            back extrusion method. Part 1: Theory of short back extrusion in viscometry. J
+
+[page 23]
+RheoMap                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+     Texture Stud 51 (2020), 201–213.  https://doi.org/10.1111/jtxs.12501                     [33] Mohammadamin Mahmoudabadbozchelou, Krutarth M. Kamani, Simon A.
+[17] Yongzhi Huang, Kaixin Chen, Yandao Huang, Lu Wang, and Kaishun Wu. 2021.             Rogers, and Safa Jamali. 2022. Digital rheometer twins: Learning the hidden rheol­
+     Vi-Liquid: Unknown Liquid Identification with Your Smartphone Vibration. In           ogy of complex fluids through rheology-informed graph neural networks. Proceed­
+     Proceedings of the 27th Annual International Conference on Mobile Computing and              ings of the National Academy of Sciences 119, 20 (2022), e2202234119. doi:10.1073/
+     Networking (New Orleans, Louisiana) (MobiCom ’21). Association for Computing            pnas.2202234119 arXiv:https://www.pnas.org/doi/pdf/10.1073/pnas.2202234119
+     Machinery, New York, NY, USA, 174–187. doi:10.1145/3447993.3448621                [34] Alex Mariakakis, Sifang Chen, Bichlien H. Nguyen, Kirsten Bray, Molly Blank,
+[18] Yvonne Jansen. 2010. Mudpad: Fluid Haptics for Multitouch Surfaces. In CHI ’10            Jonathan Lester, Lauren Ryan, Paul Johns, Gonzalo Ramos, and Asta Rose-
+     Extended Abstracts on Human Factors in Computing Systems (Atlanta, Georgia,           way. 2020. EcoPatches: Maker-Friendly Chemical-Based UV Sensing. In Pro­
+    USA) (CHI EA ’10). Association for Computing Machinery, New York, NY, USA,             ceedings of the 2020 ACM Designing Interactive Systems Conference (<conf-loc>,
+     4351–4356. doi:10.1145/1753846.1754152                                               <city>Eindhoven</city>, <country>Netherlands</country>, </conf-loc>) (DIS
+[19] Hsin-Liu (Cindy) Kao, Miren Bamforth, David Kim, and Chris Schmandt. 2018.                ’20). Association for Computing Machinery, New York, NY, USA, 1983–1994.
+     Skinmorph: Texture-Tunable on-Skin Interface through Thin, Programmable Gel.             doi:10.1145/3357236.3395424
+     In Proceedings of the 2018 ACM International Symposium on Wearable Computers        [35] Mako Miyatake, Koya Narumi, Yuji Sekiya, and Yoshihiro Kawahara. 2021. Flower
+     (Singapore, Singapore) (ISWC ’18). Association for Computing Machinery, New               Jelly Printer: Slit Injection Printing for Parametrically Designed Flower Jelly. In
+     York, NY, USA, 196–203. doi:10.1145/3267242.3267262                                      Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+[20] Arshad Khan, Joan Sol Roo, Tobias Kraus, and Jürgen Steimle. 2019. Soft Inkjet            (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New York,
+      Circuits: Rapid Multi-Material Fabrication of Soft Circuits Using a Commodity           NY, USA, Article 425, 10 pages. doi:10.1145/3411764.3445346
+      Inkjet Printer. In Proceedings of the 32nd Annual ACM Symposium on User Interface        [36] Hila Mor, Tianyu Yu, Ken Nakagaki, Benjamin Harvey Miller, Yichen Jia, and
+     Software and Technology (New Orleans, LA, USA) (UIST ’19). Association for Com­            Hiroshi Ishii. 2020. Venous Materials: Towards Interactive Fluidic Mechanisms.
+     puting Machinery, New York, NY, USA, 341–354. doi:10.1145/3332165.3347892              In Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems
+[21] Rohit Ashok Khot, Deepti Aggarwal, Ryan Pennings, Larissa Hjorth, and Flo-             (Honolulu, HI, USA) (CHI ’20). Association for Computing Machinery, New York,
+     rian ’Floyd’ Mueller. 2017. EdiPulse: Investigating a Playful Approach to Self-           NY, USA, 1–14. doi:10.1145/3313831.3376129
+     Monitoring through 3D Printed Chocolate Treats. In Proceedings of the 2017 CHI        [37] Hedieh Moradi, Long N Nguyen, Quyen-Anh Valentina Nguyen, and Cesar Tor­
+     Conference on Human Factors in Computing Systems (Denver, Colorado, USA)                res. 2022. Glaze Epochs: Understanding Lifelong Material Relationships within
+     (CHI ’17). Association for Computing Machinery, New York, NY, USA, 6593–6607.            Ceramics Studios. In Proceedings of the Sixteenth International Conference on Tan­
+     doi:10.1145/3025453.3025980                                                                            gible, Embedded, and Embodied Interaction (Daejeon, Republic of Korea) (TEI ’22).
+[22] Matthew Lanaro, Mathilde R Desselle, and Maria A Woodruff. 2019. 3D printing             Association for Computing Machinery, New York, NY, USA, Article 4, 13 pages.
+     chocolate: properties of formulations for extrusion, sintering, binding and ink             doi:10.1145/3490149.3501310
+      jetting.  In Fundamentals of 3D food printing and applications. Elsevier, N/A,        [38] Hedieh Moradi and César Torres. 2020. Siloseam: A Morphogenetic Workflow
+     151–173.                                                                                      for the Design and Fabrication of Inflatable Silicone Bladders. In Proceedings of
+[23] David Ledo, Steven Houben, Jo Vermeulen, Nicolai Marquardt, Lora Oehlberg,              the 2020 ACM Designing Interactive Systems Conference (Eindhoven, Netherlands)
+    and Saul Greenberg. 2018. Evaluation Strategies for HCI Toolkit Research. In             (DIS ’20). Association for Computing Machinery, New York, NY, USA, 1995–2006.
+     Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems             doi:10.1145/3357236.3395473
+     (Montreal QC, Canada) (CHI ’18). Association for Computing Machinery, New        [39] João Mouro, Rui Pinto, Paolo Paoletti, and Bruno Tiribilli. 2021. Microcantilever:
+     York, NY, USA, 1–17. doi:10.1145/3173574.3173610                                   Dynamical Response for Mass Sensing and Fluid Characterization. Sensors 21, 1
+[24] Yujin Lee, Jee Bin Yim, Daye Kang, HyeonBeom Yi, and Daniel Saakes. 2019.              (2021), N/A. doi:10.3390/s21010115
+     Designing Internal Structure of Chocolate and Its Effect on Food Texture. In        [40] JH Murray. 2011.  Inventing the Medium: Principles of Interaction Design as a
+    Companion Publication of the 2019 on Designing Interactive Systems Conference              Cultural Practice. The MIT Press, N/A.
+     2019 Companion (<conf-loc>, <city>San Diego</city>, <state>CA</state>, <coun-        [41] N/A. N/A. Texture Analyzer. N/A. https://www.stablemicrosystems.com N/A.
+     try>USA</country>, </conf-loc>) (DIS ’19 Companion). Association for Comput­        [42] Ali Nadernezhad and Jürgen Groll. 2022. Machine Learning Reveals a Gen­
+     ing Machinery, New York, NY, USA, 231–235. doi:10.1145/3301019.3323896                   eral Understanding of Printability in Formulations Based on Rheology Addi­
+[25] Yumeng Liang, Anfu Zhou, Huanhuan Zhang, Xinzhe Wen, and Huadong Ma.               tives.  Advanced Science 9, 29 (2022), 2202638.  doi:10.1002/advs.202202638
+     2021. FG-LiquID: A Contact-Less Fine-Grained Liquid Identifier by Pushing the              arXiv:https://onlinelibrary.wiley.com/doi/pdf/10.1002/advs.202202638
+     Limits of Millimeter-Wave Sensing. Proc. ACM Interact. Mob. Wearable Ubiquitous        [43] Sigeru Omatu. 2013. Odor classification by neural networks. In 2013 IEEE 7th
+     Technol. 5, 3, Article 116 (sep 2021), 27 pages. doi:10.1145/3478075                            International Conference on Intelligent Data Acquisition and Advanced Computing
+[26] David Chuan-En Lin, Fabian Caba Heilbron, Joon-Young Lee, Oliver Wang, and             Systems (IDAACS), Vol. 01. N/A, N/A, 309–314. doi:10.1109/IDAACS.2013.6662695
+     Nikolas Martelaro. 2024. VideoMap: Supporting Video Exploration, Brainstorm­        [44]  F. Pedregosa, G. Varoquaux, A. Gramfort, V. Michel, B. Thirion, O. Grisel, M.
+      ing, and Prototyping in the Latent Space. In Proceedings of the 16th Conference on              Blondel, P. Prettenhofer, R. Weiss, V. Dubourg, J. Vanderplas, A. Passos, D. Cour-
+      Creativity & Cognition (Chicago, IL, USA). Association for Computing Machinery,            napeau, M. Brucher, M. Perrot, and E. Duchesnay. 2011. Scikit-learn: Machine
+    New York, NY, USA, 311–327. doi:10.1145/3635636.3656192                               Learning in Python. Journal of Machine Learning Research 12 (2011), 2825–2830.
+[27] Yang Liu, Eunice Jun, Qisheng Li, and Jeffrey Heer. 2019. Latent space cartography:        [45] Arnaud Perrot, Yannick Mélinge, Patrice  Estellé, Damien Rangeard, and
+     Visual analysis of vector space embeddings. In Computer graphics forum, Vol. 38.            Christophe Lanos. 2011. The Back Extrusion Test as a Technique for Determining
+    Wiley Online Library, N/A, N/A, 67–78.                                                  the Rheological and Tribological Behaviour of Yield Stress Fluids at Low Shear
+[28] Qiuyu Lu, Lydia Yang, Aditi Maheshwari, Hengrong Ni, Tianyu Yu, Jianzhe              Rates. Applied Rheology 21, 5 (2011), 53642. https://doi.org/10.3933/applrheol-
+     Gu, Advait Wadhwani, Haiqing Xu, Andreea Danielescu, and Lining Yao. 2024.            21-53642
+     Guttation Sensor: Wearable Microfluidic Chip for Plant Condition Monitoring        [46] Michael JD Powell. 1964. An efficient method for finding the minimum of a
+    and Diagnosis. In Extended Abstracts of the CHI Conference on Human Factors in             function of several variables without calculating derivatives.  The computer
+     Computing Systems (Honolulu, HI, USA) (CHI EA ’24). Association for Computing              journal 7, 2 (1964), 155–162.
+     Machinery, New York, NY, USA, Article 183, 9 pages. doi:10.1145/3613905.3651087        [47] Isabel PS Qamar, Rainer Groh, David Holman, and Anne Roudaut. 2018. HCI
+[29] Kent Lyons. 2024. Shape Cast: Automating 3D Design for Plaster Molds in            meets material science: A literature review of morphing materials for the design
+     Ceramic Slip Casting. In Extended Abstracts of the 2024 CHI Conference on Human              of shape-changing interfaces. In Proceedings of the 2018 CHI Conference on Human
+      Factors in Computing Systems (CHI EA ’24). Association for Computing Machinery,              Factors in Computing Systems. N/A, N/A, 1–23.
+    New York, NY, USA, Article 287, 7 pages. doi:10.1145/3613905.3651020                 [48] Michael L. Rivera, S. Sandra Bae, and Scott E. Hudson. 2023. Designing a Sus­
+[30] C.W. Macosko. 1994. Rheology: Principles, Measurements and Applications. VCH              tainable Material for 3D Printing with Spent Coffee Grounds. In Proceedings of
+     Publishers, New York.                                                                     the 2023 ACM Designing Interactive Systems Conference (Pittsburgh, PA, USA)
+[31] Mohammadamin Mahmoudabadbozchelou, Marco Caggioni, Setareh Shahsavari,             (DIS ’23). Association for Computing Machinery, New York, NY, USA, 294–311.
+     William H. Hartt, George Em Karniadakis, and Safa Jamali. 2021.   Data-             doi:10.1145/3563657.3595983
+     driven physics-informed constitutive metamodeling of complex fluids: A mul-        [49] Michael L. Rivera, Jack Forman, Scott E. Hudson, and Lining Yao. 2020. Hydrogel-
+      tifidelity neural network (MFNN) framework.  Journal of Rheology 65, 2 (03              Textile Composites: Actuators for Shape-Changing Interfaces. In Extended Ab­
+      2021), 179–198. doi:10.1122/8.0000138 arXiv:https://pubs.aip.org/sor/jor/article-               stracts of the 2020 CHI Conference on Human Factors in Computing Systems (Hon­
+     pdf/65/2/179/12509804/179_1_online.pdf                                                        olulu, HI, USA) (CHI EA ’20). Association for Computing Machinery, New York,
+[32] Mohammadamin Mahmoudabadbozchelou and Safa Jamali. 2021. Rheology-           NY, USA, 1–9. doi:10.1145/3334480.3382788
+     Informed Neural Networks (RhINNs) for forward and inverse metamodelling        [50] Munehiko Sato, Shigeo Yoshida, Alex Olwal, Boxin Shi, Atsushi Hiyama, Tomo-
+     of complex fluids. Scientific Reports 11, 1 (2021), 12015. doi:10.1038/s41598-021-             hiro Tanikawa, Michitaka Hirose, and Ramesh Raskar. 2015. SpecTrans: Versatile
+     91518-3                                                                                   Material Classification for Interaction with Textureless, Specular and Transparent
+                                                                                                     Surfaces. In Proceedings of the 33rd Annual ACM Conference on Human Factors in
+                                                                                   Computing Systems (Seoul, Republic of Korea) (CHI ’15). Association for Comput-
+                                                                                            ing Machinery, New York, NY, USA, 2191–2200. doi:10.1145/2702123.2702169
+
+[page 24]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                        Vuong et al.
+
+[51] Amitabh Shrivastava. N/A.  Programable Air.  N/A, N/A.   https://www.         2D to 3D by Water Interaction through Cooking. In Proceedings of the 2017 CHI
+     programmableair.com N/A.                                                            Conference on Human Factors in Computing Systems (Denver, Colorado, USA)
+[52] Thomas Smith, Simon J. Bowen, Bettina Nissen, Jonathan Hook, Arno Verhoeven,            (CHI ’17). Association for Computing Machinery, New York, NY, USA, 6123–6132.
+     John Bowers, Peter Wright, and Patrick Olivier. 2015. Exploring Gesture Sonifica-             doi:10.1145/3025453.3026019
+     tion to Support Reflective Craft Practice. In Proceedings of the 33rd Annual ACM        [60] Yanan Wang, Shuai Liu, Yujia Lu, Jun Duan, Cheng Yao, and Fangtian Ying. 2016.
+     Conference on Human Factors in Computing Systems (Seoul, Republic of Korea)            Designing with Concrete For Enhancing Everyday Interactions. In Proceedings
+     (CHI ’15). Association for Computing Machinery, New York, NY, USA, 67–76.              of the 2016 CHI Conference Extended Abstracts on Human Factors in Computing
+     doi:10.1145/2702123.2702497                                                         Systems (San Jose, California, USA) (CHI EA ’16). Association for Computing
+[53] James F. Steffe. 1996. Rheological methods in food process engineering. Freeman            Machinery, New York, NY, USA, 1497–1502. doi:10.1145/2851581.2892372
+      Press, N/A.                                                                            [61] Yezhou Wang, Zhang Runting, Haonan Wu, and Guangtao Xue. 2021. Material
+[54] Xue Sun, Wenwen Deng, Xudong Wei, Dingyi Fang, Baochun Li, and Xiaojiang               Identification System with Sound Simulation Assisted Method in VR/AR Scenar­
+     Chen. 2023. Akte-Liquid: Acoustic-Based Liquid Identification with Smartphones.                ios. In Adjunct Proceedings of the 2021 ACM International Joint Conference on Perva­
+   ACM Trans. Sen. Netw. 19, 1, Article 18 (feb 2023), 24 pages. doi:10.1145/3551640               sive and Ubiquitous Computing and Proceedings of the 2021 ACM International Sym­
+[55] Rundong Tian, Christine Dierk, Christopher Myers, and Eric Paulos. 2016. MyPart:            posium on Wearable Computers (Virtual, USA) (UbiComp ’21). Association for Com­
+     Personal, Portable, Accurate, Airborne Particle Counting. In Proceedings of the             puting Machinery, New York, NY, USA, 575–579. doi:10.1145/3460418.3480162
+     2016 CHI Conference on Human Factors in Computing Systems (San Jose, California,        [62] Michael L. Waskom. 2021. seaborn: statistical data visualization. Journal of Open
+    USA) (CHI ’16). Association for Computing Machinery, New York, NY, USA,             Source Software 6, 60 (2021), 3021. doi:10.21105/joss.03021
+     1338–1348. doi:10.1145/2858036.2858571                                               [63] Chenshu Wu, Feng Zhang, Beibei Wang, and K. J. Ray Liu. 2020. MSense: Towards
+[56] Yutaka Tokuda, Deepak Ranjan Sahoo, Matt Jones, Sriram Subramanian, and            Mobile Material Sensing with a Single Millimeter-Wave Radio. Proc. ACM Interact.
+    Anusha Withana. 2021. Flowcuits: Crafting Tangible and Interactive Electrical            Mob. Wearable Ubiquitous Technol. 4, 3, Article 106 (sep 2020), 20 pages. doi:10.
+    Components with Liquid Metal Circuits. In Proceedings of the Fifteenth Interna­            1145/3411822
+      tional Conference on Tangible, Embedded, and Embodied Interaction (Salzburg,        [64] Humphrey Yang, Danli Luo, Kuanren Qian, and Lining Yao. 2021. Freeform
+     Austria) (TEI ’21). Association for Computing Machinery, New York, NY, USA,             Fabrication of Fluidic Edible Materials. In Proceedings of the 2021 CHI Conference
+     Article 35, 11 pages. doi:10.1145/3430524.3440654                                     on Human Factors in Computing Systems (Yokohama, Japan) (CHI ’21). Association
+[57] Cesar Torres, Molly Jane Nicholas, Sangyeon Lee, and Eric Paulos. 2019. A              for Computing Machinery, New York, NY, USA, Article 620, 10 pages. doi:10.
+     Conversation with Actuators: An Exploratory Design Environment for Hybrid             1145/3411764.3445097
+     Materials. In Proceedings of the Thirteenth International Conference on Tangible,        [65] Clement Zheng, Bo Han, Xin Liu, Laura Devendorf, Hans Tan, and Ching Chiuan
+     Embedded, and Embodied Interaction (Tempe, Arizona, USA) (TEI ’19). Association             Yen. 2023. Crafting Interactive Circuits on Glazed Ceramic Ware. In Proceedings
+      for Computing Machinery, New York, NY, USA, 657–667. doi:10.1145/3294109.              of the 2023 CHI Conference on Human Factors in Computing Systems (<conf-loc>,
+     3295643                                                                          <city>Hamburg</city>, <country>Germany</country>, </conf-loc>) (CHI ’23).
+[58] Blase Ur, Melwyn Pak Yong Ho, Stephen Brawner, Jiyun Lee, Sarah Mennicken,             Association for Computing Machinery, New York, NY, USA, Article 474, 18 pages.
+    Noah Picard, Diane Schulze, and Michael L. Littman. 2016. Trigger-Action Pro­             doi:10.1145/3544548.3580836
+    gramming in the Wild: An Analysis of 200,000 IFTTT Recipes. In Proceedings        [66] Amit Zoran and Dror Cohen. 2018. Digital Konditorei: Programmable Taste Struc­
+      of the 2016 CHI Conference on Human Factors in Computing Systems (San Jose,              tures using a Modular Mold. In Proceedings of the 2018 CHI Conference on Human
+      California, USA) (CHI ’16). Association for Computing Machinery, New York, NY,              Factors in Computing Systems (Montreal QC, Canada) (CHI ’18). Association for
+    USA, 3227–3231. doi:10.1145/2858036.2858556                                     Computing Machinery, New York, NY, USA, 1–9. doi:10.1145/3173574.3173974
+[59] Wen Wang, Lining Yao, Teng Zhang, Chin-Yi Cheng, Daniel Levine, and Hiroshi
+       Ishii. 2017. Transformative Appetite: Shape-Changing Food Transforms from

@@ -1,0 +1,604 @@
+[page 1]
+Assembler3: 3D Reconstruction of Laser-Cut Models
+
+           Thijs Roumen                Yannis Kommana                  Ingo Apel
+        Hasso Plattner institute              Hasso Plattner institute              Hasso Plattner institute
+
+        Conrad Lempert              Markus Brand                   Erik Brendel
+        Hasso Plattner institute              Hasso Plattner institute              Hasso Plattner institute
+
+         Laurenz Seidel                Lukas Rambold                 Carl Goedecken
+        Hasso Plattner institute              Hasso Plattner institute              Hasso Plattner institute
+
+          Pascal Crenzin               Ben Hurdelhey          Muhammad Abdullah
+        Hasso Plattner institute              Hasso Plattner institute              Hasso Plattner institute
+
+                                           Patrick Baudisch
+                                          Hasso Plattner institute
+
+Figure 1: Assembler3 allows users to modify 2D cutting plans by (b) rearranging them into a 3D model, where (c) users can
+now apply parametric manipulations using existing 3D editor kyub [3], before (d) converting back to 2D for cutting. In our
+study, this workfow allowed participants to apply parametric modifcations 10x faster, more easily (6/7 vs. 2/7), and 26x more
+reliably, than when employing the traditional workfow of rewriting the 2D cutting plan directly.
+
+ABSTRACT                                                    plans to 3D, where users modify their models using available 3D
+We present Assembler3 a software tool that allows users to perform       tools (kyub), before converting them back to 2D. In our user study,
+3D parametric manipulations on 2D laser cutting plans. Assembler3       this workfow allowed users to modify models 10x faster than us­
+achieves this by semi-automatically converting 2D laser cutting      ing the traditional approach of editing 2D cutting plans directly.
+                                                                 Assembler3 converts models to 3D in 5 steps: (1) plate detection, (2)
+                                                                              joint detection, (3) material thickness detection, (4) joint matching
+                                                                based on hashed joint "signatures", and (5) interactive reconstruc­
+This work is licensed under a Creative Commons Attribution International                tion. In our technical evaluation, Assembler3 was able to reconstruct
+4.0 License.                                                         100 of 105 models. Once 3D-reconstructed, we expect users to store
+                                                            and share their models in 3D, which can simplify collaboration and
+CHI ’21, May 08–13, 2021, Yokohama, Japan
+© 2021 Copyright held by the owner/author(s).                                 thereby empower the laser cutting community to create models of
+ACM ISBN 978-1-4503-8096-6/21/05.                                        higher complexity.
+https://doi.org/10.1145/3411764.3445453
+
+[page 2]
+CHI ’21, May 08–13, 2021, Yokohama, Japan                                                                                                                   Thijs Roumen et al.
+
+CCS CONCEPTS                                                    scaled, but for example not the middle piece. In our user study, it
+• Human-centered computing → Human computer interaction      took participants on average 24:45min to complete this particular
+(HCI);.                                                                     task, they rated it as "hard" (6/7), and only 2/13 of the resulting
+                                                                       cutting plans assembled into functional models.
+KEYWORDS                                                       In this paper, we present Assembler3. Assembler3 is an interac­
+                                                                             tive software tool that implements the “mental” workfow shown
+laser cutting, personal fabrication, reuse, remixing
+                                                                       in Figure 1 as an actual, software-based workfow. (a) Assembler3
+ACM Reference Format:                                            allows users to modify 2D cutting plans by (b) rearranging them
+Thijs Roumen, Yannis Kommana, Ingo Apel, Conrad Lempert, Markus       into a 3D model, at which (c) users can now apply parametric ma­
+Brand, Erik Brendel, Laurenz Seidel, Lukas Rambold, Carl Goedecken,                                                                     nipulations using existing 3D editors, before (d) converting back
+Pascal Crenzin, Ben Hurdelhey, Muhammad Abdullah, and Patrick Baud­
+                                                                        to 2D for cutting. In our study, this workfow allowed participants
+isch. 2021. Assembler3: 3D Reconstruction of Laser-Cut Models. In CHI
+                                                                        to apply parametric modifcations 10x faster (2:22min on average)
+Conference on Human Factors in Computing Systems (CHI ’21), May 08–
+                                                               than the traditional workfow of rewriting the 2D cutting plan di­13, 2021, Yokohama, Japan. ACM, New York, NY, USA, 11 pages. https:
+//doi.org/10.1145/3411764.3445453                                                 rectly. Participants rated the task easy (2/7) and all exported cutting
+                                                                    plans assembled into functional models. In a technical evaluation,
+1  INTRODUCTION                               we furthermore demonstrate the utility of this workfow by recon­
+                                                                        structing 100 of 105 models found in online repositories.
+While laser cutters are capable of creating complex 3D objects [2],
+illustrated by the professionally designed model shown in Figure 2a
+                                               2  ASSEMBLER3 WORKFLOW(ugearsmodels.com). Laser-cut models created by the community,
+in contrast, do not refect this potential: the most often fabricated     The main step implemented by Assembler3 is the reconstruction of
+model on the sharing site thingiverse.com, for example, consists of      a 3D model from a 2D cutting plan.
+only 5 parts (Figure 2b).                                           While we present our algorithm in full detail in the section ‘The
+  We feel that this lack of complexity is not coincidental. Commu­     Algorithm of Assembler3’, Figure 3 provides a preview. Assembler3
+nities are capable of producing complexity (e.g. the open source      reconstructs a model, such as (a) this plate of the VR headset, by
+code community [14, 23]), but this requires community members      performing the following steps: (b) plate detection determines what
+to be able to have efcient access to the shared project. In laser      are plates and what is scrap using the nesting order of paths and
+cutting, however, 95% of laser cut 3D models are still shared in the      assigning plate vs scrap in alternating order. (c) Joint detection iden­
+form of 2D cutting plans—a format that makes 3D modifcations all       tifes joint candidates by detecting patterns of left/right turns in the
+but impossible and thus makes it difcult to build on the work of       paths. (d) Material thickness detection has every joint candidate vote
+others.                                                                     for a material thickness, the dimension most commonly voted for by
+  To illustrate this point, we use Figure 1 for visual reference. (a)      the joints determines the material thickness. (e) Joint matching and,
+A user wanting to accommodate the 2D cutting plan of this virtual       for fast retrieval, storage in a hash. (f) Interactive reconstruction in
+reality headset for far sightedness might start by (d) extending the      a 3D environment (kyub).
+top plate of the model, but would then also have to realize that (e)
+three additional plates require modifcations as well.
+
+Figure 2: (a) This 3D models designed by a closed design      Figure 3: Pipeline of parsing the top plate of the VR headset
+teams (here ugearsmodels.com) consists of 538 parts. (b) The      (in reality it parses the entire SVG).
+most often fabricated model shared on thingiverse.com (IDs
+2440907), in contrast, is of much lower complexity.                                                               While we explain each of these steps in detail in the ‘Algorithm’
+                                                                             section, Figure 4 illustrates the last step, i.e. interactive reconstruction
+   This sounds straightforward, but in order to fgure out which      in (a) the 3D environment. (b) The main interaction is the user
+plates to modify, the user would most likely (b) mentally reconstruct      attaching two plates to each other using the assemble tool. Here
+the 3D model, (c) mentally scale the model in 3D, and (e) mentally      the user has selected a plate, which causes it to highlight in yellow.
+apply those changes to the 2D cutting plan. Only now could the      Assembler3 responds by highlighting candidate joints that could be
+user realize that the side plates of this particular model have to be      paired up with the selected plate. This response is instantaneous, as
+
+[page 3]
+Assembler3: 3D Reconstruction of Laser-Cut Models                                                          CHI ’21, May 08–13, 2021, Yokohama, Japan
+
+                                                                determined using the same heuristics as for the default orientation
+                                                          and it skips orientations that produce the same outcome because
+                                                                         of symmetrical parts.
+                                                          Whenever combining two plates Assembler3 replaces the joints
+                                                                            originally contained in the 2D cutting plan with joints in the format
+                                                                          of the surrounding 3D editor, so as to allow joints to accommodate
+                                                                    the parametric changes about to happen.
+                                                           Once the conversion to 3D is complete, Assembler3 allows users
+                                                                       to apply any 3D editing tools to the model. In Figure 1e, the user
+Figure 4: Reconstructing the 3D model of the VR headset. (a)      uses this to accommodate the design for the user’s far-sightedness.
+When Assembler3 loads the SVG, all plates are displayed in         After reconstructing a model once, other users can leverage that
+the 3D modeling environment, here kyub [3]. (b) The user      efort by now applying any number of additional modifcations,
+clicked the assemble tool on the front piece. Assembler3 re-     such as the changes shown in Figure 6. Users may also store and
+sponds by highlighting this plate (yellow stripes) and by      share the model in 3D format, which lowers the bar for others to
+highlighting joint candidates located on the other plates.      build on this model, contribute to it, and help it achieve complexity.
+(c) Clicking one of the suggested candidates assembles the
+plate. (d) The user repeats this until the model is assembled.
+From now on, the user uses standard kyub tools to inter-
+act with the model (e) to see the front plate, the user fips
+the model. (f) Once reconstructed, the user can apply arbi-
+trary parametric changes. Here the user accommodates for
+far-sightedness by stretching the front plate.
+
+                                                             Figure 6: When users have converted the VR headset model
+all matches were precomputed and stored in an efcient-to-retrieve
+                                                                 to 3D once, the 3D model allows leveraging existing tools
+format (joint hash).
+                                                             (such as kyub [3]) to perform any number of modifcations
+  As shown in Figure 4c the user then clicks on a target plate to
+                                                              efciently, such as (a) adjusting the inter-ocular distance, (b)assemble the selected plate with, Assembler3 responds by attaching
+                                                   making the headset ft a wider phone by stretching it verti-
+the joint candidate to the target plate. The user repeats this step
+                                                                           cally, (c) or making the headset more comfortable to wear
+until all plates are assembled into the 3D model.
+                                                      by reducing the weight of the device by decreasing material
+   Sometimes, there are multiple ways how a plate can be attached,
+                                                             thickness and removing unnecessary material.
+including rotations around up to three degrees of freedom. To
+keep the interaction fowing, Assembler3 picks a default placement.
+Assembler3 does so considering the following heuristics: (1) maxi­       Note how the 3D reconstruction process seamlessly integrates
+                                                                       into the regular 3D editor environment. Initially, we had ex­mizing the probabilities that each of the involved joints actually is
+                                                                 pected that 3D reconstruction would have to result in a morea joint, as determined during SVG parsing, (2) picking results that
+                                                                   wizard/process-funnel like design—a workfow limiting users toare free of 3D intersection, (3) maximizing the number of joints that
+                                                                  back-and-forth navigation along certain process steps. However,will be completed by the attachment operation (such as co-aligned
+                                                            once we had fully automated the 2D processing steps, such asjoints elsewhere on the plates).
+                                                                     material thickness reconstruction, we found the opportunity to   In our technical evaluation, Assembler3 got orientations right at
+                                                           implement 3D reconstruction as a set of tools, most prominentlyfrst attempt for 78.6% of cases.
+                                                                assemble tool and the foating menu.
+                                                         The beneft of this integration is that it invites users to tackle
+                                                                         plates in any order, fx mistakes recognized late by disassembling
+                                                                             selectively using the “extract plate” tool, use the editor environment
+                                                                         to perform any other modeling activities along the way, start para­
+                                                                   metric manipulations before the import is even complete, or even
+                                                                       to reconstruct models only partially for the purpose of remixing
+Figure 5: (a) To override a suggestion, the user uses the foat-      rather than full reconstruction.
+ing menu item. Assembler3 presents another orientation of
+the plate. (b) In this case Assembler3 fips the plate, which    3  SURVEYING SHARING PRACTICE
+leaves the user satisfed with the result.                                                                     In a short survey, we fnd that there is surprisingly little remix­
+                                                                    ing/customizing of laser-cut models shared on thingiverse. Flath et
+  As illustrated by Figure 5, in those cases where Assembler3 gets        al [10] conducted an in-depth survey of thingiverse models in 2017,
+the default orientation wrong, successive clicking of the “foating       in which they found 54.7% of all models to be remixed. We repeated
+menu” attached to the assembly allows users to cycle through other       their analysis fltered by the search terms “laser cut”, “lasercut”,
+orientations in order of descending score, until the correct one has      and/or “laser-cut”, and fnd a mere 17% of models to be based on
+been found (on average 1.7 clicks in our evaluation). This score is     work of others (open-source script to reproduce our analysis [21]).
+
+[page 4]
+CHI ’21, May 08–13, 2021, Yokohama, Japan                                                                                                                   Thijs Roumen et al.
+
+We thus conclude that there is a lack of remixing of laser-cut models     5.1  Reconstruction of 3D Models And
+compared to other practice on the platform. Flath et al furthermore         Non-Parametric To Parametric
+draw attention to the “thingiverse customizer” (a tool to easily make
+                                                                     In the feld of computer vision, one approach to reconstructing
+parametric modifcations to 3D models) as a catalyst for remixing
+                                                  3D models is to reconstruct based on one or more 2D images: 3­
+of 3D models. We believe that Assembler3 could play a similar role
+                                                            Sweep [5] reconstructs a 3D model from a single photograph, and
+in the context of laser-cut models.
+                                                  Xu et al. [24] reconstruct 3D mechanisms from multi-view images
+  We fnd furthermore anecdotal evidence of a desire to make para­
+                                                          and even reconstruct the movement of the mechanisms from a
+metric modifcations laser-cut models in the comments to models
+                                                                corresponding video. Agrawal et al. [1] reconstruct 3D models of
+that are shared. The most popular modifcations are changes in
+                                                                              historical monuments by aggregating massive amounts of pictures
+material thickness. A strong example is thing 24561, which has                                                              found online.
+these two (out of 16) comments:
+                                                                        In a very diferent context, archaeologists have a tradition of
+       “Hi, can you please help me scale this dragon into a             leveraging computing methods to reconstruct models of excavated
+    3mm thickness template and share with us . . .”                    artefacts both to fnd out what it could have looked like (aka “object
+                                                                  completion”) [17] and as a way to fgure out how to physically       “Hi, am new here and I would like to cut this dragon
+                                                                   re-assemble the model [13].     on a 3mm acrylic. Please could you help guide me on
+                                                         Once a 3D model has been created, a next InverseCSG [8] lets     how to scale it?? . . .” (other comments are in the vein
+                                                                    users turn a non-parametric 3D model (e.g. STL) into parametric       of “great model”)
+                                                                 models, allowing users to modify the models using advanced 3D
+  Thing 286 mentions the problem in their own description, and a                                                                      operations. It reconstructs what geometric primitives and CSG
+comment to thing 691869 indicates a failed attempt at modifying                                                                     operations were required to get to an input 3D model. Assembler3
+the thickness. Other thingiverse designers share multiple thickness                                                                       solves this bottom up, the primitives are given (i.e. the plates) and
+fles to circumvent the problem.                                   Assembler3 reconstructs how they come together.
+   In current-day sharing, Assembler3 could thus already play an
+important role as a tool to reduce the hurdle of varying material
+                                                         5.2  Solving Combinatoric Issues, Puzzle Solvers(thickness) of models. However, if the boost of the thingiverse
+customizer is any indicator, a tool for customizing models can go a    When arranging 2D laser-cut plates in 3D Assembler3 requires users
+long way to structurally change how users make and share models       to solve a combinatoric problem. Combinatoric problem solving has
+on the platform.                                                 a long history in the algorithmic solving of 2D puzzles. Demaine
+                                          & Demaine [7] show that jigsaw puzzles are in principle NP-hard.
+4  CONTRIBUTION, BENEFITS AND                    Nevertheless, Sholomon et al. [22] show that large jigsaws can
+                                                             be solved using a genetic algorithm, given good “compatibility”
+   LIMITATIONS
+                                                                     metrics describing how well pieces ft together.
+In this paper, we make four contributions:                                                       Chen et al. [4] solve puzzles based on a complete joint map
+   (1) We propose an algorithm, we call Assembler3, that allows                                                             between any kind of “objects”. We feel their approach to 3D recon­
+users to make parametric modifcations to 2D cutting plans by                                                                        struction might also be worth investigating in the context of laser
+allowing them to convert their cutting plans to 3D models. (2) To                                                                     cut models.
+show its relevance and to leverage existing support to modify and
+export models, we demonstrate this algorithm by implementing
+                                                         5.3  Sharing and Remixing Benefts From
+it as an extension of existing modeling software, kyub. (3) We
+compare our approach to the 2D editing workfow and fnd that        Models Being In A Parametric Format
+the 3D workfow is 10x faster and 26x less error prone. And fnally,      Online sharing repositories, such as thingiverse, GrabCAD, 3DCon­
+(4) we reconstruct 100 models found online to 3D models that can      tentCentral etc. contain millions of models. Flath et al. [10] studied
+be modifed and fnd that Assembler3 achieves a coverage 95.2% of      sharing behavior on thingiverse in detail and particularly target
+supported models.                                                  the importance of the customizer (a tool to modify other people’s
+  Our current implementation is limited to three limitations: (1) it      parametric models) to foster the complexity of models as well as
+handles a basic set of laser-cut elements—we defer living hinges,      the concept of remixing across users. Grafter [18] is a software tool
+moving mechanisms, stacked/glued/bolted plates and joints that      targeted to facilitate such forms of online remixing in the context of
+connect more than one other joint to future versions. (2) In order      mechanisms, and the PARTS framework [12] enables users to specify
+to work with kyub, our implementation recreates joints from the      mechanical parametric models, which again fosters remixing and
+SVG in which some joint design may get lost. (3) Currently, models      modifying other people’s models.
+in which all angles between plates are non-straight (3.7% in our
+evaluation) cannot be reconstructed with Assembler3.               5.4  Sharing and Remixing In Laser Cutting
+                                            We see one of the key contributions of Assembler3 in its ability
+5  RELATED WORK                                           to move the current 2D sharing format to 3D, which we feel will
+Our work builds on research into reconstruction of 3D models,     empower collaboration. Earlier work in laser cutting has dealt to
+puzzle solvers, sharing and remixing of models for 3D printing, and      address other hurdles inherent to the current 2D sharing formats.
+collaborating on laser-cut models.                                      SpringFit [19] made the case that 2D cutting plans are not inherently
+
+[page 5]
+Assembler3: 3D Reconstruction of Laser-Cut Models                                                          CHI ’21, May 08–13, 2021, Yokohama, Japan
+
+Figure 7: Joint detection on the VR headset. The red lines are false positives, which will get adjusted later, and the blue lines
+are joints that will receive a low probability because of their odd shape.
+
+reproducible, as they encode the kerf (material removed) of the laser     6.1  Plate Detection
+cutter. SpringFit and KerfCanceler [20] both tackle the problem of      Assembler3 starts by segmenting the 2D cutting plan (commonly in
+how to enable generic 2D cutting plans to lead to well-defned    SVG format) into plates and cutouts. Assembler3 achieves this by
+physical output; their approach is to modify mechanisms and joints      determining the nesting order of paths and assigns them alternat­
+so as to become invariant to kerf.                                       ingly to plate or cutout. The outer path will produce a plate, if there
+  A major milestone towards collaborating in 3D laser cutting        is another path enclosed within this, it is a cutout etc. To be able to
+was the introduction of 3D exchange formats. This took place as     do so, Assembler3 breaks down all geometry to line segments (any
+a side-efect of the introduction of 3D modeling environments for       cutting path in an SVG can be a polygon, polyline, path, and more).
+laser cutting, specifcally FlatFab [6]. CutCAD [11] follows a similar      Assembler3 then iterates over closed paths to detect if there is any
+approach but uses a combination of 2D input and 3D visualization.      smaller path enclosed within.
+Kyub [3] further increases the level of abstraction by representing         In some 2D cutting plans, designers optimize the path the laser
+laser cut models as volumetric models. We thus decided to integrate      cuts by re-using paths between plates. The laser then cuts in one
+into one of these software systems (kyub) so as to build on the state        line, two edges of diferent plates. Naively, Assembler3 would not be
+of the art.                                                              able to determine that both of them are plates. To detect this issue,
+                                               3                Assembler3 checks if there are any points where more than two line6 THE ALGORITHM OF ASSEMBLER                                                             segments come together. If this is the case, Assembler3 traverses
+In order to allow readers to replicate Assembler3, we now provide                                                                     the path once with clockwise turns and then with counterclockwise
+a detailed description of its algorithm.                                                                      turns and assigns both to be plates. Similar to constructing a doubly-
+  Assembler3 uses a fve-step algorithm: (1) normalizing the SVG                                                                connected edge list [16].
+and detecting plates, (2) detecting joints (3) detecting material thick­                                                              While pathological cases can be constructed that the algorithm
+ness and (4) joint matching and hashing the joints for fast retrieval,                                                                              will not properly recognize (specifcally cases where waste material,
+and (5) rendering the plates in a 3D editor (kyub), to allow users                                                                such as the inner cutout of the ocular pieces, would be used as parts)
+to reconstruct the model. Algorithm 1 provides an overview of the      Assembler3 achieved a 100% success rate in recognizing plates in
+frst 4 steps.                                                               our technical evaluation.
+
+Algorithm 1 ParseSVG                                      6.2  Joint Detection
+Input: 2D cutting plan svg,                                       Assembler3 now detects joints. To illustrate, Figure 7, shows the
+Output: list of plates plates, hash of joints jointHash, and material        joint “candidates” Assembler3 fnds in the VR headset. Note that this
+thickness thickness                                                                initial set of joint candidates contains several incorrect candidates,
+Internal data structures: lines, closedPaths, votes <– Lists               here shown in red. This is expected at this stage, as Assembler3
+lines, closedPaths <– linearize (svg)                                       will remove these incorrect candidates after material thickness
+sort closedPaths by area, descending                                     detection.
+for each path ∈ closedPaths                                          Assembler3 detects line paths in the 2D cutting plans that may or
+   path.children = closedPaths after path that are enclosed in path     may not be joints. It does so by looking for paths that form certain
+end                                                                 patterns of left and right turns. As illustrated by Figure 8a, fnger
+for each path ∈ closedPaths                                                  joints, for example, follow the pattern left/right/right/left.
+   if path.nesting MOD 2 = 0 then
+    add path with path.children as cutouts to plates
+  end
+end
+for each plate ∈ plates
+  add to plate.joints, jointHash <– detectJoints (plate.path)            Figure 8: (a) The ideal fnger joint has 90-degree angles, a top
+  for each joint ∈ plate.joints                                       line parallel to the edge and has a bigger width than height
+    add joints.assumedThickness to votes                                (b) this fnger joint has a much lower probability, it could
+  end                                                               just as well be some aesthetic feature of the model? (c) repe-
+end                                                                  titions of a pattern increase its probability.
+thickness = max (frequency(votes,interval 0.1))                         Assembler3 then estimates the probability of a given path actu­
+updateJointProbabilities (thickness)                                                                             ally being a joint. One factor it considers, is how close a joint is
+return plates, jointHash, thickness                                                                       to the idealized shape of that joint. As shown in Figure 8 at the
+
+[page 6]
+CHI ’21, May 08–13, 2021, Yokohama, Japan                                                                                                                   Thijs Roumen et al.
+
+example of a fnger joint, Assembler3 expects certain characteristic      but trivial to tell what is a joint. Assembler3 resolves this mutual
+properties. Finger joints, for example, it expects to feature 90-degree      dependency by starting with joint detection, but casting a wide net,
+angles, top and edge to be parallel, and widths to be larger than     and delaying the fltering i.e., only now that material thickness is
+heights. However, since the 2D cutting plan might be hand-drawn,     known, Assembler3 uses this information to flter, i.e., it reduces
+Assembler3 will also accept imperfect renditions; it will assign these      the joint candidate set to those candidates the relevant dimensions
+lower “joint probabilities” though. The feature shown in Figure 8b,      of which are the material thickness.
+for example, follows the “left, right, right, left” pattern of a fnger       The algorithm works despite the mutual dependency because ac­
+joint, but the width/height ratio is of and the lines are not parallel,       tual joints all point to material thickness, while design features tend
+Assembler3 is still willing to consider it a fnger joint, but with a low      to point to random line segment lengths. This causes joints to out­
+probability. (c) Furthermore, Assembler3 increases that probability     weigh the design features in almost all cases, allowing Assembler3
+when it detects repetitions of a pattern.                                to achieve a 99% success rate in detecting material thickness. For
+   While, as mentioned, Assembler3‘s joint candidate list contains       details, see “technical evaluation”.
+a lot of false positives at this stage, the algorithm captures 98% of      2D cutting plans tend to contain ornamental features next to
+joints contained in models (see technical evaluation).                  the functional joints. Now the joints are known, Assembler3 dis­
+                                                                      criminates between lines that are part of joints and lines that serve
+6.3  Material Thickness Detection                      ornamental purposes. In SVG fles, this is typically denoted using
+Assembler3 derives the material thickness from the collected joints.      color as the laser cutter uses that information to decide what will
+It achieves this by having all joints “vote”. In this voting process,     be cut and what will be engraved (e.g. burn on the material without
+each joint votes for a thickness based on its shape; the most fre­      cutting for aesthetic purposes). Joints will have to be cut, otherwise
+quently mentioned length wins. Figure 9 shows examples of three      the model cannot be assembled, so colors without any functional
+types of joints and illustrates which line segment is considered as       joints are likely ornamental. Assembler3 uses that information to
+vote for material thickness.                                        disambiguate the colors in the cutting plan. Assembler3 assigns
+                                                                   the color(s) used for joints as ‘cutting’. It assumes other colors to
+                                                               be engraved and will import these as decorative ornaments on the
+                                                                          plates as shown in Figure 11.
+
+Figure 9: Each joint votes for a material thickness labeled “t”
+in this fgure. (a) fnger joint, (b) cross joint, and (c) a t-joint.
+
+  To allow Assembler3 to extract voting information from im­
+precise (hand-drawn) joints, Assembler3 replaces joints with an
+idealized version of that joint, as shown in Figure 10. The idealized
+joint then votes with reduced weight.
+                                                             Figure 11: Assembler3 imports engravings as ornaments on
+                                                            the plates.
+
+                                                         6.4  Joint Matching And Storing Matches In A
+                                             Hash
+Figure 10: Assembler3 frst idealizes non-ideal joints and      Assembler3 is now just one step away from showing plates and
+then haves them vote for the idealized material thickness       joints to the user who will then try to reconstruct the 3D model.
+but with an additional penalty to reduce their impact. The      Users will click a plate and Assembler3 will respond by highlighting
+red overlay represents the idealized version of the joints      possible matches. This requires Assembler3 to know which joints
+above.                                                        can be matched with which other joints.
+                                                                          In this section we present how Assembler3 precomputes matches
+   Sorting votes in to buckets (buckets using 0.10mm intervals,     and stores them in an efcient data structure, i.e., a hash that allows
+picked in reference to the precision of common laser cutters) allows         it to look up matches quickly. This hash is key to allow Assembler3
+Assembler3 to determine the bucket with the most votes quickly,      to perform reconstruction at interactive rates.
+and thus determine material thickness.                           The general objective of joint matching is to identify all other
+  Note that the joint candidate list still contains an unknown per­       joints that can be ft into the joint at hand: fnger joints map to fnger
+centage of false positives—these false positives represent some other       joints or t-joints, cross joints map to themselves. As shown in Figure
+design considerations that look at least a bit like joints and are thus       12, Assember3 determines whether two joints ft by checking that
+allowed to vote. The reason we still have these design features in       joint types match (fnger, cross, t-joint) and then comparing their
+at this stage is that material thickness detection and joint detection      respective shapes (signature) to determine which joints interlock.
+are mutually dependent: knowing a joint makes it trivial to tell the       To make the hash robust to variations in the amount of ma­
+material thickness; and knowing the material thickness makes it all       terial the laser removes (aka kerf), for fnger joints and t-joints,
+
+[page 7]
+Assembler3: 3D Reconstruction of Laser-Cut Models                                                          CHI ’21, May 08–13, 2021, Yokohama, Japan
+
+                                               7  TECHNICAL EVALUATION
+                                                        To validate the technical aspects of our algorithm, we ran
+                                                              Assembler3 on 105 models found online and assessed the results.
+                                            We drilled down and evaluated the success rate of the steps and
+                                                              performance of our algorithm.
+
+Figure 12: Joint types (a) cross joints, (b) t-joints and (c) fn-
+ger joints                                                 7.1  Coverage: Assembler3 Allows Assembling
+                                                       95.2% of Supported Models
+Assembler3 defnes the signature by the sum of a cavity and a pro­     To determine what percentage of 2D cutting plans on the Internet
+trusion of each joint. As shown in Figure 13, the centers of the      can be reconstructed using Assembler3, we found models online and
+features have to align (independent of kerf) otherwise the joints do      attempted to reconstruct these. We selected the models by (1) search­
+not ft. This furthermore guarantees that the joint with opposite      ing things for “lasercut” “laser-cut” and “laser cut” on thingiverse
+fnger/cavity signature ends up in the same cell of the hash. In the     and grabCAD, to ensure the models fabricate, we fltered models
+case of cross-joints, the signature is made up from the depth of the      that have “makes”. (2) We then excluded models that were single-
+joint and the material behind that.                                         part, or that contained features not yet supported by Assembler3:
+                                                                             living hinges, moving mechanisms, stacked/glued/bolted plates and
+                                                                            joints that connect more than one other joint. This left us with
+                                                                about 40% of models. (3) We randomly selected 105 models of this
+                                                                             collection.
+                                                                    Result: Assembler3 managed to reconstruct 100/105 models
+                                                                      (95.2% coverage) they are presented in Figure 14. Models varied in
+                                                                      thickness from 1mm to 12mm and used a wide variety of construc­
+Figure 13: (a) Two plates of the VR headset that assemble to-
+                                                                        tion techniques, e.g. skeletons, grids of cross joints, outside fnger
+gether. (b) On closer inspection, the fngers of the one joint
+                                                                             joints and more.
+do not match the cutouts of the other because of the mate-
+                                                            Out of the fve models that failed, four failed because their fnger
+rial removed by the laser(aka kerf). However, the centers of
+                                                                               joints came in at odd angles. See the model shown in Figure 15b: all
+joints have to align, so Assembler3 hashes the sum of the                                                                            vertical plates of this lighthouse are tilted inwards by 10 degrees,
+width of a cutout and a fnger as the signature for a fnger      Assembler3 could handle that if they did not also connect sideways
+joint.                                                                              at a 45 degree angle (see Figure 15c). We plan to extend Assembler3
+                                                               with a more advanced constraint solver to also handle such cases.
+   For a given joint, Assembler3 now uses the hash to look up that                                                                       Figure 15a shows the last model that could not be assembled, it
+joint. It will fnd the joint itself and all other joints that share the                                                                    consisted of cross joints that assembled into t-joints. They come
+same signature (aka collisions), i.e. ones it could possibly match                                                                         in sideways and then lock in place. Assembler3 does not check for
+with. If there is only one matching joint, Assembler3 returns it in                                                                               this combination. Based on these observations, we are planning on
+O(1). If there are more collisions, Assembler3 retrieves an ordered                                                                   extending our joint matching logic in future versions of Assembler3.
+list of joints from the hash. In the case of fnger and t-joints, the list
+is ordered by the number of repetitions of their pattern. A binary
+search lets Assembler3 get to the right candidate. In the case of     7.2  Success Rate Of The Individual Steps Of
+cross-joints the list is ordered by their joint probability.              Our Algorithm
+                                                        To validate the accuracy of each of steps in the algorithm, we
+6.5  Supporting Users in Assembling The Model      compared the outcome of each step to their “ground truth” using 10
+Finally, Assembler3 presents the parsed SVG data to the user in the       selected models shown in Figure 16. We hand-annotated all features
+3D editor. It renders each plate recognized in the plate detection       in these models and compared it to the data collected in each of the
+step and gives it the thickness determined in the material thickness      steps of the algorithm of Assembler3.
+detection step. While not shown to the user yet, each plate knows        Table 1 shows the accuracies the diferent steps achieve. The
+which joints it contains and each joint knows what other joints it       overall success rate of 97% of the manual assembly is the key result,
+wants to match with.                                                      this is the percentage of detected features which are required to
+  Assembler3 now supports users in assembling the model inter­      reconstruct 3D models.
+actively. It does so by highlighting which joints match to joints on         Step 1, plate detection worked fawless for the tested models.
+user-selected plates, as already presented in section ‘Assembler3         Step 2, joint detection achieved 98% of true positives. It still
+workfow’. This is the only step in the algorithm that depends on      detected 61 false positives, which results in a bigger search space
+kyub functionality, up to this point all data structures and imple­     than needed, but models still assemble. The 2% of false negative
+mentation apply to any 3D modeling environment for laser-cutting       joints would never show up as suggestions and thus have potential
+(assuming it has a notion of plates and joints). Kyub as of the mo­      to result in models that cannot be assembled. Both models, #3 and
+ment of publication is the only 3D editor that could handle and       #8, which sufered from this actually did assemble nonetheless,
+make advanced modifcations to the models found on thingiverse.      because of constraints imposed by other joints.
+
+[page 8]
+CHI ’21, May 08–13, 2021, Yokohama, Japan                                                                                                                   Thijs Roumen et al.
+
+                                    Figure 14: Models used for technical evaluation.
+
+                                                                    got the frst placement right in 78.6% of the clicks. When the initial
+                                                                      orientation was wrong, it took on average 1.7 clicks to get to the
+                                                                        correct orientation.
+
+                                                                     Table 1: Success rate of algorithm steps.
+
+Figure 15: (a) This model has cross joints that assemble into a
+                                                                Step                         False       Success ratet-joint, Assembler3 fails to pair these up. (b) when all plates
+                                                                                                   positivesare at a non-straight angle with each other, Assembler3 can-
+not reconstruct the model. (c) luckily, most of the models         Step 1: plate detection         0          100%
+with plates with non-straight angles still provide sufcient         Step 2: joint detection          61         98% (352/356)
+constraints to be reconstructed.                                     Step 3: material detection         -          99%
+                                                                Overall success rate =                 97%
+   Step 3, Assembler3 was 98.99% accurate in detecting the material         product of above
+thickness. The two erroneous models were of by 0.1mm, which was
+caused by rounding errors. The reconstructed models still worked
+properly (we exported and fabricated both models).
+                                                         7.3  Performance of the Algorithm  To verify the accuracy of the default placements of plates, we
+assembled each of the models and counted how often we needed to     To measure the performance of Assembler3, we used the same 10
+override initial placements with the foating menu item. Assembler3      models as used to verify the accuracy. We profled each step in the
+                                                                  algorithm to measure the performance of (1) parsing the SVG and
+                                                                  generating the hash, (2) suggest matching plates when the user
+                                                                            clicks a joint (3) and assembling plates after the user selected a
+                                                                          target plate. We ran the performance test on an Intel Core i5-8400
+                                               CPU @ 2.80 GHz (6-core) 16GB RAM. We repeated each test 1000
+                                                                   times to account for typical variations in performance.
+                                                           The steps where the user interacts with the model are all efcient
+                                                                      (average of 12 ms for every model), the parsing of the SVG initially
+                                                                       takes 107ms on average, this only occurs when importing the model
+                                                                                       initially. Model #2 (dinosaur) took longer (526ms) to parse. The
+Figure 16: Models used to validate the accuracy of the steps      reason is the linearization breaks down curved lines of the dinosaur
+of the algorithm.                                                     into a large amount of small line segments.
+
+[page 9]
+Assembler3: 3D Reconstruction of Laser-Cut Models                                                          CHI ’21, May 08–13, 2021, Yokohama, Japan
+
+Table 2: Average performance of Assembler3 when assembling each model 1000 times. Times are in ms (stndev in parentheses)
+
+ Model         #1       #2        #3       #4        #5        #6       #7        #8       #9        #10
+
+ # of plates       8         29         8         16         5          6         8          6         12          13
+ # of joints       18        55         35        66         10         24        35         20        20          52
+ parse SVG       12.54       525.96      34.22      65.30       174.77      49.33       27.49       12.83       87.65        77.51
+                    (12.05)      (101.34)     (72.25)     (13.60)      (223.5)      (11.62)      (47.78)      (6.96)       (187.92)      (9.45)
+ match            1.72        6.65         5.13        5.59        6.59        2.05        4.60        2.47        11.59        11.41
+                     (3.00)       (10.54)      (16.66)     (11.90)      (23.98)      (4.42)       (10.07)      (2.39)       (7.78)        (27.37)
+ assemble         3.12        3.43         4.88        4.21        10.50       3.50        3.99        3.19        9.50         6.09
+                     (1.69)       (2.79)        (8.26)       (5.91)       (50.88)      (3.36)       (5.44)       (2.97)       (9.42)        (16.22)
+
+8  USER STUDY: ASSEMBLER3 IS 10X FASTER           In both conditions, participants were allowed to review the demo
+  THAN THE TRADITIONAL WORKFLOW           video until they felt they got the workfow. They were also allowed
+                                                                        to revisit the video during the actual task.To verify the claim that Assembler3 is easier and faster than the
+traditional mental reconstruction workfow, we ran a user study
+                                                         8.3  Participantsin which participants manually reconstructed the virtual reality
+headset from Figure 1 and stretched the model to accommodate for    We recruited 13 participants (2f/11m, average age of 21 years) from
+far-sightedness.                                                 our institution.
+
+8.1  Task                                               8.4  Procedure
+Participants’ task was to modify the VR headset as shown in Figure    We presented both interface conditions to participants in counter­
+1, i.e. stretch the distance between the lenses and the screen in      balanced order. In each condition, participants were given up to
+order to accommodate a lens with a bigger focal range. To illustrate      30 minutes to complete the task. If they felt they could not com­
+the objective, we provided participants with a picture of the be­      plete the task, they were allowed to abort earlier by notifying the
+fore and after confguration of the headset (Figure 1). Participants      experimenter.
+were allowed to have a look at these pictures any time during the
+experiment.                                                8.5  Results
+                                                                     Figure 18 summarizes the task times and error rates of the 13 indi­
+8.2  Interface Conditions                                    vidual participants.
+Participants completed the task in two interface (within subjects)
+conditions in counter-balanced order.
+   In the 2D condition, participants modifed the 2D cutting plan
+using a 2D editing software (gravit.io, runs in a web browser).
+For training, participants were shown a 4min demo video that
+demonstrated the relevant editing functionality at the example of
+extending a box.
+   In the Assembler3 condition, participants modifed the 2D cut­
+ting plan by converting the headset’s 2D cutting plan to 3D using                Figure 18: results of the experiment.
+Assembler3, modifying the model in kyub, and exporting it back
+to a new 2D cutting plan. For training, participants were shown
+                                                                           Participants performed 10.0x faster when modifying the model
+a 1 min demo video showing the process of assembling a box and                                                                 using Assembler3 (on average 2:22 min vs 24:45 min in 2D condi­
+stretching it using Assembler3, Figure 17 shows a shot of these
+                                                                                  tion). This confrms our main hypothesis.
+videos.
+                                                        As shown in the diagram, the majority of the time in the
+                                                                 Assembler3 went into moving and scaling the model, 51s on average
+                                                         was used to reconstruct the model. In the 2D condition, users spent
+                                                       on average 4:51 minutes to lay out the model before editing any
+                                                                                  plate. P5, P12 and P13 did not manage to complete the 2D condition
+                                                                       in the given 30 minutes. 11/13 of participants had errors in the
+                                                         model they modifed in 2D (on average 2 errors per participant),
+                                                           which would cause the model to not fabricate (typical errors were
+                                                                              joints not ftting, cutouts that were moved or stretched t-joints). In
+                                                                   the Assembler3 condition one participant had an error (the nose
+Figure 17: (a) In the baseline condition, users were shown                                                                     piece was fipped, which the participant didn’t notice—the model
+how to modify a boxel in gravit.io, (b) they were shown a                                                          would still assemble and fabricate though).
+video of the same workfow using Assembler3
+
+[page 10]
+CHI ’21, May 08–13, 2021, Yokohama, Japan                                                                                                                   Thijs Roumen et al.
+
+   Participants rated the Assembler3 condition as easy (a median of      the level of model complexity the laser cutting community will be
+2/7 on “assembling and modifying the model was easy/hard”) while      able to achieve.
+they rated a median of 6/7 for the 2D condition. One participant,
+P10, considered the 2D workfow easier than the workfow with   REFERENCES
+Assembler3, mostly because it took P10 a while to fgure out how          [1] Sameer Agarwal, Yasutaka Furukawa, Noah Snavely, Ian Simon, Brian Curless,
+to use the stretch tool after completing the assembly.                            Steven M. Seitz, and Richard Szeliski. 2011. Building Rome in a day. Commun. ACM
+                                                                                                         54, 10 (October 2011), 105–112. DOI: https://doi.org/10.1145/2001269.2001293
+   In the 2D condition, 7/13 participants re-layouted paths (see          [2] Patrick Baudisch and Stefanie Mueller. 2017. Personal Fabrication, Foundations
+Figure 19) so as to better refect the 3D nature of the assembly, as           and Trends in Human–Computer Interaction: Vol. 10: No. 3–4, pp 165-293. DOI:
+                                                                                                 http://dx.doi.org/10.1561/1100000055
+shown in Figure 18; they spent on average 7:08 minutes to do so.         [3] Patrick Baudisch, Arthur Silber, Yannis Kommana, Milan Gruner, Ludwig Wall,
+Those who spent time laying out the model made 1.5 errors on            Kevin Reuss, Lukas Heilman, Robert Kovacs, Daniel Rechlitz, and Thijs Roumen.
+average, vs 2.5 for those who didn’t change the layout.                           2019. Kyub: a 3D Editor for Modeling Sturdy Laser-Cut Objects. In 2019 CHI
+                                                                                             Conference on Human Factors in Computing Systems Proceedings (CHI 2019), May
+                                                                                             4–9, 2019, Glasgow, Scotland, UK. ACM, New York, NY, USA. DOI: https://doi.
+                                                                                            org/10.1145/3290605.3300796
+                                                                                                  [4] Yuxin Chen, , Leonidas J. Guibas, and Qi-Xing Huang. "Near-optimal joint object
+                                                                                    matching via convex relaxation." arXiv preprint arXiv:1402.1473 (2014).
+                                                                                                  [5] Tao Chen, Zhe Zhu, Ariel Shamir, Shi-Min Hu, and Daniel Cohen-Or. 2013. 3­
+                                                                                  Sweep: extracting editable objects from a single photo. ACM Trans. Graph. 32,
+                                                                                                                     6, Article 195 (November 2013), 10 pages. DOI: https://doi.org/10.1145/2508363.
+Figure 19: 2D layouts as used by our participants. Green lines            2508378
+indicate plates that are laid out so that their matching joints          [6] James McCrae, Nobuyuki Umetani, and Karan Singh. 2014. FlatFitFab: interactive
+                                                                                      modeling with planar sections. In Proceedings of the 27th annual ACM symposium
+line up, an indicator that they leverage the space in the 2D            on User interface software and technology (UIST ’14). ACM, New York, NY, USA,
+editor to help them reconstruct the model in their heads. P5              13-22. DOI: https://doi.org/10.1145/2642918.2647388
+also spent time laying out paths but grouped by similarity          [7] Erik D. Demaine, and Martin L. Demaine. "Jigsaw puzzles, edge matching, and
+                                                                                   polyomino packing: Connections and complexity." Graphs and Combinatorics 23,
+in shape instead of matching joints.                                              no. 1 (2007): 195-208
+                                                                                                  [8] Tao Du, Jeevana Priya Inala, Yewen Pu, Andrew Spielberg, Adriana Schulz,
+                                                                                          Daniela Rus, Armando Solar-Lezama, and Wojciech Matusik. 2018. InverseCSG:
+  We asked participants about their experience using both tools.            automatic conversion of 3D models to CSG trees. ACM Trans. Graph. 37, 6, Article
+P7 commented that “the 3D editor essentially builds the model itself            213 (November 2018), 16 pages. DOI: https://doi.org/10.1145/3272127.3275006
+                                                                                                  [9] Martin Ester, Hans-Peter Kriegel, Jörg Sander, and Xiaowei Xu. "Density-based
+and is easy to change”. P8 said “it was a huge relief to do this in               spatial clustering of applications with noise." In Int. Conf. Knowledge Discovery
+3D” after having struggled for a long time in 2D. P4 mentioned that           and Data Mining, vol. 240, p. 6. 1996.
+“the 2D software itself was great but that it’s really hard to fnd out        [10] Christoph M. Flath, Sascha Friesike, Marco Wirth, & Frederic Thiesse, Copy,
+                                                                                            transform, combine: exploring the remix as a form of innovation. Journal of
+how to connect the plates”. On an interesting side-note, P10, who             Information Technology, 1-20. DOI: https://doi.org/10.1057/s41265-017-0043-9
+was extremely fast in 2D mentioned “I prefer to edit in 2D because        [11] Florian Heller, Jan Thar, Dennis Lewandowski, Mirko Hartmann, Pierre
+it helps me learn about the model”. This is both a weakness and a            Schoonbrood, Sophy Stönner, Simon Voelker, and Jan Borchers. 2018. CutCAD
+                                                                                                                    - An Open-source Tool to Design 3D Objects in 2D. In Proceedings of the 2018
+strength of Assembler3 as it takes the burden of learning about the             Designing Interactive Systems Conference (DIS ’18). ACM, New York, NY, USA,
+model away from the user.                                                             1135-1139. DOI: https://doi.org/10.1145/3196709.3196800
+                                                                                             [12] Megan Hofmann, Gabriella Hann, Scott E. Hudson, and Jennifer Mankof. 2018.
+                                                                                            Greater than the Sum of its PARTs: Expressing and Reusing Design Intent in 3D
+8.6  Discussion                                                                 Models. In Proceedings of the 2018 CHI Conference on Human Factors in Computing
+                                                                                        Systems (CHI ’18). ACM, New York, NY, USA, Paper 301, 12 pages. DOI: https:
+We conclude that (1) Assembler3 enabled 11/13 participants to make             //doi.org/10.1145/3173574.3173875
+modifcations to the model who were not able to do this without        [13] Qi-Xing Huang, Simon Flöry, Natasha Gelfand, Michael Hofer, and Helmut
+and (2) Assembler3 achieves a speed-up of 10x and (3) the workfow            Pottmann. 2006. Reassembling fractured objects by geometric matching. ACM
+                                                                                                Trans. Graph. 25, 3 (July 2006), 569-578. DOI: https://doi.org/10.1145/1141911.
+with Assembler3 results in 26x less errors.                                       1141925
+                                                                                             [14] Karim Lakhani, and Eric Von Hippel. "How open source software works:“free”
+9  CONCLUSION                                                                 user-to-user assistance." In Produktentwicklung mit virtuellen Communities, pp.
+                                                                                                303-339. Gabler Verlag, 2004.
+In this paper, we presented Assembler3 a software tool which allows        [15] Niloy J. Mitra, Leonidas J. Guibas, and Mark Pauly. 2006. Partial and approximate
+users to perform parametric manipulations on 2D cutting plans           symmetry detection for 3D geometry. ACM Trans. Graph. 25, 3 (July 2006), 560–
+                                                                                                    568. DOI: https://doi.org/10.1145/1141911.1141924
+of 3D models in 3D. Assember3 achieves this by allowing users        [16] David E. Muller, and Franco P. Preparata. "Finding the intersection of two convex
+to convert 2D laser cutting plans to 3D models, modifying their              polyhedra." Theoretical Computer Science 7, no. 2 (1978): 217-236.
+                                                                                             [17] Georgios Papaioannou, Tobias Schreck, Anthousis Andreadis, Pavlos Mavridis,
+models using available 3D tools (kyub), before converting them             Robert Gregor, Ivan Sipiran, and Konstantinos Vardis. 2017. From Reassembly to
+back to 2D. This makes users 10x faster and results in 26x less errors             Object Completion: A Complete Systems Pipeline. J. In Comput. Cult. Herit. 10, 2,
+than the traditional approach of editing 2D cutting plans directly.              Article 8 (March 2017), 22 pages. DOI: https://doi.org/10.1145/3009905
+                                                                                             [18] Thijs Roumen, Willi Müller, and Patrick Baudisch. 2018. Grafter: Remixing 3D­
+  Once a laser cut model has been 3D reconstructed using             Printed Machines. In Proceedings of the 2018 CHI Conference on Human Factors
+Assembler3 this model will most likely continue its life in this 3D              in Computing Systems (CHI ’18). ACM, New York, NY, USA, Paper 63, 12 pages.
+format, making the model easier to process, share, and remix from            DOI: https://doi.org/10.1145/3173574.3173637
+                                                                                             [19] Thijs Roumen, Jotaro Shigeyama, Julius Cosmo Romeo Rudolph, Felix Grzelka,
+this point onward. We think that this will help the laser cutting           and Patrick Baudisch. SpringFit Joints and Mounts that Fabricate on Any Laser
+community leave the sharing of 2D cutting plans behind and to              Cutter. In Proceedings of the 32th annual ACM symposium on User interface software
+                                                                               and technology (UIST ’19). ACM, New York, NY, USA, DOI: https://doi.org/10.
+transition to a more sharing-friendly and collaboration-friendly             1145/3332165.3347930
+format—which must be a 3D format. We anticipate that this will        [20] Thijs Roumen, Ingo Apel, Jotaro Shigeyama, Abdullah Muhammad, and Patrick
+foster collaboration around models und thus ultimately increase             Baudisch. “Kerf-Canceling Mechanisms: Making Laser-Cut Mechanisms Operate
+                                                                                         Across Diferent Laser Cutters”. In proceedings of the 33rd Annual ACM Symposium
+
+[page 11]
+Assembler3: 3D Reconstruction of Laser-Cut Models                                                          CHI ’21, May 08–13, 2021, Yokohama, Japan
+
+     on User Interface Software and Technology (UIST’20). ACM. New York, NY, USA,        [23] Molly McLure Wasko, and Samer Faraj. "Why should I share? Examining social
+     DOI: https://doi.org/10.1145/3379337.3415895                                                 capital and knowledge contribution in electronic networks of practice." MIS
+[21] Thijs Roumen, Thingiverse Analysis Script, last accessed August 2020 https:             quarterly (2005): 35-57. DOI: https://doi.org/10.2307/25148667
+     //github.com/ThijsRoumen/thingiverse-browser                                       [24] Mingliang Xu, Mingyuan Li, Weiwei Xu, Zhigang Deng, Yin Yang, and Kun Zhou.
+[22] Dror Sholomon, Omid David, and Nathan S. Netanyahu. "A genetic algorithm-             2016. Interactive mechanism modeling from multi-view images. ACM Trans.
+     based solver for very large jigsaw puzzles." In Proceedings of the IEEE conference             Graph. 35, 6, Article 236 (November 2016), 13 pages. DOI: https://doi.org/10.1145/
+     on computer vision and pattern recognition, pp. 1767-1774. 2013.                           2980179.2982425

@@ -1,0 +1,880 @@
+[page 1]
+TactStyle: Generating Tactile Textures with Generative AI for
+                       Digital Fabrication
+
+           Faraz Faruqi             Maxine Perroni-Scharf           Jaskaran Singh Walia
+           MIT CSAIL                    MIT CSAIL                   Vellore Institute of Technology
+          Cambridge, MA, USA                Cambridge, MA, USA                    Chennai, India
+            faruqi@mit.edu                   max1@mit.edu                karanwalia2k3@gmail.com
+
+           Yunyi Zhu                  Shuyue Feng               Donald Degraen∗
+           MIT CSAIL                      Zhejiang University         HIT Lab NZ, University of Canterbury
+          Cambridge, MA, USA                 Hangzhou, China                 Christchurch, New Zealand
+          yunyizhu@mit.edu                shuyuefeng@zju.edu.cn          donald.degraen@canterbury.ac.nz
+
+                                           Stefanie Mueller
+                                       MIT CSAIL
+                                             Cambridge, MA, USA
+                                              stefanie.mueller@mit.edu
+
+Figure 1: TactStyle allows creators to stylize 3D models with image input while incorporating the tactile properties of the
+texture in addition to its color. Here, we show four diferent textures applied to the same 3D model, an Airpods cover, with the
+image stylization prompt shown on the bottom right. The diferent textures used are: a) round stone roof, b) layered brown
+rock, c) herringbone wood, and d) colorful hexagonal tiles.
+
+Abstract                                    Keywords
+Recent work in Generative AI enables the stylization of 3D models      Personal Fabrication; Digital Fabrication; 3D Printing; Generative
+based on image prompts. However, these methods do not incorpo­      AI.
+rate tactile information, leading to designs that lack the expected
+tactile properties. We present TactStyle, a system that allows cre­    ACM Reference Format:
+ators to stylize 3D models with images while incorporating the       Faraz Faruqi, Maxine Perroni-Scharf, Jaskaran Singh Walia, Yunyi Zhu,
+expected tactile properties. TactStyle accomplishes this using a      Shuyue Feng, Donald Degraen, and Stefanie Mueller. 2025. TactStyle: Gen­
+                                                                              erating Tactile Textures with Generative AI for Digital Fabrication. In
+modifed image-generation model fne-tuned to generate height-
+                                                              CHI Conference on Human Factors in Computing Systems (CHI ’25), April
+felds for given surface textures. By optimizing 3D model surfaces
+                                                             26–May 01, 2025, Yokohama, Japan. ACM, New York, NY, USA, 16 pages.
+to embody a generated texture, TactStyle creates models that match                                                                                https://doi.org/10.1145/3706598.3713740
+the desired style and replicate the tactile experience. We utilize a
+large-scale dataset of textures to train our texture generation model.
+In a psychophysical experiment, we evaluate the tactile qualities                                               1  Introduction
+of a set of 3D-printed original textures and TactStyle’s generated
+                                                        With the growing popularity of 3D printing research withintextures. Our results show that TactStyle successfully generates a
+                                                     HCI [35], there is also increasing interest in developing tools thatwide range of tactile features from a single image input, enabling a
+                                                                 enable users to customize 3D models. Open-source repositories,novel approach to haptic design.
+                                                             such as Thingiverse [4], are a useful resource for ready-to-print
+CCS Concepts                                     3D models. However, their customization is limited to changing
+                                                              predefned parameters [1]. Recent advances in Generative AI allow
+• Human-centered computing → Human computer interac-
+                                                                      users to more freely customize their 3D models using text prompts
+tion (HCI).
+                                                                  or images as user-provided style descriptions [11, 34]. However,
+∗Also with HCI Group, University of Duisburg-Essen.                             these existing frameworks for stylizing 3D models primarily focus
+
+[page 2]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                          Faruqi et al.
+
+on modifying the model to match a desired visual appearance as     2.1  Personalizing Open-Source Designs
+described via the provided text or image prompt [43].              As 3D printing has become the preferred digital fabrication tool
+  One underexplored  area  of model  customization  is  tex­      for both expert and amateur makers alike [10, 29], makers have
+ture—specifcally, the ‘tactile feedback’ of printed structures, such      increasingly shared their 3D models and designs through online
+as whether a surface feels smooth, rough, or potentially reminiscent     open repositories, such as Thingiverse. Alcock et al. [1] propose
+of materials like wood grain or stone. Our ability to sense these tex­      that such repositories serve as ideal training platforms for novice
+tures through touch plays a crucial role in our interactions with the      makers. However, several challenges remain in allowing creators to
+physical world, shaping not only how we perceive and manipulate      personalized open-source designs. Numerous studies have investi­
+objects but also infuencing our emotional and cognitive responses      gated novice makers [22, 37] in the process of modifying shared 3D
+to them [16]. Therefore, augmenting printed structures with ap­      models. These studies consistently fnd that users face signifcant
+propriate tactile properties can enrich interaction with physical      challenges when attempting to modify existing designs. Editing 3D
+objects, especially when mimicking materials that difer from the      printable meshes requires advanced expertise of computer-aided
+3D printing material.                                               design workfows [46] which are often incompatible with the skill
+  Recent advances in computer vision have proposed methods       levels of novice users. Moreover, as highlighted by Oehlberg et
+for capturing high-fdelity visual properties from images, enabling         al. [38], even when designs are customizable, they often fall short of
+digital replication of textures from real-world surfaces [21, 56].      the scope of modifcations makers desire. For instance, customizing
+However, these techniques are limited to digital replication, as     3D models to support varying tactile properties is rarely supported.
+highlighted in TextureDreamer [56], where they do not optimize
+normal maps to avoid details that are inconsistent with the target
+mesh. In the feld of digital fabrication, researchers have proposed
+techniques to capture surface microgeometry [7] as a heightfeld     2.2  3D Printed Haptics & Tactile Surfaces
+and use this data to replicate the texture using fabrication methods     3D printing haptics has been an increasing area of interest in HCI.
+such as 3D printing. However, they currently require sophisticated      Design tools have been developed that provide users with the abil­
+equipment such as photometric sensing techniques [25] to capture       ity to customize their designs for a variety of haptic properties,
+the surface microgeometry of each texture, limiting their usability.     ranging from desired heat dissipation (Thermal Comfort [58]), to
+Thus, image-based replication is currently limited to replicating      customizable stifness (X-Bridges [48]) and softness (OmniSoft [26]),
+visual elements of textures, and creators are currently limited to     and personalized force feedback (Shape-Haptics [59]).
+replicating textures through associated digital surface microgeome­       To 3D print surfaces with desired tactile properties, researchers
+try data. We hypothesize that by learning a correlation between a      developed a range of new 3D printing techniques. For instance, 3D
+texture’s visual image, and its heightfeld (surface microgeometry),      printed Hair [31] creates hair-like structures and bristles through
+we can replicate the tactile properties of textures, directly from an    FDM 3D-printing by exploiting the stringing phenomena inherent
+input image.                                                           to the 3D-printing process. Cillia [40] creates high-resolution tac­
+  We present TactStyle, a system that allows creators to stylize 3D        tile surfaces by modifying the input to the SLA printing process.
+models with texture images while incorporating the expected tactile     Such hair-like structures have been shown to infuence texture per­
+properties. TactStyle accomplishes this by separating the visual and      ception, especially when combined with visual augmentation [8].
+the geometry stylization, and augmenting the process with a novel      On-the-Fly Fine Texture 3D Printing [55], Thickness Control [49]
+geometry stylization module that replicates the tactile properties     and ExtruderTurtle [42] modify the G-code underlying FDM 3D
+of textures based on user input. The novel geometry stylization       printers to create varying types of tactile surface textures. Another
+module uses a fne-tuned variational autoencoder (VAE) [27], that      approach to create 3D printed tactile surfaces is to print mechanical
+translates the user provided visual image of a texture into a surface      structures that can transform into various surface structures. For
+microgeometry or heightfeld. The model then uses this heightfeld       instance, Metamaterial Textures [24] demonstrated how varying
+to manipulate the geometry to create the tactile properties on the       tactile surface can be created within a single 3D print, and such
+3D model surface. Separately, the visual appearance of the 3D model       structural approaches have been shown to directly infuence percep­
+is optimized with a method [11] that has been shown to accurately      tion during tactile fngertip exploration [13]. Most closely aligned
+replicate visual qualities. Thus, by optimizing 3D model surfaces      with our approach is HapticPrint [50], which modifes the “feel” of
+to embody both the color and tactile properties of a given input      3D-printed objects by providing a tool to automatically generate
+image, TactStyle allows creators to generate stylized models that      heightfelds by grayscaling raster images to create tactile textures
+not only visually match the desired style but also replicate the     on arbitrary 3D geometries. This approach gives an approximate
+tactile experience.                                                      texture from the image, which can then be applied to the 3D model.
+                                                              However, a grayscale image and a heightfeld difer since grayscale
+                                                                only encodes luminance, not the local height of the surface. Since
+                                                                not all color changes in an image are related to changes in depth
+                                                                    or height [56], taking a grayscale version would fail to distinguish
+2  Related Work                                        between color patterns caused by surface detail and those caused
+To situate our question and fndings, we draw upon previous re­     by lighting. In this work, we modify an image-generation model to
+search in personalizing open-source designs, 3D printed haptics,      generate heightfeld data, by fne-tuning a difusion-based model
+and tactile surface reconstruction to develop our proposed system.     on pairs of texture-heightfeld data.
+
+[page 3]
+TactStyle                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+2.3  Reconstructing Tactile Surfaces                        for accurate texture generation and run the stylization process for
+Researchers have also explored augmenting a 3D model’s geometry      1500 iterations, as specifed in Style2Fab [11]. We apply stylization
+to enable accurate tactile perceptions. Haptography [28] introduces      to only one face of the tile, the same as that of the ground truth
+an approach that uses sensors to capture the haptic properties       textures, and freeze the geometry on the remaining faces, retaining
+of real objects and recreate them in virtual environments, while      a fat surface. This allows for a consistent comparison. Stylization it­
+Metareality [13] designed adaptable metamaterial structures that       eratively modifes the geometry and color channel of the 3D model,
+can alter their hardness and roughness upon compression. Degraen     and using the CLIP loss to assess the stylization quality. At the end
+et al [7] showed how a real-world texture’s tactile properties can be       of the study, we have 50 modifed 3D tiles created using 50 random
+replicated by using its microgeometry processed with a photomet­      textures from our dataset.
+ric sensing technique [25]. Existing Generative AI-based stylization
+methods such as Style2Fab [11] and Text2Mesh [34] allow users to     3.3  Results:
+stylize their 3D models based on text and image prompts. These     To quantitatively assess the fdelity of the stylized textures in repli­
+methods perform iterative refnement of the mesh, making small      cating the ground-truth textures, we compare the Root Mean Square
+changes on vertex and color channels of the 3D model and estimat­     (RMS) values of the textures’ heightfelds as it has been shown to
+ing its similarity to the goal text or image prompt provided by the       correlate to surface roughness [7]. We take the 50 heightfelds asso­
+user. However, since these methods are based on image-based losses,      ciated with the texture images used to stylize the 3D tiles. To extract
+replicating the surface microgeometry becomes a challenge [12].       the heightfeld from the stylized tile, we take the boolean diference
+   TactStyle extends this line of work by proposing a system that      of original unstylized tile, and then map the displacement of the
+allows creators to stylize 3D models using images as input, optimiz­     modifed vertices onto the grayscale range(0 - 255). The RMS values
+ing not only the texture’s appearance but also its expected tactile      capture the overall surface variation, allowing us to evaluate the
+properties.                                                         diferences between the original textures and the stylized outputs.
+
+3  Formative Study
+We hypothesize that current stylization frameworks that leverage
+latent representations [11] such as CLIP [44] are efcient at replicat­
+ing the visual appearance of a texture but inefective at replicating
+its tactile properties. We frst test this hypothesis by performing
+a formative study. Although stylization frameworks allow both
+text and image-based stylization, we consider only image-based
+stylization for our experiments. This is because text-based styliza­
+tion methods require a captioning technique to generate textual
+descriptions of textures, which may not express all its details. This
+limitation was also highlighted by TextureDreamer [56]. Thus, in
+this formative study, we focus on testing the stylization of a 3D
+model based on image prompts.
+
+3.1  Dataset and Stylization Baseline
+To investigate the accuracy of texture replication, we use a large-
+scale dataset of PBR (Physically Based Rendering) textures from
+CGAxis [3]. This dataset contains both visual and heightfeld in­
+formation about textures. We collect a total of 500 textures which                                                            Figure 2: The boxplot shows the distribution of Root Mean
+contain textures for ‘Parquets’, ‘Wood’, ‘Rocks’, ‘Walls’, and ‘Roofs’.                                                         Square (RMS) values for original and stylized textures, rep­
+For each of these 500 textures, we take the visual texture and its                                                             resenting surface roughness. The original textures exhibit
+associated heightfeld as ground-truth pairs.                                                         a wider range of RMS values, indicating higher variability
+   For the stylization framework, we use Style2Fab [11], which                                                               in surface roughness. In contrast, the stylized textures have
+allows users to personalize 3D models based on text prompts. We                                                               consistently higher RMS values with less variability, indi­
+modifed Style2Fab’s system to take image prompts instead of text                                                                cating rougher and more uniform surfaces as a result of the
+by changing the hyperparameters in the stylization module.                                                                    stylization process.
+
+3.2  Procedure
+For consistency, we perform stylization of a single tile of size 5×5×1         Figure 2 presents a boxplot comparing the RMS distributions for
+cm3. To create the ground truth set of textures, we apply the height-      the original textures and their stylized counterparts. We observe
+feld from our dataset on the tile surface following the technique       that the stylized textures generally exhibit higher RMS values com­
+from Degraen et al. [7]. We take 50 random textures from our      pared to the original textures. RMS values can be interpreted as
+dataset (10% of the dataset size) and stylize the tile with the texture      a metric for surface roughness [7] suggesting that the stylization
+image as the prompt. We subdivide the tile surface to 25k resolution      process results in rougher surfaces. Moreover, the RMS values for
+
+[page 4]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                          Faruqi et al.
+
+the original surface textures have a wider range of values, show-      open-source image generation model. Specifcally, we use an image-
+ing higher variability, whereas the stylized surfaces have lesser      to-image generation model proposed in SDEdit [33]. This deep-
+variability indicating more uniformity.                                learning model uses a difusion model to synthesize new realistic
+  To determine the statistical signifcance of the observed difer-      images. Given an input image along with a user prompt in the
+ences, we perform a Welch’s t-test between the RMS values of the     form of text or image, SDEdit frst adds noise to the input, then
+original and stylized textures. The test reveals a statistically signif-      subsequently denoises the resulting image to generate a modifed
+icant diference between the two groups (� = 11.89, � < 0.0001),     image based on the user prompt. At the core of this difusion-based
+indicating that the stylized textures have signifcantly diferent      generative model is a variational autoencoder [27] (VAE), which
+RMS values compared to the original heightfelds.                    encodes images into a latent representation, and decodes that latent
+   This result suggests that Style2Fab and similar stylization strate-      representation into an image.
+gies do not accurately modify the surface geometry to replicate a       The VAE is trained to encode an image into a latent represen-
+specifc texture’s heightfeld. Further refnement in the stylization       tation, a compact high-dimensional representation that can then
+process could enhance the replication of texture variation for more      be ‘decoded’ using another network called a ‘Decoder’ to gener-
+accurate texture replication in 3D models. In the next sections, we      ate another image. More details on the architecture and training
+present TactStyle, a system that allows creators to accurately repli-     approach are available in Meng et al. [33] and Kingma et al. [27].
+cate the tactile properties via a new geometry stylization approach.     Our goal with this model was to generate a heightfeld given an
+                                                            image of a texture. Since heightfelds are traditionally represented
+4  System Overview                                            as grayscale images, we (1) modify the VAE architecture to generate
+                                                                        representative grayscale images, i.e., heightfelds, (2) and fne-tune
+Prior work [11, 32, 34] has shown that Generative-AI based styliza-                                                                    the trained model on our texture image-heightfeld pairs.
+tion methods closely approximate the user’s style visually. However,
+our formative study found that such geometry modifcations do not
+                                                         5.2  Modifed Model Architectureaccurately replicate the desired texture represented by its surface
+microgeometry. We designed TactStyle to enable the replication of    We use a trained open-source Image-to-Image Generation model
+a surface’s microgeometry, and by extension, its tactile properties.      available through the Difusers library [52]. As described above,
+   TactStyle augments existing stylization methods with a new ap-      this model’s essential component is the VAE, which encodes an
+proach to modifying the geometry of 3D models that replicates      image into a latent representation and then decodes it into another
+the tactile properties of the texture described by the user. It accom-      image. This VAE is structured to generate images in 3 (RGB) chan­
+plishes this by co-optimizing the geometry and the color channels       nels. We modify the architecture’s decoder module by adding 4
+separately. We call these two modules: (1) the color stylization mod-      additional layers to learn heightfeld features and modify the fnal
+ule and (2) the geometry stylization module. The focus of this paper       layer to output single-channel grayscale images. This approach was
+is on the geometry stylization module.                              motivated by the fact that the pre-trained model was trained to
+  Our main challenge was to design a geometry stylization mod-      generate colored images, and there are additional features that the
+ule that modifes a 3D model’s geometry to replicate the tactile     model would need to learn to generate heightfeld-specifc features.
+properties of a texture. We leverage the fact that heightfelds can be         In fne-tuning our modifed image generation model, our goal
+represented as images, and thus TactStyle accomplishes this goal     was both to maximize the similarity in intensity between the target
+by fne-tuning an image generation model to generate heightfelds     and generated heightfeld and minimize their perceptual diference.
+based on visual images of a texture. This heightfeld is then used      For comparing overall intensities, we use the Mean Squared Error
+to modify the 3D model’s geometry using an approach based on      Loss (MSE), a standard in regression and image generation tasks.
+UV mapping. Thus, the color and geometry stylization modules      For the perceptual similarity metric, we use the Structural Similar­
+work in tandem, stylizing the color and geometry of the 3D model       ity Index Measure (SSIM) [53]. These two loss functions serve two
+to replicate both the visual appearance and tactile properties of a      diferent purposes. MSE calculates an average of per-pixel similarity
+given texture (Figure 3a).                                               that provides a guide towards a similar intensity in generated im­
+                                                                         ages. However, independent training with MSE does not generate
+                                                                     high-quality heightfelds because it assumes pixel-wise indepen­
+5  Heightfeld Generation Technique                                                                   dence. For instance, blurred images can have a large perceptual
+In this section, we describe our novel heightfeld generation model.      diference but a small MSE loss. SSIM on the other hand, takes into
+This model takes a texture image as a prompt and generates the      account the luminance, contrast, and structure of the two images
+associated heightfeld. For this purpose, we fne-tune a trained      being compared, highlighting local structural diferences. Thus,
+difusion-based Image-to-Image model and integrate it into the      a combination of these two loss functions allows us to generate
+TactStyle system. In the following subsections, we describe the      heightfelds that are similar in both overall intensity (MSE) and
+modifed architecture of the difusion model and the dataset used       local structural features (SSIM). In training our model, we use these
+to train and test the system.                                       both loss measures.
+
+5.1  Difusion Model                                  5.3  Training Methodology
+We approach this problem as an image generation task and use     The Variational Auto Encoder (VAE) is fne-tuned for generating
+a modifed version of the Stable Difusion model [45], a popular      accurate heightfelds using the PBR Dataset consisting of texture
+
+[page 5]
+TactStyle                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 3: TactStyle augments traditional 3D model stylization techniques by introducing a novel geometry stylization module
+that replicates the tactile properties of textures based on user input. (a) The system takes an input model and a stylization
+prompt (e.g., an image of a texture) and applies two separate stylization processes: (1) Color Stylization and (2) Geometry
+Stylization. The color stylization modifes the model’s visual appearance, while the geometry stylization alters its surface to
+refect tactile properties. The two modules operate in tandem, creating a stylized 3D model that replicates both the visual and
+tactile aspects of the texture. (b) The geometry stylization module uses a variational autoencoder (VAE) to generate heightfelds
+from texture images, which are then applied to modify the model’s surface geometry, enabling co-optimization of geometry
+and color for a unifed tactile and visual experience.
+
+image-heightfeld pairs. The associated heightfelds serve as ground        artifacts. This enables the model to learn more robust and invariant
+truth representations of the tactile features, and our model learns      representations of visual and tactile features, improving its ability
+the correlation between visual appearance and tactile properties.       to generalize across diferent orientations of textures.
+  We fne-tune the model updating the decoder parameters over 60
+epochs, using a batch size of 10 images with an RMSprop optimizer.
+                                                         5.5  Texture ApplicationWe use a lower learning rate (1�−5) for fne-tuning existing layers
+in the VAE model, and a higher learning rate (1�−3) for the newer     To apply our textures to 3D models, we apply the heightmap by
+layers. This was done because the original layers are already trained       displacing vertices along their normals based on the corresponding
+and need small adjustments, whereas the newer layers are randomly      height values from a UV map normalized to ft the texture map,
+initialized and require larger changes. Since our goal was to modify      producing a texturized object ready for 3D printing. This process
+the ‘Decoder’ module of the VAE, we froze the weights for the      creates a fnal texturized object that is ready to be 3D printed, as
+encoder module, training the weights for only the decoder module.     shown in geometry stylization step of Figure 3a.
+
+5.4  Dataset
+                                               6  User Interface and WorkfowTo train our model on realistic textures, we utilize the CGAxis
+repository [3], which contains a wide range of textures designed to      TactStyle has been implemented as a plugin for the open-source
+provide accurate real-world simulations of materials in 3D environ­    3D design software tool Blender [5] to allow easy integration with
+ments. We collected 500 pairs of texture images and corresponding      makers’ existing workfows. Figure 4 shows a view of the interface.
+heightfelds in 4k resolution. The dataset contains 5 diferent mate­     To stylize a model with TactStyle, the user (1) loads their model,
+rial types: ‘Parquets’, ‘Wood’, ‘Rocks’, ‘Walls’, and ‘Roofs’, containing       (2) uploads the image prompt of the desired texture, and (3) clicks
+100 textures each. This allows for a diverse set of textures to train      the stylize button. TactStyle then processes the model and stylizes
+our model. For each of these 500 textures, we collect the visual         it using the integrated color and geometry simulation modules. The
+texture and its associated heightfeld as ground-truth pairs. These       stylized model is rendered next to the original model, which the
+heightfelds represent the tactile features of the textures and are      user can export for fabrication.
+critical for learning the correlation between visual appearance and
+haptic properties.                                                               6.0.1  Preprocessing. Once the user has loaded an OBJ fle of their
+  We split our dataset into a train and test set, using a 90% - 10%     3D mesh into the plugin, the model is automatically pre-processed
+split, resulting in 450 textures to train our model and 50 textures       for stylization. The model is frst standardized to a unit-sized cube
+to test it. We also augment the train set by rotating each image­      for stylization. Next, we use Pymeshlab [36] to increase the model’s
+heightfeld pair by 90 degrees three times, efectively generating       resolution by subdivision to 25k faces following the standardization
+four variations for each texture and resulting in a total of 1,800      protocol from Style2Fab [11]. This enables accurate stylization of
+textures in our train set. This augmentation allows us to increase      the model by increasing the number of vertices on the model, which
+the diversity of the data, providing a more comprehensive set of      are then modifed both in color and geometry to approximate the
+examples for training our model without introducing synthetic       style desired by the user.
+
+[page 6]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                          Faruqi et al.
+
+                                                                   roughness, (2) the Mean Squared Error (MSE) which calculates the
+                                                                average error in per-pixel intensity between the textures. In the
+                                                                   following subsections, we discuss the results of the quantitative
+                                                                        evaluation.
+
+                                                                                  7.0.1  Analyzing Root Mean Square Error: We evaluate the Root
+                                                   Mean Square (RMS) values of the generated heightfelds, which
+                                                                    allow us to compare the overall surface roughness of the generated
+                                                                         textures [7]. Figure 5a shows the comparison between the Original,
+                                                                              Stylized, and TactStyle textures. The original textures exhibit a wide
+                                                               range of RMS values, refecting the inherent variability in surface
+                                                               roughness across diferent textures.
+                                                            To evaluate the diferences in RMS values between the Original,
+                                                                             Stylized, and TactStyle textures, we performed a Welch’s ANOVA
+Figure 4: TactStyle’s user interface, implemented as a Blender                                                                                  test which indicated a statistically signifcant diference (� = 47.58,
+plugin, allows users to load (a) original 3D model and (b) styl­     � < 0.0001). Next we conducted a Games-Howell post-hoc analysis.
+ize with image prompts. In order to use TactStyle, the user
+                                            We found a signifcant diference between Stylized and Original
+(c) loads the model, (d) uploads an image of their desired tex­                                                                      textures (� = 6.79, � < 0.0001) and TactStyle and Stylized (� =
+ture, (e) optionally adjust the Texture Magnifcation Factor       14.34, � < 0.0001) textures. However, we found no signifcant
+to control the level of height displacement applied on the                                                                 diference between the TactStyle and Original textures (� > 0.05).
+3D model. (f) Finally, the user clicks the “Stylize” button,
+                                                              These results suggest that stylization process results in textures with
+which starts the stylization process using TactStyle’s inte­
+                                                                     signifcantly higher surface roughness compared to the original
+grated color and geometry stylization modules.
+                                                           and TactStyle’s generated textures.
+
+                                                                                   7.0.2  Analyzing Mean Squared Error: MSE measures per-pixel in­
+6.0.2   Stylization. TactStyle used two modules — the color styliza­      tensity diferences, where 0 indicates identical per-pixel intensities,
+tion module and the geometry stylization module to optimize both     and 1 indicates completely diferent intensities. As shown in Fig­
+visual and tactile properties. As shown in Figure 3, TactStyle uses      ure 5b, TactStyle exhibits lower MSE (M = 0.03, std-dev = 0.03)
+Style2Fab [11] for iterative color optimization. Here the model’s     compared to the stylized method (M = 0.10,std-dev = 0.05), indi­
+geometry is frozen, and the generative AI model modifes the color      cating more accurate texture replication. To evaluate statistical
+channels of the vertices to approximate the style in the image. Next,      signifcance, we conducted a Welch’s t-test, and found that the MSE
+the geometry stylization module uses the modifed image genera­     Loss for TactStyle’s results was signifcantly lower than that of
+tion model to generate a heightfeld using the texture image prompt       Stylized results (� = 6.79, � < 0.0001).
+provided by the user. This heighfeld is applied on the model using
+the technique described in section 5.5. The completed model is    8  Perception Study
+rendered alongside the original model for review. Furthermore, the                                                                     In order to evaluate TactStyle’s accuracy at replicating the tactile
+segmentation tool from Style2Fab [11] has been integrated into                                                                 feedback of textures, we performed a psycho-physical experiment
+TactStyle. This allows the user to have multiple textures on the                                                              used to evaluate texture replication techniques [7, 41]. The goal
+same model. For this, the user can segment the model through                                                                       of our study was to understand if the reconstructed heightfeld
+Style2Fab’s segmentation, and then apply TactStyle on individual                                                           from TactStyle creates similar tactile perceptions to the original
+segments.                                                                        heightfeld. In addition, our second goal was to evaluate if the tactile
+6.0.3  Fine-Tuning and Export. Users can iterate on this process and      perception of TactStyle’s heightfelds are similar to the expected
+apply new styles using new image prompts as needed. Users can also       tactile perception from just looking at a visual image of the tex­
+optionally increase the amount of height displacement to magnify       ture. To compare tactile properties, we take a representative set of
+their texture by changing the ‘Texture Magnifcation Factor’ slider      descriptors from Degraen et al. [7].
+shown in Figure 4e which can exaggerate or diminish the texture
+applied. This factor is by default at 1.0, which corresponds to the     8.1  Conditions
+value used in our study following the height displacement values    We created four distinct conditions to evaluate the tactile and visual
+from Degraen et al. [7].                                                   characteristics of textures. These conditions were designed to iso­
+   Finally, the user can export the stylized model and fabricate it.        late specifc aspects of perception, allowing us to better understand
+                                                  how each modality contributes to the overall experience of texture
+7  Technical Evaluation                                          replication. The conditions were:
+To validate the efectiveness of our system, we conducted a quanti­           (1) Visual (No Heightfeld): The texture image was printed
+tative evaluation. We evaluate TactStyle’s performance on its ability           with no heightfeld on glossy paper and pasted on fat tiles.
+to replicate the surface micro-geometry, represented by the ground           (2) Original Heightfeld: The texture was printed with
+truth heightfeld. We evaluate TactStyle’s results using two met­            the  heightfeld  originally  provided  with  the  texture
+rics: (1) the RMS Error, which represents the diference in surface             (groundtruth).
+
+[page 7]
+TactStyle                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 5: Quantitative Comparison of TactStyle and Stylized Textures, and original heightfelds. (a) Comparison of RMS values
+for Original, Stylized, and TactStyle textures, demonstrating that TactStyle replicates surface roughness more closely to the
+Original textures. (b) Box plot of MSE loss between the Original textures and the Stylized and TactStyle textures. TactStyle
+exhibits signifcantly lower MSE compared to the stylized method, indicating more accurate texture replication. (****p < 0.0001)
+
+Figure 6: 3D-Printed samples of 15 textures from our test set used in perception study: We created four diferent sets for our
+perception study: the ‘visual set’, ‘original set’, ‘TactStyle set’, and the ‘stylization set’. The original set was created with the
+heightfeld associated with the texture and served as the groundtruth. The reconstructed set was created using TactStyle, with
+the texture image as input. The visual set was created using printed texture images. Finally, the stylization (baseline) set was
+created using Style2Fab, using the texture image as input.
+
+    (3) TactStyle: The texture was printed with the heightfeld cre­      cross-modality infuence and isolate modality-specifc efects to as­
+      ated from TactStyle with the texture image as input.              sess tactile perception. Here, condition 4 (stylization) is our baseline
+    (4) Stylization: The texture was printed with the heightfeld       to be compared with TactStyle’s results.
+      generated from Style2Fab [11] using the texture image as         In this experiment, we investigate the following research ques­
+       input.                                                                 tions:
+
+   This separation of conditions was motivated by the literature on
+visuo-haptic stimuli integration by humans. When humans explore           (1) RQ1: How accurately does TactStyle replicate the tactile
+objects with their hands, vision and touch both provide information             properties of a texture, as represented by its original height-
+for estimating the properties of the object [9]. Vision frequently            feld?
+dominates the integrated visual–haptic percept [14, 15]. To address           (2) RQ2: To what extent do TactStyle-generated textures align
+this, we kept the visual and tactile conditions separate to mitigate           with user expectations based on their visual appearance?
+
+[page 8]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                          Faruqi et al.
+
+    (3) RQ3: How do the tactile expectations derived from a tex­      additional dimension of Hairiness [7, 8], we excluded this descriptor
+       ture’s visual appearance difer from its actual tactile proper­      since none of our textures in our dataset were representative of it.
+        ties, as represented by the heightfeld?
+                                                         8.4  Apparatus
+8.2  Dataset                                         Our apparatus was built to limit visual cues and ensure accurate
+                                                                  recording of purely tactile perceptual attributes of the textures.
+We collected 15 random samples from our test set, matching the
+                                                                       Participants were positioned in front of a screen that separated
+size of the sample set used by Degraen et al. [7] in their study on the
+                                                          them from the experimenter, as shown in Figure 7. A small opening
+perceptual similarity between real textures and their digital replicas.
+                                                                       in the screen, covered by a piece of cloth, allowed participants to
+As these textures were not used to train the model, they can be used
+                                                                   reach through and access the samples, placed by the experimenter.
+to evaluate TactStyle’s ability to replicate unseen textures. Figure 6
+                                               On the other side, the experimenter arranged the samples for the
+shows the models used in our study. This gave us a total set of 60
+                                                                       participants to explore. The samples were held in place with a
+models (4 conditions for each of the 15 textures). All the conditions
+                                                                           laser-cut wooden frame.
+were presented to the user on tiles of the same size - 5cm x 5cm x
+1cm. Our models were printed using an SLA printer, namely, Elegoo
+Saturn 3 Ultra. In order to keep our printed objects comparable to
+the previous studies, we used the Elegoo Resin Standard 2.0 – Grey,
+which has a Shore Hardness of 80-86 (Scale D). For comparison,
+Degraen et al. [7] used a material with Shore Hardness of 83-86
+(Scale D). We printed all the samples at a layer resolution of 30 �m.
+
+8.3  Study Design
+We used a within-subjects experimental design. To control for
+carry-over efects, we counter-balanced conditions using round-
+robin ordering between participants. Our study was structured as a
+self-assessment test in which participants compared and recorded
+perceptual attributes of the 3D-printed texture samples from the      Figure 7: Experimental Setup for perception study: a) Experi­
+diferent conditions.                                       menter side, b) Participant side
+  During the study, each participant recorded their ratings of the
+sample in terms of hardness, roughness, bumpiness, stickiness,
+scratchiness, uniformity, and how isotropic the surface is, each on a     8.5  Participants
+1-to-9 Likert scale, 1 indicating a low assessment and 9 indicating a
+                                          A total of 15 participants (6 female, 9 male, 22 - 38 years, � =
+high assessment of the respective variable. To rate these dimensions,
+                                                                      27.3 years, �� = 5.4) were recruited for our study. When asked
+participants were asked the following questions:
+                                                                about their hand dominance, 14 participants indicated to be right-
+  Q1: How hard does this surface feel? (1 meaning extremely soft,     handed with 1 participant indicating ambidexterity. All participants
+      9 meaning extremely hard)                                   chose to use their right-hand index fnger for the study. They were
+  Q2: How rough does this surface feel? (1 meaning extremely      informed that they could only use this fnger throughout the study
+      smooth, 9 meaning extremely rough)                             for consistency in perception. All participants indicated that they
+  Q3: How bumpy does this surface feel? (1 meaning extremely     do not sufer from any impairment to haptic perception to best of
+       fat, 9 meaning extremely bumpy)                                  their knowledge. Participants were compensated with $20 an hour
+  Q4: How sticky does this surface feel? (1 meaning extremely       for the 90-minutes long study.
+       slippery, 9 meaning extremely sticky)
+  Q5: How scratchy does this surface feel? (1 meaning extremely     8.6  Study Procedure
+        dull, 9 meaning extremely scratchy)                                                       The total study duration was set to be 90 minutes. At the start,
+  Q6: How uniform does this surface feel? (1 meaning extremely                                                                          participants were asked to fll in a consent form, and a short survey
+       irregular, 9 meaning extremely uniform)                                                               about their demographic data. Next, to ensure that participants
+  Q7: How isotropic does this surface feel? (1 meaning extremely                                                                          clearly understood the perceptual descriptors used in the study,
+       anisotropic, 9 meaning extremely isotropic)                                                 we conducted a short training session where participants were
+   Hardness, Roughness and Stickiness are motivated by related      allowed to explore exemplar textures separate from the set being
+work indicating these are the base dimensions of tactile discrimina­      investigated. Once they were confdent in their understanding of
+tion [19, 20, 39, 51, 57]. Bumpiness and Scratchiness are informed      the descriptors, we proceeded to the evaluation stage.
+by the notion that roughness can be divided into respectively        During this stage, the experimenter placed one sample at a time
+macro and micro dimensions [39]. The inclusion of Uniformity       at a fxed location behind a screen. The participant could insert
+and Isotropy stems from the fact that our textures embed some       their hand into the screen and feel the texture but were not allowed
+directionality and localized variations, which afect perception dur­      to see the texture itself. The participant was then asked to explore
+ing tactile exploration [7]. While other works have considered the      the texture and rate its tactile properties based on the 7 descriptors.
+
+[page 9]
+TactStyle                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+During the visual perception stage, the samples were placed on      Original vs. TactStyle, or TactStyle vs. Stylization. However, sig­
+a board next to the screen where the participants could see the      nifcant diferences were found between Visual vs. TactStyle and
+texture but were not allowed to touch them. This allowed us to      Visual vs. Stylization.
+isolate visual and tactile perception for textures evaluated in the
+                                                                                  9.1.7   Isotropy. Users  perceived no  signifcant diference  in
+study, and mitigate cross-modal infuence [14, 15]. Prior work has
+                                                                     isotropy between Original vs. Visual, Original vs. TactStyle, or
+shown that human fngers are particularly sensitive in perceiving
+                                                                    Visual vs. TactStyle samples. However, they perceived signifcant
+and distinguishing textures [47]. Since all the participants chose
+                                                                   diferences between Original vs. Stylization, Visual vs. Stylization,
+their right hand for the study, all participants were requested to use
+                                                           and TactStyle vs. Stylization.
+only their right index fnger throughout their study for consistency.
+The interaction window was limited to 5 seconds per sample so
+                                                         9.2  Perceptual Correlations
+that the participants’ frst impressions could be communicated. All
+participants answered the descriptor questions for all 60 textures.     To uncover relationships between diferent tactile perceptions in our
+   Ethical approval for this study was obtained from the Ethical      samples, we performed Spearman’s rank-order correlation analysis.
+Review Board of the author’s institute.                              For each descriptor, we evaluate the relationship between difer­
+                                                                   ent texture descriptors across the Original, TactStyle, Visual, and
+                                                                         Stylization samples. This analysis helped determine whether the
+9  Results
+                                                                                   tactile ratings of the textures were correlated across diferent con­
+In the following section, we describe the analysis and the obtained       ditions. Figure 8 shows correlation plots for each assessment. The
+results from our texture perception study.                           assessment data for each descriptor is provided in Appendix A.2.
+
+                                                                                    9.2.1  Hardness. There were signifcant correlations in perception
+9.1  Comparing Visual and Tactile Ratings
+                                                                       of hardness between all pairs of textures. This can be explained
+In this section, we present the results from the perception study. To     by the fact that the samples were printed with the same material.
+analyze the individual tactile assessments, we conducted Friedman      However, as described in Section 9.1.1, users perceived signifcant
+tests with post-hoc analysis using Wilcoxon signed-ranks tests and      diferences between all pairs except Original vs TactStyle samples.
+Bonferroni-Holm correction. Figure 8 shows box plots for each                                                                   This suggests that TactStyle efectively replicates the tactile proper­
+assessment. The assessment data for each descriptor is provided in       ties of hardness from the Original textures, while stylization does
+Appendix A.1.                                                                           not.
+
+9.1.1  Hardness. Users perceived signifcant diferences in Hard-       9.2.2  Roughness. There were signifcant correlations in perception
+ness between Original vs. Visual, Original vs. Stylization, Visual       of roughness between Original vs Visual, Original v TactStyle, and
+vs. TactStyle, Visual vs. Stylization, and TactStyle vs. Stylization.      Visual vs TactStyle. We found in Section 9.1.2 that users perceived
+However, users did not perceive signifcant diferences in Original      signifcant diferences in roughness perception in all comparisons
+vs. TactStyle.                                                      except Visual vs TactStyle condition. Thus, TactStyle efectively
+                                                                            replicates tactile perception of roughness from visual expectations
+9.1.2  Roughness. Users perceived signifcant diferences in Rough-      of a texture.
+ness in all comparisons except between the Visual and the TactStyle
+                                                                                     9.2.3  Bumpiness. There were signifcant correlations in perceptionconditions.
+                                                                          of bumpiness between Original vs Visual, Original vs TactStyle and
+9.1.3  Bumpiness. Users perceived no signifcant diferences in      Visual vs TactStyle. However, we found signifcant diferences in
+bumpiness between Original vs. Visual, or Visual vs. TactStyle.     comparing Original vs TactStyle (Section 9.1.3), but not in Visual
+However, they perceived signifcant diferences between Original      vs TactStyle, and Original vs Visual. Thus, TactStyle efectively
+vs. TactStyle, Original vs. Stylization, Visual vs. Stylization, and       replicates bumpiness of textures from their visual expectations.
+TactStyle vs. Stylization.
+                                                                                   9.2.4   Scratchiness. There were signifcant correlations in percep­
+                                                                         tion of scratchiness between Original and Visual, and Original and
+9.1.4   Scratchiness. Users perceived signifcant diferences in
+                                                                         TactStyle. We found that users did not perceive signifcant difer­
+Scratchiness between Original vs. Visual, Original vs. Stylization,
+                                                                   ences between Original and TactStyle samples (Section 9.1.4). Thus,
+Visual vs. TactStyle, Visual vs. Stylization, and TactStyle vs. Styl-
+                                                                      TactStyle efectively replicates Scratchiness of Original textures.
+ization. However, they did not perceive any signifcant diference
+between Original vs. TactStyle.                                               9.2.5   Stickiness. There were signifcant correlations in perceived
+                                                                         stickiness of textures between Original and Visual, Original and
+9.1.5   Stickiness. Users perceived no signifcant diference in Stick-                                                                          TactStyle, Visual and TactStyle, Visual and Stylization. Since users
+iness between Original vs. Visual, Visual vs. TactStyle, or TactStyle                                                                     did not perceive any signifcant diferences in perceived stickiness
+vs. Stylization conditions. However, signifcant diferences were                                                                      (Section 9.1.5) for Visual and TactStyle, this shows that TactStyle
+found between Original vs. TactStyle, Original vs. Stylization, and                                                                     efectively replicates perceived stickiness of textures from their
+Visual vs. Stylization.                                                                         visual expectations.
+
+9.1.6  Uniformity. Users perceived no signifcant diferences in        9.2.6  Uniformity. There were signifcant correlations in perceived
+uniformity between Original vs. Visual, Original vs. Stylization,      uniformity, between Original and Visual, Original and TactStyle,
+
+[page 10]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                          Faruqi et al.
+
+Figure 8: Box Plots showing the individual assessments on Hardness, Roughness, Bumpiness, Stickiness, Scratchiness, Unifor-
+mity, and Isotropy. Tactile Correlations are shown as heatmaps showing the correlations between the 4 conditions for each
+descriptor. (*p < 0.05, **p < 0.01, ***p < 0.001)
+
+and Visual and TactStyle conditions. Since we found that users did       replicates perceived uniformity of textures from their Original tex-
+not perceive any signifcant diferences in perceived uniformity       tures.
+between Original and TactStyle (Section 9.1.6), TactStyle efectively
+
+[page 11]
+TactStyle                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+9.2.7   Isotropy. There were signifcant correlations in perceived    10  Applications
+isotropy between Original and TactStyle, Original and Visual, and      In this section, we showcase how TactStyle’s stylization technique
+Visual and TactStyle samples. Since users did not perceive any      allows users to stylize 3D models with accurate tactile properties
+signifcant diferences between Original vs TactStyle, Original vs       for fabrication. We demonstrate fve application scenarios across
+Visual, and Visual vs TactStyle (Section 9.1.7), this shows us that      four categories: home decor, personal accessories, tactile learning
+TactStyle is able to efectively replicate perceived isotropy from       tools, and personalized health applications. All 3D models shown
+both Visual expectations and Original textures.                          in Figure 9 were stylized with TactStyle using textures not present
+                                                                         in the training dataset and printed on a Stratasys J55 printer.
+9.3  Discussion
+We conducted a comparative analysis of the 4 texture sets - Visual,     10.1 Home Decor
+Original, TactStyle, and Stylization, identifying which textures are
+                                                                        TactStyle can be used to apply textures to objects downloaded fromsignifcantly diferent on various tactile descriptors, and which of
+                                                                  platforms like Thingiverse, enabling users to enhance the tactilethem are correlated. We found that TactStyle efectively replicates
+                                                                    experience of 3D-printed items at home. This allows individuals tovisual and Original textures for several key descriptors, and out­
+                                                                       create customized, textured versions of everyday objects, addingperforms the baseline stylization method. Based on our analysis,
+                                                                both aesthetics and functionality. We illustrate two applications ofwe were able to answer all our research questions stipulated in
+                                                                        TactStyle in applying textures to functional home objects. Figure 9aSection 8.1.
+                                                 we shows a wood-parquet textured phone stand, demonstrating
+9.3.1  RQ1: TactStyle accurately replicates several Original Texture    how organic textures can be applied to enhance the visual ap­
+Descriptors: TactStyle efectively replicated the tactile experiences      peal and usability of frequently handled items. Figure 9b, shows
+expected from visual cues for several descriptors. Hardness, Scratch­     a granite-textured vase. By combining TactStyle and digital fab­
+iness, Uniformity, and Isotropy are correlated between Original and       rication techniques, users can now personalize their objects, or
+TactStyle samples without exhibiting signifcant perceptual difer­      prototype specifc tactile properties in addition to the aesthetics of
+ences. This suggests that TactStyle is capable of closely replicating       their home decor objects.
+the tactile sensations associated with these descriptors from the
+original textures.
+                                                      10.2  Personalizing Accessories
+  The analysis also showed that Stylization does not perform well
+in replicating the tactile features of Original textures. In between      Personal accessories are a popular domain for personalized fabrica­
+Stylization and Original samples, signifcant diferences across most       tion. TactStyle enables creators to replicate both the ‘look’ and the
+descriptors such as Hardness, Roughness, Bumpiness, Stickiness,       ‘feel’ of textures based on image input, allowing creators to create
+and Scratchiness, indicate poor alignment between the tactile expe­     customized versions of their accessories with specifc textures and
+riences replicated by Stylization compared to the Original textures.      fabricate them with digital fabrication. In Figure 9c we showcase
+                                                            an AirPods case, stylized with two diferent textures: a round stone
+9.3.2  RQ2: TactStyle accurately replicates several Visual Texture      roof texture taken from an image of a ‘round stone roof’ (top), and
+Descriptors: TactStyle efectively replicates several tactile features      another stylized with an image of a ‘layered brown rock’. These
+based on the visual textures, as demonstrated by signifcant correla­      textures not only provide visual distinction but also have diferent
+tions and the absence of perceptual diferences in descriptors such      surface microgeometry, associated with the texture.
+as Roughness, Bumpiness, Stickiness, and Isotropy. This indicates
+that TactStyle can reproduce the tactile experiences expected from
+                                                      10.3  Tactile Learning Toolsvisual cues based on these descriptors.
+   In contrast, stylization does not reliably replicate tactile expecta­      TactStyle has the potential to create educational tools that enhance
+tions derived from visual samples. Stylization does not efectively      learning in subjects such as geometry, topography (e.g., the texture
+replicate the tactile expectations from Visual samples, with most       of diferent terrains), and biology (e.g., the texture of animal skins).
+descriptors showing signifcant diferences.                      To exemplify this concept, we present two examples in Figure 9d:
+                                                                   the top surface features a ‘volcanic rock texture’, and the bottom
+9.3.3  RQ3: Diferences Between Tactile Expectations from Visual Tex­      surface replicates the texture of stone from ‘the Grand Canyon’.
+tures and Actual Tactile Perceptions: We also compared the expected     Both textures are not present in the dataset, however are samples
+tactile perceptions of visual textures, and the tactile perceptions of      of a class that TactStyle is trained on. Thus, TactStyle is able to
+the original textures. We found that most descriptors such as Bumpi­      efectively generalize over diferent texture classes provided they
+ness, Stickiness, Uniformity, and Isotropy align closely between     were represented in the training data. Tangible learning materials
+visual perceptions and actual original surface tactile experiences.      are well-known to improve educational outcomes, particularly by
+In contrast, descriptors like Hardness, Roughness, and Scratchi­     engaging multiple senses [18]. TactStyle ofers a new way to create
+ness show signifcant perceptual diferences between Visual and      such materials, allowing educators to bring textures and surfaces
+Original samples, although moderate correlations indicate some       to life in the classroom. By giving students the ability to physically
+level of consistency. These results suggest that while certain tactile       interact with these textures, TactStyle could potentially help them
+experiences can be anticipated based on visual cues alone, others       better understand the tactile properties of objects, making abstract
+may require direct tactile interaction for accurate perception.          concepts more concrete and accessible.
+
+[page 12]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                          Faruqi et al.
+
+Figure 9: Application Examples for TactStyle: a) a phone stand stylized with a wood-parquet texture, b) a granite-textured vase,
+c) an airpods case stylized with a texture of ‘round stone roof’ and ‘layered brown rock’, d) two tiles, one styled with a volcanic
+rock texture and the other styled with stone from the Grand Canyon, e) walking stick handle stylized with a rough rock texture.
+
+10.4  Customizable Assistive Devices                     as elasticity, thermal responsiveness, or friction, could enable Tact-
+In the feld of “Medical Making” [30] and “DIY Assistive Technol­      Style to model textures with more complex interactions, further
+ogy” [2] personalized fabrication by nontechnical experts is becom­     improving the reproducibility of their tactile properties.
+ing an emerging and critical domain. TactStyle can be employed
+to customize assistive devices with specifc textures, enhancing     11.2  Cross-Modal Texture Design
+grip, comfort, or usability tailored to the unique needs of the user.      TactStyle is able to replicate specifc tactile descriptors from both
+Figure 9e illustrates this by applying a ‘rough rock’ texture to the      expected tactile features extracted from the visual texture, and the
+handle of a walking stick. This texture generates a rough height-      perceived tactile properties correlated to the original heightfeld.
+feld, which post-fabrication, signifcantly increases surface friction,      This combined replication of expected and perceived tactile proper­
+thereby improving grip and stability for the user. Such tactile en­       ties allows for a cross-model design of textures. Recent work in VR
+hancements are particularly valuable for assistive devices, where     and Haptics [6] have explored novel ways to design and map user-
+safety and ease of use are critical, ofering a practical solution that     defned tactile properties in virtual reality, such as voice. TactStyle
+can be tailored to the specifc requirements of individuals with      approaches a similar problem, but in the fabrication domain, allow­
+mobility challenges.                                                  ing users to apply textures that have ‘expected’ tactile properties. In
+                                                                     the future, this approach can be extended to text prompts, allowing
+11  Discussion and Future Work                           users to describe their expected tactile response, and fabricate a 3D
+TactStyle demonstrates an ability to replicate both visual and tactile     model with such tactile properties.
+features from an image input, allowing creators to stylize their
+3D models for both accurate color replication, and expected tactile     11.3  Incorporating Material Properties of
+properties. In this section, we discuss TactStyle’s current limitations,          Textures
+and its possible extensions in the future.                                                       The material properties of textures play a critical role in defning
+                                                                             their tactile experience. Hardness and Scratchiness, for instance, are
+                                                                         closely related to the rigidity and resistance of a material, directly
+11.1  Opportunities for Richer Datasets                afecting how a surface feels when touched. Currently, TactStyle
+TactStyle’s performance and robustness to a diversity of textures is      operates by taking images as input to generate tactile features.
+dependent the quality and diversity of its training dataset. Currently,     While this method efectively aligns visual and tactile experiences,
+the model utilizes the CGAxis repository [3], which provides 500      there is potential to enhance its accuracy by incorporating material
+texture-heightfeld pairs across fve material categories: Parquets,      descriptors as input. In this study, we standardized the material
+Wood, Rocks, Walls, and Roofs. The high quality of the available      used for all texture samples for consistency, to evaluate the accuracy
+images, and their corresponding heightfelds allowed us to train the       of generated heightfelds in replicating tactile perception. However,
+image-generation model with a high accuracy. While this dataset        tactile perception is also infuenced by material-specifc properties
+ofers a diverse selection of real-world textures, this does not cover      such as compliance, thermal conductivity, and surface friction [7].
+all types of textures encountered by humans. Additional material      Future work could explore how these properties can be replicated by
+categories such as fabrics, metals, and organic surfaces could en­      predicting material types that approximate their tactile properties.
+hance the model’s generalizability, and allow personalization of       Additionally, integrating novel approaches like metamaterials [23]
+tactile surfaces in fashion, automotive design, etc. Moreover, ex­     could provide new avenues for tailoring and enhancing texture
+panding the dataset to include dynamic material properties, such       replication across diverse applications.
+
+[page 13]
+TactStyle                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+11.4  Analyzing Visuo-Haptic Properties           References
+      Together                                                                       [1] Celena Alcock, Nathaniel Hudson, and Parmit K. Chilana. 2016. Barriers to Using,
+                                                                                           Customizing, and Printing 3D Designs on Thingiverse. In Proceedings of the 2016
+TactStyle currently evaluates visual and tactile perceptions sepa­        ACM International Conference on Supporting Group Work (Sanibel Island, Florida,
+rately, identifying key diferences between expected tactile prop­          USA) (GROUP ’16). Association for Computing Machinery, New York, NY, USA,
+                                                                                          195–199. doi:10.1145/2957276.2957301
+erties based on visual cues and the actual tactile perceptions of          [2] Erin Buehler, Stacy Branham, Abdullah Ali, Jeremy J. Chang, Megan Kelly Hof­
+textures. These fndings highlight an interplay between visual and           mann, Amy Hurst, and Shaun K. Kane. 2015.  Sharing is Caring: Assistive
+haptic modalities in shaping texture perception [47]. Future work           Technology Designs on Thingiverse. In Proceedings of the 33rd Annual ACM                                                                                           Conference on Human Factors in Computing Systems (Seoul, Republic of Korea)
+could explore this property of tactile perception, and leverage visuo­           (CHI ’15). Association for Computing Machinery, New York, NY, USA, 525–534.
+haptic mismatches to create novel experiences, such as “impossi­             doi:10.1145/2702123.2702525
+                                                                                                  [3] CGAxis. [n. d.]. PBR 20 Parquets. https://cgaxis.com/cgaxis_preview/PBR_20_
+ble materials” that visually appear soft but feel rigid, defying con­             Parquets/. Accessed: 2024-09-10.
+ventional expectations. Additionally, photochromic materials have          [4] Thingiverse. com. 2024.  Thingiverse - Digital Designs for Physical Objects.
+been used in prior work to create re-programmable multi-color             https://www.thingiverse.com [Online; accessed 4. Apr. 2024].
+                                                                                                  [5] Blender Online Community. 2018. Blender - a 3D modelling and rendering package.
+surfaces. Such materials ofer opportunities to dynamically link            Blender Foundation, Stichting Blender Foundation, Amsterdam.  http://www.
+visual and tactile feedback to create novel dynamic textures.                    blender.org
+                                                                                                  [6] Donald Degraen, Bruno Fruchard, Frederik Smolders, Emmanouil Potetsianakis,
+                                                                                                Seref Güngör, Antonio Krüger, and Jürgen Steimle. 2021. Weirding haptics: In-
+11.5  3D Model Generation with accurate texture               situ prototyping of vibrotactile feedback in virtual reality through vocalization.
+                                                                                              In The 34th Annual ACM symposium on user interface software and technology.
+      information                                                             936–953.
+Recent Generative AI methods have enabled users to generate novel          [7] Donald Degraen, Michal Piovarči, Bernd Bickel, and Antonio Krüger. 2021. Cap­                                                                                              turing Tactile Properties of Real Surfaces for Haptic Reproduction. In The 34th
+3D models from scratch based on image and text prompts [17, 54].           Annual ACM Symposium on User Interface Software and Technology (Virtual Event,
+However, while current systems excel in generating visual repre­          USA) (UIST ’21). Association for Computing Machinery, New York, NY, USA,
+                                                                                        954—-971. doi:10.1145/3472749.3474798
+sentations of textures, they often lack the capacity to accurately          [8] Donald Degraen, André Zenner, and Antonio Krüger. 2019. Enhancing Texture
+generate the tactile properties on these materials. Since TactStyle             Perception in Virtual Reality Using 3D-Printed Hair Structures. In Proceedings
+works with image modality as well, an extension of TactStyle could               of the 2019 CHI Conference on Human Factors in Computing Systems (Glasgow,
+                                                                                          Scotland Uk) (CHI ’19). Association for Computing Machinery, New York, NY,
+allow creators to provide an image of description of a novel ob­           USA, 1–12. doi:10.1145/3290605.3300479
+ject and its expected tactile properties, allowing creators to not          [9] Marc O Ernst and Martin S Banks. 2002. Humans integrate visual and haptic
+only create novel digital artifacts but also fabricatable designs with             information in a statistically optimal fashion. Nature 415, 6870 (2002), 429–433.                                                                                            [10] Faraz Faruqi, Kenneth Friedman, Leon Cheng, Michael Wessely, Sriram Subra­
+accurate texture information. By extending generative tools to en­           manian, and Stefanie Mueller. 2021. SliceHub: Augmenting Shared 3D Model
+code material properties, these models could also propose materials              Repositories with Slicing Results for 3D Printing. arXiv preprint arXiv:2109.14722
+                                                                                                         (2021).
+to fabricate the object such that the tactile experience is closely        [11] Faraz Faruqi, Ahmed Katary, Tarik Hasic, Amira Abdel-Rahman, Nayeemur
+approximated.                                                              Rahman, Leandra Tejedor, Mackenzie Leake, Megan Hofmann, and Stefanie
+                                                                                               Mueller. 2023.  Style2Fab: Functionality-Aware Segmentation for Fabricating
+                                                                                           Personalized 3D Models with Generative AI. In Proceedings of the 36th Annual
+12  Conclusion                                          ACM Symposium on User Interface Software and Technology. 1–13.
+                                                                                            [12] Faraz Faruqi, Yingtao Tian, Vrushank Phadnis, Varun Jampani, and Stefanie
+In this paper, we present TactStyle, a system that allows users to              Mueller. 2024. Shaping Realities: Enhancing 3D Generative AI with Fabrication
+stylize 3D models using image prompts, replicating both visual              Constraints. arXiv preprint arXiv:2404.10142 (2024).
+appearance and tactile properties. By extending generative AI tech­        [13] Martin Feick, Donald Degraen, Fabian Hupperich, and Antonio Krüger. 2023.                                                                                                   Metareality: enhancing tactile experiences using actuated 3D-printed metamate­
+niques, TactStyle generates tactile features as a heightfeld and                rials in virtual reality. Frontiers in Virtual Reality 4 (2023), 1172381.
+applies them to 3D models. A quantitative study demonstrates sig­        [14] Roland W Fleming. 2014. Visual perception of materials and their properties.
+                                                                                                  Vision research 94 (2014), 62–75.
+nifcant improvements over traditional stylization methods. In a        [15] Roland W Fleming. 2017. Material perception. Annual review of vision science 3,
+psychophysical experiment with 15 participants, we evaluate Tact­            1 (2017), 365–388.
+Style’s ability to create textures perceived as similar to both visually        [16] A Gallace. 2014.  In touch with the future: The sense of touch from cognitive
+                                                                                                 neuroscience to virtual reality. Oxford University Press.
+expected tactile properties and the original texture’s tactile features.        [17] Jun Gao, Tianchang Shen, Zian Wang, Wenzheng Chen, Kangxue Yin, Daiqing
+  Our fndings show that TactStyle successfully aligns visual and                 Li, Or Litany, Zan Gojcic, and Sanja Fidler. 2022. GET3D: A Generative Model of
+tactile properties, enabling more realistic 3D model personaliza­           High Quality 3D Textured Shapes Learned from Images. In Advances In Neural                                                                                             Information Processing Systems.
+tion. This work opens up new possibilities in cross-modal design,        [18] Carina S González-González, María D Guzmán-Franco, and Alfonso Infante-
+and future work can expand TactStyle by incorporating material            Moro. 2019. Tangible technologies for childhood education: A systematic review.
+                                                                                                      Sustainability 11, 10 (2019), 2910.
+descriptors to further enhance its tactile accuracy.                            [19] Mark Hollins, Sliman Bensmaïa, Kristie Karlof, and Forrest Young. 2000. Individ­
+                                                                                              ual diferences in perceptual space for tactile textures: Evidence from multidi­
+Acknowledgments                                                            [20] mensionalMark Hollins,scaling.RichardPerceptionFaldowski,& psychophysicsSuman Rao, and62 (2000),Forrest1534–1544.Young. 1993. Percep­
+We would like to extend our sincere gratitude to the MIT-Google              tual dimensions of tactile surface texture: A multidimensional scaling analysis.
+                                                                                                     Perception & Psychophysics 54, 6 (01 Nov 1993), 697–705. doi:10.3758/BF03211795
+Program for Computing Innovation for their generous support,        [21] Yi-Hua Huang, Yan-Pei Cao, Yu-Kun Lai, Ying Shan, and Lin Gao. 2023. NeRF­
+which made this research possible. Furthermore, we thank Varun              texture: Texture synthesis with neural radiance felds. In ACM SIGGRAPH 2023
+Jampani from Stability AI, Vrushank Phadnis, Federico Tombari, and             Conference Proceedings. 1–10.                                                                                            [22] Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understand­
+Fabian Manhardt from Google Research, and Martin Nisser from             ing Newcomers to 3D Printing: Motivations, Workfows, and Barriers of Casual
+University of Washington for their valuable insights and feedback            Makers. In Proceedings of the 2016 CHI Conference on Human Factors in Comput­
+                                                                                             ing Systems (San Jose, California, USA) (CHI ’16). Association for Computing
+on this research.
+
+[page 14]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                          Faruqi et al.
+
+     Machinery, New York, NY, USA, 384–396. doi:10.1145/2858036.2858266                [44] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh,
+[23] Alexandra Ion, Johannes Frohnhofen, Ludwig Wall, Robert Kovacs, Mirela Alis-            Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark,
+       tar, Jack Lindsay, Pedro Lopes, Hsiang-Ting Chen, and Patrick Baudisch. 2016.           Gretchen Krueger, and Ilya Sutskever. 2021.  Learning Transferable Visual
+     Metamaterial mechanisms. In Proceedings of the 29th annual symposium on user           Models From Natural Language Supervision. In Proceedings of the 38th Inter-
+      interface software and technology. 529–539.                                                 national Conference on Machine Learning (Proceedings of Machine Learning
+[24] Alexandra Ion, Robert Kovacs, Oliver S. Schneider, Pedro Lopes, and Patrick             Research, Vol. 139), Marina Meila and Tong Zhang (Eds.). PMLR, 8748–8763.
+     Baudisch. 2018. Metamaterial Textures. In Proceedings of the 2018 CHI Confer-             https://proceedings.mlr.press/v139/radford21a.html
+     ence on Human Factors in Computing Systems (Montreal QC, Canada) (CHI ’18).        [45] Robin Rombach, Andreas Blattmann, Dominik Lorenz, Patrick Esser, and Björn
+     Association for Computing Machinery, New York, NY, USA, 1–12. doi:10.1145/          Ommer. 2021. High-Resolution Image Synthesis with Latent Difusion Models.
+     3173574.3173910                                                                        arXiv:2112.10752 [cs.CV]
+[25] Micah K Johnson and Edward H Adelson. 2009. Retrographic sensing for the        [46] Ryan Schmidt and Karan Singh. 2010. Meshmixer: An Interface for Rapid Mesh
+    measurement of surface texture and shape. In 2009 IEEE Conference on Computer            Composition. In ACM SIGGRAPH 2010 Talks. Association for Computing Ma-
+     Vision and Pattern Recognition. IEEE, 1070–1077.                                            chinery, New York, NY, USA. doi:10.1145/1837026.1837034
+[26] Jeeeun Kim, Qingnan Zhou, Amanda Ghassaei, and Xiang ’Anthony’ Chen. 2021.        [47] Lisa Skedung, Martin Arvidsson, Jun Young Chung, Christopher M Staford,
+     OmniSoft: A Design Tool for Soft Objects by Example. In Proceedings of the Fif-               Birgitta Berglund, and Mark W Rutland. 2013. Feeling small: exploring the tactile
+     teenth International Conference on Tangible, Embedded, and Embodied Interaction             perception limits. Scientifc reports 3, 1 (2013), 2617.
+     (Salzburg, Austria) (TEI ’21). Association for Computing Machinery, New York,        [48] Lingyun Sun, Jiaji Li, Junzhe Ji, Deying Pan, Mingming Li, Kuangqi Zhu, Yitao
+     NY, USA, Article 15, 13 pages. doi:10.1145/3430524.3440634                                Fan, Yue Yang, Ye Tao, and Guanyun Wang. 2022. X-Bridges: Designing Tunable
+[27] Diederik P Kingma. 2013.  Auto-encoding variational bayes.  arXiv preprint             Bridges to Enrich 3D Printed Objects’ Deformation and Stifness. In Proceedings
+     arXiv:1312.6114 (2013).                                                                          of the 35th Annual ACM Symposium on User Interface Software and Technology
+[28] Katherine J Kuchenbecker, Joseph Romano, and William McMahan. 2011. Hap-            (Bend, OR, USA) (UIST ’22). Association for Computing Machinery, New York,
+     tography: Capturing and recreating the rich feel of real surfaces. In Robotics           NY, USA, Article 20, 12 pages. doi:10.1145/3526113.3545710
+     Research: The 14th International Symposium ISRR. Springer, 245–260.                   [49] Haruki Takahashi and Homei Miyashita. 2016. Thickness Control Technique for
+[29] Stacey Kuznetsov and Eric Paulos. 2010. Rise of the Expert Amateur: DIY Projects,             Printing Tactile Sheets with Fused Deposition Modeling. In Adjunct Proceedings
+     Communities, and Cultures. In Proceedings of the 6th Nordic Conference on Human-              of the 29th Annual ACM Symposium on User Interface Software and Technology
+     Computer Interaction: Extending Boundaries (NordiCHI ’10). ACM, 295–304. doi:10.            (Tokyo, Japan) (UIST ’16 Adjunct). Association for Computing Machinery, New
+     1145/1868914.1868950                                                                     York, NY, USA, 51–53. doi:10.1145/2984751.2985701
+[30] Udaya Lakshmi, Megan Hofmann, Stephanie Valencia, Lauren Wilcox, Jennifer        [50] Cesar Torres, Tim Campbell, Neil Kumar, and Eric Paulos. 2015. HapticPrint:
+    Mankof, and Rosa I. Arriaga. 2019.  "Point-of-Care Manufacturing": Maker            Designing feel aesthetics for digital fabrication. In Proceedings of the 28th annual
+     Perspectives on Digital Fabrication in Medical Practice. Proc. ACM Hum.-Comput.        ACM symposium on user interface software & technology. 583–591.
+      Interact. 3, CSCW, Article 91 (nov 2019), 23 pages. doi:10.1145/3359193                 [51] Yasemin Vardar, Christian Wallraven, and Katherine J. Kuchenbecker. 2019. Fin-
+[31] Gierad Laput, Xiang’Anthony’ Chen, and Chris Harrison. 2015. 3D printed hair:              gertip Interaction Metrics Correlate with Visual and Haptic Perception of Real
+     Fused deposition modeling of soft strands, fbers, and bristles. In Proceedings of              Surfaces. In 2019 IEEE World Haptics Conference (WHC). IEEE. doi:10.1109/whc.
+      the 28th annual ACM symposium on user interface software & technology. 593–597.             2019.8816095
+[32] Yiwei Ma, Xiaoqing Zhang, Xiaoshuai Sun, Jiayi Ji, Haowei Wang, Guannan Jiang,        [52] Patrick von Platen, Suraj Patil, Anton Lozhkov, Pedro Cuenca, Nathan Lambert,
+     Weilin Zhuang, and Rongrong Ji. 2023. X-Mesh: Towards Fast and Accurate             Kashif Rasul, Mishig Davaadorj, Dhruv Nair, Sayak Paul, William Berman, Yiyi
+     Text-driven 3D Stylization via Dynamic Textual Guidance. In Proceedings of the            Xu, Steven Liu, and Thomas Wolf. 2022. Difusers: State-of-the-art difusion
+     IEEE/CVF International Conference on Computer Vision (ICCV). 2749–2760.                  models. https://github.com/huggingface/difusers.
+[33] Chenlin Meng, Yutong He, Yang Song, Jiaming Song, Jiajun Wu, Jun-Yan Zhu, and        [53] Zhou Wang, Alan C Bovik, Hamid R Sheikh, and Eero P Simoncelli. 2004. Image
+     Stefano Ermon. 2021. Sdedit: Guided image synthesis and editing with stochastic              quality assessment: from error visibility to structural similarity. IEEE transactions
+     diferential equations. arXiv preprint arXiv:2108.01073 (2021).                           on image processing 13, 4 (2004), 600–612.
+[34] Oscar Michel, Roi Bar-On, Richard Liu, Sagie Benaim, and Rana Hanocka. 2022.        [54]  Jiale Xu, Weihao Cheng, Yiming Gao, Xintao Wang, Shenghua Gao, and Ying
+     Text2mesh: Text-driven neural stylization for meshes. In Proceedings of the             Shan. 2024. Instantmesh: Efcient 3d mesh generation from a single image with
+     IEEE/CVF Conference on Computer Vision and Pattern Recognition. 13492–13502.              sparse-view large reconstruction models. arXiv preprint arXiv:2404.07191 (2024).
+[35] Stefanie Mueller. 2017. 3D printing for human-computer interaction. interactions        [55] Xin Yan, Lin Lu, Andrei Sharf, Xing Yu, and Yulu Sun. 2021. Man-made by
+      24, 5 (2017), 76–79.                                                                Computer: On-the-Fly Fine Texture 3D Printing. In Proceedings of the 6th Annual
+[36] Alessandro Muntoni and Paolo Cignoni. 2021. PyMeshLab. doi:10.5281/zenodo.        ACM Symposium on Computational Fabrication (Virtual Event, USA) (SCF ’21).
+     4438750                                                                                Association for Computing Machinery, New York, NY, USA, Article 6, 10 pages.
+[37] Behnaz Norouzi, Marianne Kinnula, and Netta Iivari. 2021. Making Sense of 3D             doi:10.1145/3485114.3485119
+     Modelling and 3D Printing Activities of Young People: A Nexus Analytic Inquiry.        [56] Yu-Ying Yeh, Jia-Bin Huang, Changil Kim, Lei Xiao, Thu Nguyen-Phuoc, Numair
+     In Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems            Khan, Cheng Zhang, Manmohan Chandraker, Carl S Marshall, Zhao Dong, et al.
+     (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New York,              2024. Texturedreamer: Image-guided texture synthesis through geometry-aware
+     NY, USA, Article 481, 16 pages. doi:10.1145/3411764.3445139                              difusion. In Proceedings of the IEEE/CVF Conference on Computer Vision and
+[38] Lora Oehlberg, Wesley Willett, and Wendy E. Mackay. 2015. Patterns of Physical              Pattern Recognition. 4304–4314.
+     Design Remixing in Online Maker Communities. In Proceedings of the 33rd Annual        [57]  T. Yoshioka, S. J. Bensmaïa, J. C. Craig, and S. S. Hsiao. 2007. Texture perception
+   ACM Conference on Human Factors in Computing Systems (Seoul, Republic of            through direct and indirect touch: An analysis of perceptual space for tactile
+     Korea) (CHI ’15). Association for Computing Machinery, New York, NY, USA,             textures in two modes of exploration. Somatosensory & Motor Research 24, 1-2
+     639–648. doi:10.1145/2702123.2702175                                                          (2007), 53–70. doi:10.1080/08990220701318163
+[39] Shogo Okamoto, Hikaru Nagano, and Yoji Yamada. 2012. Psychophysical dimen-        [58] Xiaoting Zhang, Guoxin Fang, Chengkai Dai, Jouke Verlinden, Jun Wu, Emily
+     sions of tactile perception of textures. IEEE Transactions on Haptics 6, 1 (2012),            Whiting, and Charlie C.L. Wang. 2017. Thermal-Comfort Design of Personalized
+     81–93.                                                                                         Casts. In Proceedings of the 30th Annual ACM Symposium on User Interface Software
+[40]  Jifei Ou, Gershon Dublon, Chin-Yi Cheng, Felix Heibeck, Karl Willis, and Hiroshi            and Technology (Québec City, QC, Canada) (UIST ’17). Association for Computing
+       Ishii. 2016. Cilllia: 3D Printed Micro-Pillar Structures for Surface Texture, Actua-            Machinery, New York, NY, USA, 243–254. doi:10.1145/3126594.3126600
+     tion and Sensing. In Proceedings of the 2016 CHI Conference on Human Factors in        [59] Clement Zheng, Zhen Zhou Yong, Hongnan Lin, HyunJoo Oh, and Ching Chiuan
+    Computing Systems (San Jose, California, USA) (CHI ’16). Association for Com-            Yen. 2022. Shape-Haptics: Planar & Passive Force Feedback Mechanisms for
+     puting Machinery, New York, NY, USA, 5753–5764. doi:10.1145/2858036.2858257             Physical Interfaces. In Proceedings of the 2022 CHI Conference on Human Factors in
+[41] Alvaro G Perez, Daniel Lobo, Francesco Chinello, Gabriel Cirio, Monica            Computing Systems (New Orleans, LA, USA) (CHI ’22). Association for Computing
+     Malvezzi, Jose San Martin, Domenico Prattichizzo, and Miguel A Otaduy. 2016.            Machinery, New York, NY, USA, Article 171, 15 pages.  doi:10.1145/3491102.
+     Optimization-based wearable tactile rendering. IEEE transactions on haptics 10, 2            3501829
+      (2016), 254–264.
+[42] Franklin Pezutti-Dyer and Leah Buechley. 2022. Extruder-Turtle: A Library for
+    3D Printing Delicate, Textured, and Flexible Objects. In Proceedings of the Six-
+     teenth International Conference on Tangible, Embedded, and Embodied Interaction   A  Perception Study Assessment Readings
+     (Daejeon, Republic of Korea) (TEI ’22). Association for Computing Machinery,
+    New York, NY, USA, Article 6, 9 pages. doi:10.1145/3490149.3501312          A.1  Comparing Visual and Tactile Readings
+[43] Michal Piovarci, Michael Foshey, Vahid Babaei, Szymon Rusinkiewicz, Wojciech
+     Matusik, and Piotr Didyk. 2020. Towards spatially varying gloss reproduction       A.1.1  Hardness. The ratings of hardness signifcantly difered de­
+      for 3D printing. ACM transactions on graphics 39, 6 (2020).                   pending on the presented texture (�2 (3) = 29.398, � < 0.001).
+
+[page 15]
+TactStyle                                                                                     CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+For the Original samples, signifcant diferences were found when     compared to the Visual (� = 7504.0, � > 0.05), TactStyle (� =
+compared to the Visual (� = 2476.5, � < 0.001) and Stylization       6783.0, � > 0.05), or Stylization samples (� = 7393.5, � > 0.05).
+samples (� = 1161.5, � < 0.01), but no signifcant diference was      For the Visual samples, signifcant diferences were found with
+observed with the TactStyle samples (� = 927.5, � > 0.05). For      both the TactStyle (� = 5534.0, � < 0.001) and Stylization samples
+the Visual samples, signifcant diferences were found with Tact-     (� = 7579.0, � < 0.05). Additionally, no signifcant diference
+Style (� = 2978.5, � < 0.001) and Stylization samples (� = 4319.5,     was observed between the TactStyle and Stylization samples (� =
+� < 0.001). Additionally, the TactStyle samples difered signifcantly       8565.5, � > 0.05).
+from Stylization samples (� = 1080.5, � < 0.01).
+                                                                          A.1.7   Isotropy. The ratings of isotropy signifcantly difered de­
+A.1.2  Roughness. The ratings of roughness difered signifcantly     pending on the presented texture (�2 (3) = 27.13, � < 0.001). For
+depending on the presented texture (�2 (3) = 46.48, � < 0.001). For      the Original samples, no signifcant diference was observed com­
+the Original samples, signifcant diferences were found with Visual      pared to the Visual (� = 7527.5, � > 0.05) or TactStyle samples
+(� = 5768.0, � < 0.001), TactStyle (� = 4511.0, � < 0.001) and     (� = 7359.5, � > 0.05), but a signifcant diference was found with
+Stylization samples (� = 4347.5, � < 0.001). For the Visual samples,      the Stylization samples (� = 6651.5, � < 0.01). For the Visual
+signifcant diferences were also found with Stylization samples      samples, no signifcant diference was found with the TactStyle
+(� = 6526.0, � < 0.01), but no signifcant diference with the      samples (� = 7825.0, � > 0.05), but a signifcant diference was
+TactStyle samples (� = 8503.0, � > 0.05). The TactStyle samples      observed with the Stylization samples (� = 5726.0, � < 0.001).
+difered signifcantly from the Stylization samples (� = 7110.0,      For TactStyle samples, a signifcant diference was found with the
+� < 0.01).                                                                Stylization samples (� = 5085.5, � < 0.001).
+
+A.1.3  Bumpiness. The ratings of bumpiness signifcantly difered
+                                                 A.2  Perceptual Correlationsdepending on the presented texture (�2 (3) = 95.72, � < 0.001). For
+the Original samples, no signifcant diference was observed with       A.2.1  Hardness. The ratings of hardness were found to signif­
+the Visual samples (� = 7070.0, � > 0.05), but signifcant difer­      cantly correlate depending on the presented texture. For the Origi­
+ences were found with both the TactStyle (� = 6257.5, � < 0.01)      nal samples, signifcant correlations were found with Visual samples
+and Stylization (� = 2296.0, � < 0.001). For the Visual samples, no        (� = 0.28, � < 0.001), the TactStyle samples (� = 0.64, � < 0.001),
+signifcant diference was observed with the TactStyle (� = 8242.5,     and the Stylization samples (� = 0.47, � < 0.001). For the Visual
+� > 0.05), but a signifcant diference was found with the Styliza­      samples, signifcant correlations were found with the TactStyle
+tion (� = 3901.5, � < 0.001). Additionally, the TactStyle samples      samples (� = 0.28, � < 0.001) and the Stylization samples (� = 0.25,
+signifcantly difered from the Stylization samples (� = 3326.0,     � < 0.001). Finally, for the TactStyle samples, signifcant correla­
+� < 0.001).                                                               tions were found with the Stylization samples (� = 0.61, � < 0.001).
+
+A.1.4   Scratchiness. The ratings of scratchiness signifcantly dif­      A.2.2  Roughness. The ratings of roughness were found to signif­
+fered depending on the presented texture (�2 (3) = 45.20, � < 0.001).      cantly correlate depending on the presented texture. For the Orig­
+For the Original samples, signifcant diferences were found when       inal samples, signifcant correlations were found with the Visual
+compared to both the Visual (� = 6383.5, � < 0.001) and Styliza­     samples (� = 0.22, � < 0.01) and the TactStyle samples (� = 0.28,
+tion samples (� = 4940.5, � < 0.001), but no signifcant diference     � < 0.001), but no signifcant correlation was observed with the
+was observed with the TactStyle samples (� = 6907.0, � > 0.05).      Stylization samples (� = 0.08, � > 0.05). For the Visual samples,
+For the Visual samples, signifcant diferences were found with      a signifcant correlation was found with the TactStyle samples
+both the TactStyle (� = 6379.0, � < 0.01) and Stylization sam­        (� = 0.33, � < 0.001), but no signifcant correlation was observed
+ples (� = 8198.0, � < 0.05). Additionally, the TactStyle samples      with the Stylization samples (� = −0.023757, � > 0.05). Finally, for
+signifcantly difered from the Stylization samples (� = 4379.0,      the TactStyle samples, no signifcant correlation was observed with
+� < 0.001).                                                          the Stylization samples (� = 0.055, � > 0.05).
+
+A.1.5   Stickiness. The ratings of stickiness signifcantly difered       A.2.3  Bumpiness. The ratings of bumpiness were found to signif­
+depending on the presented texture (�2 (3) = 24.53, � < 0.001).      cantly correlate depending on the presented texture. For the Orig­
+For the Original samples, signifcant diferences were observed       inal samples, signifcant correlations were found with the Visual
+with both the TactStyle (� = 3726.0, � < 0.01) and Stylization      samples (� = 0.31, � < 0.001) and the TactStyle samples (� = 0.23,
+samples (� = 3685.5, � < 0.001), but no signifcant diference was     � < 0.01), but no signifcant correlation was observed with the
+found compared to the Visual samples (� = 5656.5, � > 0.05).      Stylization samples (� = 0.16, � > 0.05). For the Visual samples, a
+For the Visual samples, no signifcant diference was found with      signifcant correlation was found with TactStyle samples (� = 0.17,
+the TactStyle samples (� = 6985.0, � > 0.05), but a signifcant     � < 0.05), but not with Stylization samples (� = −0.021, � > 0.05).
+diference was found with the Stylization samples (� = 5679.0,       Finally, for the TactStyle samples, no signifcant correlation was
+� < 0.01). Additionally, no signifcant diference was found between      observed with the Stylization samples (� = 0.14, � > 0.05).
+TactStyle and Stylization samples (� = 5316.0, � > 0.05).
+                                                                            A.2.4   Scratchiness. The ratings of scratchiness were found to sig­
+A.1.6  Uniformity. The ratings of uniformity signifcantly difered      nifcantly correlate depending on the presented texture. For the
+depending on the presented texture (�2 (3) = 25.02, � < 0.001).      Original samples, a signifcant correlation was found with the Visual
+For the Original samples, no signifcant diference was observed      samples (� = 0.20, � < 0.05) and the TactStyle samples (� = 0.29,
+
+[page 16]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                          Faruqi et al.
+
+� < 0.001), but no signifcant correlation was observed with the      with TactStyle samples (� = 0.074, � < 0.05), but not the Stylization
+Stylization samples (� = 0.03, � > 0.05). For the Visual samples,     samples (� = 0.072, � > 0.05). For the Visual samples, a signif­
+no signifcant correlation was observed with the TactStyle samples      cant correlation was found with the TactStyle samples (� = 0.20,
+(� = 0.10, � > 0.05) or the Stylization samples (� = −0.18, � > 0.05).     � < 0.05), but no signifcant correlation was observed with the
+Finally, for the TactStyle samples, no signifcant correlation was       Stylization samples (� = −0.10, � > 0.05). Finally, for the TactStyle
+found with the Stylization samples (� = 0.17, � > 0.05).                samples, no signifcant correlation was found with the Stylization
+                                                               samples (� = 0.04, � > 0.05).
+A.2.5   Stickiness. The ratings of stickiness were found to signif­
+cantly correlate depending on the presented texture. For the Orig­      A.2.7   Isotropy. The ratings of isotropy were found to signifcantly
+inal samples, signifcant correlations were found with the Visual       correlate depending on the presented texture. For the Original
+samples (� = 0.23, � < 0.01) and the TactStyle samples (� = 0.31,      samples, a signifcant correlation was observed with the TactStyle
+� < 0.001), but no signifcant correlation was observed with the      samples (� = 0.29, � < 0.001), and with the Visual samples (� = 0.15,
+Stylization samples (� = 0.11, � > 0.05). For the Visual samples,     � < 0.05), but not with the Stylization samples (� = 0.13, � > 0.05).
+signifcant correlations were found with both the TactStyle sam­      For the Visual samples, a signifcant correlation was found with the
+ples (� = 0.26, � < 0.001) and the Stylization samples (� = 0.21,      TactStyle samples (� = 0.19, � < 0.05), but not with the Stylization
+� < 0.01). Finally, for the TactStyle samples, a signifcant correlation      samples (� = 0.04, � > 0.05). Finally, for the TactStyle samples,
+was found with the Stylization samples (� = 0.29, � < 0.001).         no signifcant correlation was found with the Stylization samples
+                                                                                                (� = 0.16, � > 0.05).
+A.2.6  Uniformity. For the Original samples, a signifcant correla­
+tion was observed with the Visual samples (� = 0.20, � < 0.05), and

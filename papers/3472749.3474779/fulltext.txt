@@ -1,0 +1,1183 @@
+[page 1]
+Taxon: a Language for Formal Reasoning with Digital
+                     Fabrication Machines
+    Jasper Tran O’Leary    Chandrakana Nandi        Khang Lee           Nadya Peek
+   jaspero@cs.washington.edu   cnandi@cs.washington.edu       leekg97@uw.edu           nadya@uw.edu
+    University of Washington    University of Washington    University of Washington    University of Washington
+     Seattle, Washington, USA     Seattle, Washington, USA     Seattle, Washington, USA     Seattle, Washington, USA
+
+                                                                                G.
+                                                                             -                      -J,:.:
+                                                                        ----N
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        '                                                                                                                                                -----   _,.,-
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       -  ,_.)<-   ;,.,-
+
+Figure 1: Taxon Concept. The Taxon language can represent a breadth of digital fabrication machines as programs that compile
+to abstracted machine simulations. Shown are Taxon implementations of A. Prusa i3-mk3, B. Ultimaker S5, C. Makerbot
+Method, D. Delta WASP 2040 Clay printer, E. hot wire cutter, F. xPrint modular liquid printer, and G. LitePlacer pick and place
+machine.
+
+ABSTRACT                                                   machines, we present Taxon, a language that encodes a machine’s
+Digital fabrication machines for makers have expanded access to      high-level characteristics, physical composition, and performable
+manufacturing processes such as 3D printing, laser cutting, and       actions. With this programmatic foundation, makers can develop
+milling. While digital models encode the data necessary for a ma­       rules of thumb that flter for appropriate machines for a given job
+chine to manufacture an object, understanding the trade-ofs and     and verify that actions are feasible and safe. We integrate the lan­
+limitations of the machines themselves is crucial for successful      guage with a browser-based system for simulating and experiment­
+production. Yet, this knowledge is not codifed and must be gained      ing with machine workfows. The system lets makers engage with
+through experience, which limits both adoption of and creative       rules of thumb and enrich their understanding of machines. We
+exploration with digital fabrication tools. To formally represent      evaluate Taxon by representing several machines from both com­
+                                               mon practice and digital fabrication research. We fnd that while
+                                                         Taxon does not exhaustively describe all machines, it provides a
+                                                                           starting point for makers and HCI researchers to develop tools for
+This work is licensed under a Creative Commons Attribution International             reasoning about and making decisions with machines.
+4.0 License.
+
+UIST ’21, October 10–14, 2021, Virtual Event, USA
+© 2021 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-8635-7/21/10.
+https://doi.org/10.1145/3472749.3474779
+
+                                                      691
+
+[page 2]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                 O’Leary et al.
+
+CCS CONCEPTS                                                 as programmers develop libraries and share repositories of code. A
+• Human-centered computing → Interactive systems and     common syntax and semantics let makers more readily understand
+tools; • Applied computing → Computer-aided manufactur­      features and trade-ofs between diferent machines, as well as use
+ing; • Software and its engineering → Domain specifc lan­     program analysis techniques to enforce best practices. While it
+guages.                                                      might seem tempting to create a simple how-to guide to selecting
+                                                          and using machines, one can never fully anticipate how a maker
+KEYWORDS                                                might want to chose machines based on their own. Instead, we aim
+                                                                       to let makers author their own rules of thumb for selection and
+Digital fabrication, programming languages, user interfaces, proto­
+                                                               usage that can selectively be applied to machines-as-programs.
+typing
+                                                        As a frst step towards a common enabling infrastructure, we
+ACM Reference Format:                                             present Taxon, a language for specifying a digital fabrication ma­
+Jasper Tran O’Leary, Chandrakana Nandi, Khang Lee, and Nadya Peek.      chine’s composition, characteristics, and simulated use cases as
+2021. Taxon: a Language for Formal Reasoning with Digital Fabrication      programs. Taxon helps users to gather a large repository of ma­
+Machines. In The 34th Annual ACM Symposium on User Interface Software      chines in a common format, query and compare diferent machines,
+and Technology (UIST ’21), October 10–14, 2021, Virtual Event, USA. ACM,                                                          and script simulated interactions with machines, digital models,
+New York, NY, USA, 19 pages. https://doi.org/10.1145/3472749.3474779
+                                                            and physical materials. Taxon programs contain three parts: blocks
+                                                           and metrics, which together form the machine plan, and the work­
+1  INTRODUCTION                                fow composed of a sequence of actions. Blocks are abstracted black
+Digital fabrication machines, like 3D printers, laser cutters, CNC      boxes of machine parts that provide enough information to reason
+mills, drawing machines, and laboratory pipetting machines allow      about the machine’s kinematic and mechanical properties without
+a broadening base of users to program machines to create and      being prohibitively low-level or verbose. Metrics describe innate
+modify physical objects. An extensive infrastructure of software and       characteristics of a machine that determine when it should and
+machine tools along with increasing research in human-computer      should not be used. Workfows comprise actions that simulate a
+interaction have unlocked more possibilities for making. Research      machine’s movements and interactions with material. Makers can
+in digital fabrication has contributed novel machines (e.g., [21, 41,      also author and enforce rules of thumb, which are user-defned
+58]) and computational pipelines for creating objects with machines      checks that Taxon enforces about machine selection and use.
+(e.g., [10, 27–29, 59]). Practitioners have also expanded the use of      We integrate the Taxon language into a web-based user interface
+precision machines to new applications, such as ceramics [13, 46,      that lets users search for machines based on their needs, learn the
+48], engineering education [4, 15, 39], and even fabricating personal      machine’s composition and kinematics, and experiment with using
+protective equipment for hospitals in a crisis [32]. In all of these      the machine in simulation before moving on to using a physical
+contexts, understanding how a machine works, the high-level pros      machine. Overall, Taxon is descriptive, i.e., characterizing existing
+and cons of a machine, and how to integrate the machine with      machines and workfows, rather than prescriptive of a single fabri­
+digital and physical materials are crucial for selecting and using a      cation pipeline. Through the language and web interface, we allow
+machine safely and appropriately.                                development of an interactive and extensible taxonomy of digital
+  While most industrial and academic work focuses on new pos­      fabrication machines along with a foundation upon which future
+sibilities for making through digital fabrication, we still lack of      applications can reason precisely about a machine.
+common infrastructure for formally representing a machine and        This paper’s contributions include:
+its capabilities. Knowing which machine is best-suited to a manu­                                                               • A domain-specifc language for formally representing dig­
+facturing task is often learned by trial and error. Many novice and                                                                                                   ital fabrication machine plans and workfows
+would-be users of digital fabrication tools encounter a consider­                                                               • A user interface that lets users contribute to and browse a
+able learning curve when faced with fundamental questions that                                                                 machine database and experiment with workfows
+many expert users take for granted, namely: How does the machine                                                               • Several examples of novel fabrication workfows from
+work? Which machine is right for the job? How do we integrate                                                                           research and practice expressed in Taxon
+a machine into a manufacturing process with digital and physical
+                                                             While material choices and digital models are important partsmaterials? The open challenge is how to empower a diverse set
+                                                                          of workfows, in this paper we focus primarily on representing ma­of fabrication machine users to achieve their manufacturing goals
+                                                                     chines and rules for their use, which in turn provides a foundationamidst a piecemeal ecosystem of fabrication software, hardware,
+                                                                           for future extensions for materials and models.and domain expertise.
+   In recent years, desktop-class digital fabrication machines are
+gaining in popularity, with feature-heavy variants and sophisticated    2  RELATED WORK
+manufacturing workfows frequently introduced. Beyond increas­      Unlike most prior work, which seeks to explain and solve specifc
+ing educational resources, we argue that digital fabrication needs a       parts of the digital fabrication pipeline, Taxon aims to formalize pro-
+unifying formal representation of what a machine is.                   grammatically: machine characteristics and architecture (as metrics
+  We argue that a programming language for machines would     and blocks), manufacturing steps (as actions), and best practices
+most efectively help makers adapt to an increasingly complex       (as rules of thumb). It ofers a structured way to represent previ­
+space of manufacturing workfows. Compared to one-of software      ously explored interactions between machine plans, actions, digital
+tools, programming languages lend themselves to being extended      models, and materials.
+
+                                                      692
+
+[page 3]
+Taxon                                                                                                 UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+MACHINE PLAN ~           WORKFLOWS A               SIMULATION □
+ BLOCKS                         ACTIONS                        SCENE
+
+           -
+              -
+
+               nding Box                  Kinematic
+            Abstraction                      tree
+
+ METRICS                         RULES OF THUMB              NEW SCENE•
+                       1!":.1--
+                       1!":.1-­
+         ■--
+
+                                     Permissible                                     Filer machines                llenfy tool
+            Work envelope        materials                               by type                    motion
+
+Figure 2: System Architecture. Makers represent a physical machine as a Taxon Machine Plan program. The program contains:
+blocks, which provide an abstracted composition of the machine; and metrics, which describe high-level machine character­
+istics, such as the volume that its tool can access (work envelope) and material compatibility. Taxon Machine Plans can be
+used in workfows containing actions, which simulate motion and fabrication. Rules of thumb are a database of community-
+contributed rules that can be used when analyzing machine plans and actions for appropriate machine choice for a manufac­
+turing task or safety of actions. Executing an action updates the machine in the simulation, here, actuating the blocks such
+that the print head (in red) moves to the directed position.
+
+2.1  Understanding and Building for Challenges       characteristics explicitly as programs, thus enforcing machine con­
+     in Fabrication                                                 straints throughout the process. Another example is Hofmann et
+                                                                                                  al.’s PARTS plug-in for the Fusion 360 CAD program, which lets
+Prior research in HCI and graphics has proposed new paradigms
+                                                                   designers of 3D models embed additional information on design
+for making with digital fabrication tools [24, 36, 68], while a smaller
+                                                                         intent in the 3D model [19]. We build on this concept of encoding
+subset of work has critically investigated challenges that arise dur­
+                                                                          intent and constraints, but apply it to machines and their associated
+ing the process. For example, Yildirim et al. interviewed profes­
+                                                       workfows rather than to digital models.
+sionals about their needs and challenges using these tools, noting
+                                                                           Currently, most checks about what is “safe” to do with a machine
+that “negotiation of [fabrication] trade-ofs” was a crucial part of a
+                                                                       are implemented using computer-aided manufacturing (CAM) soft­
+maker’s skill set, yet was not facilitated by most tools [71]. Hudson
+                                                                 ware. For example, a slicer is a common CAM software package
+et al. studied challenges to 3D printing for newcomers, noting that
+                                                                          that converts a digital 3D model into a tool path for a 3D printer to
+one way to reduce barriers would be “to ‘weave in’ expert tips,
+                                                                      follow to print the modeled object, a process is called slicing. During
+advice, and explanations throughout the printing workfow” [20].
+                                                                                 slicing, the software can enforce conditions like ensuring the tool
+Torres et al. examined strategies or rituals that makers adopted to
+                                                                  path fts within the printer’s work envelope, or the printer does not
+account for the possibilities of failure with fabrication machines
+                                                                          print over thin air without having support material laid down frst.
+[60]. Some design researchers, such as Andersen et al. [3], Albaugh
+                                                            However, these checks are baked into CAM software and are not
+et al. [2], and Devendorf et al. [14] have foregrounded the experi­
+                                                                      portable to other contexts; in this case, they are accessible only to
+ence of blending human craft with machine precision, along with
+                                                                     the maker during slicing, not before or after. We note that the popu­
+developing mindsets that account for tensions between the two.
+                                                                                  lar open source slicer Cura has detailed internal representations of
+From a high level, these studies highlight that the capabilities and
+                                                            machine confgurations [62], and the open source machine motion
+limitations of a given machine must be accounted for at all parts
+                                                                      control frmware Marlin permits some reconfguration of specifc
+of the making process. Schoop et al. [53] and Knibbe et al. [25]
+                                                            machine parameters [49]. Again, these representations are accessi­
+built prototypes of makerspace equipment augmented with sen­
+                                                                         ble only to each respective software tool and within its respective
+sors and projectors to monitor equipment use and provide alerts
+                                                                        part of the fabrication pipeline. We argue that logic around what is
+and recommendations to the maker. In the same vein, rather than
+                                                                           safe to do with a given machine and task should not be sequestered
+relying solely on a maker’s expertise at choosing and building ap­
+                                                                       to CAM software or machine controllers, but rather it should be
+plications with machines, Taxon formalizes these trade-ofs and
+                                                                          available to makers at all steps of the manufacturing process.
+
+                                                      693
+
+[page 4]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                 O’Leary et al.
+
+2.2  Languages for Interactive Exploration
+To design Taxon, we drew from prior work in programming lan­
+guages research and information visualization research. In par­
+ticular, we adopted the strategy used by the Vega and Vega-Lite
+grammars, where all information required to generate lower-level
+code for a visualization (in D3.js) is represented declaratively in
+JSON format [6, 50, 51]. Formalizing visualization properties in
+this way enables automated recommendation of visualization chart
+types [70] and formalizing design best practices as constraints [35].
+Building on interactivity, Hempel, Mayer, Chugh, and colleagues
+built a system for authoring Scalable Vector Graphics (SVG) that
+synchronized programmatic representations of the SVG with di­
+rect manipulation edits performed on the graphic [9, 18, 34]. In
+the realm of digital fabrication, Nandi et al. contributed formalized
+languages for CAD models and triangle meshes that enabled de­     Figure 3: Taxon User Interface. The interface runs in a
+compilation of mesh models to CAD programs [37] along with a     browser-based environment and contains the following
+system for simplifying complex CAD programs into simpler ones      parts: A) a database of machine plans, B) the selected ma­
+using equality saturation techniques [38].                         chine plan containing metrics and blocks, C) the scene ren­
+  We also build on prior work that uses programming languages     dered from the current plan, D) rules of thumb—each can be
+to teach programming to novices. Namely, Scratch provides a block-     double-clicked to show its implementation, E) a database of
+based syntax for teaching programming [44]. Makeblock’s mBlock     workfows, F) the current workfow containing actions that
+language builds on Scratch to help children program small robots     operate on the scene, model and material, executed one line
+[30]. Andersen et al. contributed an interface for programming      at a time via G) the execution controls.
+Arduino circuits that translates high-level descriptions to lower-
+level circuit frmware and components [3]. Jacobs and Buechley
+                                                   when and how to use machines given a fabrication task—a taskbuilt a language that enables designers to program fabricatable
+                                                                       that most robotics middleware assumes users have already donegarments in the Processing creative coding tool [22]. In contrast,
+                                                         on their own.Taxon’s focus is not necessarily to provide a simpler interface for
+                                               We also extend Tran O’Leary and Peek’s initial exploration intousing digital fabrication tools; rather, it aims to make machine
+                                                                    representing a machine as a program [61], by Willsey et al.’s full-trade-ofs and safety checks elements of a programming interface.
+                                                                        stack abstraction for programming microfuidics [69], and by DesaiCurrently, Taxon is meant as a tool for makers to investigate prior
+                                                                               et al.’s abstractions for interactive robot design [11, 12]. Similarly, in­to physical fabrication, similar to existing tools like model analyzers
+                                                                              dustrial tools like Vention let consumers purchase custom machinesfor 3D printing [31]. Our goal is not to replace such tools, but rather
+                                                                 specifed from a library of parts [65]. We diverge from these tech­to explicitly represent trade-ofs and caveats in a common language.
+                                                                  niques by not prescribing modular machine components; instead,In addition, some logic from analyzer tools could be ported to Taxon
+                                                 we create an abstraction that can capture a breadth of machineas rules of thumb.
+                                                                         designs. In general, we aim to leverage prior techniques to formal­
+                                                                            ize abstractions as grammars and apply these techniques to the
+2.3  Programmatic Representations of                                                                    foundational component of digital fabrication: the machine itself.
+     Digital-Physical Systems
+We draw inspiration from how hardware description languages for    3  SYSTEM ARCHITECTURE
+VLSI design have enabled robust program verifcation of desired     The system we propose has the following design goals:
+properties in digital circuits prior to their fabrication [54]. To de­                                                               • To represent a breadth of digital fabrication machines in one
+velop abstractions for representing machines programatically, we                                                                           standardized format
+drew on machine design principles as formulated by Slocum [55],                                                               • To formalize a machine’s high-level characteristics and trade-
+and abstractions about robot composition and motion from research                                                                  ofs and when/when not to use it
+[1, 5] and practice, as used in the common robotics middleware                                                               • To formalize how a machine moves, how it works with mod­
+ROS [47]. In particular, we leveraged Mason’s 1981 idea of formally                                                                                       els and materials, and how to incorporate this information
+modeling robotic mechanisms in a programming language, so that                                                                               into a desired workfow
+“the formalism serves as a simple interface between the manipulator
+                                                          To address these goals, we implement1 the Taxon language toand the programmer, isolating the programmer from the fundamen­
+                                                                                  (1) represent high-level features, constraints, and composition oftal complexity of low-level manipulator control” [33]. Compared to
+                                                                 machines, and (2) help users compare and simulate basic machinethe level of granularity common in robotics models, which typically
+                                                                              tasks. Figure 6 shows the core components of Taxon’s grammar inaccount for torques, forces, and trajectories, Taxon’s formalisms
+                                                              Backus-Naur form — a Taxon program consists of a machine-planare simpler and optimized to have a lower amount of information
+                                                           and a workfow :required of the programmer. However, our goal is not immediately
+to provide highly accurate simulation; rather we aim to encode       1Our source code is available online at https://github.com/machineagency/taxon.
+
+                                                      694
+
+[page 5]
+Taxon                                                                                                 UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+    • Machine Plan: describes the composition of the machine       rule of thumb to view all FDM 3D printers (printers using plastic
+      from a functional level and contains two parts:                 flament) or “machine is rigid enough for milling” to show machines
+     – Metrics: a collection of various high-level properties (met­     whose movements on the workplane are driven by mechanisms
+           rics) about a machine, such as which materials the machine       rigid enough to withstand high-force applications (such as milling).
+        can use and structural considerations of a machine for fab­       Once makers select a machine, the machine plan is loaded into
+         ricating certain types of models                             the plan viewer Figure 3b. The scene compiler then compiles and
+     – Blocks: a collection of abstracting bounding boxes for      renders the plan into an interactive scene in 3D simulation Figure 3c.
+         functional parts of a machine—each known as a block—     The scene is implemented in Javascript so the plan compiler’s output
+       where each block represents volumetric and kinematic        is a Javascript object containing a complete THREE.js scene and
+         properties the given region of the machine                   animation system [8]. Makers can then double-click machine blocks
+    • Machine Workfow: composed of actions—statements that      in text in the plan viewer to highlight the corresponding block in
+      are executed by the Taxon interpreter which is special­      the simulation, or double-click blocks in the simulation to jump to
+       ized [16] for the current machine plan. Actions are valid      the defnition in the plan viewer.
+       Javascript statements and are a strict subset of Javascript.       Given a selected machine plan and corresponding simulated
+      Actions simulate various tasks with part or all of the machine,      scene, makers can now program the machine using actions Fig­
+      with materials, and with uploaded 2D and 3D models to both      ure 3f. Pre-made action workfows from a community database are
+       visualize the machine and to check for potential errors us­      also provided Figure 3e. Actions animate individual blocks from the
+      ing codifed rules of thumb. Rules of thumb are user-selected       selected machine as well as the entire selected machine. They then
+        static and run-time checks that flter machines (fltering rules       select action rules of thumb from the database Figure 3d, where
+       of thumb) and raise warnings for actions that are risky or      each rule enforces a constraint on actions in the workfow. For
+      incompatible with a given machine (action rules of thumb).      example, the rule “material must match machine” requires that
+                                                         any material used in the program be contained in the machine’s  Taxon also consists of a browser-based user interface that sup­
+                                                           acceptableMaterials metric. Once the machine, model, material,ports browsing and fltering machine plans (Figure 3, left) and sim­
+                                                          and rules of thumb are selected, the maker writes or modifes ac­ulating and checking machine actions (Figure 2 and Figure 3, right).
+                                                                         tions in the editor and steps through the program using executionTo frame the design of Taxon, we envision and refer to two users
+                                                                        controls Figure 3g. If any actions violate rules of thumb, the actionthroughout the paper:
+                                                           pane explains the error and proposes alternative machine, model,
+    • The Programmer/Contributor: a machine manufacturer                                                                   or material choices.
+      or community expert who writes machine plan programs to
+       describe real-world machines. We envision machine enthu­
+                                               4 MACHINE PLANS: BLOCKS        siasts, e.g., from online hobbyist communities, contributing
+        (1) machine plans for machines on which they have exper­     The core of Taxon is its representation of machines as a group of
+        tise, (2) Rules of Thumb that govern proper machine use as     bounding boxes called blocks. (syntax shown in Figure 6). A block
+      checked by the Taxon interpreter, and (3) extensions to the        is an abstraction of subassemblies of physical machines. Each block
+     Taxon language.                                            encodes information about the machine’s physical size, kinematics,
+    • The Maker: a fabricator with a rough idea of what they     and tool functionality. The goal of the blocks part of a machine plan
+     would like to manufacture. These users have some back­        is to provide one standard representation for many diferent types
+     ground in digital fabrication but would like to explore a      of digital fabrication machines; this allows us to access a diverse
+      breadth of machines and fabrication tasks beyond their cur­     range of machines in one programmatic representation.
+       rent familiarity. They are not necessarily a programmer and         Blocks are JSON objects that are rendered as block-shaped bound­
+      are not interested in modifying machine plans. They want      ing boxes in the scene. Conceptually, a block represents one func­
+       to learn how possible machines and workfows can fabri­      tional moving unit of a machine. For example, the Prusa i3 3D
+       cate their ideas, compare machines based on metrics, and      printer example shown in Figure 3 is divided into three blocks
+       visualize machine performance and limitations.                each representing one axis of movement, and additional blocks
+                                                                         for its build plate and extruder. The organization of a machine is
+  These user types are not mutually exclusive; people who con­
+                                                                        hierarchical in that blocks have connections to their children, and
+tribute to Taxon’s infrastructure may also use it for their own
+                                                                  connections are one-directional and parent-child. For example, in
+manufacturing processes, and vice versa. Real-life makers exist on
+                                                    many 3D printers, the flament extruder is attached to a timing belt;
+a spectrum between these archetypes each with varying levels of
+                                                                       in Taxon parlance, we say that the belt connects to the extruder,
+expertise and domain knowledge. We use rules of thumb avoid
+                                                           and the extruder is the belt’s child.
+prescribing universal ways of using machines and also to give more
+fexibility to expert users. For now, we adopt the makers’ perspec­
+tive as we step through the user interface (shown in Figure 3) to     4.1  Block Syntax
+explain how the each of the languages work to support this user.       Figure 5 shows an example of using Taxon’s block feature to specify
+  To begin, makers browses a database containing a list of machine       parts of a Prusa-i3 3D printer [43]. Blocks both present information
+plans (Figure 3a). They can flter the list of machines shown by        (e.g. the volume of various parts of the machine) and model how
+querying the database using fltering rules of thumb (Figure 3d).      the machine moves in space. We defne moving to mean that the
+For example, they can check the “machine is an FDM 3d printer”      position of a block changes; we defne actuating to mean that an
+
+                                                      695
+
+[page 6]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                 O’Leary et al.
+
+                                                                                                                 ..              .                                                                                                              -·'                                                                               ···~.                                                                       ....     •....                                                                             .                                                                                     ....
+                                                                       ....
+                                                                       actuate(block,t.x)                                          B
+
+Figure 4: Principle of Actuation. In this example, a block (A, bottom) represents a linear actuator (A, top) made up of a driving
+motor, a lead screw, and a translating stage. When the driving motor steps, the lead screw turns, moving the stage along its
+actuation axis (B, top). When our block abstraction is actuated, it does not itself move, rather it moves all of its descendants (B,
+bottom, shown in orange) in the kinematic tree. Each block connection makes up an edge in the kinematic tree. Details such
+as the step-displacement ratio of a block are listed in the attributes property.
+
+actuating block does not move, but all of its descendent blocks move      specifes the physical mechanism used to provide motion, e.g. rack
+on the actuating block’s actuatingAxes (see Figure 4). Note that     and pinion or timing belt, stepDisplacementRatio, which states
+the y-axis is the “up” direction in our convention. All blocks contain    how much linear displacement along the actuation axes results
+a dimensions feld denoting the size of its bounding box, while     from one step (the minimum amount of rotation) of the driving
+a block’s position is coordinates of the box’s centroid. A block’s      motor, and isPlatform, indicating that the block is a moving plat­
+position is defned explicitly through the position property or     form holds a model or workpiece. This feld is useful particularly
+implicitly, where the block is a child to another block and its position       for tools because they may have diferent properties which may be
+snaps to its parent.                                                difcult to generalize over all types of tools.
+  Each block has a blockType depending on the type of actuation
+                                                                                     4.1.1  Declaring Motors Explicitly. In early iterations of Taxon, pro­it supports and the number of motors it contains. The bounding
+                                                          grammers also needed to manually declare motors and specify howbox of a block is assumed to contain the motors which e.g., step
+                                                            motors and blocks paired to provide motion. This let us reason(turn a fxed angular amount) to drive its actuation. For example,
+                                                               about inverse kinematics, that is, how motors would need to turnthe most common type of block is a linear block which is driven
+                                                                       to implement given machine movements. Each block type had anby one underlying stepper motor and has exactly one actuation
+                                                                   underlying kinematics equation that mapped a block’s actuation toaxis; a linear block provides one degree of freedom of movement.
+                                                           one or more motors. However, in formative studies, programmersExamples of linear blocks include each of the actuating blocks in
+                                                                     reported that reasoning about motors was confusing and distractedthe Prusa 3D printer machine plan. In contrast, a cross block rep­
+                                                       them from their overall goal of representing functional units ofresents a more complex assembly with parallel kinematics, where
+                                                           movement. As a result, we removed the concept of motors as sepa­multiple underlying motors interdependently control multiple axes.
+                                                                         rate abstractions from the blocks part of a machine plan. Thus, aExamples of cross blocks include the block representing the XZ
+                                                                 block is understood to actuate on its actuation axes without theaxes in the Jubilee machine plan, which are driven by CoreXY kine­
+                                                         programmer needing to programmatically declare any motors tomatics [64]. Redundant linear blocks are driven by more than one
+                                                                        drive the block’s actuation. In future work, we anticipate introduc­motor but move in a single degree of freedom; such blocks typically
+                                                                     ing a lower level of abstraction, where programmers can specify inrepresent linear synchronous motion, for example, the two vertical
+                                                        more detail how a given block actuates with respect to motors.lead screws on the Prusa 3D printer. Not all blocks actuate. An
+example of such a non-actuating block is the build plate of a 3D
+printer; while the build plate itself moves, it neither actuates nor     4.2  Connections
+provides additional movement to any other blocks. Finally, a tool is     Once programmers have abstracted parts of the machine as blocks,
+a special class of block whose movement can change the scene—for      they next defne how blocks actuate and move other blocks to move
+example, extruding 3D printer flament, carving material out of      the tool in a controlled manner. They order blocks into a kinematic
+stock, or picking and placing an object. A block is designated as a      tree, where blocks have parent-child connections that make the
+tool by setting ‘‘isTool’’: true.                                       entire subtree of a parent block move in space whenever the parent
+  Blocks may also have attributes, which contain block-      block actuates. Intuitively, a connection means that the child block
+specifc information. Example attributes include driveType, which        is “placed on” or “attached to” the parent, thus having its position
+
+                                                      696
+
+[page 7]
+Taxon                                                                                                 UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+          {                                                                                            {
+       "name" : "prusa-i3-mk3",                      "name" : "verticalleadScrewFrame",
+       "metrics" :  {       },                         "blockType" : "redundantlinear",
+       "blocks:[            ]                             "actuationAxes" :   [  "y"  ],
+           }                                              "dimensions" :  {
+                                                       "width" :  20,
+          {                                                 "height" :  150,
+       "machineClass" : "printer3d",                  "length" :  170
+       "workEnvelope" :  {                                    },
+                                     11 shape  11   :  ''box'',                           "position" :  {
+         "dimensions"     {                                                      IIXII  :  0'
+           "width" :  130,                                                                                                                     11 Y 11   :  87. 5,
+           "height" :  110,                                                       IIZII  :  0
+           "length" :  130                                    },
+            },                                         "attributes" :  {
+         "position" :  {                               "driveMechanism" : "leadScrew"
+                     IIXII  :  0'                                            },
+                                                     11                                               II Y      :  102. 6,                             "connections" :
+                                               II Z  11   :  0                                                                              {
+                   }                                               "child" : "crossbarAssembly",
+         },                                                "offset" :  {
+       "manufacturingStrategies" :   [                                                                                        11 X  11   :  16. 25,
+         "additive"                                                                                                                                                                   II Y 11   :  27. 5,
+                                                                                                             IIZII  :  0          J '
+       "materialCompatibility" :  {                                               }
+         "include" :   [                                                                    }
+           "plastic"
+             J '                                                                                 }
+         "exclude" :
+            "wood"  ,  "metal"                                                {
+             J                                                                                                                                                                              11 name  11   :  "extruder",
+         },                                             "blockType" : "nonActuating",
+       "resolution" : 0.001,                           "isTool" :  true,
+       "maxTravelSpeed" :  200,                        "dimensions" :  {
+       "metafeatures" :  {                                  "width" :  25,
+                                     11 version" :  2.0,                                  "height" :  25,
+         "vendorinfo" :  {                                  "length" :  25
+           "priceUSD" :  749,                                   },
+           "website" : "www.prusa3d.com",             "attributes" :  {
+           "numUsers"    5000                             "toolType" : "print3dFDM",
+                   }                                                "nozzleCount" :  1
+               }                                                                                                }
+          }                                                                                            }
+
+Figure 5: (Top Left) Top level properties of a machine plan: name, metrics, and blocks. (Top Right) Example of an actuating
+block. The block type is redundantLinear, and the actuation axis is the y-axis. Attributes are additional properties specifc
+to the block. (Bottom Left) Example metric. The work envelope is the volume within which the machine’s tools can move.
+The metric also describes material compatibility, the manufacturing strategy, and machine features like resolution, and travel
+speed. (Bottom Right) Example of a (non-actuating) tool block. Not all of this machine’s blocks are shown. Note that y-axis is
+the “up” direction in our convention.
+
+                                                      697
+
+[page 8]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                 O’Leary et al.
+
+(name)  ::= string   width E R   height E R   length E R           defned in relationship to the parent and moving when the parent
+(position)                   .. -  (R, R, R)                                            actuates.
+( dimensions)           .. - width height length                              For example, in Figure 7, verticalLeadScrewFrame shows a
+                                                                  connection with the crossbarAssembly. In this case, the crossbar
+( connection)            .. -  block offset    offset E (R, R, R)                                                              assembly is the child of the vertical lead screw frame, which does
+(actuation-axis)    .. - XI Y I Z                                  two things. First, the position of the child block “snaps” to the
+( attribute)                 .. -  is-tool                                            position of the parent block such that their centroids occupy the
+                     is-platform                               same point, plus the user-defned offset. In this example, the
+                     drive-type                                       crossbar assembly is positioned in the lower front of the vertical
+                      step-di sp Iacement-rati o                         leadscrew frame. Second, a connection produces a directed edge in
+                    nozzle-count I ...                                 the machine’s kinematic graph, with the parent and child blocks as
+                                                                     nodes. Actuating any node in a machine’s kinematic graph actuates
+( block-type)             .. -  non-actuating                                                                                         its sub-tree along the same axes. For example, if the vertical lead
+                       linear                                                             screw frame were actuated, the crossbar assembly and any of its
+                    redundant-linear                                                 own descendants would move up or down in the parent’s sole
+                     cross                                                                     actuation axis. A block may have more than one child.
+                     delta-bot
+(block)                         .. - name  block-type  dimensions   [position]
+                     actuation-axis* attribute* connection*
+                                               5 MACHINE PLANS: METRICS( work-envelope)    .. - shape dimensions position
+                                                                      In addition to containing a list of blocks, a machine plan includes
+(metric-value)        .. - work-envelope IR I string I object [ ...                                                                           metrics, i.e. high-level characteristics about the machine such as
+(metric)                      .. - name metric-value                          which materials can a machine use and its resolution. In contrast
+(shape)                        .. - box I cylinder I rectangle I ...                       to blocks, which describe individual parts of the machine, metrics
+                                                                       describe properties innate to the machine as a whole. In the Taxon
+( machine-plan)     .. - name metric* block*                                                                   language, metrics are a JSON object where each property is the
+( method)                   .. - Move To (machine-plan, position, R)           name of a metric, and the corresponding value is the value of that
+                   Actuate (block, R) I ...                             metric, which can be a string, number, boolean, array, or object.
+( constructor)           .. - SelectBlock                                    Metrics let users meaningfully compare machines based on their
+                  SelectMachine                                    high-level characteristics, for example, checking which machine
+                     SelectTool                                      out of several options has the highest rigidity for efectively milling
+                    SelectMaterial                                dense materials. They also provide a way to search for machines
+                   SelectModel I ...                               based on their high-level characteristics using fltering rules of
+                                                              thumb. For example, if users need to 3D print or mill a model with
+(selector)                   .. - constructor name                                                               very fne vertical features, they can search the machine database
+(action)                       .. -  selector method                                     for all machines with movement resolution below a certain amount.
+(workjlow)                .. -  action*                                          In addition to presenting high-level machine characteristics up
+                                                                              front, metrics let programmers specify constraints in action rules
+(program)                 .. - machine-plan workflow                                                                        of thumb about advisable actions for a specifc machine, given its
+                                                                          metrics. This lets programmers check whether a given machine can
+Figure 6: Syntax of core components of the Taxon Language.                                                          accommodate steps in a manufacturing process as programmed in
+Reading bottom-up, a Taxon program consists of a machine-                                                                           actions, and if not, fnd ways to fx them.
+plan and a workfow. A workfow is a list of zero or more                                                                                                  It is the programmers’ responsibility to list the metrics for a
+actions. An action consists of a selector and a method to be                                                                  given machine. Generally, machine manufacturers or hobbyist ma­
+called on the component returned by the selector. The selec­                                                                   chine builders include information online about a machine’s work
+tor returns a component of the machine-plan (which could                                                                      envelope, resolution, and more specialized details. In this case, pro­
+be a block or the entire machine plan). Examples of meth­                                                         grammers need only copy this information into the machine plan.
+ods are MoveTo which moves a component to a position (pos­                                                                        In other cases, such as a list of materials compatible with a machine,
+sibly extruding material at a rate indicated by the third argu­                                                          programmers might need to gather more information from other
+ment) and Actuate which actuates a block by some amount                                                                            users. A list of possible metrics could be maintained and standard­
+given as the second argument. A machine plan consists of                                                                      ized by Taxon contributors, with new additions being vetted and
+metrics and blocks. Metrics are a collection of innate proper­                                                                    added. Metrics are included on a best-efort basis; not every metric
+ties of a machine, and blocks represent volumetric and kine­                                                         must be defned for every machine. If a rule of thumb needs to
+matic properties of machine components. Sections 4 and 5                                                             check a metric that is not listed, Taxon alerts users that it cannot
+describe these components in detail.                                                                         verify the given rule.
+                                                          As an example, we describe the metrics for the Prusa 3D printer
+                                                                      as shown in the bottom right code listing of Figure 5.
+
+                                                      698
+
+[page 9]
+Taxon                                                                                                 UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+1                                                 4     buildplateAssembly       verticalleadScrewFrame
+
+                                                                                                                                                   build plate                crossbarAssernbly~a)---~~a
+
+                                                                                                                                                             extruder
+
+Figure 7: Building a Kinematic Tree with Connections. This example uses two blocks, the crossbar block (1, Left) and the lead
+screw frame block (1, Right) from the Prusa-i3 3D printer example. 1) A connection involves a child (left) and parent block;
+2) the child block is translated such that its centroid is at the same point as the parent’s centroid; 3) a user-specifed ofset
+translates the child relative to the parent’s centroid, resulting in the child’s fnal position. Any descendants of the child block
+(gray) receive the same total translation. 4) shows the kinematic tree for the entire 3D printer, with black arrows denoting
+connections.
+
+    • Machine Class: a broad designation of this machine’s class,      broad-strokes plan of the entire physical workfow from raw ma­
+         e.g., 3D printer, laser cutter, mill, etc.                                 terial to fnished product. By expressing machine movements and
+    • Work Envelope: the bounding box in which the tool can     model and material concerns in code, we expose opportunities for
+       safely move. The size of the machine’s work envelope limits      users to learn and error-check in simulation before they work with
+      the size of the models it can manufacture. Mobile machines      dangerous or expensive physical machines and materials.
+      such as the Piccolo plotter [52] could be represented as hav­        Actions are a strict subset of Javascript, where programs are
+      ing work envelopes with infnite dimensions on certain axes.     composed of multiple statements (also called actions) that are sepa­
+    • Manufacturing Strategies: can include additive, subtrac­      rated by semicolons. The action interpreter executes one statement
+        tive, drawing, pick and place, etc.                                 at a time as programmers step through the workfow, and each
+    • Material Compatibility: a list of materials that the given      action modifes the scene’s state, which consists of the machine’s
+      machine is known to be able to work with (e.g., plastic for the       blocks, their current positions, models and toolpaths uploaded by
+     3D printer) and a list of materials that the machine should       users, and any material extruded, placed, or cut. Each statement
+       explicitly not work with (e.g., metal for any 3D printer). Mate­      contains exactly one selector that is followed by any number of
+        rials not contained in these lists have unknown compatibility      methods. The selector evaluates to an object that then supports a set
+      with the current machine, and users must exercise caution if       of methods depending on the object’s type. Executing a method mod­
+      using them.                                                     ifes the scene’s state, for example, by turning motors and moving
+    • Resolution: the minimum movement in millimeters that      blocks around, by transforming the model’s geometry, or by cut­
+      the machine can support. Machines with lower resolutions       ting or extruding material. For example, $machine() evaluates to a
+      cannot support very fne features in models.                 Machine object that supports methods like .moveTo(coordinates,
+    • Max Travel Speed: the maximum speed in millimeters per      extrusion), which actuates all machines blocks so the tool arrives
+      second that the machine’s tool can move while not extruding       at the desired (x,y, z) coordinate, possibly extruding material while
+      or cutting material                                        moving; $t(’penAssembly’) evaluates to a Tool object that sup­
+    • Metafeatures: a collection of various features that do not      ports methods like .raisePen() and .lowerPen(). Before and
+      afect the machine’s operation, for example, its cost, website,      during runtime, the machine action interpreter checks statements
+      and estimated size of its active user base.                        against the rules of thumb and highlights any rule violations, for
+                                                                 example, moving a block past an acceptable value.
+                                                                        In addition to controlling the machine, actions let makers load
+                                                                      materials and digital models into the scene. Like blocks, materials
+6 WORKFLOW AND ACTIONS                           are represented by a bounding box that is placed in the scene,
+We already noted that a machine plan includes both functional     shown in Figure 8 (right). Each material must have a material class,
+blocks of a machine and the metrics that describe the machine’s     which can be additive, i.e., it is deposited in the scene by actions
+high-level characteristics. In addition to representing the machines,     with additive machines, or subtractive, i.e., makers must place the
+Taxon helps users make the simulated machine do things by com­      material frst and then process it using tool actions. Materials also
+posing workfows. In digital fabrication, a workfow consists of a     have names, e.g., “wood” or “plastic,” which are typically listed
+series of steps that progress from models, materials, and machine      in a machine’s materialCompatibility metric. This high-level
+to fnished product. In Taxon, these workfows are implemented       description of materials sufces for high-level simulations. Actions
+programatically as a sequence of statements called actions, which       also support uploading digital fles (e.g., STL fles) and placing them
+let users simulate motion in the scene and load materials and digital      in the scene. Taxon’s modular design afords easy extensions to
+models into the scene. Intuitively, an action is one “step” of the      the language for slicing STL fles into tool paths and processing
+workfow, which could include anything from testing small per­     geometry; we leave these for future work.
+turbations to identify how the machine moves to programming a
+
+                                                      699
+
+[page 10]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                 O’Leary et al.
+
+ I*  Actuate  the  crossbar  block  back             $machine().zero();
+     and  forth  on  its  axis.  *I                        I*  Place  the  the  material  that  the
+ $b( 'crossbarAssembly' ).wiggle();                    user  has  chosen  from  a fixed
+ I*  Actuate  the  lead  screw  frame  20mm               list  of options.  *I
+     on  its actuating  axis.  *I                    $material(). placeAt (10,  0 ,  30);
+ $b( 'verticalleadScrewFrame' )                        I*  From  the  user's  uploaded  model,
+   .actuate(20)                                      generate  toolpaths  for  the
+ I*  Extrude  10mm of filament.  *I                     mill  bit  to  follow.  *I
+ $t( 'extruder' ).extrude(10)                      $model(). placeAt (0,  0,  0);
+ I*  Establish  a coordinate  system               $model().generateToolpath(options);
+    with  tool's current  location                   I* Activate  the  spindle  to  spin  the
+     as  the  origin.  *I                                  mill  bit  at  3000  RPM.  *I
+ $machine(). zero();                                    $t ( 'spindle' ). setSpeed (3000);
+ I*  Move  the  tool  to  the given                      I*  Move  the  spindle along  the
+    coordinates.  *I                                  toolpath  to  cut  the  material.  *I
+ $machine().moveTo({x:50,  y:50 ,  z:50});          $machine(). runToolpath();
+
+Figure 8: (Left) Workfow testing various movements on the Prusa 3D printer. (Right) Workfow loading sheet material and a
+3D model, creating a toolpath from the model, positioning the material and model, and running the mill over the toolpath.
+
+6.1  Machine Action Language Example               Our solution to these goals are rules of thumb, which analyze
+To illustrate Taxon, we present the examples in Figure 8 where a     machine plans and actions to ofer suggestions and enforce safe ma­
+novice user tests various actions using the Prusa 3D printer fea­      chine usage. Rules of thumb are modular and stored in a community-
+tured in previous examples. The selector evaluates to an object of      contributed database; users can select which rules they want to
+type Block, Tool, Machine, Model or Material, where each type      enforce for a given task. To enable these rules of thumb, the user se­
+supports its own set of methods. For example, the frst two lines of       lects which rules they wish to enforce in the Action pane (Figure 3g).
+Figure 8 select the blocks from the running 3D printer example (type      There are two types of rules of thumb:
+Block); then call .wiggle() on the crossbar assembly, causing it to
+                                                               • Filtering rules of thumb examine only the machine plan,actuate back and forth, and actuate() on the vertical lead screw
+                                                                               fltering a list of feasible machines. For example, users plan­frame, causing it to actuate upwards. The next statement selects
+                                                                    ning to use a 3D printer would likely want to require thatthe printer’s extruder (type Tool) and extrudes 10 millimeters of
+                                                                 any 3D model they will print to ft within the printer’s workflament. The following statement has $machine(), which selects
+                                                                         envelope. Or, someone who is 3D printing a model withthe entire Machine object and calls .zero(), which establishes a
+                                                                                                 tall and skinny features would want to select a printer de­Cartesian coordinate system with the machine’s tool’s current posi­
+                                                                          sign that is well equipped to print those features withouttion as the origin. For any actions executing coordinate movement,
+                                                                            excessive ringing or vibration.a coordinate system must be instantiated frst by calling .zero().
+                                                               • Action rules of thumb examine both the machine planFinally, given the coordinate system, .moveTo(coords) moves the
+                                                               and actions in the workfow that the interpreter executes.machine’s tool to the (x,y, z) coordinates specifed in coords. If a
+                                                                      For example, milling machines should have their end millsbounds-checking rule of thumb is enabled, the interpreter throws
+                                                                                intersect with and carve away stock material only whenan error if the coordinates are outside the machine’s work envelope.
+                                                                          the spindle is actively spinning the end mill; otherwise, the
+                                                               end mill will break. One rule of thumb might be to check
+                                                                               that whenever a move command is executed with a milling
+                                                                     machine, its spindle will be turned on if that move would
+6.2  Checking Machine Actions with Rules of
+                                                                                  intersect with any stock material.
+   Thumb
+The motivation behind simulating machine actions is twofold: frst,        Figure 9 shows the implementations of two rules of thumb in
+we want users to be able to visualize how a given machine works       Javascript, where programmers can access the machine plan as
+and to experiment with it, and second, we want users to be able       Javascript objects with the same selector syntax used in action pro­
+to formally state what they want to do with a given machine in      grams. Because the machine plan is a JSON object, it can be parsed
+order to enforce best practices. In particular, the act of formally     and traversed in Javascript in the rule of thumb’s implementation.
+describing one’s steps and using error checking ofers a useful     The frst rule, “model must ft in envelope,” is an action rule of
+way to introduce machine knowledge to users. Rather than merely     thumb that fres whenever the method Model.placeAt() is called;
+presenting the user with a list of best practices, users can program       here, the rule checks that the model placed in a scene can ft in
+various machine actions and learn about potential issues and errors      the current machine’s work envelope. The second rule of thumb,
+in the context of what they are trying to do.                       “machine handles tall features,” is a fltering rule which removes
+
+                                                      700
+
+[page 11]
+Taxon                                                                                                 UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+(action,  store) => {                                      a digital model for fltering machines that can fabricate models of
+   try  {                                                         the given size, as well as suggest machines based on the model’s
+     if (action.constructor  ===  '$model' )  {          fle type—for example, suggesting a laser cutting approach for thin
+       let we= $metrics . workEnvelope;              STL fles. Eventually, as programmers extend the Taxon language
+       let modelName = action.query;                 by adding more metrics, blocks, and actions, increasing numbers
+       let modelDims = modelName.dimensions;         of best practices can be codifed as rules of thumb.
+        if  (we  && modelDims .w idth > we.width
+                 I I modelDims . height > we.height          7  EVALUATION: ADDING TO THE LANGUAGE
+                 I I modelDims . length > we.length)  {       THOUGH DEMONSTRATION PROGRAMS
+         console.error( 'The  model  is  too            Programmers can most readily contribute to Taxon’s knowledge
+             large  for  this  machine .  ' );                base by adding machine plans and rules of thumb. However, they
+         return  false;                                     can also extend the language itself: defning new metrics, new kinds
+          }                                                                 of blocks, and new actions as new challenges arise.
+     return  true;
+     }                                                      7.1  Evaluation Method
+   catch  (e)  {                                                         The goal of our evaluation is to understand where Taxon can—and
+     console.error( 'Could  not  verify  "model
+                                                                          in some cases, cannot yet—gracefully extend to diferent fabrication
+         fits  in  w. e."' );
+                                                                             tasks. To evaluate Taxon’s expressivity, we investigate six demon­
+     return  true;                                                                          stration2 machines that showcase ways of formalizing existing
+     }
+                                                            machines and workfows. We use Taxon to represent the breadth
+ } )  ;
+                                                                       of machine types and workfows used in both common practice
+                                                          and digital fabrication research. Table 1 summarizes the diferent
+(machine)  =>  {                                                             machines we use for evaluation, which are also shown in Figure 1.
+  machine.blocks.forEach((block)  => {                                                             Each demonstration is more than just a proof of concept — for each
+     if (block . attributes. isPlatform)  {                                                          machine and new workfow, we highlight challenges and discuss
+       let  pb = block . parentBlock;                                                  new rules of thumb and new constructs in the action part of the
+        if  (pb. actuationAxes. includes ( 'x' )
+                 I I  pb . actuationAxes. includes( 'z' ))  {       language. We then implement these new features and add them                                                                        to Taxon’s core. For example, in implementing pick and place ma­
+         return  false;                                                                          chines, we designate parts of the work envelope as regions, namely,
+              }
+                                                                      regions to store parts that the machine will later place, and a region
+          }
+                                                                   dedicated as a parking location for tool changes. Further, we add
+     } )  ;
+                                                                          rules of thumb based on the regions. For example, we add rules of
+   return  true;                                                       thumb that enforce that the region where parts are stored cannot
+ } )  ;
+                                                                  overlap with the PCB material, and regions that hold very small
+                                                                       parts can be entered only when the appropriate tool for handling
+Figure 9: Rules of Thumb (Action and Filtering) imple­      small SMD parts is currently in use.
+mented in Javascript. The frst fres when an action attempts        Note that this paper does not assess usability: it focuses instead
+to load a digital model into the scene; if an error is thrown     on fexible infrastructure and language expressivity that let users
+during checking, e.g. if a metric is undefined, then the im­      build new interactions on top of a formal foundation. Furthermore,
+plementation reports that it could not complete its check­     because the concept of establishing formal checks on fabrication
+ing, but returns true as a default. The second checks that a       tasks is relatively novel, and therefore lacks precedent, it is prema­
+machine does not use a platform moving in non-vertical di­      ture to compare Taxon’s usability to a non-existent baseline [17, 40].
+rections; machines meeting this property are better suited     Once the language has developed sufcient new settings, we can
+to print tall features.                                              evaluate its ease of use. In the meantime, our primary concern is
+                                                                     evaluating the expressivity of the language.
+
+                                                         7.2  Comparing Of-the-Shelf 3D Printersfrom the machine plan list any machines unable to manufacture
+tall and skinny features due to their composition.                 As an initial task, we implemented the metrics and blocks for 3
+  One limitation with rules of thumb is that best practices can      diferent commercial 3D printers: the Prusa i3-mk3—described in
+generally be codifed only partially, and sometimes not at all. For      the prior sections—the Makerbot Method, and the Ultimaker S5. In
+example, users of 3D printer might want to print with ABS fla­      addition, we implemented the metrics only for 20 diferent 3D print­
+ment, which requires the printer’s extruder to be set to a higher       ers; all of these machine plans can be found online in our repository.
+temperature. If there are no Taxon actions that simulate printer     These printers vary signifcantly in price, material compatibility,
+temperatures, a rule author’s best bet is to detect the use of ABS
+                                                                  2We use Ledo et al.’s defnition of a demonstration as an evaluation [26], which Zhang
+flament and issue a warning or a list of written recommendations.        et al. exemplify in evaluating their programming language for online community
+Rules of thumb can also examine the bounding box or metadata of       governance [72].
+
+                                                      701
+
+[page 12]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                 O’Leary et al.
+
+Table 1: Demonstration Machines and Workfows. Entries in the rightmost column denote the lines of code in the machine
+plan, the workfow, and associated rules of thumb, respectively. *Average lines of code per machine plan.
+
+                Taxon Program
+
+   Machine Plan            Workfow                  Rules of Thumb              Additions To Core Language              Lines of Code
+
+   Three Of-the-Shelf 3D  N/A                 “work envelope larger   dependent rules of thumb             (132*, 0, 15)
+   Printers                                      than ___”
+
+   Hot Wire Cutter         cuting an airfoil from   “material intersects     work envelope orientation,           (99, 19, 20)
+                          styrofoam              voids only”                collision voids
+
+  Wasp Clay 3D Printer    basic clay print       N/A                       delta bot block, cylindrical work     (102, 16, 0)
+   [67]                                                                 envelope
+
+  Wang et al. xPrint [66]   controlled deposition   “dry liquid before next    active tools                            (209, 13, 21)
+                             of natto cell culture     layer”
+
+   Liteplacer Pick and       placing SMD            “tool matches region”    envelope regions, tool changing      (259, 12, 24)
+   Place Machine [23]      components in
+                              footprints on a PCB
+
+and construction, and comparing many printers can quickly be­     notion of dependent rules of thumb comes from the concept of
+come tedious. As metrics for each printer, we added the machines’     dependent types in programming languages, which are types (e.g.
+work envelope dimensions, material compatibility, resolution, and     String or Array) that depend on a value—for example, a type rep­
+other features listed on the printer’s website. When implementing      resenting all arrays of length 3 [7]. In this light, this dependent
+machine plans for these printers, our choice of blocks varied based       rule of thumb implicitly assigns a dependent type to all machines
+on each printer’s physical construction. For example, the Prusa’s      based on the dimension of their work envelope and flters them
+construction uses a build platform for the in-progress print that      accordingly.
+moves side-to-side, whereas the Ultimaker’s platform only moves
+vertically. As a result, the in-progress print for the Ultimaker never     7.3  Cutting a Styrofoam Airfoil with a Hot
+moves side-to-side since all such motion is accomplished by the        Wire Cutter
+uppermost assembly which only moves the extruder head. This                                                        Hot wire cutters work by heating a suspended wire with an ap­
+construction is useful when printing tall and skinny features (Fig­                                                                        plied voltage and then moving the wire through a work piece of
+ure 9); however, the Prusa is cheaper, and, depending on the user’s                                                                   styrofoam, which cuts the material by melting it. In this example
+model, such construction might not be necessary. In addition, as                                                 we model a typical CNC (Computer Numerical Controlled) hot
+attribute properties for each actuated block, we identify its type of                                                                  wire cutter topology with two degrees of freedom, namely, vertical
+drive mechanism (e.g., lead screw, timing belt, or a rack and pinion).                                                          and horizontal wire movement (see Figure 11). We observed that
+This information could be used to implement rules of thumb that                                                              both redundant linear blocks consume signifcant space for their
+optimize machine choices based on choice of drive train, e.g., flter­                                                           bounding boxes that, in reality, are empty space where the tool
+ing for machines with all lead screw actuators due to their ability                                                                        (the wire) and the workpiece would go. In the hot wire cutter’s
+to handle high-force applications.                                                                  implementation, blocks in this machine readily intersect with one
+  Makers use fltering rules of thumb to compare diferent ma­                                                                        another. Assume we want to create rules of thumb that distinguish
+chines. Again, the choice of rules of thumb for fltering rather than                                                             between an intersection that is physically harmless versus an inter­
+built-in sorting features is because the requirements that makers                                                                         section where machine parts are actually crashing into one another.
+would want to flter around change based on the task as well as over                                           A “harmless” intersection in this case is how the foam work piece’s
+time as machines change. However, in this case, a rule of thumb                                                         volume might intersect with the vertical machine block’s empty
+may need additional information from users; for example, users                                                                       space. An unacceptable intersection occurs when the work piece
+might not have a particular model in mind, yet they still want to see                                                                           intersects with the vertical block’s solid parts. To this end, we im­
+only 3D printers with work envelopes larger than a certain value.                                                             plemented the notion of a void, an optional property that can be
+To support this, we implemented dependent rules of thumb, which                                                            added to a block’s attributes property. A void is a bounding box
+take into account a value from the user when fltering (see Fig­                                                                       that fts in the block’s bounding box that represents empty space
+ure 10). For example, the dependent rule of thumb named ‘‘work                                                                   within the block. As a result, we can be confdent that other blocks
+envelope is larger than ___’’ prompts the user to enter a                                                                        intersecting with a block in its void will not cause a collision. We
+bounding box with a desired width, height, and length. The rule                                                            implemented a rule of thumb to check that a machine does not
+then flters for machines that have a work envelope with a box                                                                            collide with itself, referencing blocks and voids. Though this rule
+shape whose dimensions equal or exceed the values listed. The                                                                                        is not strictly necessary for the hot wire cutter, it would likely be
+
+                                                      702
+
+[page 13]
+Taxon                                                                                                 UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+ (machine,  depValue)  =>  {                 190mm    try  {
+      I* Assume  the dependent  value
+          is  a string  in  the  form
+         "[width,  height,  length J"    .  *I
+      let dimArray = JSON.parse(depValue);
+      I* Javascript destructures  dimArray
+         into  three  variable  assignments.  *I            Prusa i3-mk3   Ultimaker 55   Makerbot Method
+      let  [minWidth,  minHeight,  minlength]
+          = dimArray;                                    ✓  (f) machine is 3d printer
+      let we= $metrics.workEnvelope;
+      return we.width  >= minWidth
+          && we.height  >= minHeight
+          && we.length  >= minlength;
+       }
+   catch  (e)  {
+      return  false ;
+       }
+  } ;
+
+Figure 10: Dependent Filtering Rule of Thumb for Comparing 3D Printers. (Left) Implementation of the rule of thumb that
+takes an additional argument from the user interface, depValue, representing the minimum allowable size of the machine’s
+work envelope. (Right, Top) The three commercial 3D printers in our evaluation rendered in the scene which the work envelope
+highlighted in blue. (Right, Bottom) The checked rules of thumb flter the machine plan list down to only two satisfactory
+machines.
+
+useful for more complex machines and workfows where collisions     3D printer flament, here the maker must mix their own clay and
+are more likely to happen.                                  fnd the right consistency: too watery and the extruded material
+                                                   may collapse, or too thick and the clay will extrude unevenly. One
+                                                                        ceramicist noted that she knew from her own experience with clay
+7.4  Printing with Clay
+                                                          what an ideal consistency felt like, how to vary it based on the type
+We implemented a Delta Wasp 2040 Clay 3D printer and an example       of print she was attempting, and when and when not to manually
+workfow for it that 3D prints a vase out of clay [67]. This printer      intervene during a print to reshape features by hand. To codify
+uses delta bot kinematics, which feature three levers connected       this sort of tacit knowledge, Taxon would need to support mate­
+with revolute joints to a rigid body. The end of each lever that is not        rials with enough detail to do basic physics simulation, and, even
+fxed to the rigid body moves independently via a drive mechanism,      then, such rules of thumb based on the material properties of clay
+and the position of the levers’ ends determines the location of the     would be “ballpark” estimates at best. We decided that this level of
+rigid body. As a result, the rigid body has three Degrees of Freedom      physics-based material representation is beyond the current scope
+(DOF) and depends on three or more motors to drive the levers,      of Taxon but would be fruitful future work.
+which exceeds the linear (1 DOF) and cross (2 DOF) blocks that we
+have thus far implemented. Therefore, we implemented a 3DOF
+DeltaBotBlock that encompasses the majority of the printer; in     7.5  Bio-actuated Textiles
+fact, the printer’s machine plan has only three blocks: the delta      In this demonstration, we replicated a workfow that Wang et al.
+bot block, the tool, and an immobile platform. One feature of delta      demonstrated with xPrint, a machine with modular tooling for
+bot kinematics is a cylindrical work envelope as opposed to a box-      printing with liquid-based smart materials [66]. They created dis­
+shaped one, which we implemented as well.                             crete components—such as a liquid dispenser, a mechanical stirrer,
+   In addition to the delta bot block and the cylindrical work en­     and a ventilator unit—that can be manually attached and removed
+velope, we could not feasibly address other important features in      as necessary for the desired workfow. In addition, they created
+the Wasp printer with the current level of abstraction in Taxon. In      a plug-in for the Grasshopper/Rhinoceros CAD program that lets
+formative interviews with makers, we learned that a key challenge     makers create custom tool paths for the machine. We focused on
+in 3D printing with clay comes from the material properties of     one workfow they presented: depositing liquid natto cell culture
+clay itself. In all such 3D printers, the clay must be packed into a      onto textiles, which makes the textiles curl when exposed to mois­
+container tube and forced evenly through the nozzle. The Wasp       ture (see Figure 12). Depending on the pattern of culture deposited,
+printer uses an external compressed air source along with a ro­     makers can control the direction and degree of curl. In Wang et
+tating auger for this. Unlike the plug-and-play nature of plastic         al.’s paper, this workfow involved attaching a solution container
+
+                                                      703
+
+[page 14]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                 O’Leary et al.
+
+ A          B           C                    (action,  store)  =>  {
+                                                             try  {
+                                                                     I*  If  we  are  turning  the  fan  on,  then
+                                                                     we  can  assume  that  the  most
+                                                              recently  deposited  layer  will  have
+                                                                dried.  *I
+Figure 11: Hot Wire Cutter Example. A) The hot wire cutter            if  (action . methodName  ===  'fanOn' )  {
+rendered in the scene, where the red block is the tool (wire),            store[ 'highestlayerWet' ] = false ;
+the dashed line is the work envelope, and the goldenrod                    }
+regions are user-defned voids within the non-tool blocks            if  (action . methodName  ===  'moveTo'
+(gray). B) A simple workfow consisting of placing a block of              && action.args[l]  !== undefined)  {
+foam material, zeroing the machine, and moving the wire to               I*  If  we  are depositing  more  culture
+cut through the foam with the cut plane illustrated in pink.                  on  top  of  a layer  that  has  not
+C) If the material is placed in such a way where it intersects                 been  dried,  signal  an  error  and
+the blocks outside the voids, i.e. overlapping with machine                return  failure.  *I
+parts, it triggers an error from a rule of thumb that requires              if (store[ 'highestlayerWet' J)  {
+that materials may only intersect blocks in their voids.                  console.error( 'Must  dry  the
+                                                                  previous  layer  first.' );
+                                                                return  false ;
+                  D                                                                 }
+                                                                                       ELI              ill
+                                                                             flresruteofthumb                            I* Otherwise,  deposit  the  culture                             t                                                                     and  mark  the current  layer
+                                                                         as  wet.  *I                         tZfi!{:zmc                                                             store[ 'highestlayerWet' J  = true;
+                                                                                                                       }
+Figure 12: Depositing Natto Cell Culture with xPrint. A) This           return  true ;
+xPrint confguration contains a dispenser (red) and an inac-                }
+tive ventilator (dark gray). B) An action activates the venti-        catch  (e)  {
+lator (now red), allowing the user to turn its fan on and of.          console . log( 'Cannot  enforce  "dry
+C) Extruding a thin layer of culture with a moveTo action. D)               liquid  before  next  layer."' );
+Calling fanOn dries the current layer, which triggers the rel-          return  true ;
+evant rule of thumb “dry liquid before next layer” to update                 }
+its state. E) Depositing the second layer. If the frst layer were             }
+not dried with the fan, the rule of thumb would have thrown
+an error.
+                                                             Figure 13: Implementation of the “dry liquid before next
+                                                                 layer” Rule of Thumb. This action rule of thumb accesses the
+                                                           store argument which references a state that the programequipped with a mechanical stirrer for keeping the natto cells sus­
+                                                         keeps between diferent executions of the rule of thumb.pended, a dispenser for dispensing the culture, and a combined
+                                                          This allows the implementation to keep state for whetherventilation unit in addition to a heated bed to evaporate the current
+                                                            the most recent layer was dried by the fan or not.layer of culture before the next layer is deposited.
+   Despite the complex nature of tooling in this workfow, we found
+that implementing the machine plan and the workfow in Taxon
+was less challenging than expected. This is largely because much of
+                                                          To implement the notion of “active,” we added a new property to athe complexity comes from the choice of tooling to install, rather
+                                                                         tool block’s attributes property, called active, which can be truethan from the process of choosing or controlling the machine. While
+                                                                    or false. If false, while the tool is included in the machine’s plan, itmultiple tool components can be attached to the machine at any
+                                                                                         is not rendered to the scene and cannot be accessed by the actiongiven time, once attached, no further automated tool changes are
+                                                                        interpreter unless marked with the .activate method. We alsoinvolved. In addition, the machine itself is a fairly straightforward 3­
+                                                              implemented a rule of thumb (shown in Figure 13) that requires theaxis machine, which we implemented using three linear blocks: one
+                                                        maker to dry the current layer with the fan before moving on tonon-actuating block for the build plate, one non-actuating block for
+                                                                    the next layer.the tool component substrate, and non-actuating tool blocks for the
+dispenser, solution container, and ventilator. We implemented rules
+of thumb that govern which tools must be equipped to work with     7.6  Robotic Assembly of PCB Components
+a given material. In our case, if the xPrint machine were selected,    We implemented the Liteplacer pick and place machine, an open
+and if natto cell culture were used as a material, then the machine      source, do-it-yourself machine kit created by Juha Kuusama [23].
+would need a dispenser, solution container, stirrer, and ventilator.      This machine picks up SMD components for printed circuit boards
+
+                                                      704
+
+[page 15]
+Taxon                                                                                                 UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+   A
+    ■ ■ ■
+
+ ~
+    0402 0603 SOIC
+
+Figure 14: Verifying Correct Tool Confgurations in the Pick and Place Machine. A) A bird’s-eye view of the pick and place
+machine’s setup with three diferently sized needles for picking up SMD components of respective sizes (0402, 0603, and SOIC-
+8) and placing them on a PCB. At the bottom are three regions for parking each needle and at the top are three regions where
+each type of component is stored before being picked. B) The needle holder travels to the 0402 parking region and parks
+the needle there. C) The needle holder travels to the 0603 parking region and picks up that needle. D) The needle holder
+moves to the 0603 storage region successfully because the 0603 needle is currently equipped. If the needle had moved there
+before swapping needles, the “tool matches region” rule of thumb would have thrown an error because the needle would be
+incorrectly sized for picking up 0603 components.
+
+and places them precisely within the components’ respective     G-Code or in whatever convention the program controlling the pick
+footprints on the PCB board itself. The machine receives as in­     and place machine’s control board uses, which is prone to errors.
+put locations of the footprints on the PCB and uses a camera-based         In this light, a goal of Taxon is to codify best practices—here, en­
+localization routine to zero itself and calculate trajectories for mov­      suring that the correct needle is attached before attempting to pick
+ing components from the supply region to the footprints.           up an SMD component. Enforcing this logic necessitated the cre­
+   This is a relatively complex machine and workfow. For the ma­      ation of a new feature, envelope regions, which lets the programmer
+chine plan, we implemented the machine to use two linear blocks      designate and label subspaces within the work envelope. Similar
+for both the lower assembly, which moves along the x axis, and the       to a work envelope itself, an envelope region can be specifed as a
+crossbar assembly, which moves on the z axis. The tool assembly     box that checks for inclusion within the region based on x, y, and z
+was more complicated to model, consisting of a linear block that      coordinates or as a rectangle that checks only two coordinates. We
+moves on the y axis, a rotary block that rotates any PCBs that are      created a rectangle XZ region where each needle is parked, a region
+currently picked up, and several suction-cup-tipped needles for ac­      in which to place stock SMD components corresponding to each
+tually picking up the SMD components. We chose not to implement       size of needle, and a region in which to place the PCB itself. An
+rotary blocks for now because rotational motion complicates our     automated tool changing routine would involves traveling to the
+model of machine motion; it would require us to solve general-case      region for parking the current tool, having the machine deposit the
+inverse kinematics rather than the simpler cases with only linear      current tool, traveling to the region to park the new tool, and then
+motion. Instead, we focused on the machine’s tool changing feature      attaching it to the tool holding assembly. We then implemented
+and on correct tool usage, as shown in Figure 14.                   an action rule of thumb (shown in Figure 15) stating that before a
+  Given our defnition of a tool block as the block that interfaces       tool can enter a region for stock SMD components, it must have
+with material, we designated only the needles as tools; this means      the correctly sized needle currently attached.
+that needle blocks are marked as ‘‘isTool’’: true and support
+tool-based methods when selected in actions. There are several sizes
+of needle for picking up diferent types of SMD components and    8  LIMITATIONS
+we named each needle after the size of component it can pick up,                                                             While implementing the six demonstration programs for the evalu­
+i.e., 0402, 0603, and SOIC-8. These needles are parked in a needle                                                                              ation, we encountered several limitations. First, simulating a work­
+holder in the work envelope, and the machine must perform a                                                 fow often requires us to reason about how a material will react
+tool changing operation to attach the needle of the correct size                                                     when acted upon by the machine. For example, in the case of the hot
+before picking up components of that size. Typically, programmers                                                                wire cutter, having the wire pass through a styrofoam workpiece
+must manually program these tool changing routines either in raw                                                                  put foam in the path of the wire. Or, for the clay 3D printer, the con­
+                                                                        sistency of the clay greatly afects its behavior when deposited by
+
+                                                      705
+
+[page 16]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                 O’Leary et al.
+
+                                                 we would need to add substantial geometry processing to imple­  (action,  store)  => {
+    I* Try/catch  logic  is omitted  here.  *I         ment such collision detection and optimization programatically.
+                                                                    Currently in Taxon, we can reason only about collision with bound­    if (action.methodName  ===  'moveTo' )  {
+      let moveArgs  = action.args;                       ing boxes, not with the precise geometry of the work piece. We
+      let  movePt = moveArgs[0];                            defer such features to an extension in future work.
+       I*  Translate  the  moveTo method's                      Finally, the codifable space of possible concerns in digital fab­
+         target  coordinates  into  the  world            rication is vast; Taxon can address only a small subspace of these
+         position  the  tool  would  occupy               concerns in its current form. In this initial implementation, we in­
+         after  the  action  executes.  *I                tended to codify concerns that would present the highest barrier to
+      let  toolPos = $kinematics                             novices, namely, the capabilities of each machine from a high level,
+        .coordsToWorldPosition(movePt);               a machine’s composition, and its basic action, e.g., “extrude” versus
+      let  equippedTool = $machine                             “cut.” Many lower level concerns, such as software-supported bed
+        .getEquippedTool();                                   leveling or smoother motor movement through microstepping, are
+       I*  Iterate  through  all  envelope                 difcult to represent. However, a key beneft of designing a new
+         regions  and  check whether  the               programming language is that we can organize these concerns into
+         currently  equipped  tool  matches              various levels of abstraction. For example, higher levels of abstrac­
+          the  region's  required  tool.  *I                 tion could abstract away details like extrusion rate, whereas lower
+      $metrics.envelopeRegions                               level ones could let programmers add detailed information about
+                                                          machine parts in the blocks. We envision creating this stack of        .forEach((er)  => {
+         if (er.containsPoint(toolPos))  {              abstractions to be a crucial next step for expanding the language
+            if (equippedTool.attributes                 going forward.
+                 .pcbSize  !== er.name)  {
+            console.error('The ${er.name}         9 FUTURE WORK: AFFORDANCES OF
+                needle  must  be equipped  to        FORMAL REPRESENTATION
+                enter  the  region.');                                                              Although Taxon currently handles a limited space of concerns, it is
+            return  false ;                                                                  a language that contributors can extend both by authoring rules of
+                    }                                                             thumb, machine plans, and workfows and also by implementing
+                }                                                                         features in the language itself. This is a massive step forward from
+            } )  ;                                                                not having expertise about machines codifed at all. A growing
+       }                                                                formal representation of digital fabrication machines will enable
+    return  true ;                                                          an ecosystem of tools that can reason about what machines are,
+   } ;                                                 how they move, how they interact with materials, and what is
+                                                                  considered to be appropriate actions. We aim to add more robust
+Figure 15: Implementation of the “tool matches region” Rule      support for materials and digital models in future iterations. In
+of Thumb.                                                             addition, because Taxon helps programmers reason about digital
+                                                                           fabrication tool use in software, we envision several newly possible
+                                                                             lines of work.
+
+                                                               • Structured Querying for Machines. Similar to how the
+the extruder. However, modeling the physical behavior of material—           Voyager tool enabled structured exploration of visualizations
+even in a greatly simplifed setting—remains challenging. Because            based on their grammars [70], we could allow for structured
+material properties always afect the semantics of actions, they            exploration of machine options beyond fltering rules of
+must be implemented in the core Taxon language, as opposed to          thumb given a user-specifed workfow. Makers would then
+being added in a modular fashion using rules of thumb. The need to            be able to explore trade-ofs along speed, precision, cost, and
+incorporate more physics into Taxon than we initially anticipated             other factors that are infuenced by machine choices for the
+created a bottleneck that we must address before more workfows           workfow.
+can be fully represented in code.                                    • Optimizing Instructions for Machine Kinematics. In
+   In addition, nontrivial geometry processing is not yet imple­         many machines, dedicated control software translates in­
+mented in Taxon. For the evaluation, we attempted to replicate the              structions, e.g., in G-Code, into motor pulses to optimize ma­
+workfow proposed in a paper by Teibrich et al., which features a            chine movement based on its physical characteristics. Given
+machine that can patch existing 3D printed objects by removing            a Taxon program that lets users infer volumes, masses (in the
+material with a mill and then reprinting new material with an 3D               future), and kinematics, it would be possible to optimize ma­
+printer extruder [57]. These subroutines depend on access to the            chine instructions for any machine rather than hard-coding
+3D model, the tool path, and robust software for detecting colli­            these optimizations for one machine. One example optimiza­
+sions. While it is possible to implement these subroutines as rules             tion is input shaping, which involves generating signals that
+of thumb, such as “avoid collisions by milling material that blocks             cancel vibrations associated with moving machine parts and
+access” and “rotate the build plate to minimize milled material”,              result in higher quality surface fnish [45].
+
+                                                      706
+
+[page 17]
+Taxon                                                                                                 UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+    • Online  Infrastructure  for Sharing Machines and          [2] Lea Albaugh, Scott E. Hudson, Lining Yao, and Laura Devendorf. 2020. Investi­
+     Workfows. Taxon makes possible a rich online ecosystem             gating Underdetermination Through Interactive Computational Handweaving.
+                                                                                              In Proceedings of the 2020 ACM Designing Interactive Systems Conference (DIS
+       of machine and workfow descriptions. Members of online                ’20). Association for Computing Machinery, New York, NY, USA, 1033–1046.
+      communities could share their custom machine builds and           https://doi.org/10.1145/3357236.3395538
+      small production tasks as Taxon programs. Other members          [3] Kristina Andersen, Ron Wakkary, Laura Devendorf, and Alex McLean. 2019.
+                                                                                                       Digital Crafts-Machine-Ship: Creative Collaborations with Machines. Interactions
+      could run these custom setups in simulation and remix Taxon               27, 1 (Dec. 2019), 30–35. https://doi.org/10.1145/3373644 Place: New York,
+      programs. Taxon could serve as a quasi API for creating           NY, USA Publisher: Association for Computing Machinery.
+                                                                                                  [4] Camille Andrews. 2017.  Learning and Teaching in Library Makerspaces: A
+       Instructables-like tutorials with interactive previews built              Literature Review on Making Literacies. In Proceedings of the 2nd International
+       into each step. In addition, existing open-source specifca­           Symposium on Academic Makerspaces. Cleveland, OH, USA.
+       tions of machines such as Cura’s 3D printer profles [62]          [5] Gianni Borghesan, Enea Scioni, Abderrahmane Kheddar, and Herman Bruyninckx.
+                                                                                               2016. Introducing Geometric Constraint Expressions Into Robot Constrained
+      could be ported to Taxon machine plans.                               Motion Specifcation and Control. IEEE Robotics and Automation Letters 1, 2 (July
+    • Scheduling High-Throughput Production in Existing              2016), 1140–1147. https://doi.org/10.1109/LRA.2015.2506119 Publisher:
+     Maker Spaces. Maker space managers could create a list             IEEE.                                                                                                  [6] M. Bostock, V. Ogievetsky, and J. Heer. 2011. D3 Data-Driven Documents. IEEE
+       of machine plans that represent the machines they have             Transactions on Visualization and Computer Graphics 17, 12 (Dec. 2011), 2301–
+       available in their maker space. Given a large production task,             2309.  https://doi.org/10.1109/TVCG.2011.185 Conference Name: IEEE
+                                                                                            Transactions on Visualization and Computer Graphics.
+      such as producing personal protective equipment requiring          [7] Ana Bove and Peter Dybjer. 2009. Dependent Types at Work. In Language Engi­
+       multiple machines, programmers could write tools that solve             neering and Rigorous Software Development: International LerNet ALFA Summer
+       for the optimal allocation of production tasks to machines             School 2008, Piriapolis, Uruguay, February 24 - March 1, 2008, Revised Tutorial
+                                                                                                       Lectures, Ana Bove, Luís Soares Barbosa, Alberto Pardo, and Jorge Sousa Pinto
+       in the maker space.                                                                         (Eds.). Springer, Berlin, Heidelberg, 57–99.  https://doi.org/10.1007/978­
+    • Program Synthesis for Fabrication. We can view a digi­           3-642-03153-3_2
+        tal fabrication pipeline as a compiler that compiles a digital          [8] Ricardo Cabello. 2014. three.js - Javascript 3D library. https://threejs.org/
+                                                                                                  [9] Ravi Chugh, Brian Hempel, Mitchell Spradlin, and Jacob Albers. 2016. Program­
+     model into a physical object. In computational fabrication,            matic and Direct Manipulation, Together at Last. Proceedings of the 37th ACM
+       inverse design problems solve for digital models given some           SIGPLAN Conference on Programming Language Design and Implementation - PLDI
+                                                                                         2016 (2016), 341–354.  https://doi.org/10.1145/2908080.2908103 arXiv:
+      physical constraints, e.g. the design of nanophotonic de­             1507.02988.
+       vices given nanoscale fabrication limitations [42]. However,        [10] Ruta Desai, James McCann, and Stelian Coros. 2018. Assembly-aware Design
+      inverse problems to solve for machines themselves have              of Printable Electromechanical Devices. ACM, 457–472. https://doi.org/10.
+                                                                                1145/3242587.3242655
+      not been explored. By providing a formal specifcation and        [11] Ruta Desai, Margarita Safonova, Katharina Muelling, and Stelian Coros. 2018.
+      programmatic description for machines, Taxon could let re­           Automatic Design of Task-specifc Robotic Arms. arXiv:1806.07419 [cs] (June
+       searchers use program synthesis techniques [56, 63] to infer              2018). http://arxiv.org/abs/1806.07419 arXiv: 1806.07419.
+                                                                                            [12] Ruta Desai, Ye Yuan, and Stelian Coros. 2017. Computational abstractions for
+      a machine specifcation that best suits the fabrication of a              interactive design of robotic devices. In 2017 IEEE International Conference on
+        digital model under physical constraints.                                      Robotics and Automation (ICRA). 1196–1203. https://doi.org/10.1109/ICRA.
+                                                                                2017.7989143
+                                                                                            [13] Audrey Desjardins and Timea Tihanyi. 2019. ListeningCups: A Case of Data
+10  CONCLUSION                                                                     Tactility and Data Stories. In Proceedings of the 2019 on Designing Interactive
+                                                                                         Systems Conference (DIS ’19). Association for Computing Machinery, New York,
+We contributed and described the design of Taxon, a grammar for           NY, USA, 147–160. https://doi.org/10.1145/3322276.3323694
+formally specifying abstract machine properties that enables de­        [14] Laura Devendorf, Abigail De Kosnik, Kate Mattingly, and Kimiko Ryokai. 2016.
+                                                                                        Probing the Potential of Post-Anthropocentric 3D Printing. In Proceedings of the
+scription, comparison, and simulation of physical machines. The             2016 ACM Conference on Designing Interactive Systems (DIS ’16). ACM, New York,
+promise of digital fabrication lies in how it might allow new practi­           NY, USA, 170–181. https://doi.org/10.1145/2901790.2901879
+                                                                                            [15] Daniela Faas, Emily Ferrier, and David Freeman. 2019. Integrative Tool Training
+tioners to create objects that uniquely suit their own contexts. The           Framework for Fabrication and Library Spaces. In Proceedings of 4th International
+capabilities and limitations of machines will always be important           Symposium on Academic Makerspaces. New Haven, CT, USA.
+factors in both making and research on making, and they ought to        [16] Yoshihiko Futamura. 1983. Partial Computation of Programs. 482 (March 1983),
+                                                                                         255–295.    https://repository.kulib.kyoto-u.ac.jp/dspace/handle/
+be made explicit. We aim for Taxon to become a useful standard           2433/103401
+in fabrication research and practice that lets researchers integrate        [17] Saul Greenberg and Bill Buxton. 2008. Usability Evaluation Considered Harmful
+machine-level concerns into novel tools and provides makers with           (Some of the Time). In Proceedings of the SIGCHI Conference on Human Factors
+                                                                                                   in Computing Systems (CHI ’08). ACM, New York, NY, USA, 111–120.  https:
+helpful infrastructure to guide their manufacturing processes.               //doi.org/10.1145/1357054.1357074
+   This work was supported by the Alfred P. Sloan Foundation’s        [18] Brian Hempel, Justin Lubin, and Ravi Chugh. 2019. Sketch-n-Sketch: Output-
+                                                                                          Directed Programming for SVG. In Proceedings of the 32nd Annual ACM Sym­
+Technology Program. We would like to thank: Gabrielle Benabdal­           posium on User Interface Software and Technology (UIST ’19). Association for
+lah and Blair Subbaraman for their feedback on early versions of           Computing Machinery, New Orleans, LA, USA, 281–292.  https://doi.org/
+Taxon; Rastislav Bodik, Sarah Chasins, Eunice Jun, and Zachary Tat-           10.1145/3332165.3347925
+                                                                                            [19] Megan Hofmann, Gabriella Hann, Scott E. Hudson, and Jennifer Mankof. 2018.
+lock for their numerous insights on programming language design;            Greater Than the Sum of Its PARTs: Expressing and Reusing Design Intent
+and the anonymous reviewers for their helpful and constructive              in 3D Models. In Proceedings of the 2018 CHI Conference on Human Factors in
+critique.                                                                         Computing Systems (CHI ’18). ACM, New York, NY, USA, 301:1–301:12.  https:
+                                                                                //doi.org/10.1145/3173574.3173875
+                                                                                            [20] Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understanding
+REFERENCES                                                       NewcomersMakers. In Proceedingsto 3D Printing:of the 2016Motivations,CHI ConferenceWorkfows,on HumanandFactorsBarriersin Computingof Casual
+ [1] E. Aertbeliën and J. De Schutter. 2014.  eTaSL/eTC: A constraint-based task            Systems (CHI ’16). ACM, New York, NY, USA, 384–396. https://doi.org/10.
+     specifcation language and robot controller using expression graphs. In 2014           1145/2858036.2858266
+     IEEE/RSJ International Conference on Intelligent Robots and Systems. 1540–1546.        [21] Scott E. Hudson. 2014.  Printing Teddy Bears: A Technique for 3D Printing
+     https://doi.org/10.1109/IROS.2014.6942760 ISSN: 2153-0866.                         of Soft Interactive Objects. In Proceedings of the SIGCHI Conference on Human
+
+                                                      707
+
+[page 18]
+UIST ’21, October 10–14, 2021, Virtual Event, USA                                                                                                 O’Leary et al.
+
+     Factors in Computing Systems (CHI ’14). ACM, New York, NY, USA, 459–468.           https://doi.org/10.1145/1294211.1294256
+    https://doi.org/10.1145/2556288.2557338                                       [41] Huaishu Peng, Rundong Wu, Steve Marschner, and François Guimbretière. 2016.
+[22] Jennifer Jacobs and Leah Buechley. 2013. Codeable Objects: Computational            On-The-Fly Print: Incremental Printing While Modelling. In Proceedings of the
+     Design and Digital Fabrication for Novice Programmers. In Proceedings of the            2016 CHI Conference on Human Factors in Computing Systems (CHI ’16). ACM,
+     SIGCHI Conference on Human Factors in Computing Systems (CHI ’13). ACM, New         New York, NY, USA, 887–896. https://doi.org/10.1145/2858036.2858106
+     York, NY, USA, 1589–1598.  https://doi.org/10.1145/2470654.2466211           [42] Alexander Y. Piggott, Jan Petykiewicz, Logan Su, and Jelena Vučković. 2017.
+[23] Juha Kuusama. 2021.  LitePlacer  | The Pick and Place Machine for Your Lab.             Fabrication-constrained nanophotonic inverse design. Scientifc Reports 7, 1 (May
+    https://liteplacer.com/                                                                 2017), 1786.  https://doi.org/10.1038/s41598-017-01939-2 Number: 1
+[24] Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ash-             Publisher: Nature Publishing Group.
+     brook, and Tom Yeh. 2018. Compositional 3D Printing: Expanding & Supporting        [43] Josef Průša. 2012. Prusa3D Printer. https://www.prusa3d.com/
+    Workfows Towards Continuous Fabrication. In Proceedings of the 2Nd ACM        [44] Mitchel Resnick, John Maloney, Andrés Monroy-Hernández, Natalie Rusk, Evelyn
+    Symposium on Computational Fabrication (SCF ’18). ACM, New York, NY, USA,           Eastmond, Karen Brennan, Amon Millner, Eric Rosenbaum, Jay Silver, Brian
+      5:1–5:10. https://doi.org/10.1145/3213512.3213518                                 Silverman, and Yasmin Kafai. 2009. Scratch: programming for all. Commun. ACM
+[25] Jarrod Knibbe, Tovi Grossman, and George Fitzmaurice. 2015. Smart Makerspace:              52, 11 (Nov. 2009), 60–67. https://doi.org/10.1145/1592761.1592779
+    An Immersive Instructional Space for Physical Tasks. In Proceedings of the 2015        [45] Rush D. Robinett (Ed.). 2002. Flexible robot dynamics and controls. Number 19
+      International Conference on Interactive Tabletops & Surfaces (ITS ’15). ACM, New              in IFSR international series on systems science and engineering. Kluwer Aca­
+     York, NY, USA, 83–92.  https://doi.org/10.1145/2817721.2817741                  demic/Plenum Publishers, New York.
+[26] David Ledo, Steven Houben, Jo Vermeulen, Nicolai Marquardt, Lora Oehlberg,        [46] Jessica Rosenkrantz and Jesse Louis-Rosenberg. 2018. Coral Cup. https://n­
+    and Saul Greenberg. 2018. Evaluation Strategies for HCI Toolkit Research. In           e-r-v-o-u-s.com/blog/?p=8222
+     Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems        [47] ROS.org. 2019. Unifed Robot Description Format - ROS Wiki.  http://wiki.
+     (CHI ’18). ACM, New York, NY, USA, 36:1–36:17. https://doi.org/10.1145/           ros.org/urdf
+    3173574.3173610 event-place: Montreal QC, Canada.                                 [48] Hidekazu Saegusa, Thomas Tran, and Daniela K. Rosner. 2016. Mimetic Machines:
+[27] Danny Leen, Raf Ramakers, and Kris Luyten. 2017. StrutModeling: A Low-Fidelity             Collaborative Interventions in Digital Fabrication with Arc. In Proceedings of the
+     Construction Kit to Iteratively Model, Test, and Adapt 3D Objects. In Proceedings             2016 CHI Conference on Human Factors in Computing Systems (CHI ’16). ACM, New
+      of the 30th Annual ACM Symposium on User Interface Software and Technology             York, NY, USA, 6008–6013. https://doi.org/10.1145/2858036.2858475
+     (UIST ’17). ACM, New York, NY, USA, 471–479.  https://doi.org/10.1145/        [49] Sarf2k4. 2021.   Confguring Marlin.      https://marlinfw.org/docs/
+    3126594.3126643                                                             configuration/configuration.html
+[28] Jiahao Li, Jeeeun Kim, and Xiang ’Anthony’ Chen. 2019. Robiot: A Design Tool        [50] Arvind Satyanarayan, Dominik Moritz, Kanit Wongsuphasawat, and Jefrey Heer.
+     for Actuating Everyday Objects with Automatically Generated 3D Printable             2017.  Vega-Lite: A Grammar of Interactive Graphics.  IEEE Transactions on
+     Mechanisms. In Proceedings of the 32nd Annual ACM Symposium on User Interface              Visualization and Computer Graphics 23, 1 (Jan. 2017), 341–350. https://doi.
+     Software and Technology (UIST ’19). Association for Computing Machinery, New           org/10.1109/TVCG.2016.2599030
+     Orleans, LA, USA, 673–685.  https://doi.org/10.1145/3332165.3347894          [51] Arvind Satyanarayan, Kanit Wongsuphasawat, and Jefrey Heer. 2014. Declarative
+[29] Wallace Lira, Chi-Wing Fu, and Hao Zhang. 2018. Fabricable Eulerian Wires              interaction design for data visualization. In Proceedings of the 27th annual ACM
+      for 3D Shape Abstraction. In SIGGRAPH Asia 2018 Technical Papers (SIGGRAPH           symposium on User interface software and technology (UIST ’14). Association for
+     Asia ’18). ACM, New York, NY, USA, 240:1–240:13. https://doi.org/10.1145/           Computing Machinery, New York, NY, USA, 669–678.  https://doi.org/10.
+    3272127.3275049                                                             1145/2642918.2647360
+[30] Makeblock. 2019. mBlock. http://learn.makeblock.com/en/software/            [52] Greg Saul, Tiago Rorke, Huaishu Peng, and Cheng Xu. 2013. Make Your Own
+[31] MakePrintable. 2021.    MakePrintable: 3D Printing API.      https://              Piccolo. In Proceedings of the 7th International Conference on Tangible, Embedded
+    makeprintable.com/                                                           and Embodied Interaction (TEI ’13). ACM, New York, NY, USA, 439–442.  https:
+[32] Albert Manero, Peter Smith, Amanda Koontz, Matt Dombrowski, John Sparkman,           //doi.org/10.1145/2460625.2460723
+    Dominique Courbin, and Albert Chi. 2020. Leveraging 3D Printing Capacity in        [53] Eldon Schoop, Michelle Nguyen, Daniel Lim, Valkyrie Savage, Sean Follmer,
+    Times of Crisis: Recommendations for COVID-19 Distributed Manufacturing for           and Björn Hartmann. 2016. Drill Sergeant: Supporting Physical Construction
+     Medical Equipment Rapid Response. Int J Environ Res Public Health 17, 13 (July              Projects Through an Ecosystem of Augmented Tools. In Proceedings of the 2016
+      2020). https://doi.org/10.3390/ijerph17134634                               CHI Conference Extended Abstracts on Human Factors in Computing Systems (CHI
+[33] M. T. Mason. 1981. Compliance and Force Control for Computer Controlled         EA ’16). ACM, New York, NY, USA, 1607–1614.  https://doi.org/10.1145/
+     Manipulators. IEEE Transactions on Systems, Man, and Cybernetics 11, 6 (June           2851581.2892429
+      1981), 418–432. https://doi.org/10.1109/TSMC.1981.4308708 Conference        [54] Erik Seligman, E. Thomas Schubert, and M. V. Achutha Kiran Kumar. 2015. Formal
+    Name: IEEE Transactions on Systems, Man, and Cybernetics.                                 verifcation: an essential toolkit for modern VLSI design. Elsevier/MK, Morgan
+[34] Mikaël Mayer, Viktor Kuncak, and Ravi Chugh. 2018. Bidirectional Evaluation           Kaufmann is an imprint of Elsevier, Amsterdam ; Boston. OCLC: ocn920376471.
+     with Direct Manipulation. Proc. ACM Program. Lang. 2, OOPSLA (Oct. 2018),        [55] Alexander Slocum. [n.d.]. FUNdaMENTALS of Design.  http://pergatory.
+     127:1–127:28. https://doi.org/10.1145/3276497                                mit.edu/resources/fundamentals.html
+[35] D. Moritz, C. Wang, G. L. Nelson, H. Lin, A. M. Smith, B. Howe, and J. Heer. 2019.        [56] Armando Solar-Lezama, Liviu Tancau, Rastislav Bodik, Sanjit Seshia, and Vijay
+     Formalizing Visualization Design Knowledge as Constraints: Actionable and             Saraswat. 2006. Combinatorial Sketching for Finite Programs. In Proceedings
+     Extensible Models in Draco. IEEE Transactions on Visualization and Computer               of the 12th International Conference on Architectural Support for Programming
+     Graphics 25, 1 (Jan. 2019), 438–448.  https://doi.org/10.1109/TVCG.2018.           Languages and Operating Systems (ASPLOS XII). ACM, New York, NY, USA,
+    2865240 Conference Name: IEEE Transactions on Visualization and Computer             404–415. https://doi.org/10.1145/1168857.1168907 event-place: San Jose,
+     Graphics.                                                                                       California, USA.
+[36] Stefanie Mueller, Pedro Lopes, and Patrick Baudisch. 2012. Interactive Construc­        [57] Alexander Teibrich, Stefanie Mueller, François Guimbretière, Robert Kovacs, Ste­
+      tion: Interactive Fabrication of Functional Mechanical Devices. In Proceedings             fan Neubert, and Patrick Baudisch. 2015. Patching Physical Objects. In Proceed­
+      of the 25th Annual ACM Symposium on User Interface Software and Technology              ings of the 28th Annual ACM Symposium on User Interface Software & Technology
+     (UIST ’12). ACM, New York, NY, USA, 599–606.  https://doi.org/10.1145/            (UIST ’15). Association for Computing Machinery, New York, NY, USA, 83–91.
+    2380116.2380191 event-place: Cambridge, Massachusetts, USA.                       https://doi.org/10.1145/2807442.2807467
+[37] Chandrakana Nandi, James R. Wilcox, Pavel Panchekha, Taylor Blau, Dan Gross­        [58] Rundong Tian, Vedant Saran, Mareike Kritzler, Florian Michahelles, and Eric
+    man, and Zachary Tatlock. 2018. Functional Programming for Compiling and              Paulos. 2019. Turn-by-Wire: Computationally Mediated Physical Fabrication. In
+     Decompiling Computer-aided Design. Proc. ACM Program. Lang. 2, ICFP (July             Proceedings of the 32Nd Annual ACM Symposium on User Interface Software and
+      2018), 99:1–99:31. https://doi.org/10.1145/3236794                                 Technology (UIST ’19). ACM, New York, NY, USA, 713–725.  https://doi.org/
+[38] Chandrakana Nandi, Max Willsey, Adam Anderson, James R. Wilcox, Eva           10.1145/3332165.3347918 event-place: New Orleans, LA, USA.
+     Darulova, Dan Grossman, and Zachary Tatlock. 2020. Synthesizing structured        [59] Cesar Torres, Jasper O’Leary, Molly Nicholas, and Eric Paulos. 2017. Illumina­
+   CAD models with equality saturation and inverse transformations. In Proceed­             tion Aesthetics: Light As a Creative Material Within Computational Design. In
+      ings of the 41st ACM SIGPLAN Conference on Programming Language Design and             Proceedings of the 2017 CHI Conference on Human Factors in Computing Systems
+     Implementation (PLDI 2020). Association for Computing Machinery, New York,            (CHI ’17). ACM, New York, NY, USA, 6111–6122. https://doi.org/10.1145/
+     NY, USA, 31–44.  https://doi.org/10.1145/3385412.3386012                      3025453.3025466
+[39] Jasper O’Leary and Nadya Peek. 2018. Material Flow in Makerspaces. In Proceed­        [60] Cesar Torres, Sarah Sterman, Molly Nicholas, Richard Lin, Eric Pai, and Eric
+      ings of the 3rd International Symposium on Academic Makerspaces. ACM, Stanford,             Paulos. 2018. Guardians of Practice: A Contextual Inquiry of Failure-Mitigation
+    CA, USA.                                                                                      Strategies within Creative Practices. In Proceedings of the 2018 Designing Interac­
+[40] Dan R. Olsen. 2007. Evaluating user interface systems research. In Proceedings               tive Systems Conference (DIS ’18). Association for Computing Machinery, New
+      of the 20th annual ACM symposium on User interface software and technology             York, NY, USA, 1259–1267. https://doi.org/10.1145/3196709.3196795
+     (UIST ’07). Association for Computing Machinery, New York, NY, USA, 251–258.
+
+                                                      708
+
+[page 19]
+Taxon                                                                                                 UIST ’21, October 10–14, 2021, Virtual Event, USA
+
+[61] Jasper Tran O’Leary and Nadya Peek. 2019. Machine-o-Matic: A Programming              the Fifth International Conference on Tangible, Embedded, and Embodied Interac-
+    Environment for Prototyping Digital Fabrication Workfows. In The Adjunct              tion (TEI ’11). ACM, New York, NY, USA, 69–72.  https://doi.org/10.1145/
+     Publication of the 32Nd Annual ACM Symposium on User Interface Software and           1935701.1935716
+     Technology (UIST ’19). ACM, New York, NY, USA, 134–136.  https://doi.org/        [69] Max Willsey, Ashley P. Stephenson, Chris Takahashi, Pranav Vaid, Bichlien H.
+    10.1145/3332167.3356897 event-place: New Orleans, LA, USA.                       Nguyen, Michal Piszczek, Christine Betts, Sharon Newman, Sarang Joshi, Karin
+[62] Ultimaker. 2021. Ultimaker/Cura Printer Defnitions.  https://github.com/              Strauss, and Luis Ceze. 2019. Puddle: A Dynamic, Error-Correcting, Full-Stack Mi-
+    Ultimaker/Cura                                                                          crofuidics Platform. In Proceedings of the Twenty-Fourth International Conference
+[63] Priyan Vaithilingam and Philip J. Guo. 2019. Bespoke: Interactively Synthe­           on Architectural Support for Programming Languages and Operating Systems (AS-
+     sizing Custom GUIs from Command-Line Applications By Demonstration. In           PLOS ’19). Association for Computing Machinery, Providence, RI, USA, 183–197.
+     Proceedings of the 32Nd Annual ACM Symposium on User Interface Software and           https://doi.org/10.1145/3297858.3304027
+     Technology (UIST ’19). ACM, New York, NY, USA, 563–576.  https://doi.org/        [70] K. Wongsuphasawat, D. Moritz, A. Anand, J. Mackinlay, B. Howe, and J. Heer.
+    10.1145/3332165.3347944 event-place: New Orleans, LA, USA.                           2016.  Voyager: Exploratory Analysis via Faceted Browsing of Visualization
+[64] Joshua Vasquez, Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek.           Recommendations. IEEE Transactions on Visualization and Computer Graphics
+     2020. Jubilee: An Extensible Machine for Multi-tool Fabrication. In Proceedings of              22, 1 (Jan. 2016), 649–658.  https://doi.org/10.1109/TVCG.2015.2467191
+      the 2020 CHI Conference on Human Factors in Computing Systems (CHI ’20). ACM,            Conference Name: IEEE Transactions on Visualization and Computer Graphics.
+    New York, NY, USA.                                                                   [71] Nur Yildirim, James McCann, and John Zimmerman. 2020. Digital Fabrication
+[65] Vention. 2019. Vention. vention.io                                                  Tools at Work: Probing Professionals’ Current Needs and Desired Futures. In
+[66] Guanyun Wang, Lining Yao, Wen Wang, Jifei Ou, Chin-Yi Cheng, and Hiroshi             Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems
+       Ishii. 2016. xPrint: A Modularized Liquid Printer for Smart Materials Deposition.           (CHI ’20). Association for Computing Machinery, New York, NY, USA, 1–13.
+     In Proceedings of the 2016 CHI Conference on Human Factors in Computing Sys­           https://doi.org/10.1145/3313831.3376621
+     tems. ACM, San Jose California USA, 5743–5752. https://doi.org/10.1145/        [72] Amy X. Zhang, Grant Hugh, and Michael S. Bernstein. 2020. PolicyKit: Building
+    2858036.2858281                                                             Governance in Online Communities. In Proceedings of the 33rd Annual ACM
+[67] Wasp. 2019. Delta WASP 2040 Clay. https://www.3dwasp.com/en/clay-3d­           Symposium on User Interface Software and Technology (UIST ’20). Association for
+    printer-delta-wasp-2040-clay/                                            Computing Machinery, New York, NY, USA, 365–378.  https://doi.org/10.
+[68] Karl D.D. Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin, and Mark D. Gross. 2011.           1145/3379337.3415858
+      Interactive Fabrication: New Interfaces for Digital Fabrication. In Proceedings of
+
+                                                      709

@@ -1,0 +1,981 @@
+[page 1]
+It’s Not the Shape, It’s the Setings: Tools for Exploring,
+Documenting, and Sharing Physical Fabrication Parameters in 3D
+                           Printing
+
+          Blair Subbaraman              Nathaneal Bursch               Nadya Peek
+         University of Washington              University of Washington              University of Washington
+          Seattle, Washington, USA                Seattle, Washington, USA                Seattle, Washington, USA
+            b1air@uw.edu                    nbursch@uw.edu                   nadya@uw.edu
+
+   Figure 1: We contribute tools to interactively explore machine settings and document the consequent material results.
+
+Abstract                                    Keywords
+The material properties of 3D prints depend on their constituent    3D Printing, Digital Fabrication, Material Exploration, p5.js, Cre­
+materials, how they were printed, and local geometrical features.       ativity, Creative Code
+Motivated by challenges in sharing physical details of 3D printing
+                                           ACM Reference Format:
+workfows including machine state and print settings, we contribute                                                                                   Blair Subbaraman, Nathaneal Bursch, and Nadya Peek. 2025. It’s Not the
+tools to support the exploration of the vast design space these inter­      Shape, It’s the Settings: Tools for Exploring, Documenting, and Sharing
+dependent parameters make up. Inspired by live music performance       Physical Fabrication Parameters in 3D Printing. In CHI Conference on Human
+and video captioning, we contribute an interactive controller for pa­       Factors in Computing Systems (CHI ’25), April 26–May 01, 2025, Yokohama,
+rameters not represented in geometry such as speed and extrusion       Japan. ACM, New York, NY, USA, 19 pages. https://doi.org/10.1145/3706598.
+rate, and a system for automatically syncing video documentation      3713354
+to machine settings, G-Code, and print commands. By synchroniz­
+ing video with machine instructions and interactive adjustments,    1  Introduction
+we archive the relationship between digital settings and physical                                                  3D printing enables new ways of manufacturing, with diferent
+output for revisiting and sharing. We demonstrate example work­                                                                      processes, designs, and materials than were previously possible.
+fows in multiple materials. Our approach suggests how maker                                                                     Material properties of 3D prints depend on both the material that
+tools that promote settings exploration and sharing can support                                                         was printed with and the process with which it was printed, unlock­
+the integration of fabrication technologies in new contexts, with                                                                    ing new opportunities for tuning and customization. These materi­
+new materials.                                                                                als are developed in conjunction with their 3D printing processes,
+                                                  many of which are well-suited for manufacturing metamaterials
+CCS Concepts                                               with tunable mechanical properties, e.g., through specialized voxels
+• Human-centered computing → Interactive systems and       [35], viscous thread instability [44], bridging and periodic extrusion
+tools.                                                                        [19, 21, 64], and other approaches [50, 65, 67].
+                                                                          Therefore, to develop new 3D printing methods, researchers must
+                                                                           actively explore print settings and develop new printing processes
+                                                                          in conjunction with materials development. For extrusion-based 3D
+This work is licensed under a Creative Commons Attribution 4.0 International License.       printing, material properties such as rheology or melting tempera­
+CHI ’25, Yokohama, Japan                                                    ture are as relevant as machine confgurations such as print speed,
+© 2025 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-1394-1/25/04                                           nozzle geometry, and heating profles. Toolpath geometry and infll
+https://doi.org/10.1145/3706598.3713354                                          settings create further opportunities [22, 29, 75]. Together, these
+
+[page 2]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                           Blair Subbaraman, Nathaneal Bursch, and Nadya Peek
+
+Figure 2: Our fabrication interface allows operators to explore 3D print settings while the machine is running. Buttons, knobs,
+and sliders on a MIDI controller (left) control settings like speed, extrusion, height, and more on a 3D printer (right) via code.
+
+choices comprise a complex design space for 3D printing. Our goal        slicer settings but have to do with other physical choices, e.g., nozzle
+is to make it easier to explore this design space through tools that en­      diameter, retraction mechanisms, and local part cooling. To support
+able rapid digital/physical iteration and testing. Current computer-      materials discovery across disciplines, we need tools that promote
+aided design and manufacturing (CAD-CAM) software which as­      domain-specifc exploration of material behaviour; to meaningfully
+sume a well-understood fabrication process are mismatched to a      explore machine-material behaviour, we need to use these tools
+material-driven trial-and-error process. This creates friction when       to build tacit knowledge of the fabrication process at hand; and to
+exploring—copying fles, loading settings—but also produces down­      catalyze communities of practice, we need to be able to share this
+stream efects on how designs are stored, shared, and replicated.     knowledge with others.
+Slight variation in material composition and machine state afect         In this paper, we contribute tools for exploring 3D printing
+physical outcomes; the same geometry and settings can yield dif­      settings and print geometry that support rapid iteration, auto­
+ferent results at a later time or on another machine. We therefore     mated documentation, and ease of sharing. We propose two distinct
+ask: how can we support practitioners to explore, reproduce, and     metaphors to guide our interactions with digital fabrication ma­
+share physical choices and parameters when incorporating new       chines: live musical performance and video closed captioning. First,
+materials and processes in 3D printing?                                to aid in the exploration of interdependent machine and material
+  We identify two important limitations of current fabrication       settings, we present software to modulate fabrication parameters
+software in material-driven practices: the ability to quickly explore      during execution using an interactive controller. By using a tangible
+a material’s design space, and the ability to document the insights       interface rather than software control panels, we aim to produc­
+gained through this exploration. A standard 3D printing workfow,       tively shift operator attention from screens to machines. Second, we
+for example, requires disparate pieces of software, which then leave      consider the difculty in documenting the insights gained through
+behind only a fragmented record of the fabrication process. CAD      material exploration. Dynamic material behavior is not sufciently
+models are stored and shared as static geometry fles. Separately,      captured by machine code or static media alone. We therefore con­
+operators can tweak relevant settings in CAM software called a       tribute software which synchronizes video of a fabrication process
+slicer, which can then be saved as a slicing profle. However, in      to the machine code being executed, the geometry that is being
+an analysis of shared 3D prints on the online design repository       printed, and the machine parameters currently in use. By ‘caption­
+Thingiverse, we found that the majority of designs did not share       ing’ the video with code, we can scrub video, source code, machine
+any print settings. Furthermore, while these profles can be saved      code, and real-time adjustments in lockstep to evaluate the efect
+and shared, the reasoning behind a given set of parameters is lost       of changing parameters.
+in this process; this knowledge is critical to support reproducibility.
+Finally, many physical choices and parameters aren’t captured in
+
+[page 3]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+  We evaluate our system through two demonstration workfows      the print parameters for a given ink to address complex behavior”,
+using diferent materials. First, we draw from bioprinting appli­     which is a time-consuming process that must be repeated for each
+cations to print hydrogel structures. We document our process to     new candidate material [78]. As fabrication complexity increases,
+fnd suitable printing parameters and show the range of material      the tacit knowledge gained through material exploration becomes
+outcomes possible. Second, we create foam structures through vis­     “know-how that is not openly shared or discussed in depth but that
+cous thread printing with thermoplastic polyurethane (TPU). This        is critical for [success]” [59].
+process uses the natural coiling properties of extruded material      We fnd that materials discovery usefully applies to current in­
+to create objects of diferent stifness [44]. The designs are highly       terests in HCI. Recent work has developed creative and sustainable
+sensitive to setting choice. We use our tools to frst chart the design       materials for fabrication including recipes for 3D printing with play-
+space, and then to hone in on successful sets of parameters.          dough [2, 7], bronze clay [6], and cofee grounds [57]. Practitioners
+  Our goal with this work is not only to overcome a technical lim­     reckon rheology with machine settings to ensure printability of
+itation in computational fabrication software. Rather, echoing oth­      these materials. Hand-tuning machine settings is a major com­
+ers’ goals in systems research for physical production [10, 36, 42],     ponent of contemporary 3D printing, even for well-understood
+we wish to investigate the potential for a broader ecosystem of      thermoplastics like PLA [63]. However, slicer software provides
+maker tools which can support continued development of creative       default values for common materials which are the result of consid­
+community. By coupling interactive fabrication techniques with       erable time and insight accrued by the community. Calibration and
+documentation software, practitioners can respond to material out­      tuning take center stage when there are no predetermined settings.
+put, iterate on previous experiments, and share dynamic material         Practitioners also test settings to investigate creative opportu­
+behaviour. We invest in the idea that communities around maker       nities. Clay printing is a growing area of interest within HCI to
+tools can support the development of computational and maker      investigate the creative opportunities of additive manufacturing.
+knowledge, connect experts across these domains, and nurture      Clay requires unique preparation for 3D printing depending on the
+variable and varied maker identities.                                 type of clay and printer being used. Successful printing is therefore
+   In summary, our contributions are:                                 contingent on material knowledge built up over time [38]. Since clay
+                                                                         contradicts many fundamental assumptions of traditional 3D print­    • An interpretive analysis of current online 3D printing com­
+                                                                   ing software, artists build custom tools instead. Friedman-Gerlicz      munity sharing practices;
+                                                                            et al. [22] note that clay is heavier than plastic, remains soft after    • An interactive printing environment for live control of fabri­
+                                                                       extrusion, and cannot be retracted. They developed WeaveSlicer       cation parameters during machine execution;
+                                                                       to provide a slicing strategy specifcally for clay. Other materials    • Software which synchronizes machine instructions with
+                                                                        similarly require new slicing strategies for successful outcomes.      video of a fabrication process;
+                                                           TRAvel slicer, for example, minimizes the number of travel moves    • An approach to building maker tools which treats documen­
+                                                                    required to print an object [26]. This allows practitioners to print       tation on equal footing with design/fabrication processes.
+                                                                      materials which require continuous extrusion. Desjardins and Ti­
+                                                              hanyi [9] add surface texture to drinking vessels by strategically2  Background and Related Work
+                                                                  dwelling in certain areas [9]. This work emerged from Tihanyi’s
+We build on and blend prior research into digital fabrication materi­                                                   own practice integrating digital and traditional methods of ceramic
+als, interaction techniques, physical documentation strategies, and                                                                 production [69]. Beyond parametric models, Hirsch et al. [29] rec­
+online community. Where previous interactive fabrication systems                                                ommend design tools to explore machine settings and material
+have highlighted the ability to manipulate the overall form of a                                                                   behavior which can then be used to inform geometry. Our tools for
+fabricated object, we focus on tuning specifc machine settings.                                                                            setting exploration and documentation seek to support this type of
+We do so by making an explicit connection between CAM-based                                                               work.
+design tools and interactive fabrication. We further negotiate the                                                                   Questions of materials discovery recur even in fabrication pro­
+need for clear, shareable documentation with the messy realities of                                                                      cesses with well-known materials. Compliant mechanisms made
+a material-driven design.                                                              with laser cutters and 3D printers are highly sensitive to design
+                                                               parameters [32]. While simulation techniques exist, most maker
+2.1  Materials Discovery and Exploration               contexts will instead rely on rapid prototyping to iteratively hone
+Materials discovery is the process of developing novel materials       in on relevant geometry, thickness, and other parameters. Viscous
+with desired properties and fnding new uses for existing materi­      thread printing takes advantage of the natural coiling of extruded
+als. The term is commonly used in materials science and captures       materials to control the stifness of the resulting structure (Figure 3,
+excitement in the feld around the use of computational methods       center) [15, 44] . In addition to creating materials with tuned mate­
+to predict the performance of candidate materials [45]. One im­       rial properties, similar techniques have been used to apply surface
+portant subset of this research involves the development of new      texture to 3D prints [66]. These structures require physical testing
+inks, pastes, and processes for additive manufacturing (Figure 3      of relevant parameters like deposition height, extrusion quantity,
+left) [41]. Scientists must work to simultaneously optimize material     and speed on a per-material basis. In Section 5, we show how our
+composition, rheological parameters like viscosity, and printing       tools can help hone in on relevant parameters when designing
+parameters like nozzle size, extrusion, and speed. This work re­     models sensitive to settings choice.
+curs over and over as new material compositions are constantly
+tested. Consequently, “trial and error processes are used to optimize
+
+[page 4]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                           Blair Subbaraman, Nathaneal Bursch, and Nadya Peek
+
+Figure 3: Examples of material exploration through fabrication settings in other researchers’ prior 3D printing research.
+Images from the respective cited papers. Left: Uzel et al. [77] 3D printing adaptively on conformal surfaces using multiple
+materials; Center: Emery et al. [16] 3D print foam structures by exploiting natural coiling properties of thermoplastics; Right:
+ListeningCups are 3D printed ceramics with data encoded in the printing process [9, 69].
+
+2.2  Alternative Approaches to Machine Control       replicate existing features. Instead, we provide distinct functionality
+Noting the limitations of a conventional digital fabrication work­      to scafold interactive printing experiences.
+fow from design through machine execution [75], a growing num­          Finally, there are many closed loop printing systems which cor­
+ber of systems have explored alternative approaches. Interactive       rect for errors in realtime. These systems are based on computer
+fabrication looks to collapse the design and fabrication stages of       vision techniques [1] and in-situ measurements [56, 78]. Successful
+digital fabrication, making interactions with machines more like      implementation of automatic systems requires a detailed under­
+craft processes. Initial examples sought to expand the range of input      standing of desired results to adequately constrain the fabrication
+modalities by mapping physical gestures and voice commands to      process. In this work, we focus on processes which require open-
+machine outputs [80]. Subsequent interactive fabrication systems     ended exploration of materials. The insights gained using tools
+have focused on modulating the overall form of the object, includ­     such as ours might then be used to develop automatic systems.
+ing accommodating design changes during fabrication [51, 79] and
+correcting for manual errors [58, 82]. Most similar to our approach
+is Compositional 3D Printing [39] which maps multiple design
+inputs during production. We build on this vision of continuous     2.3  Fabrication Documentation and Community
+fabrication interfaces. We distinguish our approach with a focus
+                                                           Documenting fabrication workfows is a difcult and time-consuming
+on machine settings rather than form.
+                                                                                    activity. Practitioners often have to choose between making progress
+   Relatedly, CAM-based design tools have emerged where tool-
+                                                        on their project and creating documentation [61]. Documentation
+paths are specifed directly. This approach is contrasted with CAD-
+                                                                        that is created often focuses on the fnal product. However, Tseng
+based tools which are based on geometric models [23]. CAM-based
+                                                          and Resnick [74] fnd that most readers of documentation on the
+tools naturally shift focus to the machine and its settings. Prior
+                                                                    website Instructables are interested in customization, not rote recre­
+work generates custom toolpaths using traditional CAD environ­
+                                                                              ation. For these readers, process-oriented documentation is a more
+ments [20, 21], code [25, 54, 62], hand-drawn sketches [23], and
+                                                                         useful resource. In our work, we try to capture the process by which
+domain-specifc abstractions [5]. In this work, we connect CAM-
+                                                                            settings are tested while creating an object. This information can be
+based design with interactive fabrication techniques. In particular,
+                                                                 customized by others to replicate designs. In this regard, our work
+we extend the system p5.fab which enables control of 3D printers
+                                                                                           is most similar to Imprimer [72] and Tandem [73] which interleave
+using the creative coding environment p5.js.
+                                                             documentation about a CNC milling process alongside machine
+  Our system is implemented as a web interface. Other available
+                                                               code in computational notebooks. Our approach difers in that we
+systems, like Duet Web Control for Duet-based hardware [14], also
+                                                                   look to document interactive modifcations of settings made during
+provide a browser interface to control machines. These interfaces
+                                                                    the fabrication process.
+are very useful for displaying machine state, editing confguration
+                                                                     Currently when sharing 3D designs online, settings are option­
+fles, starting and monitoring prints, jogging the machine to specifc
+                                                                             ally and manually disclosed alongside models. Faruqi et al. [18]
+coordinates, and sending one-of G-Code commands. In comparison,
+                                                                   interviewed makers who source models from online design reposi­
+our interface provides an authoring environment for designing
+                                                                              tories for 3D printing. Participants noted that uploads often lacked
+toolpaths and interactively modifying 3D prints. We don’t look to
+                                                                      relevant print information. The authors developed an augmented
+
+[page 5]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+model repository which shows information about how slicer set­     by Thingiverse. These include basic slicer choices (e.g. supports,
+tings afect factors like print time and material consumption. Re­      resolution, infll) and information on printer model. Through our
+lated work has developed data rich design repositories that help       analysis, we sought to understand how common it is to share this
+navigate large data sets and fnd relevant fles [3, 8]. Our focus on      kind of print setting information on Thingiverse.
+settings difers in that we are are most interested in how machine
+settings afect physical and material properties. In this work, we
+investigate how authors share settings on Thingiverse, the largest
+online 3D design repository. We use this analysis to consider the
+challenges involved in sharing physical details of 3D printing work­
+fows.
+  Goveia da Rocha et al. [27] investigate documentation strategies
+in the context of material-driven design workfows. Their insights
+shed light on the diversity of ways in which designers make use
+of material samples. In particular, it is difcult to archive material
+samples as they are discarded or forgotten about upon project com­
+pletion. Relevant systems take advantage of visual markers left by
+the fabrication process to archive slicer parameters [12] or embed
+tags for later recall [13]. However these approaches are not com­
+patible with exploratory processes which do not use conventional
+CAM software. In our work, we augment video documentation with
+synchronized captions of machine instructions. In particular, we
+                                                           {
+record realtime inputs and present this information alongside the
+                                                                " printer brand ": " RepRap ",
+original toolpath design and fnal machine code. Doing so creates a
+                                                                " printer ": " Prusa i3 rework ",
+form of documentation that can be saved, evaluated, and shared.
+                                                                " rafts ": "No ",
+  To that end, we agree with Torres and Paulos [71] that sharing
+                                                                " supports ": " No ",
+static design fles like STLs promotes passive reproduction over
+                                                                " resolution ": "0.1 mm",
+active engagement in 3D printing. We further note that for designs
+                                                                " infill ": "30%"
+sensitive to machine parameters, these standardized fle formats
+                                                           }
+belie replication. Settings will have to be tuned for the specifc
+material and machine being used. Our focus on exploring, docu­
+menting, and sharing 3D print settings aims to open up the ways                                                            Figure 4: An example upload to Thingiverse. This XYZ cal­
+that people can share and learn from each other when engaging                                                               ibration cube (top), uploaded by @iDig3Dprinting, is one
+with computer-controlled machines.                                                             of the most popular designs on the site. It was uploaded
+                                                        with print settings (bottom), where the author flled out de­
+3  Understanding Current Settings Sharing            fault felds ofered by Thingiverse. These include some of
+                                                            the slicer settings used when printing the model and infor­
+   Practices
+                                                      mation about the printer.
+While the work described in the previous section highlights exam­
+ples where physical choices and machine settings are critical for
+research outcomes, we wanted to also understand how machine
+confguration and print settings were used by people in informal     3.1  Methods
+contexts. Makerspaces and hobbyists’ home equipment have been    We used the Thingiverse developer API to collect data. First, we
+instrumental in developing and popularizing 3D printing, and we       collected high-level metadata about all Things published on the
+wanted to understand how these groups navigated barriers to shar­       site. As of data collection in August 2024, this totalled 2,723,024
+ing details of their physical setups and parameters. We suspected      Things. Next, we collected data on the inclusion of print setting
+their approaches could positively inform the design of future sys­      information. Community norms on Thingiverse and 3D printing
+tems.                                                                technologies have changed drastically since the site began in 2009.
+  To better understand how print settings are shared currently, we    We therefore chose 2019 as the start time for our analysis to get a
+collected data on Thingiverse, the largest online 3D design repos­      sense of current practice. Things uploaded between January 2019
+itory. On Thingiverse, contributors upload designs (or ‘Things’)     and August 2024 account for 1,548,974 Things, or 57% of all uploads
+for others to download and use. The site started in 2009 and has     on the site. We queried each valid Thing ID in this window of
+accumulated 2.7 million designs as of August 2024. Uploads to      time to check for the inclusion of print setting information. Finally,
+Thingiverse are required to contain a design fle. Contributors can      while Thingiverse primarily hosts 3D printing fles, it has expanded
+optionally provide details on print setting information. As an ex­      to accommodate other processes. We therefore flter our dataset
+ample of this, Figure 4 shows one of the most popular uploads to      to only include uploads which provide a design fle in a format
+the site: an XYZ calibration cube model shared by @iDig3DPrinting,      relevant to 3D printing. Our fnal dataset consisted of 1,523,531
+where the author chose to share some of the default felds ofered      Things which account for 56% of all site uploads.
+
+[page 6]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                           Blair Subbaraman, Nathaneal Bursch, and Nadya Peek
+
+                                                                       material explorations. Our code is open-source and available online
+                                                                            at https://github.com/machineagency/p5.fab.
+
+                                                         4.1  Interactive 3D Printing with MIDI
+                                                        Controllers
+                                                       Our system extends p5.fab [62] to modify outgoing G-Code com­
+                                                      mands based on real-time inputs from a MIDI controller1. MIDI
+                                                                        controllers are physical input devices used in live music perfor­
+                                                      mance to modify parameters and trigger events; they are often
+                                                               a panel of knobs and sliders (see Figure 2, left). In our system, a
+                                                       MIDI controller and 3D printer are each connected to a computer
+                                                              running our software over a wired USB connection. The physical
+                                                                  setup is shown in Figure 2. Practitioners write Javascript code to
+                                                                        specify toolpaths and defne interactive modifcations in a browser
+                                                                          interface (Figure 6).
+                                             We choose to use tangible MIDI controllers to shift operator
+                                                                         attention away from digital screens and towards physical materials.
+                                                          Doing so promotes real-time response to material behavior and is
+                                                                 a strategy promoted in designing tutorials for physical skill devel­Figure 5: Prevalence of sharing print setting information on
+                                                          opment [17]. In developing reconfgurable foot pedals to improviseThingiverse since 2019. We fnd that 38% of recent 3D print
+                                                                with a Digital Jaquard loom, Wu et al. [81] discuss opportunity fordesigns share any information about their print settings.
+                                                        more playful peripherals in digital fabrication. We are inspired by
+                                                   how playful, modifable, and extendable the use of MIDI controllers
+                                                                       are in live musical performance. MIDI controllers can be purchased
+3.2  Results                                                                        of-the-shelf with many diferent input types and layouts available.
+We found that 38% of all Things in our dataset share print settings,     MIDI messages are easily adapted to our context and the WebMIDI
+demonstrating that sharing settings is not the norm on Thingiverse.     API is commonly supported across all major browsers. This means
+The full data is shown in Figure 5.                                       that interested practitioners can use our software with no hardware
+  From our data, we can derive other useful information about the      assembly required. There is, however, nothing special about MIDI
+impact of sharing print settings. In addition to original designs, au­     messages for this work, and the system can be adapted to use in­
+thors can also post ‘Makes’. These are posts by community members     coming data streams from other inputs or sensors. We have tested
+indicating that they have physically replicated a design. In our time      our software using a Creality Ender-3 Pro running Marlin frmware
+period of analysis, 259,691 Makes were uploaded to Thingiverse.     and custom toolchanging machines running RepRapFirmware, and
+We fnd that Things that include print settings account for 57% all      our approach is compatible with any MIDI controller. The software
+Makes (146,948 total Makes) despite making up only 38% of Things.     can be adapted to accommodate other machines using diferent
+This result suggests that sharing print setting information might     G-Code favors.
+play a role in how other makers engage with uploaded designs.
+  Our analysis has several limitations. Our data collection looks        4.1.1  MIDI Messages and G-Codes. There are several types of MIDI
+only at digital assets. Qualitative studies with Thingiverse commu­     messages. We deal only with Note messages; see the MIDI spec
+nity members can complement this data to understand how and       for a comprehensive list [48]. Note messages specify the ID of the
+why people share print setting information. Moreover, it is possible      number, slider, or button which has been updated. Slider and knob
+that some Things do not make use of the print setting data feld,      events are accompanied by a value between 0 and 127. Using our
+but instead share this information in comments or other descrip­      software, operators can assign each MIDI input a relevant name in
+tions. Future work might pair the approach taken here with content      code (e.g. speed) and map the incoming value to a suitable range (e.g.
+analysis to more thoroughly understand sharing setting practices.      10 to 60 mm/sec). Button presses trigger MIDI events on depression
+    Still, we believe this data speaks to the challenges and oppor­     and release; we can similarly tie button presses to actions (e.g. start
+tunities of sharing print settings, which is only one of the many      streaming commands).
+ways in which local physical parameters infuence the creation of       G-Codes are the commands sent to the 3D printer to defne
+global digital designs. In the next section, we describe alternative     machine behavior. In our software, we are only concerned with
+tools for 3D printing that are premised on documenting and sharing      modifying linear move (G1) commands which defne machine move­
+physical decisions and parameters during use.                       ment. Move commands are sent in the form G1 X<xPos> Y<yPos>
+                                                           Z<zPos> E<extrusionAmount> F<speedToMove>. Our software
+4  Tools for Exploring, Documenting, and
+   Sharing Fabrication Settings for 3D Printing         1MIDI, or Musical Instrument Digital Interface, is a standard that describes a com­
+                                                                                 munication protocol, digital interfaces, and electrical connections. Interactions with
+Here we describe our approach to interactively manipulate machine       MIDI keys, knobs, and sliders are recorded as MIDI data, which can be used to control
+parameters during execution and generate automatic transcripts of        parameters like timing, pitch, and loudness.
+
+[page 7]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 6: We provide a web interface to specify toolpaths and defne mappings from MIDI controllers to machine settings. A: A
+fle menu to upload and download programs, along with a library of examples. B: An editor to write Javascript code which
+specifes toolpaths and defnes interactive mappings. We provide two built-in functions to scafold interactive printing. The
+midiSetup function is where operators map physical MIDI inputs to ranges of machine setting values. The midiDraw function
+is run continuously as the machine is printing. Here operators describe how incoming MIDI data should modify outgoing
+commands. C) Buttons to run code and open settings panes for the machine, MIDI, and camera connections. D) A simple
+visualization of the base toolpaths relative to the machine’s work envelope. Visible here is a zigzag line which covers the
+build plate. E) The camera connection setting pane. While any USB camera can be used, the image here is from a nozzle
+camera attached to the printer’s hotend. Visible in the image is thermoplastic polyurethane (TPU) being deposited from several
+millimeters above the bed, resulting in natural coiling of the material.
+
+exposes each of these parameters to be modifed by incoming MIDI      zOffset. We tie these properties to MIDI input knobs with IDs 1 and
+data.                                                            2 respectively. The mapValue command will then remap the incom­
+                                                                     ing MIDI data from 0-127 to the range defned. In the midiDraw func­
+4.1.2  Program Structure and Flow. p5.fab lets operators write       tion, we specify how to update outgoing commands. In our example,
+Javascript code to control digital fabrication machines. By default,      the F parameter, or speed, of the G-Code command is overwritten
+p5.fab operators write toolpaths in a fabDraw() function. The      with the current midiController.speed value, and the Z param­
+available API commands will format G-Code to be sent to the ma­      eter is modifed by adding the current midiController.zOffset
+chine. These commands are added to a queue which will be streamed      value to the original Z value. Any command generated in fabDraw
+to the 3D printer. We extend this functionality to scafold interactive       will be modifed by midiDraw before being sent to the machine. We
+printing with a midiSetup() and a midiDraw() function which is     can tag any geometry created in code with strings which can be
+run continuously while the machine is printing.                     used to diferentially manipulate sections of the print in midiDraw.
+  A pared down example is shown in Figure 7. The machine and     The fow of information from MIDI controller to machine is sum­
+MIDI device are represented by the fab and midiController ob­     marized in Figure 8.
+jects respectively. Our base toolpath command in fabDraw will for­
+mat a linear move command to move 100 millimeters in the positive        4.1.3  Subdividing Moves. G-Code related to movement are added
+X direction at 30 mm/sec while extruding material. We can connect      to an internal bufer on the printer’s control board to plan the
+any buttons and knobs on our physical MIDI controller to custom      machine’s motion. Once added to this bufer, we cannot modify the
+properties on our midiController object in the midiSetup func­     command. As a result, the latest instruction which our software
+tion. In the example shown, we create properties named speed and      has access to lags behind the most recently executed command.
+
+[page 8]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                           Blair Subbaraman, Nathaneal Bursch, and Nadya Peek
+
+function fabDraw () {
+     /* Write base toolpath commands in fabDraw .
+        Here we move 100 mm in X at 30 mm / sec
+        while extruding material .
+        Default extrusion amounts are calculated
+        if not explicitly set . */
+     fab . extrudeX (100 , 30) ;
+}
+
+                                                              Figure 8: Overall fow of data from physical MIDI controller
+function midiSetup(midiData) {
+                                                                 to the machine. Each input button, knob, or slider from the
+     /* Define mappings from incoming MIDI data
+                                                 MIDI controller has a unique ID. Continuous inputs from
+        to machine parameters in midiSetup .
+                                                           buttons and sliders are accompanied by a value from 0-127.        Here we tie an input knob with ID 1
+        to a new property named speed                     Operators describe how MIDI data should modify outgoing
+        and an input knob with ID 2                    machine instructions using Javascript code. G-Code is then
+        to a property named zOffset .                   modifed accordingly and sent to the machine.
+        Units are mm / sec and mm respectively . */
+     if (midiData.note == 1) {
+        midiController.speed = midiData.mapValue        Modifcations to machine parameters using data from our MIDI
+             (10, 60);                                             controller are therefore delayed. This efect is exaggerated when
+     }
+                                                                    executing long, slow moves. To achieve a more near real-time efect,
+                                                 we subdivide each move command into a series of small linear
+     if (midiData.note == 2) {
+                                                          moves (0.5mm by default). In our example from Figure 7, our single        midiController.zOffset = midiData .mapValue
+             (0, 5);                                 100mm move command will be processed as 200 0.5mm commands.
+     }                                                  The precise time for modifcations to apply will depend on the
+}                                                                      print speed and the printer’s bufer size. Using the default bufer
+                                                                              size for the popular Ender3 printer running stock Marlin frmware,
+function midiDraw(moveCommand) {                          changes are applied within a second across print speeds from 10­
+     /* Specify how to modify commands in midiDraw .      100 mm/sec. The segmentation length is easily adjusted and can
+        Here we update the outgoing command 's            be adapted to provide reasonable response times for very slow
+        speed and height . */
+                                                                                         (e.g. 1 mm/sec) prints, while also ensuring that the printer doesn’t
+     if (midiController.speed) {
+                                                                complete commands faster than it receives them for fast prints (i.e.
+        moveCommand .f = midiController .speed;
+                                                                 a bufer underrun).     }
+
+     if (midiController.zOffset) {                       4.2  Documenting Material Output with Video
+        moveCommand .z += midiController .zOffset;          and Code
+     }
+                                            We complement our interactive printing environment with doc­
+    return moveCommand;                                    umentation software to automatically record and revisit sets of
+}                                                          machine parameters. In particular, we record video of the printer
+                                                                    as its running. We then synchronize playback of this video with
+                                                          machine instructions sent and interactive adjustments made in a
+Figure 7: An example program to defne mappings between      process we call ‘fabscription’.
+MIDI controller inputs and 3D print commands. In fabDraw,
+                                                                                    4.2.1  Camera Setup. As shown in Figure 6e, the interactive print­we specify a single command to move 100mm in the +x di­
+                                                                  ing interface allows operators to connect to and monitor a USBmension at 30 mm/sec while extruding material. Default
+                                                          webcam. Any one camera angle will have trade-ofs in what it canextrusion amounts are calculated. In the midiSetup function,
+                                                          and cannot see. In this work, we added a nozzle camera2 to thewe identify two physical MIDI input IDs and connect them
+                                                             hotend of a 3D printer. This camera captures a detailed view ofto properties on a midiController software object. We name
+                                                                      material as it exits the nozzle from a perspective that is otherwisethese new properties speed and zOffset. We map each in­
+                                                                   impossible to obtain. We also set up a digital camera on a tripodcoming data stream to a new minimum and maximum value
+                                                                         to capture the entire object as it is being printed. Any webcam canrange. In the midiDraw function, we describe how incoming
+                                                              be used, though the quality of the resulting video depends on theMIDI data should modify outgoing commands. Input from
+                                                            camera and the perspective setup by the operator.our speed knob will directly set the speed at which the ma­
+chine will move, and the zOffset value will be added to the                                                                                    4.2.2  Recording Data. Our goal is to synchronize video of the ma­
+existing Z height. All move commands will pass through                                                                  chine with the G-Code move command being executed and MIDI
+midiDraw before being sent to the machine.
+
+                                                                                       2https://kb-3d.com/store/confgurators/1167-3do-nozzle-camera-kit-v2­
+                                                                                     confgurator.html
+
+[page 9]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 9: Our ‘Fabscription’ interface, named in analogy to video transcription. A: File menu to upload log and video fles. Log
+fles are automatically downloaded upon fnishing a fabrication job. B: The G-Code command currently being executed. This
+G-Code view will automatically proceed in lockstep with the video. Here line 536 is highlighted, which is the G-Code command
+being exectuted at the current video timestamp. C: The Javascript code used to generate machine instructions. This view is also
+synced with the video playback. Here line 66 is highlighted, which is the line of Javascript code which generated the current
+G-Code command. D: A visualization of MIDI data. All data streams are normalized relative to their respective minimum and
+maximum values. The marker is synchronized with video playback and shows the MIDI input values for this timestamp. E:
+The video recording. Visible here is video taken using a nozzle camera while printing TPU.
+
+adjustments made. To do so, we collect position data from the ma-     Here we can view the recorded video, machine instructions, tool-
+chine as its running. Our strategy to record position data difers      path code, and a simple visualization of MIDI data. As the video
+based on frmware options. For Marlin frmware, we make use of the       plays, the G-Code view will show the command being executed at
+realtime position option. This G-Code returns the current position      that timestamp. We display the segmented and modifed G-Code
+using stepper motor data rather than the next projected position     commands that are being executed by the machine. The raw, unmod­
+based on G-Code instructions in the printer bufer. As of Marlin      ifed G-Code is saved in our logs but not displayed in the interface.
+version 2.1, this requires recompiling the frmware with the real-     Scrubbing forwards or backwards in the video, or selecting a new
+time option enabled. For machines using Duet controllers running       line of G-Code, will cause the other view to update automatically.
+RepRapFirmware, there is no option to receive realtime position    We also show the line of the Javascript code which generated the
+data from stepper motors at the time of writing. Instead, we can      relevant line of G-Code. In doing so, we promote sensemaking of
+inject G-Code to report the command currently being executed. For      the code as well as the material outcome. Finally, we show the
+both strategies, we modify our streaming functionality to query the     MIDI value over time for each confgured parameter. Using the
+machine after every sent command. We timestamp each response       visualization, we can determine interactive adjustments made at
+and use this data to match positions and therefore start and end     any timestep.
+times of G-Code move commands.
+                                                         4.3  System Limitations
+                                                      Our design approach is predicated on custom toolpaths that are
+4.2.3  Fabscription Interface. After fnishing a print, we download      currently best suited to shapes that are mathematically describable.
+log fles with relevant data along with the recorded video. We then      Future work should expand the range of possible geometries, for
+upload these logs to our ‘Fabscription’ interface, named in analogy     example by connecting the approach presented here with slicing
+to transcription software. This web interface is shown in Figure 9.     workfows. While our tools can be naively applied to G-Code fles
+
+[page 10]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                           Blair Subbaraman, Nathaneal Bursch, and Nadya Peek
+
+Figure 10: Investigating the efect of speed, extrusion, and deposition height on hydrogel line width. In the print shown, line
+width can vary widely depending on nozzle ofset, extrusion, and speed. A graph of the real-time adjustments is shown below.
+Two areas of interest are highlighted. In the dotted line, nozzle ofset is too large for the chosen extrusion and speed resulting
+in an inconsistent bead. Later, extrusion multiplier is increased quickly while keeping other settings constant. Line width
+increases drastically as a result.
+
+generated from a slicer, future work can match interactive controls      requires additional safety considerations. More fundamentally, we
+to the full range of slicer settings. Our toolpath generation and mod­     have worked with the confnes of G-Code. We take a straightfor­
+ifcation moreover requires some programming knowledge to get     ward approach to interactively modifying commands and recording
+started, which in turn requires thinking about G-Code commands       positions. Our design decision here was to make the system relevant
+normally hidden from the operator. We believe our system is partic­      to as many machines and practitioners as possible while minimizing
+ularly useful for practitioners who are already forced to read, write,       requisite setup efort. Related work makes infrastructural changes
+and modify G-Code to accomplish their goals with current tools.      to expand the possibilities of computation fabrication. For example,
+We also aim to onboard newcomers to code, digital fabrication,     Read et al. [55] contribute a software-based motion controller for
+or both. Alongside our open-source code, we provide documen­     time-synchronized applications. In their development of a digital
+tation resources including examples, tutorials, and a command      pottery wheel that supports manual throwing and 3D printing,
+reference. Through programming, we aim to ofer an alternative     Moyer et al. [49] build a modular machine control system to mix
+entry point into digital fabrication which appeals to the material in­      multiple motion streams. Future work will have to negotiate the
+tuition which many practitioners already have. We further discuss      opportunities of new technical infrastructure with the entrenched
+opportunities around distributed community for sharing material      standards of working practices.
+and computational skills in Section 6.3.
+  Our software is moreover focused on 3D printers running Marlin                                               5  Demonstrations
+and RepRap frmware. Additional work is required to extend our
+                                                         To demonstrate the opportunities and limitations of working withapproach to other machines and command sets. Editing toolpaths
+                                                                our tools, we present a series of examples which span multiple mate-during execution risks both the machine and the artifact. Apply­
+                                                                                      rials and domains. Drawing from materials science and bioprintinging our approach to larger machines and more sensitive materials
+                                                                         applications, we frst tune hydrogel prints. We then print foam
+
+[page 11]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 11: Exploring the range of permissible print settings across diferent nozzle sizes and types. Syringe tip type and size
+have important implications for print settings and quality. Here we vary layer height while keeping other parameters constant.
+We do not use any realtime modifcations here. However, for gels which cannot be kept physically as a reference, we can still
+keep our fabscription logs and video to return back to.
+
+structures of diferent stifnesses using thermoplastic polyurethane     amount of blue food coloring added for visibility. Note that no cells
+(TPU).                                                              or other biomaterials are added here: our focus is on exploring the
+                                                                  efect of physical outcomes with a soft material. All examples are
+5.1  Gel 3D Printing                                           printed via direct extrusion using a custom-built syringe tool on a
+                                                   3D printer.Hydrogels are soft materials that contain large quantities of wa­
+ter. These materials are biocompatible, meaning living cells can
+be printed on or in 3D printed hydrogel scafolds [43]. They are
+therefore commonly used in a wide range of bioprinting applica­       5.1.1  Exploring First Layer Setings. Nozzle ofset, extrusion, and
+tions. As a result, extensive research has gone into characterizing      speed will all afect printing fdelity. Correct settings must be deter-
+the printability of hydrogels [4, 28]. This research emphasizes how     mined on a per-material basis. To understand the interplay of these
+correct choice of settings is critical for successful printing outcomes,       settings, we use our MIDI interface to vary each while printing a
+yet this know-how is seldom shared or standardized.                  zigzag pattern. Figure 10 shows the result of this exploration. The
+  Here we demonstrate material explorations using Pluronic F1273,      interactive adjustments made are displayed in the accompanying
+a common hydrogel used as a cell and drug carrier [24]. For all      graph.
+examples, we use 25% weight by volume solution with a small      We frst slowly increase deposition height to minimize displace-
+                                                       ment of material by the syringe tip. Eventually, the height is too
+3https://www.sigmaaldrich.com/US/en/product/sigma/p2443                         large relative to the amount of material being deposited. This is
+
+[page 12]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                           Blair Subbaraman, Nathaneal Bursch, and Nadya Peek
+
+function midiDraw ( moveCommand ) {
+  const center = createVector ( fab . maxX /2 , fab . maxY /2) ;
+
+  if (moveCommand.x < center.x) {
+     // Do nothing , use the original extrusion value
+   }
+  else {
+     // Decrease the extrusion
+    moveCommand.e *= 0.75;
+   }
+
+  return moveCommand
+
+Figure 12: Lattice scafolds are commonly used in hydrogel printing applications. From our line width study (Figure 10), we
+observe how changing extrusion while keeping height constant will modulate the resulting line width. Here we print a lattice
+structure with variable extrusion on each side of the structure. In doing so, we are able to achieve variable internal areas within
+the structure solely through printing parameters. The code used to manipulate extrusion is shown below: we make use of the
+midiDraw function to adjust the extrusion parameter based on realtime printer position. While the digital setting is changed
+instantaneously, the syringe extruder must ramp up and down it’s extrusion, resulting in a gradient of line widths.
+
+shown in the orange region where printing is no longer continu­      the layer height for each while keeping other factors (speed, ex­
+ous. Over the rest of the print, we see the how interplay of these      trusion) constant. Understanding the range of permissible layer
+settings afects line width. The green region shows where extru­      heights is important for practitioners to negotiate desired print
+sion increased rapidly, resulting in a quickly increasing line width.       fdelity, print time, and material usage. Larger gauge syringe tips
+While similar insights can be gained from a pre-designed fle which       result in enhanced mechanical stability, but smaller diameters are
+sweeps the parameter space, our goal here is to gain intuition about       desirable for fner resolution prints. We note that print instabilities
+the printing process. By editing settings in realtime, we can respond      are not always immediately visible. For example, fne prints with
+to material output to hone in on regions of interesting behavior.       a 25 gauge syringe tip collapse only after many layers have been
+                                                                      printed (Figure 11, top right). Thick prints with a 14 gauge syringe
+5.1.2  Determining Permissible Setings. Practitioners must also        tip, on the other hand, can be printed rapidly with large layer height
+choose from pre-printing parameters for successful outcomes: a       at the expense of decreased resolution. In this example, we have
+variety of syringe sizes and types are available which signifcantly      not interactively modifed any printing parameters. However, our
+afect printability. In Figure 11, we chart the outcomes from print­      fabscription software still serves as an archive of print parameters
+ing simple cylinders with a range of syringe tip sizes. We vary
+
+[page 13]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 13: Exploring TPU coiling behavior. We modify the extrusion, speed, and deposition height to achieve a variety of coiling
+patterns. Three areas of interest are highlighted: from small heights, the material falls in small wave patterns. As we increase
+deposition height and extrusion, large coils are created. The MIDI values used are archived along with video of the process
+using our fabscription software.
+
+and outcomes. These logs can be referred back to when design­      these metamaterials is typically achieved by designing a geometric
+ing future prints. This is particularly relevant for gel prints which      pattern that is repeated within the object [34]. An alternative tech-
+cannot be kept in perpetuity like plastics.                            nique to achieve a similar efect is viscous thread printing. Viscous
+                                                                  thread printing makes use of the natural coiling behavior of vis-
+5.1.3  Latice Prints. In practice, hydrogel scafolds are often printed
+                                                               cous fuids extruded during additive fabrication [44]. By stacking
+in lattice structures to promote cell growth and network formation.
+                                                                    these structures in three dimensions, we can create foams with
+The pore size, or the internal area between overlapping lines of
+                                                                varying mechanical stifness. As opposed to traditional metama-
+the geometry, are an important feature to control in these designs;
+                                                                                  terial design which relies on complex geometries, viscous thread
+however, actual pore size difers from geometric models depending
+                                                                                   instabilities occur naturally through the appropriate choice of print
+on printing parameters [28]. Using insights from Figures 10 and
+                                                                                settings. Here we explore viscous thread printing with thermoplas-
+11, we observe that we can control pore size through control over
+                                                                                      tic polyurethane (TPU), a common fexible material used in FDM
+extrusion settings.
+                                                                           printing.
+   In Figure 12, we show how varying extrusion within a print
+can create pores of diferent sizes. The code listing demonstrates
+how we make use of the midiDraw function to adjust extrusion        5.2.1  Understanding Coiling Paterns. We frst wish to understand
+within the model. In particular, the model is printed in the center      the efect of printing parameters on the creation of coiling struc-
+of the build plate. We then modify the extrusion of any commands       tures. In Figure 13, we print the same toolpath from Figure 10. This
+on the right side of printer. While this extrusion value is changed       time, however, we try to discover relevant parameter confgurations
+instantaneously, the physical fow of material will slowly increase       that produce coils. In the orange region, we see how extrusion from
+and decrease, resulting in a gradient of line thicknesses. From a      small height (2mm above the printer bed) create small wave pat-
+single line of code, we gain considerable control over the resulting       terns. By increasing deposition height and extrusion, we can create
+print which would otherwise be difcult to produce.                    alternating coiling patterns (green region) and coils of diferent
+                                                                              sizes (purple region). As demonstrated in the accompanying graph
+5.2  Viscous Thread Printing                                of incoming values, these designs are highly sensitive to process
+By varying the internal structure of a 3D printed object, we can      parameters. The diference between a repeatable coil usable in a
+create regions with diferent mechanical properties. The design of      design and random accumulation of material is slight.
+
+[page 14]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                           Blair Subbaraman, Nathaneal Bursch, and Nadya Peek
+
+Figure 14: Finding the right layer height for printing TPU foams. Each layer is printed from an elevated height, making correct
+choice of layer height difcult. As shown by Emery et al. [16], there is a positive relationship between deposition height and
+the layer height: if we choose a layer height Δ� which is larger or smaller than the stable layer height �� for this set of settings,
+the coiling structure will change until the two are equal. Here we use MIDI control during the fabrication process to modify
+layer height. On the left, sections with decreasing, increasing, and stable layer heights are labeled. On the right, images from
+the print job are shown which show the changing distance between the nozzle and printed object.
+
+5.2.2  Determining Layer Height. From our initial exploration, we      height over the course of a print. In the frst layers (highlighted in
+determine speed, extrusion, and deposition height values for vis­      pink), we observe that the distance between the nozzle and the print
+cous thread printing. These values are archived via our fabscription        is decreasing. This means that our initial chosen layer height is too
+software (Figure 9 shows an example of our logs from viscous       small. We increase the layer height and observe that the nozzle is
+thread printing). To create 3D structures, we next determine the      slowly drifting further away, indicating that the layer height is too
+correct layer height to use. Unlike traditional 3D printing, it is not       large. This is shown in the blue region of Figure 14. We eventually
+immediately clear if a chosen layer height is correct when printing     hone in on a layer height which produces consistent results, shown
+these structures. Emery et al. [16] discuss the positive relationship       in green.
+between deposition height and layer height in viscous thread print­
+ing. A given set of coiling parameters will have a unique layer       5.2.3  Foam Prints. We use the process parameters determined
+height �� necessary to maintain constant output. If we increment      through open-ended exploration to create structures of diferent
+our layers by an amount Δ� that is too small or large, the coiling       stifness. Figure 15 shows two cubes printed with diferent internal
+structure will change until a new stable pattern is reached for this       density. This creates structures with diverse mechanical responses.
+layer height. In Figure 14, we use MIDI input to adjust the layer      In Figure 16, we draw from examples in prior work [15] to create
+
+[page 15]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+                                                         6.1  Foregrounding Physical and Material
+                                                         Properties in 3D Printing Interfaces
+                                                           Geometry often takes center stage in digital fabrication workfows,
+                                                            and for good reason—getting from a geometric model to a physical
+                                                                                  artifact is the point. Research has focused on difculties that geome­
+                                                                          try poses throughout the fabrication pipeline. CAD has steep learn­
+                                                                  ing curves which hinders newcomers [33]. “Design-to-fabricate”
+                                                               systems that constrain the design problem to a single artifact can
+                                                                    help newcomers make complex artifacts quickly, but are limited to
+                                                                only specifc geometries [60]. Geometry fles shared online rarely
+                                                                                         elicit genuine or sustained engagement [52].
+                                                        Our work suggests how foregrounding physical and material
+                                                                        properties can connect the discrete phases of digital fabrication. In
+                                                                our demonstrations (Section 5), simple geometry belies the complex
+                                                              range of material output. Our tests prints might also be usefully
+                                                                   expressed as more complicated pre-designed models which sweep
+                                                                      relevant design parameters. However, our experiences using the
+                                                               system suggest that live interaction with the machine can help build
+                                                                                intuition. While printing gels, for example, we were able to quickly
+                                                                      get a feel for how much more difcult it is to achieve stable prints
+                                                               with a small (25 gauge) syringe needle than a large (14 gauge) one.
+                                                                     Error states such as inconsistent extrusion (Figure 10, top right) are
+                                                                     natural to address by decreasing nozzle ofset, slowing the print
+Figure 15: Two printed TPU foams of diferent densities using
+                                                            down, and/or increasing extrusion. Interactive control allowed us to
+viscous thread printing. Process parameters were determined
+                                                                              intuitively navigate parameters to narrow in on a relevant subspace
+through open-ended exploration of coiling patterns.
+                                                                         of printing parameters.
+                                                                                                     It is through the iterative process of aligning physical outcomes
+                                                               through digital settings that practitioners gain the skills necessary
+                                                                            for digital fabrication. Prior work has called attention to the experi­
+                                                                              ential and situated knowledge necessary for successful fabricationcompliant hinges within a print. The resulting foam brick can be
+                                                             outcomes including the best way to print a model, intervening andfolded into alternative structures, with deformation constrained to
+                                                                monitoring prints in realtime, and debugging failed prints [11, 40].the region of lower density.
+                                                       As more fabrication materials with varied printing characteristics
+                                                                    are developed, it is critical to design for these dimensions of 3D
+6  Discussion                                                        printing. We consider possible implications of designing for settings
+When exploring new material design spaces, digital settings aren’t      exploration in the following sections.
+as defnitive as they frst seem. Any set of working parameters
+are contingent on machine, material, and milieu. Rather than strip     6.2  Closing the Loop Between Exploration and
+digital settings of their physical context, the tools presented here        Documentation
+attempt to capture and communicate the process by which this
+                                                        Our goals in this work have been two-fold. First, we support explo­
+balance is achieved. In this section, we consider the following take­
+                                                                       ration of materials. By interactively tuning prints, operators can
+aways from this work:
+                                                                   observe and respond to material and machine behavior. Second, we
+    • Explicitly reframing digital fabrication around physical pa­      look to incentivize material documentation. Creative practitioners
+      rameters can productively connect discrete phases of the      often develop bespoke methods to version control and document
+       process, from design and execution to documentation and       their work [61]. While documentation can be a constructive compo­
+       distribution.                                               nent of an individual’s practice, the resulting insights are difcult
+    • Messy, open-ended material exploration is not the opposite      to communicate with others. It moreover puts the burden of doc­
+       of clean, concise documentation. There’s opportunity for      umentation solely on individuals. As a result, practitioners have
+       technical intervention by tools which support both of these       to choose between spending time on making things, and spending
+      necessary practices at the same time.                          time on making documentation.
+    • Digital fabrication tools are ultimately enmeshed in both        These two processes—exploration and documentation—are often
+       technical and social practice. We see the work presented      framed as opposites. A key takeaway of the work presented here is
+      here as just one tool in a broader ecosystem to help build       to view material exploration and material documentation as neces­
+     maker community around creative practices with digital       sarily coupled. As we tune various parameters with our interactive
+       fabrication machines.                                               interface, we are also generating documentation. Material output
+                                                          documents code, and code documents material output. We draw
+
+[page 16]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                           Blair Subbaraman, Nathaneal Bursch, and Nadya Peek
+
+Figure 16: By modifying density in diferent regions of a viscous thread print, we can achieve a compliant hinge efect. Shown
+here are two TPU bricks. The top print has consistent density throughout. The bottom image has two hinges created by
+decreasing the material density (indicated by arrows). This efects how the bricks fold; the top brick has a consistent curvature,
+while the bottom has specifc hinge points.
+
+an analogy here to auto-documentation in software development     component of sharing designs. Others have usefully augmented
+where inline comments in source code are used to generate API      Thingiverse data to help users choose parameters based on time and
+references [46]. These sorts of tools are crucial for developers to      material constraints [18], however this approach relies on the use
+quickly generate information for others to learn a new API. How       of conventional CAD and CAM software. As practitioners develop
+might we develop documentation for fabrication that quickly on-    new 3D printing techniques which rely on the interplay between
+board practitioners to the challenges and opportunities of a new     geometry and settings, we consider how a focus on physical param-
+material?                                                                 eters can help share these techniques more widely.
+  We see the work presented here as a small step towards this kind         In their study of remixing on Thingiverse, Oehlberg et al. [52]
+of work. Similar research has used computational notebooks to      found that parametric customization of geometry accounted for 42%
+interleave documentation with machine control for CNC milling [72,      of all models on the site at the time. Yet, these designs didn’t elicit
+73]. As CAM-based tools based on designing toolpaths instead of      subsequent activity or contributions. On the other hand, we observe
+geometry become more popular (e.g. [5, 20, 21, 23], and in particular      that makers almost always have to adapt print settings for their
+tools which use code to generate toolpaths (e.g. [25, 54, 62]), we are      machine, but this work isn’t recognized as remixing. As we have
+excited to see how to push this line of research further. Software      demonstrated in this paper, tuning settings allows practitioners
+developers commonly author and use annotations to make sense of      to experiment with surface texture and aesthetic properties, con-
+new documentation and code [30, 31]. Process-oriented tools which       trol material properties like stifness, and optimize print settings.
+help practitioners make sense of material output and the code that     From our experiences using tangible interfaces to tune settings,
+generated it can encourage active engagement in the fabrication    we hypothesize that sharing designs which parameterize machine
+process.                                                                 settings alongside geometry might better support collaborative
+                                                                    remixing.
+                                                          To this end, we note that our interactive printing software is
+6.3  Social Settings: Building Community             implemented as an open-source library for the creative coding envi-
+    Around Creative Digital Fabrication              ronment p5.js. Creative coding tools like p5.js have millions of users
+     Practices                                            worldwide [68] and are used everywhere from computer science
+                                                                   classrooms [47] through professional artworks [53]. They are there-
+In addition to supporting individual exploration and documenta­
+                                                                          fore productive models for building community around tools which
+tion, we also consider how tools for material documentation can
+                                                            engage both newcomers and experts. Jacobs and Buechley [37]
+support distributed community. In our study of Thingiverse, we
+                                                          combined creative code and digital fabrication to engage novice
+observed that print settings are an important, if under-emphasized,
+
+[page 17]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+programmers in the creation of personally meaningful artifacts;      to tie together disparate ends of the fabrication process, from ini­
+Subbaraman and Peek [62] further investigated how creative code        tial design through documentation and distribution. Our system
+might ofer alternative entry points for artists to experiment with      provides a programming environment to quickly set up and ex­
+digital fabrication and for makers to learn computational techniques.      ecute interactive prints. We record interactive adjustments to be
+We are excited about the possibilities of online community based      played back in lockstep with video documentation and machine
+around machine settings to help domain experts share designs and       instructions. Our approach generates automatic documentation as
+knowledge with one another.                                       a natural byproduct of the material exploration process. We demon­
+                                                                         strated our tools through example workfows with hydrogels and
+                                                 TPU foams, where settings choice is critical to successful outcomes.
+6.4  Limitations and Future Work                    As digital fabrication tools are taken up in varied contexts, with var­
+Our work is limited in several ways. In our demonstrations, we       ied materials, and by practitioners with varied skill sets, we should
+have drawn from recent literature to survey the relevancy of our      consider how maker tools can facilitate downstream opportunity
+software across domains. We are excited to pursue future collabo­      for uptake and community.
+rations with practitioners to see how extended use of exploration
+and documentation tools ft into their work. For example, our fab­
+                                           Acknowledgments
+scription interface might be expanded to serve as a lab notebook
+                                                   Many thanks to the p5.js contributors and community. This researchfor material scientists testing new 3D printing pastes or as a com­
+                                                      was supported by the Gordon and Betty Moore Foundation andputational sketchbook for artists 3D printing clay. Recent work
+                                                     NSF awards 2024435 and 2339275.argues the necessity of working with practitioners as technical
+collaborators for mutual beneft [42, 70]. We hope the tools here
+lay the groundwork for this sort of future engagement.            References
+  Our system currently enables modifcation of linear move com­         [1] Felix Baumann and Dieter Roller. 2016. Vision based error detection for 3D
+mands (G0/G1) and other parameters accessible in G-Code like              printing processes. In MATEC web of conferences, Vol. 59. EDP Sciences, 06003.
+                                                                                                  [2] Fiona Bell, Erin Mcclure, Camila Friedman-Gerlicz, Ruby Ta, and Leah Buechley.
+temperature and max acceleration. Arc moves (G2/G3) are natural              2024. Shape-Changing Clay-Dough: Taking a Material-Oriented Approach to 3D
+next steps to accommodate. Extending our approach to other ma­             Printing Ceramic Forms. In Proceedings of the CHI Conference on Human Factors
+chines, such as CNC mills, will raise machine-specifc settings like              in Computing Systems (Honolulu, HI, USA) (CHI ’24). Association for Computing
+                                                                                       Machinery, New York, NY, USA, Article 864, 19 pages.  https://doi.org/10.1145/
+spindle speed.                                                                         3613904.3642246
+  Beyond direct G-Code operations, future development can in­         [3] Alexander Berman and Francis Quek. 2020. ThingiPano: A Large-Scale Dataset
+vestigate modifcations of higher-order design parameters. For ex­             of 3D Printing Metadata, Images, and Panoramic Renderings for Exploring De­
+                                                                                             sign Reuse. In 2020 IEEE Sixth International Conference on Multimedia Big Data
+ample, our software currently does not support automatic infll            (BigMM). 18–27. https://doi.org/10.1109/BigMM50055.2020.00014
+generation. Interactive modifcation of infll density, pattern, spac­         [4] Sara Bom, Ricardo Ribeiro, Helena M. Ribeiro, Catarina Santos, and Joana Marto.
+                                                                                               2022. On the progress of hydrogel-based 3D printing: Correlating rheological
+ing, and motion settings would open further possibilities for the             properties with printing behaviour. International Journal of Pharmaceutics 615
+types of artifacts to experiment with. More closely aligning with               (2022), 121506.  https://doi.org/10.1016/j.ijpharm.2022.121506
+the settings available in standard slicers would also help practition­         [5] Samuelle Bourgault, Pilar Wiley, Avi Farber, and Jennifer Jacobs. 2023. CoilCAM:
+                                                                                        Enabling Parametric Design for Clay 3D Printing Through an Action-Oriented
+ers bring the insights gained through interactive control back to a            Toolpath Programming System. In Proceedings of the 2023 CHI Conference on
+standard CAD-CAM workfow. Returning to our fndings in Sec­         Human Factors in Computing Systems (Hamburg, Germany) (CHI ’23). Association
+tion 3, we can consider how to share the insights gleaned through              for Computing Machinery, New York, NY, USA, Article 264, 16 pages.  https:
+                                                                                               //doi.org/10.1145/3544548.3580745
+interactive parameter modifcation. To more directly close the gap          [6] Leah Buechley, Jaime Gould, and Fiona Bell. 2024. CeraMetal: A New Approach
+between interactive fabrication and current tools, future work can             to Low-Cost Metal 3D Printing with Bronze Clay. In Proceedings of the CHI
+                                                                                          Conference on Human Factors in Computing Systems (Honolulu, HI, USA) (CHI
+forgo toolpath generation via p5.fab and instead use sliced G-Code                ’24). Association for Computing Machinery, New York, NY, USA, Article 348,
+as input. Observations and synced video documentation could then            16 pages.  https://doi.org/10.1145/3613904.3642155
+be presented alongside the static slicer settings currently shared in          [7] Leah Buechley and Ruby Ta. 2023. 3D Printable Play-Dough: New Biodegradable
+                                                                                             Materials and Creative Possibilities for Digital Fabrication. In Proceedings of
+design repositories like Thingiverse.                                                   the 2023 CHI Conference on Human Factors in Computing Systems (Hamburg,
+   Finally, the workfows described here require programming knowl­          Germany) (CHI ’23). Association for Computing Machinery, New York, NY, USA,
+edge and are therefore not necessarily immediately accessible to              Article 850, 15 pages.  https://doi.org/10.1145/3544548.3580813
+                                                                                                  [8] Angel X Chang, Thomas Funkhouser, Leonidas Guibas, Pat Hanrahan, Qixing
+everyone with a 3D printer. However, digital fabrication workfows           Huang, Zimo Li, Silvio Savarese, Manolis Savva, Shuran Song, Hao Su, et al.
+often already involve navigating multiple softwares and libraries             2015.  Shapenet: An information-rich 3d model repository.  arXiv preprint
+                                                                                                 arXiv:1512.03012 (2015).
+[76]. The larger vision described in this work aims to develop and          [9] Audrey Desjardins and Timea Tihanyi. 2019. ListeningCups: A Case of Data Tac­
+connect experts with both computational and maker knowledge.                 tility and Data Stories. In Proceedings of the 2019 on Designing Interactive Systems
+We believe that cross-pollination between these communities can             Conference (San Diego, CA, USA) (DIS ’19). Association for Computing Machinery,
+                                                                New York, NY, USA, 147–160.  https://doi.org/10.1145/3322276.3323694
+motivate further research contributions and extend fabrication prac­        [10] Laura Devendorf, Katya Arquilla, Sandra Wirtanen, Allison Anderson, and Steven
+tice.                                                                                                     Frost. 2020. Craftspeople as technical collaborators: Lessons learned through an
+                                                                                        experimental weaving residency. In Proceedings of the 2020 CHI Conference on
+                                                                   Human Factors in Computing Systems. 1–13.
+                                                                                            [11] Kristin N Dew, Sophie Landwehr-Sydow, Daniela K Rosner, Alex Thayer, and
+7  Conclusion                                                               Martin Jonsson. 2019. Producing printability: Articulation work and alignment
+                                                                                                   in 3d printing. Human–Computer Interaction 34, 5-6 (2019), 433–469.
+This work has presented 3D printing tools premised on machine        [12] Mustafa Doga Dogan, Faraz Faruqi, Andrew Day Churchill, Kenneth Friedman,
+settings. A key insight is in how settings provide a throughline           Leon Cheng, Sriram Subramanian, and Stefanie Mueller. 2020. G-ID: identifying
+
+[page 18]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                           Blair Subbaraman, Nathaneal Bursch, and Nadya Peek
+
+    3D prints using slicing parameters. In Proceedings of the 2020 CHI Conference on        [30] Amber Horvath, Michael Xieyang Liu, River Hendriksen, Connor Shannon, Emma
+    Human Factors in Computing Systems. 1–13.                                                 Paterson, Kazi Jawad, Andrew Macvean, and Brad A Myers. 2022. Understanding
+[13] Mustafa Doga Dogan, Ahmad Taka, Michael Lu, Yunyi Zhu, Akshat Kumar, Aakar        How Programmers Can Use Annotations on Documentation. In Proceedings of
+     Gupta, and Stefanie Mueller. 2022. InfraredTags: Embedding Invisible AR Markers              the 2022 CHI Conference on Human Factors in Computing Systems (New Orleans,
+     and Barcodes Using Low-Cost, Infrared-Based 3D Printing and Imaging Tools. In            LA, USA) (CHI ’22). Association for Computing Machinery, New York, NY, USA,
+     Proceedings of the 2022 CHI Conference on Human Factors in Computing Systems.              Article 69, 16 pages.  https://doi.org/10.1145/3491102.3502095
+     1–12.                                                                                  [31] Amber Horvath, Brad Myers, Andrew Macvean, and Imtiaz Rahman. 2022. Using
+[14] Duet3D. 2024. Duet Web Control.   https://docs.duet3d.com/User_manual/            Annotations for Sensemaking About Code. In Proceedings of the 35th Annual ACM
+     Reference/Duet_Web_Control_Manual                                            Symposium on User Interface Software and Technology (Bend, OR, USA) (UIST ’22).
+[15] Brett Emery and Daniel Revier. 2022.  Applied Viscous Thread Instability             Association for Computing Machinery, New York, NY, USA, Article 61, 16 pages.
+     for Manufacturing 3D Printed Foams. In Proceedings of the 7th Annual ACM              https://doi.org/10.1145/3526113.3545667
+    Symposium on Computational Fabrication (Seattle, WA, USA) (SCF ’22). Asso­        [32] Larry L Howell, Spencer P Magleby, Brian Mark Olsen, and John Wiley. 2013.
+     ciation for Computing Machinery, New York, NY, USA, Article 15, 2 pages.           Handbook of compliant mechanisms. Wiley Online Library.
+     https://doi.org/10.1145/3559400.3565596                                               [33] Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understanding
+[16] Brett Emery, Kelsey L Snapp, Daniel Revier, Vivek Sarkar, Masa Nakura, Keith A           Newcomers to 3D Printing: Motivations, Workfows, and Barriers of Casual Mak­
+    Brown, and Jefrey Ian Lipton. 2024. Foams with 3D Spatially Programmed               ers. In Proceedings of the 2016 CHI Conference on Human Factors in Computing
+     Mechanics Enabled by Autonomous Active Learning on Viscous Thread Printing.            Systems (San Jose, California, USA) (CHI ’16). Association for Computing Ma­
+     arXiv preprint arXiv:2407.06051 (2024).                                                       chinery, New York, NY, USA, 384–396.  https://doi.org/10.1145/2858036.2858266
+[17] Shreyosi Endow and Cesar Torres. 2021. “I’m Better Of on my Own”: Understand­        [34] Alexandra Ion, Johannes Frohnhofen, Ludwig Wall, Robert Kovacs, Mirela
+     ing How a Tutorial’s Medium Afects Physical Skill Development. In Proceedings               Alistar, Jack Lindsay, Pedro Lopes, Hsiang-Ting Chen, and Patrick Baudisch.
+      of the 2021 ACM Designing Interactive Systems Conference (Virtual Event, USA)             2016.  Metamaterial Mechanisms. In Proceedings of the 29th Annual Sympo­
+     (DIS ’21). Association for Computing Machinery, New York, NY, USA, 1313–1323.           sium on User Interface Software and Technology (Tokyo, Japan) (UIST ’16). As­
+     https://doi.org/10.1145/3461778.3462066                                                    sociation for Computing Machinery, New York, NY, USA, 529–539.   https:
+[18] Faraz Faruqi, Kenneth Friedman, Leon Cheng, Michael Wessely, Sriram Subra­             //doi.org/10.1145/2984511.2984540
+     manian, and Stefanie Mueller. 2021. SliceHub: Augmenting Shared 3D Model        [35] Alexandra Ion, Ludwig Wall, Robert Kovacs, and Patrick Baudisch. 2017. Digital
+     Repositories with Slicing Results for 3D Printing. arXiv preprint arXiv:2109.14722            mechanical metamaterials. In Proceedings of the 2017 CHI Conference on Human
+      (2021).                                                                                        Factors in Computing Systems. 977–988.
+[19] Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020.        [36] Jennifer Jacobs, Joel Brandt, Radomír Mech, and Mitchel Resnick. 2018. Extending
+      DefeXtiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings           manual drawing practices with artist-centric programming tools. In Proceedings
+      of the 33rd Annual ACM Symposium on User Interface Software and Technology               of the 2018 CHI Conference on Human Factors in Computing Systems. 1–13.
+      (Virtual Event, USA) (UIST ’20). Association for Computing Machinery, New York,        [37] Jennifer Jacobs and Leah Buechley. 2013. Codeable objects: computational design
+     NY, USA, 1222–1233.  https://doi.org/10.1145/3379337.3415876                        and digital fabrication for novice programmers. In Proceedings of the SIGCHI
+[20] Frikk Fossdal, Rogardt Heldal, and Nadya Peek. 2021. Interactive Digital Fabrica­            Conference on Human Factors in Computing Systems (Paris, France) (CHI ’13).
+      tion Machine Control Directly Within a CAD Environment. In Proceedings of the             Association for Computing Machinery, New York, NY, USA, 1589–1598.  https:
+     6th Annual ACM Symposium on Computational Fabrication (Virtual Event, USA)             //doi.org/10.1145/2470654.2466211
+     (SCF ’21). Association for Computing Machinery, New York, NY, USA, Article 8,        [38] Jonathan Keep, Slice Layer, and Setting Start Z Height. 2020. A Guide to Clay 3D
+     15 pages.  https://doi.org/10.1145/3485114.3485120                                           Printing. 2020 (2020).
+[21] Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya Peek.        [39] Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ashbrook,
+     2023. Vespidae: A Programming Framework for Developing Digital Fabrication           and Tom Yeh. 2018. Compositional 3D printing: expanding & supporting work­
+    Workfows. In Proceedings of the 2023 ACM Designing Interactive Systems Confer­          fows towards continuous fabrication. In Proceedings of the 2nd Annual ACM
+     ence (Pittsburgh, PA, USA) (DIS ’23). Association for Computing Machinery, New           Symposium on Computational Fabrication. 1–10.
+     York, NY, USA, 2034–2049.  https://doi.org/10.1145/3563657.3596106                   [40] Sophie Landwehr Sydow, Martin Jonsson, and Jakob Tholander. 2020. Machine
+[22] Camila Friedman-Gerlicz, Deanna Gelosi, Fiona Bell, and Leah Buechley. 2024.              Sensibility: Unpacking the Embodied and Situated Dimensions of 3D Printing.
+     WeaveSlicer: Expanding the Range of Printable Geometries in Clay. In Proceedings             In Proceedings of the 11th Nordic Conference on Human-Computer Interaction:
+      of the CHI Conference on Human Factors in Computing Systems (Honolulu, HI,            Shaping Experiences, Shaping Society (Tallinn, Estonia) (NordiCHI ’20). Association
+    USA) (CHI ’24). Association for Computing Machinery, New York, NY, USA,              for Computing Machinery, New York, NY, USA, Article 53, 13 pages.  https:
+     Article 352, 16 pages.  https://doi.org/10.1145/3613904.3642622                             //doi.org/10.1145/3419249.3420166
+[23] Devon Frost, Raina Lee, Eun-Ha Paek, and Jennifer Jacobs. 2024. SketchPath:        [41] Jennifer Lewis. 2006. Direct ink writing of 3D functional materials. Advanced
+     Using Digital Drawing to Integrate the Gestural Qualities of Craft in CAM-Based             Functional Materials 16, 17 (2006), 2193–2204.
+     Clay 3D Printing. In Proceedings of the CHI Conference on Human Factors in        [42] Jingyi Li, Sonia Hashim, and Jennifer Jacobs. 2021. What We Can Learn From
+    Computing Systems (Honolulu, HI, USA) (CHI ’24). Association for Computing             Visual Artists About Software Development. In Proceedings of the 2021 CHI
+     Machinery, New York, NY, USA, Article 344, 16 pages.  https://doi.org/10.1145/             Conference on Human Factors in Computing Systems (CHI ’21). Association for
+     3613904.3642684                                                            Computing Machinery, New York, NY, USA, 1–14.   https://doi.org/10.1145/
+[24] Emilia Giofredi, Monica Bofto, Stefano Calzone, Sara Maria Giannitelli, Alberto             3411764.3445682
+      Rainer, Marcella Trombetta, Pamela Mozetic, and Valeria Chiono. 2016. Pluronic        [43] Jinhua Li, Chengtie Wu, Paul K. Chu, and Michael Gelinsky. 2020. 3D printing
+     F127 hydrogel characterization and biofabrication in cellularized constructs for              of hydrogels: Rational design strategies and emerging biomedical applications.
+      tissue engineering applications. Procedia Cirp 49 (2016), 125–132.                            Materials Science and Engineering: R: Reports 140 (2020), 100543.  https://doi.org/
+[25] Andrew Gleadall. 2021. FullControl GCode Designer: Open-source software for             10.1016/j.mser.2020.100543
+     unconstrained design in additive manufacturing. Additive Manufacturing 46        [44] Jefrey I Lipton and Hod Lipson. 2016. 3D printing variable stifness foams using
+      (2021), 102109.                                                                          viscous thread instability. Scientifc reports 6, 1 (2016), 29996.
+[26] Jaime Gould, Camila Friedman-Gerlicz, and Leah Buechley. 2024. TRAvel Slicer:        [45] Yue Liu, Tianlu Zhao, Wangwei Ju, and Siqi Shi. 2017. Materials discovery and
+     Continuous Extrusion Toolpaths for 3D Printing. In Proceedings of the 37th Annual            design using machine learning.  Journal of Materiomics 3, 3 (2017), 159–177.
+   ACM Symposium on User Interface Software and Technology (Pittsburgh, PA, USA)              https://doi.org/10.1016/j.jmat.2017.08.002 High-throughput Experimental and
+     (UIST ’24). Association for Computing Machinery, New York, NY, USA, Article            Modeling Research toward Advanced Batteries.
+     122, 17 pages.  https://doi.org/10.1145/3654777.3676349                                [46] Michael Mathews and Contributors. 2024. JSDoc.  https://jsdoc.app/o
+[27] Bruna Goveia da Rocha, Janne Spork, and Kristina Andersen. 2022. Making        [47] Andrew M Mcnutt, Anton Outkine, and Ravi Chugh. 2023. A Study of Editor
+     Matters: Samples and Documentation in Digital Craftsmanship. In Proceedings             Features in a Creative Coding Classroom. In Proceedings of the 2023 CHI Con­
+      of the Sixteenth International Conference on Tangible, Embedded, and Embodied              ference on Human Factors in Computing Systems (Hamburg, Germany) (CHI ’23).
+      Interaction (TEI ’22). Association for Computing Machinery, New York, NY, USA,             Association for Computing Machinery, New York, NY, USA, Article 121, 15 pages.
+     Article 37, 10 pages.  https://doi.org/10.1145/3490149.3502261                               https://doi.org/10.1145/3544548.3580683
+[28] Yong He, FeiFei Yang, HaiMing Zhao, Qing Gao, Bing Xia, and JianZhong Fu.        [48] MIDI Association. 2024. MIDI Spec.  https://midi.org/specs
+     2016. Research on the printability of hydrogels in 3D bioprinting.  Scientifc        [49] Ilan E Moyer, Samuelle Bourgault, Devon Frost, and Jennifer Jacobs. 2024.
+      reports 6, 1 (2016), 29977.                                                      Throwing Out Conventions: Reimagining Craft-Centered CNC Tool Design
+[29] Mare Hirsch, Gabrielle Benabdallah, Jennifer Jacobs, and Nadya Peek. 2023.           through the Digital Pottery Wheel. In Proceedings of the CHI Conference on
+     Nothing Like Compilation: How Professional Digital Fabrication Workfows Go         Human Factors in Computing Systems (Honolulu, HI, USA) (CHI ’24). Associ­
+    Beyond Extruding, Milling, and Machines. ACM Transactions on Computer-Human             ation for Computing Machinery, New York, NY, USA, Article 347, 22 pages.
+      Interaction 31, 1 (2023), 1–45.                                                               https://doi.org/10.1145/3613904.3642361
+
+[page 19]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+[50] Stefanie Mueller, Sangha Im, Serafma Gurevich, Alexander Teibrich, Lisa Pfs­        [70] Mert Toka, Devon Frost, Samuelle Bourgault, Avi Farber, Camila Friedman-
+      terer, François Guimbretière, and Patrick Baudisch. 2014. WirePrint: 3D printed               Gerlicz, Raina Lee, Eun-Ha Paek, Pilar Wiley, and Jennifer Jacobs. 2024. Practice-
+     previews for fast prototyping. In Proceedings of the 27th annual ACM symposium             driven Software Development: A Collaborative Method for Digital Fabrica­
+     on User interface software and technology. 273–280.                                          tion Systems Research in a Residency Program. In Proceedings of the 2024
+[51] Stefanie Mueller, Anna Seufert, Huaishu Peng, Robert Kovacs, Kevin Reuss,        ACM Designing Interactive Systems Conference (Copenhagen, Denmark) (DIS
+     François Guimbretière, and Patrick Baudisch. 2019.  FormFab: Continuous                ’24). Association for Computing Machinery, New York, NY, USA, 1192–1217.
+     Interactive Fabrication. In Proceedings of the Thirteenth International Confer­             https://doi.org/10.1145/3643834.3661522
+     ence on Tangible, Embedded, and Embodied Interaction (Tempe, Arizona, USA)        [71] Cesar Torres and Eric Paulos. 2015. MetaMorphe: Designing Expressive 3D
+     (TEI ’19). Association for Computing Machinery, New York, NY, USA, 315–323.           Models for Digital Fabrication. In Proceedings of the 2015 ACM SIGCHI Conference
+     https://doi.org/10.1145/3294109.3295620                                             on Creativity and Cognition (Glasgow, United Kingdom) (C&C ’15). Association
+[52] Lora Oehlberg, Wesley Willett, and Wendy E Mackay. 2015. Patterns of phys­              for Computing Machinery, New York, NY, USA, 73–82.  https://doi.org/10.1145/
+      ical design remixing in online maker communities. In Proceedings of the 33rd             2757226.2757235
+    Annual ACM Conference on Human Factors in Computing Systems. Association        [72] Jasper Tran O’Leary, Gabrielle Benabdallah, and Nadya Peek. 2023. Imprimer:
+      for Computing Machinery, New York, NY, USA, 639–648.                               Computational Notebooks for CNC Milling. In Proceedings of the 2023 CHI Con­
+[53] Christiane Paul, Carol Mancusi-Ungaro, Melva Bucksbaum, and Clémence White.              ference on Human Factors in Computing Systems (Hamburg, Germany) (CHI ’23).
+     2018. Programmed: Rules, Codes, and Choreographies in Art, 1965–2018.  https:             Association for Computing Machinery, New York, NY, USA, Article 207, 15 pages.
+     //whitney.org/exhibitions/programmed                                                     https://doi.org/10.1145/3544548.3581334
+[54] Franklin Pezutti-Dyer and Leah Buechley. 2022. Extruder-Turtle: A Library for        [73] Jasper Tran O’Leary, Thrisha Ramesh, Octi Zhang, and Nadya Peek. 2024. Tan­
+    3D Printing Delicate, Textured, and Flexible Objects. In Proceedings of the Six­           dem: Reproducible Digital Fabrication Workfows as Multimodal Programs. In
+     teenth International Conference on Tangible, Embedded, and Embodied Interaction              Proceedings of the CHI Conference on Human Factors in Computing Systems (Hon­
+     (Daejeon, Republic of Korea) (TEI ’22). Association for Computing Machinery,              olulu, HI, USA) (CHI ’24). Association for Computing Machinery, New York, NY,
+    New York, NY, USA, Article 6, 9 pages.  https://doi.org/10.1145/3490149.3501312           USA, Article 334, 16 pages.  https://doi.org/10.1145/3613904.3642751
+[55] Jake Robert Read, Nadya Peek, and Neil Gershenfeld. 2023. MAXL: Distributed        [74] Tifany Tseng and Mitchel Resnick. 2014. Product versus Process: Representing
+     Trajectories for Modular Motion. In Proceedings of the 8th ACM Symposium           and Appropriating DIY Projects Online. In Proceedings of the 2014 Conference on
+     on Computational Fabrication (New York City, NY, USA) (SCF ’23). Association             Designing Interactive Systems (Vancouver, BC, Canada) (DIS ’14). Association for
+     for Computing Machinery, New York, NY, USA, Article 1, 11 pages.   https:           Computing Machinery, New York, NY, USA, 425–428.  https://doi.org/10.1145/
+     //doi.org/10.1145/3623263.3623362                                                     2598510.2598540
+[56] Jake Robert Read, Jonathan E Seppala, Filippos Tourlomousis, James A Warren,        [75] Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek. 2021. Tools, Tricks,
+     Nicole Bakker, and Neil Gershenfeld. 2024. Online Measurement for Parameter           and Hacks: Exploring Novel Digital Fabrication Workfows on #PlotterTwitter. In
+     Discovery in Fused Filament Fabrication. Integrating Materials and Manufacturing             Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+     Innovation 13, 2 (2024), 541–554.                                                    (Yokohama, Japan) (CHI ’21). Association for Computing Machinery, New York,
+[57] Michael L. Rivera, S. Sandra Bae, and Scott E. Hudson. 2023. Designing a Sus­           NY, USA, Article 594, 15 pages.  https://doi.org/10.1145/3411764.3445653
+     tainable Material for 3D Printing with Spent Cofee Grounds. In Proceedings of        [76] Hannah Twigg-Smith and Nadya Peek. 2023. Dynamic Toolchains: Software
+     the 2023 ACM Designing Interactive Systems Conference (Pittsburgh, PA, USA)              Infrastructure for Digital Fabrication Workfows. In Proceedings of the 36th Annual
+     (DIS ’23). Association for Computing Machinery, New York, NY, USA, 294–311.        ACM Symposium on User Interface Software and Technology. 1–20.
+     https://doi.org/10.1145/3563657.3595983                                               [77] Sebastien G. M. Uzel, Robert D. Weeks, Michael Eriksson, Dimitri Kokkinis, and
+[58] Alec Rivers, Ilan E. Moyer, and Frédo Durand. 2012. Position-correcting tools              Jennifer A. Lewis. 2022. Multimaterial Multinozzle Adaptive 3D Printing of Soft
+      for 2D digital fabrication. ACM Trans. Graph. 31, 4, Article 88 (jul 2012), 7 pages.              Materials. Advanced Materials Technologies (2022).
+     https://doi.org/10.1145/2185520.2185584                                               [78] Robert D Weeks, Jennifer M Ruddock, J Daniel Berrigan, Jennifer A Lewis, and
+[59] Victoria G Rocha, Eduardo Saiz, Iuliia S Tirichenko, and Esther García-Tuñón.           James O Hardin. 2024. In-Situ Rheology Measurements via Machine-Learning
+     2020. Direct ink writing advances in multi-material structures for a sustainable           Enhanced Direct-Ink-Writing. Advanced Intelligent Systems (2024), 2400293.
+      future. Journal of Materials Chemistry A 8, 31 (2020), 15646–15657.                     [79] Christian Weichel, John Hardy, Jason Alexander, and Hans Gellersen. 2015. Re-
+[60] Ryan Schmidt and Matt Ratto. 2013. Design-to-fabricate: Maker hardware requires            Form: integrating physical and digital design through bidirectional fabrication.
+    maker software. IEEE Computer Graphics and Applications 33, 6 (2013), 26–34.               In Proceedings of the 28th Annual ACM Symposium on User Interface Software &
+[61] Sarah Sterman, Molly Jane Nicholas, and Eric Paulos. 2022. Towards Creative             Technology. 93–102.
+     Version Control. Proc. ACM Hum.-Comput. Interact. 6, CSCW2, Article 336 (nov        [80] Karl D.D. Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin, and Mark D. Gross. 2010.
+      2022), 25 pages. https://doi.org/10.1145/3555756                                               Interactive fabrication: new interfaces for digital fabrication. In Proceedings of the
+[62] Blair Subbaraman and Nadya Peek. 2022. p5. fab: Direct Control of Digital Fabri­              Fifth International Conference on Tangible, Embedded, and Embodied Interaction
+     cation Machines from a Creative Coding Environment. In Designing Interactive             (Funchal, Portugal) (TEI ’11). Association for Computing Machinery, New York,
+     Systems Conference. 1148–1161.                                                   NY, USA, 69–72.  https://doi.org/10.1145/1935701.1935716
+[63] Blair Subbaraman and Nadya Peek. 2023. 3D Printers Don’t Fix Themselves:        [81] Shanel Wu, Xavier A Corr, Xi Gao, Sasha De Koninck, Robin Bowers, and Laura
+   How Maintenance is Part of Digital Fabrication. In Proceedings of the 2023 ACM             Devendorf. 2024. Loom Pedals: Retooling Jacquard Weaving for Improvisational
+     Designing Interactive Systems Conference (Pittsburgh, PA, USA) (DIS ’23). As­           Design Workfows. In Proceedings of the Eighteenth International Conference on
+     sociation for Computing Machinery, New York, NY, USA, 2050–2065.  https:              Tangible, Embedded, and Embodied Interaction (Cork, Ireland) (TEI ’24). Asso­
+     //doi.org/10.1145/3563657.3595991                                                           ciation for Computing Machinery, New York, NY, USA, Article 10, 16 pages.
+[64] Lingyun Sun, Jiaji Li, Junzhe Ji, Deying Pan, Mingming Li, Kuangqi Zhu, Yitao              https://doi.org/10.1145/3623509.3633358
+     Fan, Yue Yang, Ye Tao, and Guanyun Wang. 2022. X-Bridges: Designing Tunable        [82] Amit Zoran and Joseph A Paradiso. 2013. FreeD: a freehand digital sculpting tool.
+     Bridges to Enrich 3D Printed Objects’ Deformation and Stifness. In Proceedings             In Proceedings of the SIGCHI conference on human factors in computing systems.
+      of the 35th Annual ACM Symposium on User Interface Software and Technology             2613–2616.
+     (Bend, OR, USA) (UIST ’22). Association for Computing Machinery, New York,
+     NY, USA, Article 20, 12 pages.  https://doi.org/10.1145/3526113.3545710
+[65] Haruki Takahashi and Jeeeun Kim. 2019. 3D Printed Fabric: Techniques for Design
+    and 3D Weaving Programmable Textiles. In Proceedings of the 32nd Annual ACM
+    Symposium on User Interface Software and Technology (New Orleans, LA, USA)
+     (UIST ’19). Association for Computing Machinery, New York, NY, USA, 43–51.
+     https://doi.org/10.1145/3332165.3347896
+[66] Haruki Takahashi and Homei Miyashita. 2017. Expressive Fused Deposition
+     Modeling by Controlling Extruder Height and Extrusion Amount. In Proceedings
+      of the 2017 CHI Conference on Human Factors in Computing Systems (Denver,
+     Colorado, USA) (CHI ’17). Association for Computing Machinery, New York, NY,
+    USA, 5065–5074.  https://doi.org/10.1145/3025453.3025933
+[67] Haruki Takahashi, Parinya Punpongsanon, and Jeeeun Kim. 2020. Programmable
+     flament: Printed flaments for multi-material 3D printing. In Proceedings of the
+     33rd Annual ACM Symposium on User Interface Software and Technology. 1209–
+     1221.
+[68] the Processing Foundation. 2024. p5.js.  https://p5js.org/
+[69] Timea Tihanyi. 2024. Slip Rabbit.  https://www.sliprabbit.org/studio

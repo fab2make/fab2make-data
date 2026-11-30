@@ -1,0 +1,718 @@
+[page 1]
+Mixels: Fabricating Interfaces using Programmable Magnetic
+                              Pixels
+
+          Martin Nisser              Yashaswini Makaram            Lucian Covarrubias
+           MIT CSAIL                    MIT CSAIL                    MIT CSAIL
+          Cambridge, MA, USA                Cambridge, MA, USA                Cambridge, MA, USA
+             nisser@mit.edu                 ymakaram@mit.edu                   lucianc@mit.edu
+
+        Amadou Bah                   Faraz Faruqi                 Ryo Suzuki
+           MIT CSAIL                    MIT CSAIL                       University of Calgary
+          Cambridge, MA, USA                Cambridge, MA, USA                   Calgary, AB, Canada
+            abah@mit.edu                     faruqi@mit.edu                   ryo.suzuki@ucalgary.ca
+
+                                           Stefanie Mueller
+                                       MIT CSAIL
+                                             Cambridge, MA, USA
+                                              stefanie.mueller@mit.edu
+
+           Fabrication Pipeline          Magnetic Pixels                Application Use Cases
+
+                  3-Axis CNC
+                                                        N
+ Control Software                                                            S
+ and User Interface
+
+                 Electromagnetic
+                 Printhead                                                                 Lock and Key                        Haptics
+
+  a                                  Magnetic Sheet   b                         c       Selective Pairing                Guided Assembly
+
+Figure 1: Mixels are interfaces made from programmable magnetic pixels. Users can create Mixels using our custom design
+and fabrication pipeline: (a) an inexpensive hardware add-on consisting of an electromagnet and hall efect sensor clipped on
+to a 3-axis CNC can both write and read magnetic pixels, (b) the resulting magnetic interfaces can be programmed to attract
+and repel only in specifc confgurations and are otherwise agnostic, (c) this enables a variety of applications, ranging from
+selectively paired yet visually identical objects, to haptics and guided assembly.
+
+ABSTRACT                                                   assignments and fabrication instructions to program the magnetic
+In this paper, we present Mixels, programmable magnetic pixels       surface. Our custom hardware add-on based on an electromagnetic
+that can be rapidly fabricated using an electromagnetic printhead      printhead and hall efect sensor clips onto a standard 3-axis CNC
+mounted on an of-the-shelve 3-axis CNC machine. The ability to     machine and can both write and read magnetic pixel values from
+program magnetic material pixel-wise with varying magnetic force      magnetic material. Our evaluation shows that our system can reli­
+enables Mixels to create new tangible, tactile, and haptic interfaces.      ably program and read magnetic pixels of various strengths, that we
+To facilitate the creation of interactive objects with Mixels, we pro­     can predict the behavior of two interacting magnetic surfaces be­
+vide a user interface that lets users specify the high-level magnetic       fore programming them, that our electromagnet is strong enough
+behavior and that then computes the underlying magnetic pixel      to create pixels that utilize the maximum magnetic strength of
+                                                                   the material being programmed, and that this material remains
+                                                               magnetized when removed from the magnetic plotter.
+
+This work is licensed under a Creative Commons Attribution International
+4.0 License.
+
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA                CCS CONCEPTS
+©  2022       Copyright                 held by the owner/author(s).
+                                                                                    • Human-centered computing → Human-computer interac­ACM     ISBN           978-1-4503-9320-1/22/10.
+https://doi.org/10.1145/3526113.3545698                                         tion.
+
+[page 2]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA                                                                                                        Nisser et al.
+
+KEYWORDS                                                      strength (310 Gauss in either polarity for our chosen magnetic ma­
+programmable materials; magnetic interfaces; fabrication;                  terial), and that our magnetic material remains highly magnetized
+                                                     when removed from the magnetic plotter (exhibiting no detectable
+ACM Reference Format:                                               attenuation once programmed). Finally, our evaluation shows that
+Martin Nisser, Yashaswini Makaram, Lucian Covarrubias, Amadou Bah,    we can accurately predict the interaction between two magneti­
+Faraz Faruqi, Ryo Suzuki, and Stefanie Mueller. 2022. Mixels: Fabricating                                                                           cally programmed surfaces, which allows us to create interfaces
+Interfaces using Programmable Magnetic Pixels . In The 35th Annual ACM
+                                                                with strong interactions in a chosen confguration while remaining
+Symposium on User Interface Software and Technology (UIST ’22), October
+                                                                    magnetically agnostic otherwise. We illustrate this with a number29-November 2, 2022, Bend, OR, USA. ACM, New York, NY, USA, 12 pages.
+https://doi.org/10.1145/3526113.3545698                                      of applications that enrich interactions of physical objects through
+                                                                    connection, sensing, and tactile sensation.
+
+1  INTRODUCTION                                           In summary, this paper contributes
+                                                               • A hardware add-on that can write and read arbitrary 2D mag­Advances in digital fabrication tools have enabled users to fabri­
+                                                                                netic patterns of continuously variable magnetic strengths.cate objects with a wide range of properties by modifying physical
+                                                               • A user interface that lets users design and visualize magneticparameters, such as the color [37], surface texture [38], and compli­
+                                                                             patterns with selectively attractive and repulsive behaviors.ance [19, 22] of objects. More recently, digital fabrication tools have
+                                                               • A technical evaluation of our ability to select, program, andalso been used to fabricate objects with other functional properties,
+                                                                         read magnetic pixels from magnetic sheets.such as custom acoustic [10] and optical [45] behaviors.
+                                                               • Novel applications enabled by our programmable magnetic  Magnetic materials, however, still remain far behind this digital
+                                                                               patterns, such as selective pairing, guided assembly, andfabrication revolution [11] despite the fact that magnetic materials
+                                                                              vibration and haptics.hold great promise for interactive applications. For example, re­
+searchers used magnets to create novel tangible interfaces (MechaM­
+                                               2  RELATED WORKagnets [46]), to produce custom tactile sensations (MagneLayer [42]),
+to guide the assembly of 3D objects (DynaBlock [36], ElectroVoxel [21],    Many HCI researchers have explored the use of magnets to create
+Stochastic Self-assembly [20]), and to create actuated interfaces (Pro­      novel tangible and haptic interactions since magnets are inexpen­
+grammable Polarities [24]). However, all of these works either use       sive and widely available, and have also embedded them into cus­
+of-the-shelf magnets (MechaMagnets [46], DynaBlock [36]) or re­     tom 3D printed objects. To further customize magnetic behavior,
+quire manual construction of the customized magnetic materials      researchers have also recently started to create custom programmed
+(FluxPaper [26], MagneLayer [42]).                                 magnetic sheets.
+  More recently, researchers also started to automate the fabrica­
+tion process of custom magnetic materials. For instance, Magnetic     2.1  Magnets for Tangible and Haptic Interaction
+Plotter [40] is a 2D plotter that stamps custom magnetic patterns    Many researchers have leveraged magnets to create novel tangi­
+onto magnetic sheets using two permanent magnets to provide       ble and haptic interactions. One approach focuses on using pas­
+interaction. Although this method supports programming a variety      sive magnets with sensing techniques to create new interaction
+of patterns, Polymagnets [1] introduced a commercial product that       modalities. For example, Magnetic Appcessories [5], GaussBits [17],
+expedites the programming of magnetic pixels and developed a      GaussStones [18], and Geckos [15] employ a magnetometer to de­
+method to create magnets with unique applications such as non-       tect the states of physical inputs and positions of magnetic tangible
+contact attachment. However, researchers have not yet investigated      tokens. Similarly, MagGetz [9], MagnID [6], GaussBricks [16], Gauss-
+how to create a design and fabrication pipeline for programmable      Marbles [12], Magnetic Ring [8], MagneTrack [2] also demonstrate
+magnetic pixels that are selectively attractive, repulsive and agnos­      various applications including interactive games and input controls.
+tic between multiple objects.                                 By combining these sensing approaches with interactive touch dis­
+   In this paper, we introduce Mixels, the frst digital design and       plays, these systems allow users to manipulate and interact with
+fabrication pipeline that creates interfaces based on programmable       digital information via the magnetic tangibles.
+magnetic pixels that exhibit selectively attractive and repulsive        Another approach focuses on methods to actuate or otherwise
+behaviors in specifc confgurations and that otherwise remain ag­      manipulate magnets for dynamic behaviors, using both permanent
+nostic. Mixels fabrication hardware consists of a hardware add-on      magnets and electromagnets to create actuated tangible and tactile
+with an electromagnet for writing magnetic pixels and a hall efect       interfaces. For example, Actuated Workbench [28], ShiftIO [33], Flux-
+sensor for reading magnetic pixels mounted on a 3-axis CNC ma­     Marker [35], and Reactile [34] move and control passive magnets on
+chine. Mixels design interface allows users to create magnetic pixel      a 1D or 2D surface to create actuated tangible interfaces. ZeroN [14]
+patterns that exhibit desired attractive, repulsive, or agnostic behav­      uses an electromagnetic control system to levitate and manipulate
+iors. On export, the designed magnetic pixel patterns are translated      permanently magnetic objects for mid-air tangible interaction. Us­
+into fabrication instructions, allowing the plotter to program mag­      ing electromagnets, researchers have explored various applications,
+netic faces without manual intervention. Our evaluation shows      such as creating haptic interfaces (Omni [13], MAGHair [7]), provid­
+that our system can reliably program magnetic pixels (within 0.3%      ing drawing guidance (dePENd [39]), and supporting collaboration
+accuracy) of diferent strengths, that we can identify the polarity of     (PICO [29]). Taking inspiration from these works, we explore how
+a programmed pixel via our magnetic reader, that our chosen elec­     programmable magnetic pixels can expand the range of applications
+tromagnet is strong enough to create pixels of maximum magnetic     and design space of current magnetic interfaces.
+
+[page 3]
+Mixels: Fabricating Interfaces using Programmable Magnetic Pixels                                           UIST ’22, October 29-November 2, 2022, Bend, OR, USA
+
+2.2  Embedding Magnetic Behavior into Objects     3  MIXELS: PLOTTING MAGNETIC PIXELS
+Recently, researchers have also used magnets to add functionality      Mixels are programmable magnetic pixels that can be rapidly fab­
+to 3D printed objects. For example, Programmable Polarities [20],      ricated using an electromagnetic printhead mounted on an of­
+MagTics [30], and 3D Printed Electromagnets [31] leverage elec­      the-shelve 3-axis CNC machine. To program magnetic pixels, our
+tromagnets to make the 3D printed objects interactive. However,     system consists of (1) the magnetic plotter hardware, (2) the control
+the use of electromagnets requires power to operate, which de­      software that sends commands to the magnetic plotter hardware,
+creases portability and ease of fabrication. Researchers have thus     and (3) a design user interface that allows the user to specifc desired
+also utilized passive magnets to build unpowered, inexpensive inter­     magnetic behaviors. Figure 1 illustrates each of the components of
+active devices. For example, Mechamagnets [46] demonstrate how      our system and highlights several application scenarios.
+embedded static magnets in 3D printed parts can deliver various
+                                                          Magnetic Pixels Concept: At a high-level, the goal of our system is
+mechanical behavior for physical inputs. Embedded magnets for
+                                                                         to magnetize each “pixel” of a magnetic sheet to create a pixel-wise
+3D printed objects are used to provide haptic feedback (Magneto-
+                                                                magnetic pattern. Our hardware applies a magnetic feld to specifc
+Haptics [25], Ogata et al. [27]), construct objects (Dynablock [36]),
+                                                                       locations on the magnetic sheet to magnetize and demagnetize
+and prototype electronics (Oh, Snap! [32], LittleBits [4]). However,
+                                                                            pixels one by one, allowing us to program the polarity of each pixel
+existing works only use discretely sourced, of-the-shelf magnets.
+                                                                          in the soft magnetic sheet. The programmed magnetic pixels allow
+In contrast, our work explores how to digitally program magnetic
+                                                                       users to create pairs of magnetic interfaces that (1) attract, (2) repel,
+materials with custom patterns to create objects capable of new
+                                                          and (3) are agnostic (i.e., neither attract nor repel each other) to
+forms of interaction.
+                                                              each other in specifc confgurations. Figure 2 further illustrates
+                                                                     the concept and design space of magnetic pixels. By leveraging this
+                                                                           functionality, users can create various applications, ranging from
+2.3  Programmed Magnetic Sheet                            selective pairing, to guided assembly and haptics.
+To create more custom magnetic behaviors, researchers also investi­     Design and Fabrication Pipeline: To support users in creating
+gated how to program magnetic sheets. A programmable magnetic     and reprogramming magnetic pixel patterns, we created a design
+sheet is a soft magnetic sheet that can be programmed into a de­     and fabrication pipeline that automates fabrication and abstracts
+sired magnetic pattern. HCI researchers have demonstrated the     away the underlying domain knowledge about how magnetic pixels
+great potential of this approach to create custom tactile, haptic,     need to be laid out to accomplish attraction, repulsion, and agnosti­
+and tangible interfaces. For example, Magnetic Plotter [40] explored      cism via a design tool that allows for high-level input. We modifed
+how to fabricate programmable magnetic sheets that can generate     an of-the-shelve 3D printer (SnapMaker) and use its 3-axis motion
+various diferent tactile sensations for haptic interaction. To pro­      platform to actuate our magnetic plotter hardware add-on, which
+gram the sheet, Magnetic Plotter uses a neodymium magnet that is       consist of an electromagnet and hall efect sensor to both write and
+stronger than the sheet, which allows greater fexibility than just      read the polarity of magnetic sheets at each pixel individually. The
+using a non-programmed approach such as Bump Ahead [44]. Flux-     hardware add-on, control software and high-level design input via
+Paper[26] also explores a magnetically programmable paper, which      the user interface allow the user to create uniquely patterned soft
+allows physical movement and dynamic actuation. Beyond a simple      magnetic materials.
+pattern, MagneLayer [42] introduces a layered approach, which can
+                                                            Magnetization and Demagnetization Cycle: To create magneticcreate more complex 2D patterns by combining diferent patterns
+                                                                                pixels, users insert the magnetic sheet into the plotter. The electro­of the sheet. By leveraging these capabilities, Magnetact [41] and
+                                                           magnet is then turned on and polarized either in ’North’ or ’South’Magnetact Animals [43] demonstrate various applications in kinetic
+                                                                          direction to increase the magnetic sheet’s strength until maximumtoys or interactive haptic interfaces for touchscreen devices. Finally,
+                                                                            saturation. The electromagnet is then turned of and the user can re­Polymagnets [1] is a commercial product that leverages dedicated
+                                                       moved the magnetic sheet from the magnetic plotter. After removalmachinery to program individual pixels, creating magnets with
+                                                             from the magnetic plotter, the strength of the magnetic sheet dropsunique applications such as non-contact attachment and rotational
+                                                               only marginally, i.e. retains a signifcant portion of its magneticlocking between two objects. However, researchers have not yet
+                                                                        strength. If the user wishes to reprogram the magnetic pattern,investigated how to create a design and fabrication pipeline for
+                                                                   they can reinsert the magnetic sheet in the magnetic plotter, whichprogrammable magnetic pixels that 1) supports interfaces with
+                                                               demagnetizes the soft magnetic sheet by turning on the electro­selectively attractive, repulsive and agnostic behaviors between
+                                                           magnet in the opposite direction of the pixel that needs to be reset,multiple objects, 2) supports digitally reading magnetic pixels to al­
+                                                                   before starting the process of reprogramming the new magneticlow for local reprogramming, and 3) is inexpensive and reproducible
+                                                                          pixel value in any polarity (North or South).by users; since Polymagnets is a commercial product, the fabrica­
+tion device is not available to researchers and it is unclear how
+users are supported in creating magnetic pixel layouts of desired    4  MAGNETIC PLOTTER HARDWARE ADD-ON
+behaviors. Our work is thus the frst to develop a digital design and     To make our method available to a wide range of users, we build
+fabrication pipeline to support users in creating interfaces based      our magnetic plotter as an inexpensive add-on that can be clipped
+on programmable magnetic pixels that exhibit selectively attrac­     on to a 3-axis CNC (e.g., we use the SnapMaker 3-in-1). Our add-on
+tive and repulsive behaviors in specifc confgurations and that       consists of an Arduino Nano microcontroller, an electromagnet, an
+otherwise remain agnostic.                                           H-bridge, and a hall efect sensor encased in a 3D-printed housing,
+
+[page 4]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA                                                                                                        Nisser et al.
+
+Figure 2: Benefts of Mixels. Mixels leverages its ability to program 2D patterns to construct interfaces that are attractively
+selective using matrix algebra. It supports designing and plotting arbitrary 2D magnetic patterns in a pixelwise manner,
+extending the ability to plot lines. It uses digital control by afxing a hardware add-on to a CNC for precision plotting. It uses
+an electromagnet rather than permanent magnets for plotting, the polarity of which can be digitally controlled. The current
+through this electromagnet can be continuously regulated to program continuously valued magnetic pixels. By encoding
+mutually orthogonal matrix values as magnetically programmed pixels, we can program interfaces that are not just attractive
+or repulsive, but agnostic to each other. Using a Hall efect sensor on our add-on, we can read back programmed magnetic pixels
+for further manipulation and re-programming. Our user interface supports users to specify behaviors in terms of attraction,
+repulsion and agnosticism, and can compute the underlying magnet assignments automatically.
+
+costing only $62 in parts. We use our add-on to program commer­      addition, once demagnetized, they can be reprogrammed (that is,
+cially available and inexpensive soft magnetic sheet (X-bet, 26 mil      remagnetized) using a weak magnetic feld. However, the draw­
+thickness) that costs $0.008/cm2.                                  back is that soft magnetic materials have a lower overall magnetic
+                                                                     strength than magnetically hard materials.
+Magnetic Sheet Material: We chose a "soft" magnetic sheet mate­
+rial because soft magnetic materials are more easily reprogrammable     Electromagnet: We chose an electromagnet over a permanent
+than hard magnetic materials. This is because soft magnetic ma­     magnet because we can change the polarity of an electromag­
+terials are more easily demagnetized under a magnetic feld. In      net digitally by changing the direction of current applied to it.
+                                                                        In addition, electromagnets allow us to continuously vary the mag­
+                                                                           netic strength of each pixel by regulating the magnitude of current
+                                                               through them [40, 42]. However, cylindrical electromagnets of the
+                                                          same diameter as permanent magnets exhibit less magnetic strength
+                                                           and thus, the resulting magnetic pixels are weaker. To create mag­
+                                                                        netic pixels of the same strength without trading-of resolution,
+                                                 we therefore shaped the electromagnet into a cone that narrows
+                                                           where it touches the magnetic sheet material. Since the narrow tip
+                                                                    concentrates the magnetic fux, our shaped electromagnet creates
+                                                                a stronger magnetic pixel than a permanent magnet for the same
+                                                                          pixel size.
+
+                                                         Writing Magnetic Pixels: To create magnetic pixels, we use an
+                                                                electromagnet that is comprised of a cylindrical permalloy core
+                                                     (10mm diameter, 20mm length) wrapped with 250 turns of 20 AWG
+                                                                         wire, with the last 5mm of one end fled to a cone whose tip writes
+                                            3mm wide pixels. The core has a relative permeability of �� = 90000,
+                                                                a factor of 40 greater than most brittle ferrite cores typically used
+                                                                           for electromagnets. The electromagnet is coupled to the hardware
+                                                             add-on via a spring-loaded pogo pin, giving it compliance as the
+                                                                           plotter touches it to the sheet surface. To drive the electromagnet
+Figure 3: Magnetic plotter: (a) add-on mounted onto a 3-axis       bidirectionally, we connect it to a full H bridge we built using
+CNC. (b) add-on electronics viewed from above. (c) Close-      four relays (Omron 1718H1) driven by 2 MOSFETs (IRFZ44N) and
+up of the plotting end efector, consisting of an cone-tipped      shunted with fyback diodes (1N4752A). Given these features, our
+electromagnet for writing and a hall efect sensor for reading     method allows us to program magnetic pixels in both polarizations
+magnetic programs.                                               using a single magnet without user intervention. Each pixel requires
+
+[page 5]
+Mixels: Fabricating Interfaces using Programmable Magnetic Pixels                                           UIST ’22, October 29-November 2, 2022, Bend, OR, USA
+
+0.7 seconds to program, drawing 130W from an ofboard power    6  DESIGNING MAGNETIC PIXEL
+supply to energize the electromagnet during this period and 200mW      INTERACTIONS
+otherwise. We recorded no excessive heating of the electromagnet,
+                                            We developed a user interface (Figure 4) to support the design of
+and no observable wear on the CNC even after prolonged use
+                                                               magnetic pixel layouts with desired behaviors. The user interface
+(i.e., we programmed 1500 pixels consecutively to test the add-on’s
+                                                                     allows users to design and visualize custom magnetic patterns and
+durability in operation).
+                                                                          their interactions and automatically converts these patterns into
+Reading Magnetic Pixels: To read magnetic pixels programmed       instructions for plotting them with the hardware add-on. The user
+onto the sheet, we use a hall efect sensor (MUZHI 49E) conditioned       interface also visualizes magnetic pixel patterns that were scanned
+by a voltage comparator (LM393) on a breakout board. This allows     from a previously programmed magnetic surface, which allows
+us to read both the direction and magnitude of the magnetic polari­      users to discover, copy or edit previously programmed patterns for
+ties of individual pixels and to store these values digitally, which     new applications. To showcase these features, our user interface
+can be later used with our user interface to copy, edit and "paste"      supports three design modes: editing individual pixels, pair genera­
+(program) pixels, even if the pixel value was previously unknown       tion, and Canvas interaction. The user interface is built as a web
+to the user. In contrast, passive magnetic viewing flm can only      application on an Amazon Web Services EC2 instance. We created
+detect the magnetic strength but cannot distinguish "North" from      the backend with the Django framework, and used React to design
+"South". In addition, since it is an analog method the results seen      the user interface itself.
+under viewing flm cannot be easily transferred to digital tools.
+                                                         6.1  Design Modes for Magnetic Pixel Patterns
+5 CONTROL SOFTWARE                               Editing Individual Magnetic Pixels: In this mode, the user can
+Our control software sends (1) movement commands to the CNC       edit each magnetic pixel individually (Figure 4a). Users frst click the
+machine to move the hardware add-on over a specifc magnetic      ’Generate’ button, which creates a 2D matrix of user-defned size
+pixel, and (2) commands to the electromagnet and hall efect sensor       consisting of individual pixels. Users can then click each individual
+for writing and reading magnetic pixel values at the specifc location.      pixel to assign them as ’North’, ’South’, or ’Demagnetized’. The
+The CNC and the hardware add-on’s microcontroller (Arduino) are      ’Export’ button then saves the pixel assignments as a matrix (.pkl
+both connected to a laptop via USB cables. We run a local server on       fle) with values of 1 for ’North’ pixels and -1 for ’South’ pixels,
+the laptop to communicate with the CNC machine and the add-on.     which is used by the control software to program the magnetic
+A python script on the server accesses the CNC’s and hardware      pattern using the hardware add-on. Instead of starting with an
+add-on’s serial channels using the Pyserial library to both send     empty matrix, users can also use the ’Import’ button to load a
+commands and retrieve data via the serial port.                       previously scanned magnetic pixel pattern. Users can then edit
+                                                                        individual pixels of the scanned matrix to re-program the scanned
+Writing Magnetic Pixels: To plot a pattern, users run a python
+                                                                       pattern for new applications. When hitting the ’Export’ button, the
+script with the ’plot’ parameter and input a previously designed
+                                                                exported matrix generated will only account for changed pixels
+magnetic pixel matrix (.pkl fle format). The .pkl fle contains the
+                                                                                                           (i.e., saves all unchanged pixels as ’0’ values), which saves plotting
+magnetic pixel matrix as a 2D array with elements stored as 1 for
+                                                                 time when only a few pixels require changes.
+’North’ pixels and -1 for ’South’ pixels. To plot the matrix, the CNC
+moves to the frst pixel and after the pixel has been programmed by      Pair Generation: This mode allows creating pairs of magnetic
+the electromagnet moves translationally (in X or Y) one pixel width      surfaces that are attractive to each other when overlapping in one
+at a time. Between each pixel, the CNC rises and descends by 3 mm      specifc confguration but that are not attractive to each other in
+(in Z) to clear the sheet surface. Unchanged pixels are defned as 0      other confgurations or when overlapping with other programmed
+in the .pkl fle and the CNC skips these to save plotting time. After       surfaces. Users can generate a desired number of pairs by entering
+the CNC moved to a specifc pixel location, the python script sends      the number of matrices and then clicking the ’Generate’ button.
+a command to the microcontroller connected to the electromagnet      This will then display the magnetic matrix pairs in the user inter­
+to polarize the electromagnet in the correct direction (i.e., either       face. Figure 4a shows that the matrices in each pair are opposite,
+’North’ or ’South’) before turning it of.                                              i.e. where one pixel is black (’North’), the other is white (’South’),
+                                                             such that they perfectly attract when they are directly superim­
+Reading Magnetic Pixels: To read a pattern, users run the python
+                                                                    posed. However, when there is a translation of one or more pixels
+script with the ’scan’ parameter and the size of the matrix as input.
+                                                             between the surfaces, they will be agnostic to each other due to the
+To read the matrix, the CNC moves to the frst pixel and after the
+                                                                   orthogonality in these matrices. Similarly, the programmed pairs
+pixel has been read by the hall efect sensor moves translationally
+                                                                     are also agnostic to the magnetic matrices in the other generated
+(in X or Y) one pixel width at a time. Similar to plotting, between
+                                                                           pairs in all confgurations. After generating the pairs, users can use
+each pixel, the CNC rises and descends by 3 mm (in Z) to clear the
+                                                                    the ’export’ button to export the matrices collectively for plotting
+sheet surface. After the CNC moved to a specifc pixel location, the
+                                                                      as a set of .pkl fles.
+python script sends a command to the microcontroller connected to
+the hall efect sensor to read the magnetic pixel value. The magnetic     Canvas interaction: While the previous mode allowed users to
+pixel readings are then saved as a .pkl fle. The .pkl fle can then     defne pair-wise interactions, the ’Canvas interaction’ mode al­
+be uploaded to the user interface, which then shows the magnetic      lows users to defne how a smaller magnetic matrix should interact
+polarity at each pixel.                                                  across a larger magnetic area, or ’canvas’ (Figure 4c). To defne the
+
+[page 6]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA                                                                                                        Nisser et al.
+
+Figure 4: Mixel’s user interface with three diferent design modes: (a) Individual Pixels: users can edit each pixel directly and
+assign a value of either ’North’, ’South’, or ’Demagnetized’, (b) Pair Generation: users can create pairs of matrices which are
+maximally attractive to each other in specifc confgurations, but agnostic to other pairs, (c) Canvas interaction: allows users to
+defne how a smaller matrix should interact with a larger matrix, i.e. either attract, repel, or be agnostic at each location.
+
+interaction, users frst use the ’choose token’ button to load the      of magnetic surfaces, the algorithm needs to be extended when
+smaller matrix, which they previously designed in the user inter­      multiple pairs of surfaces need to be selectively attractive/repulsive
+face. Next, they defne the larger magnetic matrix by specifying the      both within the pair and with other pairs. For instance, in the ap­
+number of rows and columns and then initializing the larger mag­      plication example shown in Figure 12, a letter should only connect
+netic matrix by clicking the ’generate’ button. The generated larger      to its correct neighbor and not to other letters to form the correct
+magnetic matrix is then automatically partitioned into ’metapixels’     word. To accomplish selective attraction/repulsion across multi­
+whose size is equal to the smaller magnetic matrix. Users can then      ple pairs of magnetic surfaces, we create new pairs of Hadamard
+click each metapixel to assign whether the smaller magnetic matrix      matrices by permuting the rows of the original matrix generated
+should interact with that region attractively, repulsively, or agnos­      recursively [3]. Once many such pairs have been created, we com­
+tically. In Figure 4c, the larger magnetic matrix can be designed as      pute the 2D cross-correlation between these permuted matrices and
+topological hills and plateaus on a map; a smaller magnetic matrix      then choose only those matrices that maximize mutual agnosticism
+afxed to a user’s fnger will feel a repulsive force when moved     between pairs [23].
+over a red region, indicating a hill, but remain agnostic elsewhere.
+After programming the surface, users click the ’Export’ button to    7  EVALUATION
+export the .pkl fles for programming both magnetic surfaces.
+                                            We evaluated how reliably the electromagnet can program the
+                                                                magnetic sheet, if the electromagnet can fully saturate the sheet to
+6.2  Selective Attraction and Repulsion              endow it with its greatest possible strength, how long the magnetic
+Both in the ’pair generation’ and the ’Canvas interaction’ design      sheet remains magnetized when removed from the electromagnet,
+mode, our user interface generates patterns that attract or repel    how accurately we can create pixels with continuous magnetic
+only when aligned in specifc locations and orientations. In all other       strength, and how accurately we can read magnetic pixel values.
+confgurations, those patterns are agnostic.
+Selective Attraction: To accomplish selective attraction, we gen­     7.1  Reliability of Magnetic Programming
+erate one matrix of the pair as a so-called ’Hadamard’ matrix, and    We frst evaluated how reliably the magnetic strength of individual
+the second matrix of the pair as the complement of the Hadamard.      pixels can be programmed, which is necessary to ensure consistent
+In a Hadamard matrix, every row and every column are orthogonal.      behavior.
+Thus, when the complement of the Hadamard is moved across the
+                                                           Procedure: We collected data by energizing the electromagnet
+original Hadamard matrix, they are agnostic in each confguration
+                                                             between 0A and 10A, in increments of 1A, in both North and South
+except when in perfect alignment, which is when they attract. To
+                                                                              directions. For each applied current, we recorded the magnetic feld
+initialize a Hadamard matrix with orthogonal rows and columns,
+                                                                              at the conic tip of the electromagnet using a Gaussmeter (AlphaLab
+we use a recursive generation algorithm [3].
+                                                              GM-2). We repeated the measurements 4 times, and computed the
+Selective Repulsion: Selective repulsion works in the same way     mean and standard deviation at each increment.
+to selective attraction, except that the second matrix is identical
+                                                                Results: Figure 5 shows the resulting magnetization curve, also
+to the original Hadamard matrix. Thus, when both matrices are
+                                                     known as the B-H curve, for the electromagnet. The electromagnet
+moved across each other, they are agnostic in each confguration
+                                                                         saturates at 0.302T and the measurements exhibit an average stan­
+except when in perfect alignment, which is when they repel.
+                                                               dard deviation of 1.01mT, yielding a highly reliable feld that can
+Multiple Pair Agnosticism: While the method described above      be generated within 0.3%. The curve is symmetric and exhibits no
+works to create selective attraction and repulsion for a single pair       hysteresis, allowing programming both North and South polarities
+
+[page 7]
+Mixels: Fabricating Interfaces using Programmable Magnetic Pixels                                           UIST ’22, October 29-November 2, 2022, Bend, OR, USA
+
+reliably. The electromagnet can be turned completely of by remov­
+ing power from the coil; this is illustrated by the curve intersecting
+the origin, showing that the induced B feld collapses when the H
+feld is set to 0, signifying very low coercivity and remanence.
+
+                                                             Figure 6: Sheet hysteresis curves when the sheet is fully sat­
+                                                           urated (major loop, blue) and when it is less than fully sat­
+                                                           urated (minor loops, red). Major loop is labeled to indicate
+                                                                             (a) positive and (b) negative saturation; (c) positive and (d)
+                                                              negative remanence; (e) positive and (f) negative coercivity.
+Figure 5: Electromagnet B-H curve. The electromagnet satu­
+rates at 0.34T at both (a) positive (’North’) and (b) negative
+(’South’) ends.
+                                                                        (Figure 6a). We then de-energized the electromagnet, reducing the
+                                                                    current in increments of 0.6A, until the applied current was 0A,
+7.2 Maximum Magnetic Field Strength               and measured the feld strength of the material. The magnetic
+                                                                 feld strength of the sheet with the electromagnet turned of isNext, we evaluated if the electromagnet is strong enough to fully
+                                                     shown in Figure 6(c), and is the material’s remanence. We thensaturate the magnetic sheet, which allows creating applications that
+                                                                  continued by applying current to the electromagnet in the oppositeleverage the material’s maximum magnetic strength (fux density).
+                                                                             direction; a negative current in Figure 6, increasing the magnitude of
+Procedure: Data was generated by touching the conic end of the       this negative current in increments of 0.6A until the feld strength
+electromagnet to the sheet material, energizing the electromag­      of the sheet was 0T. This is indicated in Figure 6(e), and is the
+net, then de-energizing the electromagnet and measuring the feld      material’s coercivity. The same procedure used to generate the
+strength of the material sheet where it was programmed. We in­     curve 6(f,a,c,e), is used to plot the remaining curve 6(e,b,d,f) by
+creased the strength of the electromagnet’s magnetic feld by in­      continuing to polarize the electromagnet in the opposite direction
+creasing the current applied to it from 0A (Figure 6f) upwards in       starting from 6(e). We repeated this 4 times and computed the mean
+0.6A increments, measuring the feld strength of the sheet where     and standard deviation at each increment.
+it was programmed with each increment. We continued this pro­
+                                                                Results: Unlike for the electromagnet, the magnetization curvecedure until an increase the electromagnet’s feld produced no
+                                                                         for the magnetic sheet generated in Figure 6 reveals a phenome­additional magnetization of the sheet (Figure 6a).
+                                                         non known as magnetic hysteresis, which is the dependence of the
+Results: Figure 6 shows the plotted data starting from 6(f) and end­      current magnetization of the sheet on its magnetic history. The
+ing at 6(a). The procedure showed that an external feld generated      hysteresis generated by saturating the material, shown in blue, is
+using ���� = 10� was the minimum current required to saturate     known as the major loop. The asymmetry in this hysteresis is what
+the sheet. The curve shows that our electromagnet design is strong      enables the sheet to stay magnetized after programming. The hys­
+enough to saturate the sheet (at 0.0344T), generating as much force       teresis curve indicates a low coercivity, indicating that the material
+as possible for applications. In contrast, an equivalently sized pixel        is easily re-programmed with a weak external magnetic feld, and
+programmed by a cylindrical permanent magnet (neodymium, 3mm       exhibits high remanence, illustrated by the negligible attenuation
+diameter, 6mm length) was 0.032T.                                     of the material’s magnetic feld strength after the electromagnet
+                                                                                         is turned of following saturation. The average standard deviation
+7.3  Permanence of Magnetic Field                          for the major loop was 6.81mT, and the standard deviation at each
+We also evaluated the ability of pixels programmed in the magnetic      point is illustrated in the fgure to indicate its repeatability.
+sheet to stay magnetized after programming; their remanence, and
+the ease with which they can be de-magnetized; their coercivity.      7.4  Continuous Magnetic Strength
+Procedure: We begun by following the procedure used to evaluate    We evaluated if we can program pixels with continuous magnetic
+saturation, detailed above, using ���� = 10� to saturate the sheet       strengths, by reliably programming the sheet in a way that does not
+
+[page 8]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA                                                                                                        Nisser et al.
+
+fully saturate it. This results is so-called ’minor’ hysteresis loops,
+as shown by red and orange curves in Figure 6.
+
+Procedure: Data used to evaluate the minor curves were gathered
+using the same strict order as for the major loop, following the
+loop anti-clockwise. As mentioned previously, an external feld
+generated using ���� = 10� fully saturates the sheet. To investigate
+the efect of not fully saturating the sheet, we therefore chose
+felds created with lower current using ���� = 3.3�, 6.6�. We then
+repeated the procedure outlined in section 7.3, beginning at Figure
+6(f) and following each loop anti-clockwise back to its starting
+point. We repeated this 4 times for each ���� , and computed the
+mean and standard deviation at each increment.
+                                                               Figure 7: Histogram of magnetic pixel values scanned by hall
+Results: Figure 6 shows the two magnetization curves when the                                                          efect sensor. North- and South-oriented pixels are clearly
+feld strengths were generated with currents through the electro­                                                                diferentiated.
+magnet of 3.3A and 6.6A. The average standard deviation for 3.3A
+and 6.6A curves are 5.85mT and 6.69mT respectively, and the stan­
+dard deviation at each point is illustrated in the fgure. This shows
+that the hysteresis loops can be utilized for programming a range
+of magnetization strengths.
+
+7.5  Accuracy of Reading Magnetic Pixel Values
+We evaluated how accurately we can read magnetic pixel values
+with our hall efect sensor.
+
+Procedure: We programmed 150 North-oriented (with normalized
+fux of -1) and 150 South-oriented pixels (with normalized fux +1),
+and recorded the magnetic strength both with the hall efect sensor
+and with the Gaussmeter to obtain a ground-truth estimate.
+
+Results: The recorded magnetic pixel strengths as measured by the
+hall efect sensor are shown in normalized form as a histogram in
+Figure 7. North-oriented pixels are shown in red and South-oriented
+pixels are shown in blue. As can be seen in the fgure, the read
+values exhibit signifcant noise with recorded values distributed
+widely around their ground truths of -1 and +1. Ground-truth mea­
+surements taken with a Gaussmeter showed that the programmed
+values were accurate, thus the noise is introduced by the inaccuracy
+of the hall efect sensor. However, since both the south and north
+regions have non-overlapping distributions, we can still diferen­
+tiate between magnetically North- and South-oriented pixels. A
+higher quality hall efect sensor would be required to accurately
+measure pixels that were programmed with continuously variable
+magnetic strengths.                                            Figure 8: Predicted and measured magnetic interactions
+                                                when two patterns, a checkerboard and a Hadamard matrix,
+                                                               are cross-correlated with their negatives.
+7.6  Predicted vs Measured Interaction
+Finally, we evaluated how accurately we can predict magnetic in­
+                                                           Simulation Results: Figure 8(b) shows the predicted interaction
+teractions in terms of attraction, repulsion and agnosticism.
+                                                           between each matrix. We generated the predicted values by com­
+Procedure: We created two magnetic pixel designs in our user      puting the normalized cross-correlation between each matrix and
+interface (Figure 8a): (1) an 8x8 checkerboard pattern of ’North’ and        its complement. This efectively implies taking the sum of all attrac­
+’South’ programmed pixels, and (2) an order-8 Hadamard matrix.       tive (-1) and repulsive (+1) pixel interactions, and dividing by the
+We also created their complement matrices: the corresponding     number of pixels. As a result, cross-correlation values of -1 desig­
+magnetic pixel pattern produced by multiplying each matrix by      nate perfect attraction, +1 is perfect repulsion and 0 is agnosticism.
+-1. We then translated each matrix pixel-by-pixel, in both X and Y    When the checkerboard matrix and Hadamard matrix are centered
+directions, across its complement and evaluated the resulting force     on their respective complements, they are by defnition attractive
+at each increment.                                                         at every pixel, yielding a value of -1. Elsewhere, the checkerboard
+
+[page 9]
+Mixels: Fabricating Interfaces using Programmable Magnetic Pixels                                           UIST ’22, October 29-November 2, 2022, Bend, OR, USA
+
+produces oscillating attractive and repulsive interactions with every
+pixel-wise translation, whereas the Hadamard remains perfectly
+agnostic in pure X-translation and Y-translation, and maximally
+agnostic for mixed translation.
+
+Physical Results: Figure 8(c) shows measured data. We measured
+this data by frst programming the patterns on magnetic sheets
+(25mm side square). We then afxed one magnetic sheet onto a
+scale (KUBEI pocket, 0.1mN accuracy) placed on the CNC baseplate.
+The other sheet was mounted onto the CNC arm, which trans­
+lated the patterns pixel-wise one pixel at a time (while keeping the
+magnetic sheet in a planar orientation and 0.5mm apart from the
+mounted sheet). We then recorded the force at each location using
+the scale. As can be seen in Figure 8, the measured data corresponds
+well visually with the simulated cross correlation, showing we can
+predict magnetic interactions between arbitrarily programmed mag­
+netic sheets accurately before physically programming them. The
+two square faces of 25mm side length were measured to exhibit
+an attractive force of 1.09N, corresponding to 1.74 kPa. In shear,
+the faces could withstand 1.31N, a high value likely caused by the
+exceptionally high friction coefcient (1.15) of rubber.
+
+8  APPLICATIONS
+We built a number of applications to demonstrate how pixel-wise
+programmed magnetic interfaces enable novel use cases.
+                                                             Figure 9: Each magnetic face exhibits a unique force profle
+Unique Force Profles: Figure 9 shows how we can create objects    when placed on a second magnet, which can be detected via
+that exhibit unique force profles. We programmed three magnetic     a pressure sensor that then lights up the corresponding LED.
+faces (marked green, yellow, and red) with diferent magnetic pat­
+terns and afxed them to the bottom of 3D-printed handles. When
+each of the handles is placed on a platform housing a second magnet
+below a pressure sensor, the unique force profle is registered by the
+microcontroller connected to the pressure sensor and subsequently
+lights up the associated colored LED. We created the diferent force
+profles by designing the magnetic patterns in the user interface
+using the mode for directly programming individual pixels.
+
+Attachments with Specifc Orientations: Figure 10 shows how
+we can magnetically program attachments that only permit placing
+objects in specifc locations and orientations. We used the user      Figure 10: Storage of objects that will only adhere to a work-
+interface’s pair generation mode and after plotting the pairs, we     shop wall in particular locations and orientations.
+attach one magnetic face with double sided tape to a workshop
+wall and the paired complement to the associated tool. As a result,
+                                                       Guided Assembly: Figure 12 shows how we can create structures
+the tools will only bond when placed at the correct location on the
+                                                                          that guide the user how to correctly assemble them. In the example
+workshop wall and in the correct orientation.
+                                                              shown, four blocks when assembled correctly form the word ’UIST’.
+Selectively Pairing Objects: Figure 11 shows how we can use the     To ensure the blocks assemble in the correct way, we use the pair
+user interface’s pair generation mode to create selectively paired      generation mode in the user interface to program selectively mating
+locks and keys. For this, we attach one magnetic face on the key      patterns on the faces between cubes. The result is that the cubes
+(foreground) and the matching paired complement to the lock (back­     adhere magnetically only when assembled correctly to form the
+ground). For example, the yellow key opens a lock to the hidden      word, and cannot be assembled in any other way. To visualize
+yellow surface, but not others. Keys can be programmed to open      the letters on the top surface, we use the user interface’s mode
+multiple locks by plotting multiple identical lock patterns, and vice       for programming individual pixels to draw the letters and after
+versa. In addition, both locks and keys can be quickly reprogrammed       plotting them onto magnetic sheet material we overlay them with
+for new security requirements. Moreover, unlike physical keys, the      magnetic viewing flm to make the magnetic pattern visible to
+structure of the magnetic keys is invisible to the naked eye. This      the user. This illustrates the selective patterns’ ability to provide
+therefore combines the reprogrammability and imperceptibility of      afordances that guide human assembly tasks, and our ability to
+digital keys with the forces of physically actuated keys.                 plot arbitrary magnetic patterns as visual textures.
+
+[page 10]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA                                                                                                        Nisser et al.
+
+                                                       Using the Electromagnet to both Write and Read: We can
+                                                                       further simplify the hardware add-on by using the electromagnet
+                                                                       to read pixels as well as write them. To accomplish this, we can
+                                                                     leverage Faraday’s law to induce a voltage in the coil as it crosses
+                                                                     the pixels’ fux lines. This technique has been utilized to both read
+                                                          and write audio tape cassettes from a single electromagnet head
+                                                                           for several decades, and thus is promising for our system as well.
+
+                                                      Continuous Pixels: Although our hardware can support pixels
+                                                               with continuous magnetic strength, our user interface and control
+                                                                   software currently only support binary pixels of ’North’ or ’South’
+                                                                           direction. For future work, we plan to extend the user interface
+                                                         by allowing users to assign continuous pixel values by visualiz­
+                                                                  ing these in grayscale and then tailoring the current through the
+                                                                   electromagnet accordingly during plotting via the control software.
+Figure 11: Selectively magnetic lock-and-key systems. Col-     Increasing Plotting Speed: To accelerate plotting speed, we can
+ored locks (solid lines) mate with keys of the associated color    afx multiple electromagnets in an array onto the add-on, which
+(dashed line), but not others.                                           will allow us to program multiple pixels in parallel.
+
+                                                             Increasing Magnetic Pixel Strength: For future work, we will
+                                                                        investigate how to increase the magnetic pixel strength by using
+                                                                        materials capable of supporting higher magnetic fux densities com­
+                                                                  bined with more powerfully coercive magnetic plotters. This would
+                                                                permit great pixel strengths for the same programming times but
+                                                  may require more complex electronics.
+
+                                                               Printing 3D Magnetic Structures: Recent advances in 3D printing
+                                                            flament have also produced magnetic flament. For future work,
+                                                 we will explore how we can leverage such magnetic flament to
+Figure 12: Selectively attractive faces between the cubes guide
+                                                              both print the structure and as well as the magnetic behavior in
+users into the correct assembly. The letters are plotted onto
+                                                           one pass to program 3D magnetic objects.
+the top surface of the cubes and made visible with magnetic
+viewing flm.
+                                               10  CONCLUSION
+Haptic Feedback: Figure 13 shows how we can create an arbi­      In this paper, we presented Mixels, programmable magnetic pixels
+trarily large magnetically programmed canvas that provides haptic       that can be rapidly fabricated using an electromagnetic printhead
+feedback to a user’s fnger that has a magnetically programmed     mounted on an of-the-shelve 3-axis CNC machine. We demon­
+token attached to it. The canvas is programmed to exhibit repulsion       strated how Mixel’s design and fabrication pipeline allows users
+at chosen locations and agnosticism at others. Coupled with a pro­      to quickly create applications with desired magnetic behaviors.
+jector, an image, or mixed reality media, this setup can be utilized    We discussed how Mixel’s hardware add-on allows to both write
+to create tactile representations of physical landscapes.              and read magnetic pixels and how Mixel’s user interface abstracts
+                                                      away the underlying pixel assignment and allows users to specify
+                                                                          high-level behaviors, such as selective attraction and repulsion, and
+                                                                otherwise agnostic behavior. We showed in our evaluation that
+                                                              our electromagnet can reliably create pixels of specifc magnetic
+                                                                    strength on magnetic sheet material, that the pixels exhibit maxi­
+                                          mum magnetic strength and that the material remains magnetized
+                                                                 without attenuation after programming. Finally, we showed a range
+                                                                         of applications from selective pairing to guided assembly and hap-
+                                                                                           tics. For future work, we plan to further optimize the hardware to
+Figure 13: A hand-held token can be programmed to exhibit      use the electromagnet to both write and read magnetic pixel values,
+specifc interactions with any location on a programmed      to accelerate plotting times and increase magnetic pixel strength,
+sheet.                                                      and to explore fabricating 3D geometries with magnetic behaviors
+                                                                         in one go by 3D printing with magnetic flament.
+
+9  LIMITATIONS AND FUTURE WORK
+                                      REFERENCES
+In the next section, we discuss limitations of our approach and lay          [1]  [n.d.]. Polymagnets (last accessed July 26, 2022). http://www.polymagnet.com/
+out directions for future work.                                                    polymagnets/
+
+[page 11]
+Mixels: Fabricating Interfaces using Programmable Magnetic Pixels                                           UIST ’22, October 29-November 2, 2022, Bend, OR, USA
+
+ [2] Takehiro Abe and Daisuke Sakamoto. 2021. MagneTrack: Magnetic Field Separa­        [19] Stefanie Mueller, Bastian Kruck, and Patrick Baudisch. 2013. LaserOrigami: laser-
+      tion Method for Continuous and Simultaneous 1-DOF Tracking of Two-Magnets.             cutting 3D objects. In Proceedings of the SIGCHI Conference on Human Factors in
+     Association for Computing Machinery, New York, NY, USA.  https://doi.org/10.           Computing Systems. 2585–2592.
+     1145/3447526.3472052                                                                 [20] Martin Nisser, Leon Cheng, Yashaswini Makaram, Ryo Suzuki, and Stefanie
+ [3] Davide Baltieri, Roberto Vezzani, and Rita Cucchiara. 2010. Fast background             Mueller. 2021. Programmable Polarities: Actuating Interactive Prototypes with
+      initialization with recursive Hadamard transform. In 2010 7th IEEE International           Programmable Electromagnets. In The Adjunct Publication of the 34th Annual
+     Conference on Advanced Video and Signal Based Surveillance. IEEE, 165–171.          ACM Symposium on User Interface Software and Technology. 121–123.
+ [4] Ayah Bdeir. 2009. Electronics as Material: LittleBits. In Proceedings of the 3rd        [21] Martin Nisser, Leon Cheng, Yashaswini Makaram, Ryo Suzuki, and Stefanie
+      International Conference on Tangible and Embedded Interaction (Cambridge, United              Mueller. 2022. ElectroVoxel: Electromagnetically Actuated Pivoting for Scalable
+    Kingdom) (TEI ’09). Association for Computing Machinery, New York, NY, USA,           Modular Self-Reconfgurable Robots. In 2022 International Conference on Robotics
+     397–400.  https://doi.org/10.1145/1517664.1517743                                   and Automation (ICRA). IEEE, 4254–4260.
+ [5] Andrea Bianchi and Ian Oakley. 2013. Designing Tangible Magnetic Appces­        [22] Martin Nisser, Christina Chen Liao, Yuchen Chai, Aradhana Adhikari, Steve
+      sories. In Proceedings of the 7th International Conference on Tangible, Embedded and            Hodges, and Stefanie Mueller. 2021. LaserFactory: a laser cutter-based electrome­
+     Embodied Interaction (Barcelona, Spain) (TEI ’13). Association for Computing Ma­             chanical assembly and fabrication platform to make functional devices & robots.
+     chinery, New York, NY, USA, 255–258.  https://doi.org/10.1145/2460625.2460667              In Proceedings of the 2021 CHI Conference on human factors in computing systems.
+ [6] Andrea Bianchi and Ian Oakley. 2015. MagnID: Tracking Multiple Magnetic             1–15.
+     Tokens. In Proceedings of the Ninth International Conference on Tangible, Embedded,        [23] Martin Nisser, Yashaswini Makaram, Faraz Faruqi, Ryo Suzuki, and Stefanie
+    and Embodied Interaction (Stanford, California, USA) (TEI ’15). Association for              Mueller. 2022. Selective Self-Assembly using Re-Programmable Magnetic Pixels.
+    Computing Machinery, New York, NY, USA, 61–68.  https://doi.org/10.1145/              In 2022 IEEE International Conference on Intelligent Robots and Systems (IROS). To
+     2677199.2680582                                                                     Appear.
+ [7] Roger Boldu, Mevan Wijewardena, Haimo Zhang, and Suranga Nanayakkara.        [24] Martin Nisser, Yashaswini Makaram, and Stefanie Mueller. 2021. Stochastic Self-
+     2020. MAGHair: A Wearable System to Create Unique Tactile Feedback by Stimu­           Assembly with Magnetically Re-programmable Voxels. In ACM Symposium on
+      lating Only the Body Hair. Association for Computing Machinery, New York, NY,            Computational Fabrication, Demonstration.
+    USA.  https://doi.org/10.1145/3379503.3403545                                         [25] Masa Ogata. 2018. Magneto-Haptics: Embedding Magnetic Force Feedback for
+ [8] Victor Cheung and Audrey Girouard. 2019. Tangible Around-Device Interac­             Physical Interactions. In Proceedings of the 31st Annual ACM Symposium on User
+     tion Using Rotatory Gestures with a Magnetic Ring. In Proceedings of the 21st               Interface Software and Technology (Berlin, Germany) (UIST ’18). Association for
+      International Conference on Human-Computer Interaction with Mobile Devices and           Computing Machinery, New York, NY, USA, 737–743.  https://doi.org/10.1145/
+      Services (Taipei, Taiwan) (MobileHCI ’19). Association for Computing Machinery,            3242587.3242615
+    New York, NY, USA, Article 26, 8 pages.  https://doi.org/10.1145/3338286.3340137        [26] Masa Ogata and Masaaki Fukumoto. 2015. FluxPaper: Reinventing Paper with
+ [9] Sungjae Hwang, Myungwook Ahn, and Kwang-yun Wohn. 2013.  MagGetz:           Dynamic Actuation Powered by Magnetic Flux. In Proceedings of the 33rd Annual
+     Customizable Passive Tangible Controllers on and around Conventional Mobile        ACM Conference on Human Factors in Computing Systems (Seoul, Republic of
+     Devices. In Proceedings of the 26th Annual ACM Symposium on User Interface            Korea) (CHI ’15). Association for Computing Machinery, New York, NY, USA,
+     Software and Technology (St. Andrews, Scotland, United Kingdom) (UIST ’13).             29–38.  https://doi.org/10.1145/2702123.2702516
+     Association for Computing Machinery, New York, NY, USA, 411–416.  https:        [27] Masa Ogata and Yuki Koyama. 2021. A Computational Approach to Magnetic
+     //doi.org/10.1145/2501988.2501991                                                     Force Feedback Design. In Proceedings of the 2021 CHI Conference on Human
+[10] Yoshio Ishiguro and Ivan Poupyrev. 2014. 3D Printed Interactive Speakers. In              Factors in Computing Systems. 1–12.
+     Proceedings of the SIGCHI Conference on Human Factors in Computing Systems        [28] Gian Pangaro, Dan Maynes-Aminzade, and Hiroshi Ishii. 2002. The Actuated
+     (Toronto, Ontario, Canada) (CHI ’14). Association for Computing Machinery,           Workbench: Computer-Controlled Actuation in Tabletop Tangible Interfaces. In
+    New York, NY, USA, 1733–1742.  https://doi.org/10.1145/2556288.2557046                  Proceedings of the 15th Annual ACM Symposium on User Interface Software and
+[11] Yoonho Kim, Hyunwoo Yuk, Ruike Zhao, Shawn A Chester, and Xuanhe Zhao.             Technology (Paris, France) (UIST ’02). Association for Computing Machinery, New
+     2018.  Printing ferromagnetic domains for untethered fast-transforming soft             York, NY, USA, 181–190.  https://doi.org/10.1145/571985.572011
+      materials. Nature 558, 7709 (2018), 274–279.                                            [29] James Patten and Hiroshi Ishii. 2007. Mechanical Constraints as Computational
+[12] Han-Chih Kuo, Rong-Hao Liang, Long-Fei Lin, and Bing-Yu Chen. 2016. Gauss-            Constraints in Tabletop Tangible Interfaces. In Proceedings of the SIGCHI Con­
+     Marbles: Spherical Magnetic Tangibles for Interacting with Portable Physical Con­              ference on Human Factors in Computing Systems (San Jose, California, USA)
+      straints. In Proceedings of the 2016 CHI Conference on Human Factors in Computing            (CHI ’07). Association for Computing Machinery, New York, NY, USA, 809–818.
+     Systems (San Jose, California, USA) (CHI ’16). Association for Computing Machin­             https://doi.org/10.1145/1240624.1240746
+      ery, New York, NY, USA, 4228–4232.  https://doi.org/10.1145/2858036.2858559          [30] Fabrizio Pece, Juan Jose Zarate, Velko Vechev, Nadine Besse, Olexandr Gudozhnik,
+[13] Thomas Langerak, Juan José Zárate, David Lindlbauer, Christian Holz, and Otmar             Herbert Shea, and Otmar Hilliges. 2017. MagTics: Flexible and Thin Form Factor
+      Hilliges. 2020. Omni: Volumetric Sensing and Actuation of Passive Magnetic Tools            Magnetic Actuators for Dynamic and Wearable Haptic Feedback. In Proceedings
+      for Dynamic Haptic Feedback. Association for Computing Machinery, New York,              of the 30th Annual ACM Symposium on User Interface Software and Technology
+     NY, USA, 594–606.  https://doi.org/10.1145/3379337.3415589                           (Québec City, QC, Canada) (UIST ’17). Association for Computing Machinery,
+[14] Jinha Lee, Rehmi Post, and Hiroshi Ishii. 2011. ZeroN: Mid-Air Tangible Interac­         New York, NY, USA, 143–154.  https://doi.org/10.1145/3126594.3126609
+     tion Enabled by Computer Controlled Magnetic Levitation. In Proceedings of the        [31] Huaishu Peng, François Guimbretière, James McCann, and Scott Hudson. 2016.
+     24th Annual ACM Symposium on User Interface Software and Technology (Santa        A 3D Printer for Interactive Electromagnetic Devices. In Proceedings of the 29th
+     Barbara, California, USA) (UIST ’11). Association for Computing Machinery, New           Annual Symposium on User Interface Software and Technology (Tokyo, Japan)
+     York, NY, USA, 327–336.  https://doi.org/10.1145/2047196.2047239                         (UIST ’16). Association for Computing Machinery, New York, NY, USA, 553–562.
+[15] Jakob Leitner and Michael Haller. 2011. Geckos: combining magnets and pressure              https://doi.org/10.1145/2984511.2984523
+     images to enable new tangible-object design and interaction. In Proceedings of        [32] Martin Schmitz, Jan Riemann, Florian Müller, Stefen Kreis, and Max Mühlhäuser.
+     the SIGCHI Conference on Human Factors in Computing Systems. 2985–2994.                 2021.  Oh, Snap! A Fabrication Pipeline to Magnetically Connect Conven­
+[16] Rong-Hao Liang, Liwei Chan, Hung-Yu Tseng, Han-Chih Kuo, Da-Yuan Huang,              tional and 3D-Printed Electronics. In Proceedings of the 2021 CHI Conference
+     De-Nian Yang, and Bing-Yu Chen. 2014. GaussBricks: Magnetic Building Blocks           on Human Factors in Computing Systems (Yokohama, Japan) (CHI ’21). Asso­
+      for Constructive Tangible Interactions on Portable Displays. In Proceedings of the              ciation for Computing Machinery, New York, NY, USA, Article 420, 11 pages.
+    SIGCHI Conference on Human Factors in Computing Systems (Toronto, Ontario,             https://doi.org/10.1145/3411764.3445641
+     Canada) (CHI ’14). Association for Computing Machinery, New York, NY, USA,        [33] Evan Strasnick, Jackie Yang, Kesler Tanner, Alex Olwal, and Sean Follmer. 2017.
+     3153–3162.  https://doi.org/10.1145/2556288.2557105                                               shiftio: Reconfgurable tactile elements for dynamic afordances and mobile inter­
+[17] Rong-Hao Liang, Kai-Yin Cheng, Liwei Chan, Chuan-Xhyuan Peng, Mike Y.              action. In Proceedings of the 2017 CHI Conference on Human Factors in Computing
+     Chen, Rung-Huei Liang, De-Nian Yang, and Bing-Yu Chen. 2013. GaussBits:             Systems. 5075–5086.
+     Magnetic Tangible Bits for Portable and Occlusion-Free near-Surface Interactions.        [34] Ryo Suzuki, Jun Kato, Mark D Gross, and Tom Yeh. 2018. Reactile: Programming
+     In Proceedings of the SIGCHI Conference on Human Factors in Computing Systems          swarm user interfaces through direct physical manipulation. In Proceedings of
+      (Paris, France) (CHI ’13). Association for Computing Machinery, New York, NY,              the 2018 CHI Conference on Human Factors in Computing Systems. 1–13.
+    USA, 1391–1400.  https://doi.org/10.1145/2470654.2466185                             [35] Ryo Suzuki, Abigale Stangl, Mark D Gross, and Tom Yeh. 2017. Fluxmarker:
+[18] Rong-Hao Liang, Han-Chih Kuo, Liwei Chan, De-Nian Yang, and Bing-Yu Chen.           Enhancing tactile graphics with dynamic tactile markers. In Proceedings of the
+     2014. GaussStones: Shielded Magnetic Tangibles for Multi-Token Interactions             19th International ACM SIGACCESS Conference on Computers and Accessibility.
+    on Portable Displays. In Proceedings of the 27th Annual ACM Symposium on User             190–199.
+      Interface Software and Technology (Honolulu, Hawaii, USA) (UIST ’14). Association        [36] Ryo Suzuki, Junichi Yamaoka, Daniel Leithinger, Tom Yeh, Mark D Gross, Yoshi­
+     for Computing Machinery, New York, NY, USA, 365–372.  https://doi.org/10.             hiro Kawahara, and Yasuaki Kakehi. 2018. Dynablock: Dynamic 3d printing for
+     1145/2642918.2647384                                                                      instant and reconstructable shape formation. In Proceedings of the 31st Annual
+                                                           ACM Symposium on User Interface Software and Technology. 99–111.
+
+[page 12]
+UIST ’22, October 29-November 2, 2022, Bend, OR, USA                                                                                                        Nisser et al.
+
+[37] Haruki Takahashi, Parinya Punpongsanon, and Jeeeun Kim. 2020. Programmable        [42] Kentaro Yasu. 2020. MagneLayer: Force Field Fabrication by Layered Magnetic
+     Filament: Printed Filaments for Multi-Material 3D Printing. Association for Com­              Sheets. In Proceedings of the 2020 CHI Conference on Human Factors in Computing
+     puting Machinery, New York, NY, USA, 1209–1221.  https://doi.org/10.1145/             Systems. 1–9.
+     3379337.3415863                                                                      [43] Kentaro Yasu and Masaya Ishikawa. 2021. Magnetact Animals: A Simple Kinetic
+[38] Cesar Torres, Tim Campbell, Neil Kumar, and Eric Paulos. 2015. HapticPrint:            Toy Kit for a Creative Online Workshop for Children. Association for Computing
+     Designing Feel Aesthetics for Digital Fabrication. In Proceedings of the 28th Annual            Machinery, New York, NY, USA.  https://doi.org/10.1145/3411763.3451533
+   ACM Symposium on User Interface Software and Technology (Charlotte, NC, USA)        [44] Kentaro Yasu and Yuichiro Katsumoto. 2015. Bump Ahead: Easy-to-Design Haptic
+     (UIST ’15). Association for Computing Machinery, New York, NY, USA, 583–591.            Surface Using Magnet Array. In SIGGRAPH Asia 2015 Emerging Technologies
+     https://doi.org/10.1145/2807442.2807492                                                 (Kobe, Japan) (SA ’15). Association for Computing Machinery, New York, NY,
+[39] Junichi Yamaoka and Yasuaki Kakehi. 2013. DePENd: Augmented Handwriting           USA, Article 3, 3 pages.  https://doi.org/10.1145/2818466.2818478
+    System Using Ferromagnetism of a Ballpoint Pen. In Proceedings of the 26th        [45]  Jiani Zeng, Honghao Deng, Yunyi Zhu, Michael Wessely, Axel Kilian, and Stefanie
+     Annual ACM Symposium on User Interface Software and Technology (St. Andrews,             Mueller. 2021.  Lenticular Objects: 3D Printed Objects with Lenticular Lens
+     Scotland, United Kingdom) (UIST ’13). Association for Computing Machinery,             Surfaces That Can Change Their Appearance Depending on the Viewpoint. In
+    New York, NY, USA, 203–210.  https://doi.org/10.1145/2501988.2502017                  The 34th Annual ACM Symposium on User Interface Software and Technology
+[40] Kentaro Yasu. 2017.  Magnetic plotter: a macrotexture design method using              (Virtual Event, USA) (UIST ’21). Association for Computing Machinery, New
+     magnetic rubber sheets. In Proceedings of the 2017 CHI Conference on Human             York, NY, USA, 1184–1196.  https://doi.org/10.1145/3472749.3474815
+      Factors in Computing Systems. 4983–4993.                                              [46] Clement Zheng, Jeeeun Kim, Daniel Leithinger, Mark D Gross, and Ellen Yi-Luen
+[41] Kentaro Yasu. 2019. Magnetact: Magnetic-Sheet-Based Haptic Interfaces for            Do. 2019. Mechamagnets: Designing and fabricating haptic and functional physi­
+    Touch Devices. In Proceedings of the 2019 CHI Conference on Human Factors in               cal inputs with embedded magnets. In Proceedings of the Thirteenth International
+     Computing Systems (Glasgow, Scotland Uk) (CHI ’19). Association for Computing             Conference on Tangible, Embedded, and Embodied Interaction. 325–334.
+     Machinery, New York, NY, USA, 1–8.  https://doi.org/10.1145/3290605.3300470

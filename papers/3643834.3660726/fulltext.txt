@@ -1,0 +1,867 @@
+[page 1]
+SeamSleeve: Robust Arm Movement Sensing through
+                  Powered Stitching
+
+          Olivia G Ruston               Adwait Sharma                Mike Fraser
+           ogr20@bath.ac.uk                   as5339@bath.ac.uk                  mike.fraser@bristol.ac.uk
+    Department of Computer Science      Department of Computer Science      Department of Computer Science
+            University of Bath                     University of Bath                    University of Bristol
+          Bath, United Kingdom                 Bath, United Kingdom                   Bristol, United Kingdom
+
+                      Overlocked & Power
+                      Overlocked & Ground
+                        Plain Seam
+
+    a.                             b.                                              c.
+
+Figure 1: SeamSleeve is a novel sensing mechanism that uses powered seams as sensing channels, retaining traditional fabric
+design benefts for comfortable and robust motion capture. (a) we empirically evaluate and compare diferent designs to
+determine the optimal placement of seams and sensing channels; (b) we demonstrate that our approach can efectively train
+and classify arm movements; (c) we propose SeamSleeve for rehabilitation exercises beyond the clinic.
+
+ABSTRACT                           KEYWORDS
+Despite signifcant advances in interactive clothing over the past       e-textiles, interactive garments, conductive stitching, everyday
+decade, e-textiles lack traditional fabric robustness and comfort.     movement tracking
+SeamSleeve provides a method for using garment seams as sensing
+channels while retaining the benefts of regular clothing design. We    ACM Reference Format:
+power conductive seams at low voltages to stitch together everyday       Olivia G Ruston, Adwait Sharma, and Mike Fraser. 2024. SeamSleeve: Robust
+                                                       Arm Movement Sensing through Powered Stitching. In Designing Interactivefabric panels, resulting in a novel sensing mechanism capable of de­
+                                                                          Systems Conference (DIS ’24), July 01–05, 2024, IT University of Copenhagen,
+tecting arm movements. Our frst empirical study (n=10) identifes
+                                                                  Denmark. ACM, New York, NY, USA, 14 pages. https://doi.org/10.1145/
+optimal seam design and placement on the sleeve, by comparing tra­                                                                          3643834.3660726
+ditional seam forms in the context of sensing capabilities. A second
+study (n=14) demonstrates that our minimal sensing approach is
+capable of successfully classifying 8 arm exercises with an accuracy    1  INTRODUCTION
+of 84%. Our fndings support the efectiveness of the approach in
+                                                                  Signifcant advances in interactive clothing over the past decadeareas such as longitudinal physiotherapeutic rehabilitation beyond
+                                                              have been driven by innovations in e-textile weaving and knittingthe clinic, enabling everyday motion capture.
+                                                                                    [9, 22, 52]. E-textiles ofer benefts over device-based sensing on
+                                                                   the body, including the ability to better capture body movementCCS CONCEPTS
+                                                                           at a high resolution in close proximity to joints and muscles [6,
+• Hardware → Sensor devices and platforms; • Human-centered                                                                              59]. However, e-textile fabrics can compromise the mechanical
+computing → Ubiquitous and mobile computing systems and                                                                      robustness, wearer comfort, or aesthetic range of garments made
+tools.                                                            from more commonplace fabrics.
+                                                                        In SeamSleeve, we explore how robust, comfortable and er­
+                                                            gonomic interactive garments might be created through the design
+                                                                        of seams in clothing, rather than the fabric panels themselves. In­
+This work is licensed under a Creative Commons
+Attribution-NonCommercial-NoDerivs International 4.0 License.                     stead of designing e-textile fabric panels as sensors, we explore
+                                                                    sensing capabilities of seams that stitch fabrics together. Seams pro­
+DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark                      vide the opportunity for broad sensing of body movement, while
+© 2024 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-0583-0/24/07                                            retaining the benefts of modern clothing design (as shown in Fig­
+https://doi.org/10.1145/3643834.3660726                                     ure 1). Seams in garments ofer a natural pathway for power and
+
+                                                     1134
+
+[page 2]
+DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark                                                             Olivia G Ruston, Adwait Sharma, and Mike Fraser
+
+conductive sensing channels [55], while still allowing close align­     movement of the wearer [52]. Woven e-textiles have been devel­
+ment between musculo-skeletal body movement and the electrical     oped that enable capacitive sensing [62], and pressure and strain
+properties of the material. Seams can also be used in conjunction      sensing [9, 45]. SmartSleeve [46] and GestureSleeve [56] are both
+with traditional and proven manufacturing garment patterns and      constructed from layered conductive and non-conductive textiles
+materials. Our initial interest has been in sleeve design, because      acting as resistive pressure sensors. In addition to sensing, weaving
+capturing wider arm movements such as elbow bends or whole-arm      has been used to enable triboelectric energy generation [17]
+gestures, creates new design opportunities not available to typical         After weaving, knitting is the second most popular technique
+wearable devices.                                                          for fabric formation, used in clothing due to its comfort and ability
+  Our approach includes two main studies. Firstly, we select sleeve      to ft the body [35]. Digital knitting machines have been widely
+designs and materials in common use, and create a range of sleeves      used in research approaches to creating soft sensors. Variables,
+that vary in seam and sensing channel confgurations. We com­      including knit structure and combination of materials, allow for
+pare these designs to identify optimal seam and sensing channel       fabrics to be knitted with various resistive, piezo-resistive, and
+placement within the scope of existing garment manufacturing       capacitive properties that can used in sensing. The stretchy nature
+practices. Secondly, we use the selected sleeve reference design to       of knitted materials makes them especially suited for use as strain
+collect and classify seam data refecting arm movements. For this      sensors [5, 43, 50, 51]. Liu et al [30] present a study of soft and
+second study, we selected physiotherapy exercises as an example      fexible knitted sensors to monitor joint motion accurately and
+application. A common intervention for elbow and shoulder pain        reliably. I/O Braid weaves conductive and optical fbres in a braided
+involves stretching and strengthening exercises, which can help to      pattern to enhance gesture sensing [41]. KnitUI is an interactive
+improve the range of motion and strength of the two joints, help­     and sensing interface using resistive pressure sensing enabled by
+ing to alleviate pain and prevent further injury. Monitoring and      conductive yarns and multi-layer machine knitting techniques [31].
+supporting rehabilitation beyond the clinic is important to ensure    A similar approach is used in SpaceR, a force sensor based on spacer
+adequate repetition and precision, but it is not possible to classify       fabrics [2]. Digital weft knitting can be used to produce capacitive
+the full range of exercises using existing wearables.                  touch sensors, again using a combination of conductive and non-
+  We demonstrate three key contributions:                          conductive yarns [33, 58].
+                                                                Both weaving and knitting techniques allow for multiple sensors
+    • Powered seams are capable of detecting arm movement, and
+                                                                         to be produced on a single sample. However, it is difcult to create a
+      the data follow reproducible patterns that can be classifed
+                                                             network of sensors in knitted fabrics due to the knit geometries and
+      through training per user to robustly identify diferent forms
+                                                                     difculties in creating vertical conductive traces [43]. Networking
+       of movement.
+                                                                                circuits is a key challenge in the development of e-textile garments
+    • We explore the placement and number of sensing channels
+                                                                          that require knowledge of fashion and tailoring as well as material
+     and seams in a sleeve. One sensing channel typically oper­
+                                                           and electronics [12].
+       ates efectively. Multiple channels can be mutually contra­
+       dictory, and so don’t necessarily enhance the signal-noise
+        ratio. Two seams, one on either side of the elbow bend, en­     2.2  Sensing with Stitching
+      hance the detection of both bicep and tricep arm movements.
+                                                           While e-textile research has been dominated by fabric production
+     Type of seam is also important, with French seams ofering
+                                                                       techniques, authors have explored the direct stitching of conductive
+      multi-channel opportunities, but plain seams also perform­
+                                                                 yarns with sewing machines to create circuits [19, 21], to produce
+      ing robustly.
+                                                       sewn sensors [3, 15, 34, 44], and actuators [37, 54]. Pinstripe [24]
+    • To illustrate an application, we show that seam data can be
+                                                                                         is a technique that uses deformation of fabric as an eyes-free con­
+      used to train and classify arm movements for rehabilitation
+                                                                  tinuous input channel. Eighteen lines are stitched in parallel us­
+       exercises beyond the clinic.
+                                                                    ing a combination of conductive thread and standard black cotton
+In the next section, we summarise related work, focusing on how the      thread, enabling users to interact by pinching and rolling fabric.
+e-textiles community has developed sensing opportunities through      StretchEBand [60] is a stretchable fabric sewn down the centre with
+fabric and stitching, the wider HCI research landscape applied to      a line of conductive stitch. When stretched, the electrical resistance
+interactive sleeves, and a review of the basic fabrication of garments       of the stitching decreases. Both of these sensors can be retroftted
+necessary to understand the context of our work.                       into existing garments. Other techniques aim to exploit sewing as
+                                                                       part of the construction of textile garments and objects. Kono and
+2  RELATED WORK                                   Watanabe describe a sewing technique for actuating textiles along
+                                                                   the axis of a stitch [26]. Nabil et al. combine sewing techniques
+2.1  Sensing with e-textiles                               with novel materials such as thermochromic thread, shape-memory
+E-textiles need to be comfortable to wear, accurate in detecting and       alloy wire and copper wire to infuence fabric deformation [37].
+classifying movement, compatible with widespread manufacturing     More than it Seams [55] proposes the use of low voltage zigzag
+processes, and be integrated into everyday domestic routines. Many       stitching to sense torso movement. Gioberto et al [14] detect bends
+of the e-textile fabrics used in garment construction are produced     and folds in fabric by measuring changes in resistance. The au­
+through weaving [22]. Project Jacquard is a technique for weaving      thors use coverstitch, a four thread stitch including one conductive
+fabric that detects surface gestures to enable new interaction possi­      thread that is similar to an overlocking stitch, creating a robust
+bilities in clothing, though the fabrics are not used to sense body      fnish while allowing stretch. The structure of the sensor enables
+
+                                                     1135
+
+[page 3]
+SeamSleeve: Robust Arm Movement Sensing through Powered Stitching                                DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark
+
+short-circuits when the sensor contacts itself, which is shown to     ways they are connected through seams, including stitch type and
+be a reliable indicator of self-intersecting folds. Nonetheless, there      a range of fabric overlap designs.
+is limited work that considers the role of seams in smart garments,        These choices all afect the ways the garment moves and fexes
+whether as sensors or to connect components.                       with the body, suiting diferent fabrics, garment types, and wearer
+  Wider research has considered aspects of garment construction       activities. Sleeve construction, for example, varies depending on
+such as placement of components on a garment [28, 32, 49], the       function, aesthetics, and materials. Sleeves can be set-in, meaning
+impact of garment sizing [18, 20], and designing for repeated wear      attached to an armhole, or laid-on as part of the bodice pattern as
+[36]. A number of systems support human activity recognition by       in kimonos. Diferent sleeve shapes can be created by adapting the
+combining machine learning and distributed sensors across cloth­      basic sleeve block, such as the size of the armhole and the depth
+ing items to study and improve physical performance. For example,      of the sleeve cap. Fabric can be added to create a looser sleeve
+SwimMaster [10] uses this approach to evaluate swim stroke ef­      or be taken in to create a tighter ft. We have concentrated on the
+ciency, and HulaMove [63] uses waist movement data from multiple      construction of set-in sleeves, which are most common, for example,
+on-body sensors. WovenProbe [23] is an on-skin interface that uses       in t-shirts, shirts, and sweaters.
+lace weaving techniques to sense index fnger movements in combi­       Seams join fabric pieces together. There are diferent types of
+nation with a thumb-based inertial measurement unit. The authors     seams for diferent purposes. The simplest is a plain seam; two
+also integrate an NFC coil that ofoads power and data to a more      pieces are sewn together wrong sides facing, leaving a raw seam
+traditional wearable accessory.                                       fnish. French seams (Figure 2) are more complicated, but they
+                                                                   provide both a stronger join and a neater seam fnish. In this case,
+2.3  Smart Sleeves                                             the ‘spare’ edges of material are folded in on each other like pursed
+                                                                                          lips, creating a second line of stitching that tucks together the twoSleeve design is of growing interest and a number of authors have
+                                                                     material edges into neat ‘tubes’. These are most often used whendeveloped sleeve designs for smart clothing. We consider the design
+                                                            working with lightweight and delicate fabrics.of sleeves with embedded movement sensing. Sleeves are commonly
+used in HCI to capture gestures, arm movements and other forms of
+physical input, and can also be equipped with actuators to generate
+haptic feedback and diferent forms of output. GestureSleeve [56]
+is a novel-system for smart watches using touch-enabled textiles.
+SmartSleeve [46] is constructed from a layered textile which acts as
+a resistive pressure sensor that can detect surface and deformation
+gestures. PneuSleeve [66] is a fabric sleeve which generates hap-
+tic stimuli by controlling pneumatic pressure inside embroidered,
+stretchable tubes. Skill-sleeve [25] acts as an electrode, enabling
+Electrical Muscle Stimulation to be used beyond the lab. Knibbe et al
+present a fabrication process involving the layering of three fabrics,
+including a conductive stretch knit fabric that replaces wiring and
+avoids hard/soft connection points. Zhou et al [65] sense movement
+in upper body and arms, based on fabric pressure sensors incorpo­
+rated into the back of a tight-ftting long-sleeve t-shirt. Recently,
+Li et al. demonstrated the use of graphene strain sensors for arm
+gesture recognition [27].
+
+3  DESIGN & CONSTRUCTION
+                                                            Figure 2: Above: French seam used in Two-SeamSleeve and
+3.1  Garment Design Primer                           French-SeamSleeve, Below: Plain seam, used in the Seam-
+The design of clothing manufacturing techniques and processes      Sleeve reference design and Side-SeamSleeve
+represents an entire feld of research [13]. As the recent systematic
+review by Pouta and Mikkonen demonstrates, across diverse areas       As shown in Figure 3, sleeve patterns are often made from a
+of HCI research the focus is on textile design and not wider garment      single piece of fabric, joined at the sides with the seam located
+manufacturing and production [53]. Fabric panels are the subject of      under the arm. The seam can’t be seen when the arm is in a relaxed
+signifcant materials and weaving research, but these make up only       position. This is known as a one-piece sleeve. This pattern is drafted
+a fraction of wider clothing manufacturing process innovations.        using a set of arm measurements: round sleeve, round elbow, round
+   Basic garments are designed in blocks or slopers, template shapes       wrist, sleeve length, underarm length, and elbow length. Two-piece
+which can be used to cut out patterns from the chosen material      designs are also used, especially for tailored suits and coats. The
+[4]. These are two-dimensional templates that in combination in­      additional seam enables the separate pieces to better follow the
+form the shape and size of fabric pieces to construct a garment.      curvature of the elbow and improve the ftting. Two-piece sleeve
+Typical garment blocks include sleeves, bodice, skirt, and trousers.      patterns can be drafted from one-piece sleeve patterns, using those
+When sculpting 2D fabric into 3D garments, there are signifcant     same arm measurements to make adjustments that create curvature
+opportunities to explore the cut and shape of the patterns and the     around the elbow. One seam follows down past the elbow, the
+
+                                                     1136
+
+[page 4]
+DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark                                                             Olivia G Ruston, Adwait Sharma, and Mike Fraser
+
+   a.                                             b.
+
+   c.                                             d.
+
+Figure 3: Multi-step process of constructing sleeves involving (a) pinning the pattern, (b) cutting out fabric pieces, (c) sewing
+seams, and (d) creating the fnal garment.
+
+second is closer to the front of the arm. Whether one-piece or two-      for the average on-stretch resistance value on the twentieth stretch.
+piece, the sleeve patterns are sewn together before being set into     The standard deviation of on-stretch resistance for DoubleZZ 1.5 ×
+the garment armhole.                                                       1.5 is 402.12 kΩ and for overlock is 6.35 kΩ, suggesting that sensing
+                                                                          in overlocked stitched seams are more precise.In addition, evidence
+                                                                     suggests that overlocked stitches are more robust, we were able to
+3.2  Comparing Stitching Methods for Stretch        measure resistance for all samples without them failing.
+    Behaviour                                                       After-stretch resistance indicates wear and tear. The mean after-
+We compared two stitch types for use in seam-based movement       stretch resistance for overlocked stitching was 74.5kΩ (min 3.33kΩ,
+sensors. These stitch types were DoubleZZ 1.5 × 1.5, (a zigzag
+stitch of length 1.5 mm by width 1.5mm, sewn over twice) and an
+overlocking stitch. We measured the resting resistance of thirty             8
+samples of each stitch type to see how baseline resistance difered             7
+                                                                                                                                                            y = 0.2915x + 0.7439between stitch types. Stretched resistance was also measured to                                                                                                                                                (R/R0) 6
+compare the efect of repeated strain on stitch resistance.
+                                                                                           5
+  As shown in Figure 4, mean on-stretch resistance for overlocked
+stitching was 4.24kΩ (min 0.88kΩ, max 27.06kΩ, std dev 6.35kΩ).             4Mean on-stretch resistance for DoubleZZ 1.5 × 1.5 was 252.59kΩ                           Resistance  3
+(min 0.65kΩ, max 1426.66kΩ, std dev 402.12kΩ). An independent t-                                                                                 y = 0.1768x + 0.2168                                                                                           2
+test was conducted to compare mean on-stretch resistance between                                                                                                                                                                  Normal  1overlocked samples and DoubleZZ 1.5 × 1.5 samples. There was a
+signifcant diference between overlocked samples and DoubleZZ             0
+1.5 × 1.5 samples, t=(57)=-3.51, p<0.001. These results provide ev­                1  2  3  4  5  6  7  8  9  10 11 12 13 14 15 16 17 18 19 20
+                                                                            Number of Stretchesidence that the overlocked stitch has a lower average resistance
+than the double DoubleZZ 1.5 × 1.5 stitch.                                                       Overlocked Normalised                 DoubleZZ Normalised
+                                                                                                                         Linear (Overlocked Normalised)             Linear (DoubleZZ Normalised)
+   After 20 stretches, the average on-stretch resistance value across
+all overlocked samples increased from the initial 1.65 kΩ to 7.70 kΩ.
+                                                            Figure 4: Normalised average resting resistance after eachIn comparison, the average initial on-stretch resistance 80 value for
+DoubleZZ 1.5 × 1.5 samples was 2.39 kΩ, increasing to 16250.99 kΩ      consecutive stretch.
+
+                                                     1137
+
+[page 5]
+SeamSleeve: Robust Arm Movement Sensing through Powered Stitching                                DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark
+
+max 512.30kΩ, std dev 134.55kΩ). Mean after-stretch resistance for       (for sports wear) as it allows the fabric to stretch without limiting
+DoubleZZ 1.5 × 1.5 was 9128.24kΩ (min 12.93kΩ, max 30967.89kΩ,     movement or straining the seam.
+std dev 7703.68kΩ). An independent t-test was conducted to com­        Overlocking requires a commercial or specialist sewing machine,
+pare mean after-stretch resistance between overlocked samples      sometimes called a serger. We used a machine which uses four spools
+and DoubleZZ 1.5 × 1.5 samples. There was a signifcant difer­      of thread and two needles to produce an ISO4915:514 stitch. Two of
+ence between overlocked samples and DoubleZZ 1.5 × 1.5 samples,      the spools loop either side of the fabric, while the other two secure
+t=(56)=-6.44, p<0.001.                                                 these loops with two rows of running stitch (Figure 5). Overlocking
+  The average after-stretch resistance values for each progressive        is similar to coverstitching which creates the same chain-like stitch
+stretch from one to twenty were also calculated. The average after-     but is used for creating hems on knit fabrics and decorative top
+stretch resistance values for both DoubleZZ 1.5 × 1.5 and overlocked       stitching. Coverstitching machines don’t include a blade to cut
+samples were normalized to aid visual comparison when plotted      the extra seam beyond the edge, called the seam allowance. An
+on a graph. The normalized resistance was calculated by dividing      overlocker includes a blade that also trims and binds seams to cut
+the resistance after each stretch by the frst after-stretch resistance.      the seam allowance as it is being sewn, joining fabrics together and
+                                                                  ensuring fabric edges do not fray during wear. The overlock stitch
+                                        �ˆ = �/�0                              (1)      presents electrical opportunities. As there are two independent
+                                                            rows of stitches along the seam, an overlock stitch could be used for
+  From this, we can see that with repeated stretching, resistance
+                                                          two conductive channels, for example a dual rail circuit design with
+values increased for both stitch types. However, the average in­
+                                                                 non-conductive threaded cross-seam stitches joining the channels
+crease was less for the overlocked stitch samples, which suggests
+                                                                            for robustness. Equally, using conductive loops for these cross-seam
+that it is a more robust stitch.
+                                                                           stitches could provide a robust single channel which has enough
+                                                            redundancy in the architecture that it can tolerate microfractures4  STUDY 1: COMPARING SLEEVE DESIGNS
+                                                                       in the conductive thread as it is stretched and compressed. This
+In this study, we compare approaches to the design and construction                                                       was the approach we took for SeamSleeve.
+of SeamSleeve.
+                                                         4.2  Constructing SeamSleeve
+4.1  SeamSleeve Reference Design
+                                              We constructed the reference design for SeamSleeve as a two-piece
+                                                                        sleeve with a single sensing channel across two seams. We wanted
+                                                                     the reference design of the SeamSleeve to make the best compromise
+                                                           between mechanical and electrical joins for movement sensing.
+                                                                               Electrical current fows down one seam, across the sleeve cuf, back
+                                                       up the second seam, and onto the microcontroller. Both seams
+                                                                       are plain seams and are sewn using an overlocking stitch. The two
+                                                             seams are connected at the cuf with 2-ply, stainless steel conductive
+                                                                       thread2, which is couched to the sleeve using a zigzag stitch. The
+                                                               couching was sewn using a Singer Patchwork 7285 machine3.
+                                                         The steel thread is highly conductive and designed to be used
+                                                                          for connecting components. Though it is possible to use this type
+                                                                       of thread in a sewing machine, it is difcult and does not always
+                                                                 provide a consistent stitch. Therefore, we decided to attach the
+                                                                  thread to the sleeve using couching. This is a technique in which
+                                                                     yarn, or other materials, are laid across the surface of the fabric
+Figure 5: Overlocking stitch pattern, which includes two in­
+                                                                      substrate and fastened in place with small stitches. We chose to
+dependent rows of running stitches that create a robust con­
+                                                               connect the two seams in this way to ensure that any variation
+ductive channel. Note that all four yarns are conductive.
+                                                                       in resistance was within the seams. Alternatively, we could have
+                                                              connected the two seams with insulated wire. However, in this
+  We explored how seams sewn with conductive yarn1, with a       iteration of sensor seam design, we wanted to focus on reducing
+resistance of approximately 400 ohms per meter, could be powered      the need for wired connections and fnd approaches that used textile
+at low voltages, following the approach proposed by Ruston et      materials and techniques.
+al. [55]. However, instead of using their craft approach of plain or        For all sleeve designs, we used an Adafruit Feather nRF52832
+zigzag stitches, we were inspired by Gioberto et al. [14] who studied      Bluefruit microcontroller powered at 5V and a conductive seam
+coverstitch, a more robust contemporary stitch with a combination     powered at 3.3V. The seam was connected to the microcontroller
+of conductive and non-conductive threads for detecting bends and      through a parallel voltage divider design with a pullup resistor of
+fabric folds. Overlocking is a stitch related to coverstitch and widely      2 MΩ (as shown in Figure 6). The seam circuit itself was designed
+used in garment manufacture due to its suitability for use with
+stretch fabrics such as jersey (typical t-shirt material) or spandex       2Sourced from https://www.adafruit.com/product/640
+                                                                                     3https://www.singermachines.co.uk/sewingmachines/quilting-range/singer-7285q­
+1Sourced from: https://www.wools.co.uk/conductive-yarn-light-grey                     sewing-machine.html
+
+                                                     1138
+
+[page 6]
+DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark                                                             Olivia G Ruston, Adwait Sharma, and Mike Fraser
+
+in a variety of ways depending on the SeamSleeve architecture as
+shown in Figure 7.
+
+Figure 6: Schematic for single sensor sleeve using Adafruit
+nRF52832’s Feather.
+                                                            Figure  7: Four sleeves evaluated in Study  1. (T) Two-
+  The seam’s voltage fuctuation is measured on the Feather by     SeamSleeve (F) French-SeamSleeve (S) Side-SeamSleeve (R)
+applying Kirchhof’s Second Law and sent by Bluetooth Low En­     Reference Design SeamSleeve.
+ergy (BLE) to a smartphone, where it is received by an Android
+application. BLE will allow multiple seams to connect to the app
+simultaneously and send data using the GATT protocol. For our
+studies we collated data on the phone and downloaded it for ofine      reference SeamSleeve design as described above which had a sin­
+analysis. The mean voltage for the SeamSleeve was 3.18V (min       gle sensing channel in a two-piece sleeve which connected down
+2.92V, max 3.35V, std dev 0.1V).                                 one seam, around the cuf and back up the second sleeve. Three
+                                                                      further sleeves each emphasised a single diferent variation from
+4.3  SeamSleeve Variations                                 the reference design.
+Drawing on the reference design reported above, we created Seam-       The Two-SeamSleeve is a two-piece sleeve featuring two seams,
+Sleeve variations to explore their capabilities. Our assumption was      each with a sensing channel. The goal was to assess if two sensing
+that multiple seams might ofer the best sensing opportunities,      channels would signifcantly enhance sensing compared to a single
+so we expected a two-piece sleeve to be more efective than a      channel. The seams in the Two-SeamSleeve were constructed using
+one-piece sleeve, while keeping within the parameters of existing      French seams, similar to the French-SeamSleeve. The individual
+manufacturing processes. Within that scope, we decided to explore     seams were sewn using the previously described approach.
+variations including the number of seams, the number of sensing       The French-SeamSleeve used the features of a French seam to
+channels within the seams, and the positioning of seams around      route the conductive channel down and back up the same seam in
+the sleeve, focusing on seam alignment with the elbow (Table 1).     a one-piece design, to compare with capturing movement of two
+We therefore designed and made four SeamSleeves, one was our      seams. As it is a one-piece sleeve, there is one seam constructed as a
+                                                                     french seam. In a French seam, there are two lines of stitching. The
+                                  Two-          French-          Side-           inner row of stitching in the seam was sewn using an overlocking
+  Independent   SeamSleeve    SeamSleeve    SeamSleeve    SeamSleeve          stitch. The outer row stitching was sewn using the DoubleZZ 1.5x1.5
+    Variables            (R)                  (T)                 (F)                (S)                                                                                   stitch, using a Singer Patchwork 7285 machine.
+ Channel Count       1             2             1             1            The Side-SeamSleeve rotated the two-piece reference design
+  Seam Count         2             2             1             2           around the arm 90 degrees to identify whether seam alignment with
+   Placement       Elbow         Elbow         Elbow           Side           the elbow makes a diference to performance. Side-SeamSleeve was
+                                                                  a two piece sleeve, constructed with two plain seams sewn with an
+Table 1: Independent variables to systematically evaluate                                                                   overlocking stitch. As in SeamSleeve, two seams are connected at
+sleeve design variations.                                                                     the cuf with 2-ply, stainless steel conductive thread, this is couched
+                                                                        to the sleeve using a zigzag stitch.
+
+                                                     1139
+
+[page 7]
+SeamSleeve: Robust Arm Movement Sensing through Powered Stitching                                DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark
+
+  Our hypothesis was that the reference SeamSleeve design would
+perform comparably with each of the other options, as follows:
+    • Two-SeamSleeve will capture movement better than the ref­
+      erence design as two channels will provide more diverse
+      data to better capture complex arm movements.
+    • French-SeamSleeve provides only one seam compared to two
+      seams in the reference design. According to [55], seam sig­
+       nals only vary signifcantly on stretching, not compression,
+      so bidirectional bending movements should require multiple
+      seams for accurate sensing.
+    • Side-SeamSleeve aligns seams either side of the elbow while
+       in the reference design seams are aligned with the inner and
+      outer elbow. We expect the joint alignment to better capture
+      bending movement.
+  The sleeve patterns were drafted using fve measurements typical
+for tailoring: round arm, round elbow, arm length, elbow length,
+underarm length. A one-piece sleeve pattern was developed, and
+this is turn was adapted to produce a two-piece sleeve pattern. This
+allowed us to create a one-seam design and a two-seam design with
+the same measurements.
+                                                              Figure 8: Measurements used to draft sleeve block: (1) round
+4.4  Experimental Design                                    sleeve, (2) round elbow, (3) round wrist, (4) sleeve length, (5)
+                                                    underarm length, and (6) elbow length.
+To test the capability of our SeamSleeve designs, we selected a
+target-reaching task used within stroke rehabilitation [8]. Partici­
+pants were asked to reach for spheres appearing in virtual space.        Across all participants and movements, there were approxi­
+These are not discrete types of movement but similar movements      mately 3,000 data points per SeamSleeve, French-SeamSleeve and
+with spatial diferences, with a view to analysis of movement quality.      Side-SeamSleeve, and 6,000 data points for Multi-SeamSleeve due
+Inspired by this study we use four 2D circular targets for partici­      to two sensing channels. The sampling frequency of the Bluefruit
+pants to reach for with their sleeve-wearing arm.                  was 10Hz, ie a period of 100ms.
+   Participants were asked to wear the SeamSleeves on their right       Our experimental methodology explored the diference between
+arm and hold the smartphone in their left hand. The dependent      the SeamSleeve reference design and a single key parameter of each
+variable of voltage change was logged separately per sensing chan­      of the other sleeves. We don’t compare all sleeves with each other,
+nel then downloaded in batches and analysed ofine. The start and      as there would be multiple variations between sleeve pairs and so
+end of each movement were recorded by the participant through an      those comparisons wouldn’t be meaningful. Instead, we make three
+Android application by touching the corresponding circle colour on      pairwise comparisons, in each case exploring the diference between
+the phone. The colours had no specifc meaning and simply allowed      the reference design and another sleeve. This approach requires
+us to collect a variety of reaching data.                                  that we make statistical corrections for multiple comparisons with
+  A pilot study revealed the need for a clear on-screen visual      the reference design data as outlined below. For the frst study we
+indicator to show that data recording was activated and which      apply frequentist statistics to identify overall diferences between
+colour target the participant was reaching for. Additionally, we      sleeve voltage change distributions, as we want to identify broad
+found that sleeves needed to be pinned to the participants’ existing      performance based on the sleeve type. In our second study below
+clothes, to mimic the wear of a long sleeve t-shirt and prevent    we explore a Bayesian approach to better discriminate between
+slipping down the arm.                                              diferent individual arm movements.
+
+4.4.1   Participants. 10 participants were recruited (8 male, 2 female)
+with ages between 21 and 38. All participants wore the same sleeves.       Measurements      Min.     Max.    Mean    Std. Dev.
+For each participant we recorded their fve arm measurements to
+                                                             Round sleeve       22.0       34.5       31.0       3.7understand deviation from ft to the the sleeve design: round arm,
+round elbow, arm length, elbow length, underarm length. These         Round elbow       21.0       27.5       25.3       2.0
+measurements are shown in Figure 8 and summarised in Table 2.                                                                         Sleeve length       51.5       61.0       57.1       3.7
+  To avoid fatigue, a latin square design was used to counterbalance
+the order of the four target reaches in four permutations, and each        Underarm length      43.0       54.0       47.5       3.4
+permutation was repeated with each of the four sleeves, resulting         Elbow length       27.5       34.0       30.3       1.8
+in each participant completing 64 movement trials (see Figure 9).
+                                                            Table 2: Summary of arm measurements for Study 1 partici-Across the experiment, each sleeve was worn for 40 times for four
+                                                           pants (measured in centimeters).diferent movements, so recording a total of 160 movement trials
+per sleeve. The total number of movement trials was 640.
+
+                                                     1140
+
+[page 8]
+DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark                                                             Olivia G Ruston, Adwait Sharma, and Mike Fraser
+
+                                                                  French-SeamSleeve. French-SeamSleeve is a one-piece sleeve with
+                                                                a single seam. The seam is a french seam constructed similarly to
+                                                                    the seams in Two-SeamSleeve (Figure 7).
+                                                      Mean voltage for French-SeamSleeve was 2.77V (min 2.6V, max
+                                                                           3.35V, std dev 0.66V). A Kolmogorov-Smirnov test was conducted to
+                                                           compare voltage per movement distributions of variance between
+                                                              French-SeamSleeve and SeamSleeve, applying Bonferroni correc­
+                                                                       tions to adjust for multiple comparisons. There was a signifcant
+                                                                 diference between French-SeamSleeve and SeamSleeve, KS=0.93,
+                                                                      p<0.001.
+
+                                                                                     4.5.3  Side-SeamSleeve vs SeamSleeve. Comparing Side-SeamSleeve
+                                                           and the SeamSleeve reference design, we investigate placement of
+                                                                  seams. As in SeamSleeve, the sensing channel in Side-SeamSleeve
+                                                                                        is split across two seams. Side-SeamSleeve follows the traditional
+                                                                   two-piece sleeve pattern as seen in tailored jackets, with both seams
+                                                                     following the curvature of the elbow. In the SeamSleeve, seams are
+Figure 9: Experimental setup for study 1, participants reach      positioned in line with the inner and outer elbow joint respectively,
+for four 2D circular targets while wearing the sleeve on their     which is a design commonly found in long-sleeved t-shirts.
+right arm and holding a smartphone in their left hand for      Mean voltage for Side-SeamSleeve was 3.13V (min 2.84V, max
+metadata labelling purposes.                                          3.35V, std dev 0.12V). A Kolmogorov-Smirnov test was conducted to
+                                                           compare voltage per movement distributions of variance between
+                                                                  Side-SeamSleeve and SeamSleeve, applying Bonferroni corrections
+4.5  Results                                                       to adjust for multiple comparisons. There was a signifcant difer­
+                                                                 ence between Side-SeamSleeve and SeamSleeve, KS=0.826, p<0.001.
+Kolmogorov-Smirnov test [1] was applied for pairwise compar­
+isons of cumulative data distributions and applying Bonferroni
+                                                                                  4.5.4  Study 1 summary. Our results suggest that the SeamSleeve
+corrections to reduce the likelihood of type 1 errors on the ba­
+                                                                     reference design is an excellent, balanced approach to the design
+sis of multiple comparisons using the same data. We compare the
+                                                                         challenge. The Two-SeamSleeve design shows that using two sens­
+SeamSleeve against the three other sleeve variations.
+                                                                  ing channels may be redundant. The French-SeamSleeve design
+4.5.1  Two-SeamSleeve vs SeamSleeve. We begin by investigating       illustrates that a single seam insufciently captures all aspects of
+the number of sensing channels by comparing the SeamSleeve     arm movement. The Side-SeamSleeve approach confrms that align­
+reference design with Two-SeamSleeve. Two-SeamSleeve is a two-      ing seams to best capture movement around joints is benefcial
+piece sleeve, with two seams positioned in line with elbow bend. The       for sensing performance. We will summarise these results in more
+seams are sewn as French seams (see Figure 2), with the inner line of       detail in the discussion section. In the following section, we go on
+stitching sewed with an overlocking stitch and the second encasing      to use the SeamSleeve reference design to identify individual arm
+edge sewn with a double zigzag. Each seam acts as its own single     movements.
+sensing channel, with electrical current fowing down one line of
+stitching and back up the other. Therefore Two-SeamSleeve has    5  STUDY 2: IDENTIFYING EXERCISES
+two sensing channels, Channel A and Channel B. Our SeamSleeve
+                                                        The fndings from the previous study showed that the SeamSleevereference design had just one sensing channel across two seams,
+                                                                       reference design encompassed the most promising combination ofsuch that electrical current fows down one seam across the cuf
+                                                                   design features and so was brought forward into our second studyand back up the connected second seam.
+                                                                        to evaluate suitability for movement classifcation.  The mean voltage for Channel A was 3.29V (min 2.73, max 3.58V,
+                                                                  SeamSleeve may not match the accuracy of high-fdelity motionstd dev 0.16V). The mean voltage for Channel B was 3.1V (min 2.32V,
+                                                                  capture techniques, but presents considerable opportunities formax 3.58V, std dev 0.19V). The standard deviations for both channel
+                                                                long-term movement tracking integrated into everyday clothing.A and channel B are higher than the single SeamSleeve reference
+                                            We therefore considered applications of movement classifcationdesign channel. We were surprised to observe that voltage changes
+                                                                        in which extended, uncaptured periods of movement have signif­in both channels on opposing sides of the arm followed similar
+                                                                   cant relevance for intermittent expert consultation. Our choice ofpatterns quite precisely, and so combining multiple channels might
+                                                                 physiotherapy as an example application refects this opportunity,well cancel out opportunities for voltage change sensing. This sug­
+                                                                      as practicing repetitive movements outside the clinic helps restoregests that data from multiple seams could be self-contradictory and
+                                                        movement and function when someone is afected by injury, illnessreduce signal-noise ratios. We return to this issue in the discussion
+                                                                     or disability, yet presents signifcant risk of worsening the situationof the paper.
+                                                                                                    if incorrectly performed. The role of a physiotherapist is to diag­
+4.5.2  French-SeamSleeve vs SeamSleeve. We consider the num­     nose and prescribe patients with exercise regimes to be completed
+ber of seams by comparing the SeamSleeve reference design with       at home, and to check progress along the way.
+
+                                                     1141
+
+[page 9]
+SeamSleeve: Robust Arm Movement Sensing through Powered Stitching                                DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark
+
+Figure 10: Set of exercises used for evaluation in Study 2: (a) Assisted shoulder fexion, (b) Assisted shoulder fexion - wall, (c)
+Scaption strengthening, weight, (d) Stretching wrist extensors, (e) Stretching wrist fexors, (f) Elbow extension with weight,
+(g) Side lying external rotation, (h) AAROM external rotation, (i) Pronation/supination hammer, (j) Wrist fexion, (k) Wrist
+extension, (l) Elbow Flexion. We also collected data for (m) neutral position.
+
+   Research focusing on Multiple Sclerosis (MS) suggests that data       for monitoring physiotherapy exercises, because a higher degree
+from wearable sensors can indicate early onset of gait impairment,      of movement fdelity is typically required to understand progress
+track patients’ responses to treatment, and support remote and lon­      of an injury than can be inferred from wrist-worn wearables alone,
+gitudinal assessment [47]. Seals et al, present an inquiry into the de­     and atypical placement of wearable devices to focus on the point
+sign of data-focused technologies for monitoring gait in healthcare       of injury requires signifcant changes in routine for users.
+settings [57]. Their fndings show that clinicians value quantitative       As a result, we evaluate the application of our sleeve prototype
+data within a whole patient narrative that provides a sense of how       for classifying SeamSleeve data to identify arm exercises. The sleeve
+patients fare at home and between appointments. Conversely, Fer­     encompasses the whole arm, therefore we consider exercises that
+guson et al, focus on the needs of patients and present a wearable       target elbow and shoulder pain.
+feedback device that aims to support rehabilitation for patients with
+Tennis Elbow [11]. Again, there is an emphasis on understanding
+                                                         5.1  Experimental Design
+what the patient does at home and how to support home exercise.
+A specially positioned device gathers information regarding wrist      During the study, participants were asked to perform twelve difer­
+movements and uses this to feedback to the user through haptics. In      ent exercises for shoulder pain [40] and elbow pain [39], in addition
+general, existing wearable motion capture systems are not suitable       to a neutral posture. These movements are suggested by the United
+                                                             Kingdom’s National Health Service as self-directed exercises in the
+
+                                                     1142
+
+[page 10]
+DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark                                                             Olivia G Ruston, Adwait Sharma, and Mike Fraser
+
+frst two weeks of noticed pain [38]. The exercises encompass a     5.2  Classifcation
+range of arm movements from shoulder to elbow, and also include    We implemented a Python-based system for time series analysis
+some wrist manipulations (see Figure 10).                        and classifcation, utilizing the tsfresh [7] and scikit-learn [48]
+   Participants were studied in our lab. They were assisted in putting       libraries for feature extraction and classifcation. This simple classi­
+on the SeamSleeve, which was worn on the right arm. The shoulder      fer pipeline resembles prior work [16, 29, 42]. To implement the
+of the sleeve was afxed to the shoulder seam of the participants’       classifer, we utilized the Random Forest algorithm with default
+t-shirt using safety pins. All participants were required to wear a      parameters. We tested other commonly used classifers, such as
+short sleeve t-shirt to ensure wear was consistent with how the     SVM, KNN, and Logistic Regression, as well as a neural network
+sleeve would be worn in practice. Before each exercise, participants      comprising four fully connected layers with ReLU activation and f­
+were shown a video demonstration and asked to practise the ob­      nal softmax-activated classifcation. However, our tests showed that
+served movement. Subsequently each exercise was measured and     Random Forest achieved the highest accuracy. The classifcation
+seam voltage change recorded. Participants were asked to say ‘start’     was carried out on a trial-by-trial basis.
+at the start of each movement and ‘stop’ at the end. This signalled
+to the researcher to start recording each exercise.
+                                                         5.3  Results  The SeamSleeve prototype follows the reference design used
+in our previous study. It encompasses the sleeve garment, power     To evaluate the accuracy of the multiclass classifcation model
+supply, and Bluetooth-enabled microcontroller that connects to a       for each participant, we ran a 10-fold leave-one-trial-out cross-
+smartphone. The sampling frequency of the sleeve was 10Hz with       validation on the data collected in Study 2. We started of by evalu­
+a period of 100ms, and voltage change for each movement trial was      ating the potential of SeamSleeve for tracking key arm exercises
+recorded and sent via Bluetooth from the microcontroller to the       that suited its design and form factor. Our classifcation results with
+smartphone. An Android app was used to control the recording of      8 arm exercises and one static position - totaling 9 classes achieved
+each movement, and the data was downloaded and analysed ofine.     an average accuracy of 84% (SD = 7) (as shown in Figure 11a). Exer­
+                                                                           cises B (assisted shoulder fexion - wall), I (pronation/supination
+5.1.1   Participants. 14 paid volunteers (3 female) were recruited      hammer), and L (elbow Flexion) achieved over 90% accuracy, which
+with ages between 18 and 39 years old (� = 21.86, �� = 5.67), two      could be due to their similarity of motion and overhead of lifting
+left-handed.                                                          the weight. We observed similar behavior with reclined exercises F
+   For each participant, six arm measurements were taken: round      (elbow extension with weight) and G (side lying external rotation)
+wrist, round arm, round elbow, arm length, elbow length, and un­     with an accuracy of 72.14% and 70.29%, respectively.
+derarm length. We included an additional measurement, wrist cir­       To understand the feasibility of tracking all the recommended
+cumference, given the inclusion of additional wrist manipulations.      physiotherapy exercises for arm pain, We also completed the exer­
+From this set of measurements, we determined the ft of the sleeves       cise set by also incorporating four remaining wrist-based exercises.
+across the participants, summarised in Table 3. We deliberately did    We classifed all 12 exercises and a static position, for a total of 13
+not want a tight ftting exercise-style garment, as we expected a       classes. As expected, this more challenging task reduced overall per­
+looser coupling between body and garment would prove both more      formance to 75.20% (SD = 7.2), as shown in Figure 11b). Exercises B
+challenging in order to set a lower bound on performance, as well       (assisted shoulder fexion - wall) and L (elbow Flexion) still achieved
+as more realistic for everyday clothing styles.                        a high accuracy of 90%, but our simple classifcation pipeline was
+  A Latin square design was used to counterbalance the order of the      able to classify wrist-based exercises (D, E, J, K) with accuracy
+thirteen exercises in thirteen permutations (including the neutral      ranging from 55% to 75%. We attribute the lower accuracy to the
+pose). Participants repeated each movement ten times, meaning      SeamSleeve design, which could partially detect wrist bends but not
+each participant performed 130 trials making a total of 1,820 trials      wrist orientation. Establishing this limitation presents an opportu­
+across all fourteen participants.                                         nity for future research to improve tracking lower arm movements
+                                                          by incorporating more data from trials, using inverse kinematics,
+                                                                  or utilizing complementary sensor fusion with smartwatches for
+                                                             improved tracking [64].
+   Measurements      Min.     Max.    Mean    Std. Dev.           Overall, our fndings confrm that SeamSleeve ofers an accessi­
+   Round sleeve       19.8       34.4       26.5       4.1           ble and convenient alternative to existing wearable and of-body
+                                                                      tracking methods, which can be integrated into everyday clothing.
+    Round elbow       20.5       30.7       25.0       2.9
+    Round wrist        14.2       18.0       25.0       2.9       6  DISCUSSION AND LIMITATIONS
+    Sleeve length       49.0       64.0       56.0       4.6                                                         6.1  Impact of Sensing Channels
+  Underarm length      43.0       54.0       48.1       3.5       We aimed to investigate the potential benefts of individual seams as
+    Elbow length       23.0       31.0       27.4       2.5           separate sensing channels. We hypothesised that Two-SeamSleeve
+                                                        was likely to perform the best when diferentiating between move­
+Table 3: Summary of arm measurements for Study 2 partici­                                                           ments by increasing the number of sensing channels that provide
+pants (measured in centimeters).                                                                     diferent data. The seams are located on the inner and outer bend of
+                                                                    the arm and we assumed that the sensors would record extension
+
+                                                     1143
+
+[page 11]
+SeamSleeve: Robust Arm Movement Sensing through Powered Stitching                                DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark
+
+         a.                                         b.
+                                                               Arm and wrist exercises
+                                                                   A    B    C   D    E     F   G   H          I      J    K     L   M
+                     Arm exercises
+                                                              A   83.57  0.71   1.43   1.43   1.43   4.29   2.86   1.43   0.71   0.00   0.00   2.14   0.00                 A    B    C     F   G   H          I      L   M
+                                                                     B    2.16  89.93  0.00   1.44   5.04   0.00   0.00   0.00   0.72   0.00   0.00   0.00   0.72            A
+                      87.14  1.43   2.86   2.86   0.71   0.71   2.14   2.14   0.00       C    2.86   0.71  76.43  0.00   2.86   0.71   4.29   2.86   2.14   1.43   1.43   0.71   3.57
+             B
+                       2.88  96.40  0.00   0.00   0.00   0.00   0.00   0.00   0.72      D    2.16   5.04   1.44  66.19 21.58  0.72   0.00   0.72   0.72   0.72   0.00   0.72   0.00
+            C                       3.57   0.71  77.14  0.71   5.00   4.29   2.86   1.43   4.29        E    0.71   1.43   2.14  18.57 75.00  1.43   0.00   0.00   0.71   0.00   0.00   0.00   0.00
+               F                                                                            F    2.86   0.00   2.14   0.71   0.00  70.00 15.00  2.14   0.71   1.43   0.00   5.00   0.00                       4.29   0.00   2.86  72.14  13.57  1.43   0.71   4.29   0.71
+           G                                            G    2.17   0.72   9.42   0.00   0.00  12.32 65.94  3.62   0.72   1.45   1.45   1.45   0.72                       2.17   0.72   9.42  10.87  70.29  3.62   0.72   1.45   0.72
+                                                           H    2.86   0.00   4.29   0.00   0.00   0.71   2.14  74.29  3.57   5.71   1.43   2.14   2.86           H
+                       2.86   0.00   4.29   1.43   2.86  80.00  5.00   1.43   2.14                  I    0.00   0.00   0.00   1.43   0.71   0.00   0.00   1.43  88.57  2.86   1.43   0.00   3.57                               I
+                       0.71   0.71   0.00   0.00   0.00   0.71  93.57  0.00   4.29          J    0.71   0.00   2.14   0.71   1.43   0.00   2.14   2.86   3.57  55.71 27.14  0.71   2.86                L
+                       1.43   0.00   0.71   2.14   0.00   2.14   0.71  91.43  1.43       K    0.00   0.00   0.00   0.00   0.00   1.44   0.72   1.44   3.60  28.06 58.27  2.16   4.32
+         M                       1.43   0.00   4.29   0.00   0.00   2.86   1.43   0.71  89.29         L    1.43   0.00   0.00   0.71   0.00   2.14   0.00   2.14   0.71   0.00   0.71  90.71  1.43
+                                                M    1.43   0.00   4.29   0.00   0.71   0.00   0.00   1.43   1.43   5.00   2.14   0.71  82.86
+
+          Figure 11: Comparison of confusion matrices for (a) arm exercises, (b) combined arm and wrist exercises
+
+and fexion respectively. At bend points in the data, we assumed the      require more conductive material compared to the seams used in
+sum of the sensing channels would be zero. However, our results      the SeamSleeve reference design.
+indicate that this is not the case. The mean voltage per movement is        Two-SeamSleeve is a two piece-sleeve sewn with french seams.
+plotted for each channel (see Fig. 12). Both channels are very closely      In garment manufacture, sleeves would not be sewn in this way.
+aligned. The arm is sufciently loose ftting to be comfortable, but      French seams require two lines of stitching, which takes at least
+this also means that the seam data refects local movements of the      twice the amount of time to complete as a plain seam, and is a
+sleeve rather than behaving like a bend sensor that only tracks the      sunken cost in manufacturing. The seam we have used is even more
+wider movement. A key parameter here is the ft of the sleeve to the      complex; french seams provide a seam fnish so there is usually
+arm. T-shirts are typically made from Jersey which is a somewhat     no need to overlock the inner line of stitching. However, we have
+stretchy fabric, but for comfort the SeamSleeve is not designed to      used overlocking due to more reliable sensing performance and
+closely hug the fgure in the style of sports clothing, and so there is      increased seam robustness. A cost-beneft analysis is required to
+a loose mapping between movement of the arm and movements      explore whether more complex seam and stitch types are valuable,
+in the fabric and seams. As a result, the seam data is infuenced       in the context of manufacturing speeds and material costs. If more
+indirectly by the movement, and this means it is evenly refected      robust sensing is possible, it may be that these existing techniques
+in both channels. This suggests that there is limited advantage to     become more valued in everyday garment design.
+two sensing channels over one, and reinforces our use of a single
+sensing channel in the reference design.
+   In comparison to the SeamSleeve reference design, both of the
+Side-SeamSleeve sensing channels have a higher standard devia­     6.2  Number and Placement of Seams
+tion. This could be attributed to the use of french seams, which                                                         Comparing French-SeamSleeve and SeamSleeve, there is a signif­
+                                                                  cant diference. The standard deviation for FrenchSeam Sleeve is
+                                                                         higher, such that one seam not as representative of the movement
+                                                                       of the arm. Thus, while we do not fnd value in multiple sensing
+                                                                 channels in this study, the value of having multiple seams placed     40
+                                                             around the arm is more clear.
+     35
+                                                               There is also a signifcant diference between Side-SeamSleeve
+     30
+                                                          and SeamSleeve. In the SeamSleeve reference design, the seams (V) 25
+                                                                    are in line with the inner and outer elbow bend. The outer seam
+     20 volts                                                                     especially is likely experience greater signals as it stretched over
+     15
+                                                                     the elbow joint. This diference suggests that, where possible, seams
+     10
+                                                               should align with joint to maximise sensing capabilities. Clearly
+      5
+                                                                            this will need to be factored into overall design challenges such
+      0                                                                 as mechanical robustness of the clothing, and testing stronger and
+                              Time                          more experimental conductive materials, such as carbon nanotube
+                     Mean Voltage A                Mean Voltage B
+                                                                       yarn. However, existing specialist garments already follow unusual
+                                                        seam placements, for example in the case of surfng wetsuits to
+Figure 12: Mean Voltage for channel A and B in Two-                                                              maximise paddling capability. Sensing will surely be a contributing
+SeamSleeve                                                                          factor in determining seam placement.
+
+                                                     1144
+
+[page 12]
+DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark                                                             Olivia G Ruston, Adwait Sharma, and Mike Fraser
+
+6.3  Wrist Movements                                         there is signifcant further work required. Increasing the number of
+In our second study, the SeamSleeve achieved an average accuracy     seams and diversifying their placement to target specifc movement
+of 84% for key arm exercises, with some exercises achieving over      sensing requirements could become a key selling point for bespoke
+90% accuracy. This suggests its potential to be integrated into ev­     garment production. We anticipate a future in which more tailored
+eryday clothing for various applications, such as rehabilitation and      clothing becomes fashionable specifcally because of the sensing
+sports performance analysis. Future work should focus on further      opportunities that it ofers. Over time, the value of clothing itself
+testing the SeamSleeve with kinesiologists to evaluate its efective­    may well derive from the interactive capabilities that it afords,
+ness in supporting patients’ rehabilitation journeys and identify     such that a fashionable garment is one that detects and supports
+areas for improvement. Collaborating with kinesiologists can pro­     our everyday movement in ways that match our needs and desires.
+vide valuable insights and help refne the SeamSleeve’s design and
+functionality to better meet patients’ needs. It is also worth men­    7  CONCLUSION
+tioning that our classifer’s accuracy reduced to 75.20% with the      In this paper, we introduced a new method for creating interac­
+addition of wrist-based exercises due to the sleeve’s design limita­      tive clothing called SeamSleeve, which utilizes seams as sensing
+tions in tracking wrist movements. This provides a starting result      channels. We conducted two user evaluations to demonstrate the
+for detecting wrist based motions using a sleeve form factor, which       feasibility of our approach. The frst study involved 10 participants,
+is a convenient and accessible alternative to existing wearable and     and we systematically evaluated the optimal design and placement
+of-body tracking methods. Moving forward, we aim to fuse this       of seams. In the second study with 14 participants, we showed that
+approach with complimentary smartwatch data to detect the extent      SeamSleeve could accurately classify eight arm exercises with an
+to which the arm is extended and more dynamic motions.             average accuracy of 84%. Our approach ofers the creation of low-
+                                                          power interactive clothing while preserving the pervasive processes
+6.4  Technical Implementation                        and systems used for manufacturing of everyday garments.
+Our implementation demonstrates the potential to power seams
+                                  ACKNOWLEDGMENTSin a closed loop. In addition to identifying SeamSleeve capabili­
+ties and characteristics, we have ensured that the design is simple    We thank Matt Sutton for his incredible help with the photos and
+to integrate into existing manufacturing processes. However, a      video. We also sincerely appreciate our participants sparing their
+key remaining limitation is to identify potential power sources for      time for our user study. This research was supported by funding
+SeamSleeve which do not prevent typical garment wearability and      as part of the EPSRC grant EP/M021882/2: Interaction Design with
+use. Following the development of wireless power standards, we      Functional Plastics.
+explored the capabilities of reverse wireless charging in the lat­
+est generation of cell phones to power seams via an embedded Qi   REFERENCES
+coil. A mobile handset carried in a garment such as a shirt pocket          [1] 2008. Kolmogorov–Smirnov Test. Springer New York, New York, NY.  https:
+presents the perfect opportunity to connect a compatible coil with             //doi.org/10.1007/978-0-387-32833-1_214
+                                                                                                  [2] Roland Aigner, Mira Alida Haberfellner, and Michael Haller. 2022.  SpaceR:
+the seam through a short conductive interconnect. using a phone              Knitting Ready-Made, Tactile, and Highly Responsive Spacer-Fabric Force Sensors
+pocket, already common in contemporary garment design, could               for Continuous Input. In Proceedings of the 35th Annual ACM Symposium on User
+                                                                                                       Interface Software and Technology (Bend, OR, USA) (UIST ’22). Association for
+help optimise the position of the phone for coil-to-coil alignment,           Computing Machinery, New York, NY, USA.  https://doi.org/10.1145/3526113.
+thus enhancing wireless power transfer efciency to the seam [61].            3545694
+We verifed that all the components in the SeamSleeve design made          [3] Roland Aigner, Andreas Pointner, Thomas Preindl, Patrick Parzer, and Michael
+                                                                                                      Haller. 2020. Embroidered Resistive Pressure Sensors: A Novel Approach for
+it possible to power a seam at 3.3V with a Google Pixel 6 phone.              Textile Interfaces. In Proceedings of the 2020 CHI Conference on Human Factors in
+Further power efciencies might be possible by only activating           Computing Systems (Honolulu, HI, USA) (CHI ’20). Association for Computing
+seams through early onset movement detection, for example via            Machinery, New York, NY, USA.  https://doi.org/10.1145/3313831.3376305
+                                                                                                  [4] Winifred Aldrich. 2004. Metric Pattern Cutting (4th ed.). Blackwell Publishing
+a smartwatch. It is worth noting that participants must ft into a              Ltd.
+specifc sleeve size, and so we recruited according to this require­         [5] Ozgur Atalay, Asli Tuncay, Muhammad D Husain, and William R Kennon.
+                                                                                               2017.  Comparative study of the weft-knitted strain sensors.   Journal of
+ment. Future studies should explore diferent size variations for              Industrial Textiles 46, 5 (2017).    https://doi.org/10.1177/1528083715619948
+evaluation.                                                                                 arXiv:https://doi.org/10.1177/1528083715619948
+                                                                                                  [6] Hymalai Bello, Bo Zhou, Sungho Suh, and Paul Lukowicz. 2021. MoCapaci:
+                                                                                             Posture and gesture detection in loose garments using textile cables as capacitive
+6.5  Seam Economics                                                         antennas. In Proceedings of the 2021 ACM International Symposium on Wearable
+                                                                                      Computers (Virtual, USA) (ISWC ’21). Association for Computing Machinery, New
+Seam and block design approaches are determined by comfort, style             York, NY, USA.  https://doi.org/10.1145/3460421.3480418
+and robustness. The typical approaches we have outlined are based          [7] Maximilian Christ, Nils Braun, Julius Neufer, and Andreas W. Kempa-Liehr. 2018.
+on the value of clothes, whether measured by warmth, fashion or           Time Series FeatuRe Extraction on basis of Scalable Hypothesis tests (tsfresh – A
+                                                                                   Python package). Neurocomputing 307 (2018).  https://doi.org/10.1016/j.neucom.
+sustainability. By turning seams into sensors, we are introducing             2018.03.067
+new design parameters into these traditions. For example, if seams          [8] Logan Clark and Sara Riggs. 2022. VR-Based Kinematic Assessments: Examin­
+are located in garments to optimise sensing of movement, these             ing the Efects of Task Properties on Arm Movement Kinematics. In Extended                                                                                                Abstracts of the 2022 CHI Conference on Human Factors in Computing Systems
+placements might confict with other design goals such as comfort          (New Orleans, LA, USA) (CHI EA ’22). Association for Computing Machinery,
+and robustness, key metrics for typical garments, and our motiva­         New York, NY, USA.  https://doi.org/10.1145/3491101.3519841
+                                                                                                  [9] Laura Devendorf and Chad Di Lauro. 2019. Adapting Double Weaving and Yarn
+tions in the frst instance for exploring seams as sensors. This paper             Plying Techniques for Smart Textiles Applications. In Proceedings of the Thirteenth
+has started to explore these opportunities and design trade-ofs, but              International Conference on Tangible, Embedded, and Embodied Interaction (Tempe,
+
+                                                     1145
+
+[page 13]
+SeamSleeve: Robust Arm Movement Sensing through Powered Stitching                                DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark
+
+     Arizona, USA) (TEI ’19). Association for Computing Machinery, New York, NY,            3440652
+    USA.  https://doi.org/10.1145/3294109.3295625                                         [26] Tomomi Kono and Keita Watanabe. 2017. Filum: A Sewing Technique to Alter
+[10] Ward J. Dunnican, T. Paul Singh, Gloria G. Guptill, Michael G. Doorly, and              Textile Shapes. In Adjunct Proceedings of the 30th Annual ACM Symposium on
+    Ashar Ata. 2008. Early robotic experience with paraesophageal hernia repair             User Interface Software and Technology (Québec City, QC, Canada) (UIST ’17
+    and Nissen fundoplication: Short-term outcomes. Journal of Robotic Surgery 2, 1              Adjunct). Association for Computing Machinery, New York, NY, USA.  https:
+      (2008).  https://doi.org/10.1007/s11701-008-0079-5                                         //doi.org/10.1145/3131785.3131797
+[11] Jamie Ferguson, Lorna Paul, and Stephen Brewster. 2021. A Peripheral Tactile        [27] Yangfangzheng Li, Yi Zhou, Cheng Shen, and Rebecca Stewart. 2024. E-textile
+     Feedback System for Lateral Epicondilytus Rehabilitation Exercise. In Extended             Sleeve with Graphene Strain Sensors for Arm Gesture Classifcation of Mid-Air
+     Abstracts of the 2021 CHI Conference on Human Factors in Computing Systems              Interactions. In Proceedings of the Eighteenth International Conference on Tangi­
+    (Yokohama, Japan) (CHI EA ’21). Association for Computing Machinery, New                ble, Embedded, and Embodied Interaction (TEI ’24). Association for Computing
+     York, NY, USA.  https://doi.org/10.1145/3411763.3451630                                Machinery, New York, NY, USA. https://doi.org/10.1145/3623509.3633374
+[12] Rachel Freire, Paul Strohmeier, Cedric Honnet, Jarrod Knibbe, and Sophia Brueck­        [28] An Liang, Rebecca Stewart, Rachel Freire, and Nick Bryan-Kinns. 2021. Knit
+      ner. 2018. Designing ETextiles for the Body: Shape, Volume & Motion. In Proceed­             Stretch Sensor Placement for Body Movement Sensing. In Proceedings of the Fif­
+      ings of the Twelfth International Conference on Tangible, Embedded, and Embodied              teenth International Conference on Tangible, Embedded, and Embodied Interaction
+      Interaction (Stockholm, Sweden) (TEI ’18). Association for Computing Machinery,             (Salzburg, Austria) (TEI ’21). Association for Computing Machinery, New York,
+    New York, NY, USA.  https://doi.org/10.1145/3173225.3173331                          NY, USA.  https://doi.org/10.1145/3430524.3440629
+[13] Jelka Gersak. 2013. Design of clothing manufacturing processes: A systematic        [29] Stephen Shiao-ru Lin, Nisal Menuka Gamage, Kithmini Herath, and Anusha With­
+     approach to planning, scheduling and control. Design of Clothing Manufacturing              ana. [n.d.]. MyoSpring: 3D Printing Mechanomyographic Sensors for Subtle Fin­
+      Processes: A Systematic Approach to Planning, Scheduling and Control (07 2013),             ger Gesture Recognition. In Proceedings of the Sixteenth International Conference
+     1–306.                                                                          on Tangible, Embedded, and Embodied Interaction (TEI ’22). Association for Com­
+[14] Guido Gioberto, James Coughlin, Kaila Bibeau, and Lucy E. Dunne. 2013. De­             puting Machinery, New York, NY, USA. https://doi.org/10.1145/3490149.3501321
+     tecting bends and fabric folds using stitched sensors. In Proceedings of the 2013        [30] Ruibo Liu, Qijia Shao, Siqi Wang, Christina Ru, Devin Balkcom, and Xia Zhou.
+      International Symposium on Wearable Computers (ISWC ’13). Association for Com­             2019. Reconstructing Human Joint Motion with Computational Fabrics. In Pro­
+     puting Machinery, New York, NY, USA.  https://doi.org/10.1145/2493988.2494355             ceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technolo­
+[15] Jun Gong, Yu Wu, Lei Yan, Teddy Seyed, and Xing-Dong Yang. 2019. Tessutivo:              gies (IMWUT ’19). Association for Computing Machinery, New York, NY, USA.
+     Contextual Interactions on Interactive Fabrics with Inductive Sensing. In Proceed­             https://doi.org/10.1145/3314406
+      ings of the 32nd Annual ACM Symposium on User Interface Software and Technology        [31] Yiyue Luo, Kui Wu, Tomás Palacios, and Wojciech Matusik. 2021. KnitUI: Fab­
+    (New Orleans, LA, USA) (UIST ’19). Association for Computing Machinery, New              ricating Interactive and Sensing Textiles with Machine Knitting. In Proceedings
+     York, NY, USA.  https://doi.org/10.1145/3332165.3347897                                       of the 2021 CHI Conference on Human Factors in Computing Systems (Yokohama,
+[16] Jun Gong, Yang Zhang, Xia Zhou, and Xing-Dong Yang. 2017. Pyro: Thumb-            Japan) (CHI ’21). Association for Computing Machinery, New York, NY, USA.
+      tip gesture recognition using pyroelectric infrared sensing. In Proceedings of              https://doi.org/10.1145/3411764.3445780
+     the 30th Annual ACM Symposium on User Interface Software and Technology        [32] Corinne Mattmann, Oliver Amft, Holger Harms, Gerhard Tröster, and Frank
+     (UIST ’17). Association for Computing Machinery, New York, NY, USA.  https:            Clemens. 2007. Recognizing upper body postures using textile strain sensors. In
+     //doi.org/10.1145/3126594.3126615                                                         Proceedings of IEEE International Symposium on Wearable Computers (ISWC ’07).
+[17] Ramyah Gowrishankar. 2017. Constructing Triboelectric Textiles with Weaving.             https://doi.org/10.1109/ISWC.2007.4373773
+     In Proceedings of the 2017 ACM International Symposium on Wearable Computers        [33] Denisa Qori McDonald, Richard Vallett, Erin Solovey, Geneviève Dion, and Ali
+     (Maui, Hawaii) (ISWC ’17). Association for Computing Machinery, New York, NY,            Shokoufandeh. 2020. Knitted Sensors: Designs and Novel Approaches for Real-
+    USA.  https://doi.org/10.1145/3123021.3123037                                         Time, Real-World Sensing. In Proceedings of the ACM on Interactive, Mobile, Wear­
+[18] Rachael Granberry, Julia Duvall, Lucy E. Dunne, and Bradley Holschuh. 2017.             able and Ubiquitous Technologies (IMWUT ’20). Association for Computing Ma­
+    An Analysis of Anthropometric Geometric Variability of the Lower Leg for the              chinery, New York, NY, USA. https://doi.org/10.1145/3432201
+      Fit &amp; Function of Advanced Functional Garments (ISWC ’17). Association        [34] Viktorija Mecnika, Melanie Hoerr, Ivars Krievins, Stefan Jockenhoevel, and
+      for Computing Machinery, New York, NY, USA.  https://doi.org/10.1145/3123021.          Thomas Gries. 2015. Technical Embroidery for Smart Textiles: Review. Ma­
+     3123034                                                                                                 terials Science. Textile and Clothing Technology 9 (04 2015).  https://doi.org/10.
+[19] Berit Greinke, Nicole Guetl, Daniela Wittmann, Christian Pfug, Jennifer Schubert,             7250/mstct.2014.009
+     Vivien Helmut, Hans-Werner Bitzer, Katharina Bredies, and Gesche Joost. 2016.        [35] Menghe Miao and John H. Xin. 2018. Engineering of High-Performance Textiles.
+      Interactive Workwear: Smart Maintenance Jacket. In Proceedings of the 2016 ACM               Elsevier.  https://app.knovel.com/hotlink/khtml/id:kt011GA043/engineering­
+     International Joint Conference on Pervasive and Ubiquitous Computing: Adjunct             high-performance/weft-knitted-fabric-structure
+     (Heidelberg, Germany) (UbiComp ’16). Association for Computing Machinery,        [36] Chulhong Min, Akhil Mathur, Alessandro Montanari, and Fahim Kawsar. 2019.
+    New York, NY, USA.  https://doi.org/10.1145/2968219.2971346                     An Early Characterisation of Wearing Variability on Motion Signals for Wearables.
+[20] Linsey Grifn, Crystal Compton, and Lucy E. Dunne. 2016. An Analysis of the              In Proceedings of the 2019 ACM International Symposium on Wearable Computers
+      Variability of Anatomical Body References within Ready-to-Wear Garment Sizes.            (London, United Kingdom) (ISWC ’19). Association for Computing Machinery,
+     In Proceedings of the 2016 ACM International Symposium on Wearable Computers         New York, NY, USA.  https://doi.org/10.1145/3341163.3347716
+     (Heidelberg, Germany) (ISWC ’16). Association for Computing Machinery, New        [37] Sara Nabil, Jan Kučera, Nikoletta Karastathi, David S. Kirk, and Peter Wright.
+     York, NY, USA.  https://doi.org/10.1145/2971763.2971800                                    2019. Seamless seams: Crafting techniques for embedding fabrics with interactive
+[21] Nur Al-huda Hamdan, Simon Voelker, and Jan Borchers. 2018. Sketch&Stitch:              actuation. In Proceedings of the 2019 on Designing Interactive Systems Conference
+      Interactive Embroidery for E-Textiles. In Proceedings of the 2018 CHI Conference             (DIS ’19). Association for Computing Machinery, New York, NY, USA.  https:
+     on Human Factors in Computing Systems (Montreal QC, Canada) (CHI ’18). Asso­             //doi.org/10.1145/3322276.3322369
+      ciation for Computing Machinery, New York, NY, USA.  https://doi.org/10.1145/        [38] NHS. 2020. Shoulder Pain - NHS Health A to Z.  https://www.nhs.uk/conditions/
+     3173574.3173656                                                                        shoulder-pain/
+[22] Richard  A.  Horrocks and  Subhash  C. Anand.  2016.    Handbook  of        [39] The Chartered Society of Physiotherapy. 2020. Video exercises for elbow pain.
+     Technical  Textiles, Volume  1  -  Technical  Textile  Processes  (2nd  Edition).             https://www.csp.org.uk/conditions/elbow-pain/video-exercises-elbow-pain
+      Elsevier.    https://app.knovel.com/hotlink/khtml/id:kt010SN8W7/handbook­        [40] The Chartered Society of Physiotherapy. 2020.  Video exercises for shoul­
+     technical-textiles/handbook-t-introduction-2                                           der pain.  https://www.csp.org.uk/conditions/shoulder-pain/video-exercises­
+[23] Kunpeng Huang, Ruojia Sun, Ximeng Zhang, Md Tahmidul Islam Molla, Margaret             shoulder-pain
+    Dunne, Francois Guimbretiere, and Cindy Hsin Liu Kao. 2021. WovenProbe:        [41] Alex Olwal, Jon Moeller, Greg Priest-Dorman, Thad Starner, and Ben Car­
+     Probing Possibilities for Weaving Fully-Integrated On-Skin Systems Deployable                 roll. 2018.  I/O Braid: Scalable Touch-Sensitive Lighted Cords Using Spiral­
+     in the Field. In Proceedings of the 2021 ACM Designing Interactive Systems (DIS              ing, Repeating Sensing Textiles and Fiber Optics. In Proceedings of the 31st An­
+      ’21). Association for Computing Machinery, New York, NY, USA.  https://doi.            nual ACM Symposium on User Interface Software and Technology (Berlin, Ger­
+     org/10.1145/3461778.3462105                                                  many) (UIST ’18). Association for Computing Machinery, New York, NY, USA.
+[24] Thorsten Karrer, Moritz Wittenhagen, Leonhard Lichtschlag, Florian Heller, and              https://doi.org/10.1145/3242587.3242638
+     Jan Borchers. 2011. Pinstripe: Eyes-Free Continuous Input on Interactive Clothing.        [42] Alex Olwal, Thad Starner, and Gowa Mainini. 2020. E-Textile Microinteractions:
+     In Proceedings of the SIGCHI Conference on Human Factors in Computing Systems           Augmenting Twist with Flick, Slide and Grasp Gestures for Soft Electronics. In
+     (Vancouver, BC, Canada) (CHI ’11). Association for Computing Machinery, New             Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems
+     York, NY, USA.  https://doi.org/10.1145/1978942.1979137                                  (Honolulu, HI, USA) (CHI ’20). Association for Computing Machinery, New York,
+[25] Jarrod Knibbe, Rachel Freire, and Paul Strohmeier. 2021. Skill-Sleeves : Designing           NY, USA.  https://doi.org/10.1145/3313831.3376236
+     Electrode Garments for Wearability. In Proceedings of the Fifteenth International        [43]  Jifei Ou, Daniel Oran, Don Derek Haddad, Joseph Paradiso, and Hiroshi Ishii. 2019.
+     Conference on Tangible, Embedded, and Embodied Interaction (TEI ’21). Association             SensorKnit: Architecting Textile Sensors with Machine Knitting. 3D Printing
+      for Computing Machinery, New York, NY, USA.  https://doi.org/10.1145/3430524.           and Additive Manufacturing 6, 1 (2019). https://doi.org/10.1089/3dp.2018.0122
+
+                                                    1146
+
+[page 14]
+DIS ’24, July 01–05, 2024, IT University of Copenhagen, Denmark                                                             Olivia G Ruston, Adwait Sharma, and Mike Fraser
+
+     arXiv:https://doi.org/10.1089/3dp.2018.0122                                                York, NY, USA.  https://doi.org/10.1145/3461778.3462103
+[44] Patrick Parzer, Florian Perteneder, Kathrin Probst, Christian Rendl, Joanne        [56] Stefan Schneegass and Alexandra Voit. 2016. GestureSleeve: Using Touch Sen­
+     Leong, Sarah Schuetz, Anita Vogl, Reinhard Schwoediauer, Martin Kaltenbrunner,               sitive Fabrics for Gestural Input on the Forearm for Controlling Smartwatches.
+     Siegfried Bauer, and Michael Haller. 2018. RESi: A Highly Flexible, Pressure-             In Proceedings of the 2016 ACM International Symposium on Wearable Computers
+      Sensitive, Imperceptible Textile Interface Based on Resistive Yarns. In Proceedings             (Heidelberg, Germany) (ISWC ’16). Association for Computing Machinery, New
+      of the 31st Annual ACM Symposium on User Interface Software and Technology             York, NY, USA.  https://doi.org/10.1145/2971763.2971797
+      (Berlin, Germany) (UIST ’18). Association for Computing Machinery, New York,        [57] Ayanna Seals, Giuseppina Pilloni, Jin Kim, Raul Sanchez, John-Ross Rizzo, Leigh
+     NY, USA.  https://doi.org/10.1145/3242587.3242664                                        Charvet, Oded Nov, and Graham Dove. 2022. ‘Are They Doing Better In The Clinic
+[45] Patrick Parzer, Kathrin Probst, Teo Babic, Christian Rendl, Anita Vogl, Alex          Or At Home?’: Understanding Clinicians’ Needs When Visualizing Wearable
+     Olwal, and Michael Haller. 2016. FlexTiles: A Flexible, Stretchable, Formable,            Sensor Data Used In Remote Gait Assessments For People With Multiple Sclerosis.
+      Pressure-Sensitive, Tactile Input Sensor. In Proceedings of the 2016 CHI Conference              In Proceedings of the 2022 CHI Conference on Human Factors in Computing Systems
+     Extended Abstracts on Human Factors in Computing Systems (San Jose, California,          (New Orleans, LA, USA) (CHI ’22). Association for Computing Machinery, New
+    USA) (CHI EA ’16). Association for Computing Machinery, New York, NY, USA.             York, NY, USA.  https://doi.org/10.1145/3491102.3501989
+     https://doi.org/10.1145/2851581.2890253                                               [58] Richard Vallett, Denisa Qori McDonald, Genevieve Dion, Youngmoo Kim, and Ali
+[46] Patrick Parzer, Adwait Sharma, Anita Vogl, Jürgen Steimle, Alex Olwal, and            Shokoufandeh. 2020. Toward Accurate Sensing with Knitted Fabric: Applications
+     Michael Haller. 2017. SmartSleeve: Real-Time Sensing of Surface and Deformation           and Technical Considerations. In Proceedings of the ACM on Human-Computer
+     Gestures on Flexible, Interactive Textiles, Using a Hybrid Gesture Detection               Interaction (EICS ’20). Association for Computing Machinery, New York, NY, USA.
+      Pipeline. In Proceedings of the 30th Annual ACM Symposium on User Interface              https://doi.org/10.1145/3394981
+     Software and Technology (Québec City, QC, Canada) (UIST ’17). Association for        [59] Velko Vechev, Ronan Hinchet, Stelian Coros, Bernhard Thomaszewski, and Ot­
+    Computing Machinery, New York, NY, USA.  https://doi.org/10.1145/3126594.          mar Hilliges. 2022. Computational Design of Active Kinesthetic Garments. In
+     3126652                                                                                 Proceedings of the 35th Annual ACM Symposium on User Interface Software and
+[47] Massimiliano Pau, Silvia Caggiari, Alessandro Mura, Federica Corona, Bruno            Technology (UIST ’22). Association for Computing Machinery, New York, NY,
+     Leban, Giancarlo Coghe, Lorena Lorefce, Maria Giovanna Marrosu, and Eleonora           USA.  https://doi.org/10.1145/3526113.3545674
+     Cocco. 2016. Clinical assessment of gait in individuals with multiple sclerosis        [60] Anita Vogl, Patrick Parzer, Teo Babic, Joanne Leong, Alex Olwal, and Michael
+     using wearable inertial sensors: Comparison with patient-based measure. Mult              Haller. 2017. StretchEBand: Enabling Fabric-Based Interactions through Rapid
+      Scler Relat Disord 10 (2016).  https://doi.org/10.1016/j.msard.2016.10.007                     Fabrication of Textile Stretch Sensors. In Proceedings of the 2017 CHI Conference
+[48]  F. Pedregosa, G. Varoquaux, A. Gramfort, V. Michel, B. Thirion, O. Grisel, M.           on Human Factors in Computing Systems (Denver, Colorado, USA) (CHI ’17).
+     Blondel, P. Prettenhofer, R. Weiss, V. Dubourg, J. Vanderplas, A. Passos, D. Cour­             Association for Computing Machinery, New York, NY, USA.  https://doi.org/10.
+     napeau, M. Brucher, M. Perrot, and E. Duchesnay. 2011. Scikit-learn: Machine             1145/3025453.3025938
+     Learning in Python. Journal of Machine Learning Research 12 (2011).                   [61] Paul Worgan, Jarrod Knibbe, Mike Fraser, and Diego Martinez Placenia. [n.d.].
+[49] Andreas Peetz, Konstantin Klamka, and Raimund Dachselt. 2019. BodyHub: A           PowerShake: Power Transfer Interactions for Mobile Devices. In Proceedings
+     Reconfgurable Wearable System for Clothing. In Adjunct Proceedings of the 32nd               of the 2016 CHI Conference on Human Factors in Computing Systems (CHI ’16).
+     Annual ACM Symposium on User Interface Software and Technology (New Orleans,             Association for Computing Machinery, New York, NY, USA.  https://doi.org/10.
+     LA, USA) (UIST ’19 Adjunct). Association for Computing Machinery, New York,            1145/2858036.2858569
+     NY, USA.  https://doi.org/10.1145/3332167.3357108                                    [62] Tony Wu, Shiho Fukuhara, Nicholas Gillian, Kishore Sundara-Rajan, and Ivan
+[50] Andreas Pointner, Thomas Preindl, Sara Mlakar, Roland Aigner, Mira Alida            Poupyrev. 2020. ZebraSense: A Double-Sided Textile Touch Sensor for Smart
+     Haberfellner, and Michael Haller. 2022. spaceR: Knitting Ready-Made, Tactile,             Clothing. In Proceedings of the 33rd Annual ACM Symposium on User Interface Soft­
+    and Highly Responsive Spacer-Fabric Force Sensors for Continuous Input. In            ware and Technology (Virtual Event, USA) (UIST ’20). Association for Computing
+     Proceedings of the 35th Annual ACM Symposium on User Interface Software and            Machinery, New York, NY, USA.  https://doi.org/10.1145/3379337.3415886
+     Technology (Bend, OR, USA) (UIST ’22). Association for Computing Machinery,        [63] Xuhai Xu, Jiahao Li, Tianyi Yuan, Liang He, Xin Liu, Yukang Yan, Yuntao Wang,
+    New York, NY, USA.  https://doi.org/10.1145/3526113.3545694                        Yuanchun Shi, Jennifer Mankof, and Anind K Dey. 2021. HulaMove: Using
+[51] Andreas Pointner, Thomas Preindl, Sara Mlakar, Roland Aigner, and Michael           Commodity IMU for Waist Interaction. In Proceedings of the 2021 CHI Conference
+      Haller. 2020. Knitted RESi: A Highly Flexible, Force-Sensitive Knitted Textile            on Human Factors in Computing Systems (CHI ’21). Association for Computing
+     Based on Resistive Yarns. In ACM SIGGRAPH 2020 Emerging Technologies (Virtual            Machinery, New York, NY, USA.  https://doi.org/10.1145/3411764.3445182
+     Event, USA) (SIGGRAPH ’20). Association for Computing Machinery, New York,        [64] Hui-Shyong Yeo, Juyoung Lee, Hyung-il Kim, Aakar Gupta, Andrea Bianchi,
+     NY, USA.  https://doi.org/10.1145/3388534.3407292                                      Daniel Vogel, Hideki Koike, Woontack Woo, and Aaron Quigley. 2019. Wrist:
+[52] Ivan Poupyrev, Nan Wei Gong, Shiho Fukuhara, M. Emre Karagozler, Carsten            Watch-ring interaction and sensing technique for wrist gestures and macro-micro
+     Schwesig, and Karen E. Robinson. 2016. Project Jacquard: Interactive digital              pointing. In Proceedings of the 21st International Conference on Human-Computer
+      textiles at scale. In Proceedings of the 2016 CHI Conference on Human Factors in              Interaction with Mobile Devices and Services (MobileHCI ’19). Association for
+     Computing Systems (CHI ’16). Association for Computing Machinery, New York,           Computing Machinery, New York, NY, USA.  https://doi.org/10.1145/3338286.
+     NY, USA.  https://doi.org/10.1145/2858036.2858176                                     3340130
+[53] Emmi Pouta and Jussi Ville Mikkonen. 2022. Woven ETextiles in HCI — a Lit­        [65] Bo Zhou, Gernot Bahle, Lorenzo Fürg, Monit Shah Singh, Heber Zurian Cruz,
+     erature Review. In Proceedings of the 2022 ACM Designing Interactive Systems           and Paul Lukowicz. 2017. Trainwear: A real-time assisted training feedback
+     Conference (Virtual Event, Australia) (DIS ’22). Association for Computing Ma­           system with fabric wearable sensors. In 2017 IEEE International Conference on
+     chinery, New York, NY, USA.  https://doi.org/10.1145/3532106.3533566                      Pervasive Computing and Communications Workshops (PerCom Workshops). https:
+[54] Thomas Preindl, Cedric Honnet, Andreas Pointner, Roland Aigner, Joseph A.            //doi.org/10.1109/PERCOMW.2017.7917531
+     Paradiso, and Michael Haller. 2020. Sonofex: Embroidered Speakers Without        [66] Mengjia Zhu, Amirhossein H. Memar, Aakar Gupta, Majed Samad, Priyanshu
+    Permanent Magnets. In Proceedings of the 33rd Annual ACM Symposium on User            Agarwal, Sean Keller, and Nick Colonnese. 2020. PneuSleeve: In-fabric Multimodal
+      Interface Software and Technology (Virtual Event, USA) (UIST ’20). Association            Actuation and Sensing in a Soft, Compact, and Expressive Haptic Sleeve. In
+      for Computing Machinery, New York, NY, USA.  https://doi.org/10.1145/3379337.             Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems
+     3415888                                                                        (CHI ’20). Association for Computing Machinery, New York, NY, USA.  https:
+[55] Olivia Ruston, Leon Watts, and Mike Fraser. 2021. More than it Seams: Garment             //doi.org/10.1145/3313831.3376333
+     Stitching in Wearable e-Textiles. In Proceedings of the 2021 ACM Designing Inter­
+      active Systems Conference (DIS ’21). Association for Computing Machinery, New
+
+                                                    1147

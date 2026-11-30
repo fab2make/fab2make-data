@@ -1,0 +1,937 @@
+[page 1]
+LaserFactory: A Laser Cuter-based Electromechanical Assembly
+ and Fabrication Platform to Make Functional Devices & Robots
+
+          Martin Nisser                   Christina Liao               YuChen Chai
+           MIT CSAIL                    MIT CSAIL                    MIT CSAIL
+       Cambridge, Massachusetts            Cambridge, Massachusetts            Cambridge, Massachusetts
+             nisser@mit.edu                      ccliao@mit.edu                     ycchai@mit.edu
+
+       Aradhana Adhikari                Steve Hodges                   Stefanie Mueller
+           MIT CSAIL                Microsoft Research Cambridge, UK            MIT CSAIL
+       Cambridge, Massachusetts           Cambridge, United Kingdom           Cambridge, Massachusetts
+           adhikara@mit.edu               steve.hodges@microsoft.com            stefanie.mueller@mit.edu
+
+Figure 1: LaserFactory is an integrated fabrication process that creates fully functional devices. (a) Our hardware add-on to
+an existing laser cutter consists of a silver dispenser and pick-and-place mechanism and allows the machine to not only
+cut geometry, but also create circuit traces and assemble electronic components. Our accelerometer-based motion classifer
+enables the add-on to interface with the laser cutter without the need to change the underlying frmware. (b) To cure the
+deposited silver traces, we developed a laser soldering method that uses the heat of the defocused laser to make the traces
+conductive. (c) After laser soldering, the fabricated device is fully functional.
+
+ABSTRACT                                                       that allows our system to be readily integrated with commercial
+LaserFactory is an integrated fabrication process that augments a       laser cutters. Finally, we provide a design and visualization tool for
+commercially available fabrication machine to support the manu­     making functional devices with LaserFactory. Having described the
+facture of fully functioning devices without human intervention.      LaserFactory system, we demonstrate how it is used to fabricate de­
+In addition to creating 2D and 3D mechanical structures, LaserFac­      vices such as a fully functioning quadcopter and a sensor-equipped
+tory creates conductive circuit traces with arbitrary geometries,      wristband. Our evaluation shows that LaserFactory can assemble a
+picks-and-places electronic and electromechanical components,      variety of diferently sized components (up to 65g), that these can be
+and solders them in place. To enable this functionality, we make      connected by narrow traces (down to 0.75mm) that become highly
+four contributions. First, we build a hardware add-on to the laser      conductive after laser soldering (3.2Ω/m), and that our acceleration-
+cutter head that can deposit silver circuit traces and assemble com­     based sensing scheme works reliably (to 99.5% accuracy).
+ponents. Second, we develop a new method to cure dispensed silver
+using a CO2 laser. Third, we build a motion-based signaling method
+                                      CCS CONCEPTS
+Permission to make digital or hard copies of part or all of this work for personal or        • Human-centered computing → Human computer interac­
+classroom use is granted without fee provided that copies are not made or distributed      tion (HCI).
+Thisfor proftworkoriscommerciallicensed underadvantagea Creativeand thatCommonscopies bearAttributionthis noticeInternationaland the full citation
+4.0on theLicense.frst page. Copyrights for third-party components of this work must be honored.
+For all other uses, contact the owner/author(s).
+CHI ’21, May 8–13, 2021, Yokohama, Japan                   KEYWORDS
+© 2021 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-8096-6/21/05.                                   Human-computer interaction, rapid prototyping, personal fabrica-
+https://doi.org/10.1145/3411764.3445692                                             tion, printed electronics, robotics
+
+[page 2]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                                                                                                    Nisser et al.
+
+ACM Reference Format:                                              the need to change the underlying code. The key idea is to embed
+Martin Nisser, Christina Liao, YuChen Chai, Aradhana Adhikari, Steve       signals into the fabrication fle that result in specifc movements
+Hodges, and Stefanie Mueller. 2021. LaserFactory: A Laser Cutter-based       of the fabrication head, which can be sensed with a motion-sensor
+Electromechanical Assembly and Fabrication Platform to Make Functional      (accelerometer) attached to the head (Figure 1a). Such signals can
+Devices & Robots. In CHI Conference on Human Factors in Computing Systems                                                               inform the hardware add-on about which parts of the fabrication
+(CHI ’21), May 8–13, 2021, Yokohama, Japan. ACM, New York, NY, USA,
+                                                                    fle the fabrication head is currently executing and thus instruct
+15 pages. https://doi.org/10.1145/3411764.3445692
+                                                                    the hardware add-on to perform its function at the right time.
+                                                             While the motion-based signaling technique for augmenting
+1  INTRODUCTION                                              existing fabrication devices works for diferent types of fabrication
+To fabricate a fully functional device—a 3D structure with integrated      machines granted they use a fabrication head on a motion platform
+electronics and actuators—requires three steps; (1) fabricating the     and allow custom motion lines to be written to the fabrication fle,
+device geometry, (2) creating conductive circuit traces, and (3) pop­     our platform centers on a commercial laser cutter. We chose a laser
+ulating the structure with electronic components. Researchers have       cutter as the fabrication platform due to its speed of operation
+in recent decades developed numerous personal fabrication meth­     and thus quick turn-around time for prototyping. To augment the
+ods that democratize the creation of such functional devices. These       laser cutter with the ability to create circuit traces and assemble
+methods focus on extending the abilities of existing fabrication       electronic components, we developed a custom hardware add-on
+machines designed to create geometry to also permit creating con­      consisting of a silver dispenser and a pick-and-place mechanism
+ductive traces, for example by generating hollow internal pipes      that is mounted onto the existing laser cutter head (Figure 1a).
+for 3D prints that can be flled with conductive material [20], or    When the embedded motion lines in the fabrication fle indicate
+using laser cutters to selectively ablate conductive flms that can       that a circuit trace needs to be fabricated, the silver dispenser starts
+be populated with components [5]. However as yet, personal fabri­      laying down silver while the laser’s motion carriage continues its
+cation machines do not have the ability to integrate all three steps,     movement along the path encoded in the design. Similarly, when
+and instead rely on human intervention to complete the fabrication      the embedded motion lines in the fabrication fle indicate that a
+procedure. As such, the fabrication of functional devices contin­     component needs to picked and placed, a pump connected to the
+ues to demand engineering expertise, for example, to etch PCBs      pick-and-place mechanism creates negative pressure for picking
+or solder components. In addition, repeatability and precision in     up the component.
+the construction is compromised, as techniques based on manual         Since the silver is not yet conductive after it has been dispensed,
+intervention impede the ability for engineered devices to be made     we developed a technique that uses the heat of the laser for thermal
+to specifcation.                                                     curing of the dispensed silver (Figure 1b). This process is also used
+   In this paper, we build upon the above systems by proposing a fab­      to rigidly connect the electronic components to the circuit traces,
+rication machine that creates device geometry, adds circuit traces,      resulting in the fnal assembly of the functional device. In contrast
+and then incorporates electronic components in an automated way.      to methods that rely on carbon-based conductors and 3D printed
+With such a machine, users only need to load components into a     flament (Capricate [22]), dispensing and curing the silver creates
+storage area at the beginning of the fabrication process and execute      highly conductive circuit traces. In addition, the laser soldering
+the fabrication fle in order to create a fully functional device. Since      step also removes the need for a manual curing procedure as was
+many devices can be created from circuits assembled from a subset     needed in prior work (Valentine et al. [29]). Lastly, in contrast to
+of basic electronic parts such as transistors, resistors and capacitors,      conductive pastes used in 3D printing-based systems such as Voxel8
+loading a set of these allows users to download and print a variety      [31] that cure uniformly in a specifed time and therefore precludes
+of diferent circuits such as H-bridges and op-amps in order to       local control, laser soldering selectively cures silver paste when
+build devices capable of more complex tasks such as motor driving,      required once components are placed. Thus laser soldering does not
+display rendering and signal conditioning.                               rely on paste properties that must be synthesized to trade of slow
+  There are two possible pathways to create a fabrication platform      curing (to allow placing components while paste remains uncured)
+that can fabricate geometry, circuit traces, and assemble electronic      against fast curing (to expedite fabrication).
+components: either augmenting an existing fabrication device with       To support the design of fully functional devices that can be
+a custom hardware add-on or building a new fabrication device       fabricated on our augmented fabrication machine, we also provide
+from the ground up. The beneft of augmenting an existing fabri­      a software toolkit that allows users to design devices in a 2D editor
+cation device is that existing infrastructure can be leveraged and     by concurrently creating both their geometry and electronic layout.
+thus the engineering efort required to create the functionality can    A custom visualization tool then provides a 3D rendering of the re­
+be potentially reduced. In addition, the new fabrication capabilities       sulting geometry and displays the order of fabrication steps, which
+can be made available to a wide range of users who already own      users can use to validate the design before making it. On export,
+such devices and are familiar with them. However, augmenting      the software then translates the user’s custom design into machine
+existing devices comes with its own challenges since the propri­      instructions embedded in a single fabrication fle (.pdf) that can
+etary software running commercial fabrication devices typically      be fabricated using the standard laser cutter software to make the
+does not allow for modifcations, which are necessary to instruct      functional device in one go (Figure 1c).
+a custom hardware add-on to perform its function. To solve this         In summary, this paper makes the following contributions:
+issue, we developed a technique that allows a hardware add-on
+to communicate with the commercial fabrication device without
+
+[page 3]
+LaserFactory                                                                                       CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+    • a hardware add-on consisting of a silver dispenser and a pick-       circuit traces in one integrated process. PrintPut [2], Capricate [22],
+      and-place mechanism to augment an existing laser cutter’s       ./Trilaterate [24], and Flexibles [23] all use carbon-based conductive
+       functionality with the ability to create circuit traces and     flament alongside regular flament to fabricate capacitive touch
+       place components;                                           sensors and wires onto 3D geometries. Carbon-based conductive
+    • laser soldering, a technique for curing dispensed silver traces      flament, however, has a high trace resistance and does not support
+      using the heat of the existing CO2 laser to create highly        all forms of electronics. Newer approaches such as 3D printing with
+      conductive circuit traces;                                            silver ink (Voxel8 [31]) and carbon fber (FiberWire [25]) produce
+    • a motion-based signaling technique for augmenting an exist­     lower resistance connections and therefore increase the range of
+      ing fabrication platform without the need to interface with       electronic components and circuits that are practical.
+        its underlying software;
+    • a software toolkit consisting of three elements: a tool that
+                                                         2.2  Automatically Integrating Electronic      supports the concurrent design of device geometry, circuit
+       traces and electronic component layouts; a tool that visual­       Components
+       izes the resulting 3D geometry and steps of the fabrication     None of the techniques mentioned above automatically integrate
+       process; and a translation pipeline that converts the design       electronic components as part of the fabrication process, which is
+       into machine instructions for the fabrication device and hard­     a task that must be completed after fabrication, usually manually.
+     ware add-on.                                          Hodges et al. demonstrate how to facilitate this process by attach­
+   In the remainder of this paper, we frst review the related work      ing electronic components to stickers, which can then be added
+and then discuss each of the contributions in order. We then present      to the circuit (Circuit Stickers [6]). An approach by Valentine et
+a technical evaluation of our work and showcase a range of appli­        al. [29] uses a silver dispenser to create circuit traces and a pick-
+cation scenarios.                                                    and-place mechanism to automatically assemble components onto
+                                                                  a commercial 3-axis motion control stage. However, without adding
+2  RELATED WORK                                       a dedicated curing mechanism to their additive direct-writing fab­
+                                                                         rication process, it lacks the capability to cure the traces during
+Our work is related to research that augments existing fabrication
+                                                                             fabrication. Thus, following fabrication, the resulting devices from
+machines as well as research that investigates how to make func­
+                                                                   Valentine et al. must be manually removed and separately cured
+tional electromechanical devices by fabricating circuit traces and
+                                                                           at elevated temperatures in an oven for an additional two hours
+assembling electronic components.
+                                                                       to be made functional. This can cause problems as existing work
+                                                               has shown that when electronic components are placed into an
+2.1  Fabricating Circuit Traces to Support                                                             oven to cure silver, the temperature can damage the parts (Shrinky
+     Electromechanical Devices                              Circuits [12]). In addition, subjecting the entire material substrate
+Researchers have developed a variety of methods in pursuit of      to high temperature may cause warping or degradation of many
+functional device fabrication. One of the frst approaches was to      additively printed polymers. To address this issue, we build our
+augment passive 3D printed objects with circuit functionality by     hardware augmentation onto an existing laser cutter and use the
+adding circuit traces to them after fabrication. For instance, in the      heat of the laser to both cure traces made from silver paste and
+Un-Toolkit [13], users sketch circuits using a 2D drawing pen loaded       also solder components into place. For this, we build on work from
+with silver ink. Similarly, in Midas [21], users attach conductive      Lambrichts et al. [10], who used a laser to cure solder paste. Solder
+tape to existing objects to enhance them with circuit functionality.      paste is diferent from silver paste in that it can be used to solder
+Extending this work, robotics researchers printed joule-heating cir­     components but not to create circuit traces as it beads up when
+cuits onto copper-clad kapton which were etched in ferric chloride      soldered due to surface tension. Researchers have previously used
+and attached to shape memory polymers to stimulate self-folding       laser sintering of inkjet-printed silver nanoparticle inks to fabricate
+of the underlying structure [16]. PipeDream [20] 3D prints objects       traces on paper substrates, however these traces were pre-baked
+with internal pipes and then asks users to fll the pipes with copper      in an oven at 110◦C for 20 minutes, and required components to
+paint after fabrication to make them conductive. Similarly, Curve-     be added separately via traditional soldering [1]. In contrast, we
+boards [35] frst 3D prints a housing before requiring channels to      demonstrate that laser soldering can be used to both cure silver
+be manually flled with conductive silicone. Extending this work,      paste without pre-baking the silver compound, and to simultane­
+SurfCuit [28] creates channels on the surface of a 3D printed object      ously bond components, yielding a method that can quickly create
+that users afx copper tape to and solder the components on.         and cure circuit traces and thus can make fully functional devices
+  More recently, researchers have investigated how to automate      in just a few minutes. As laser soldering addresses specifc traces
+the circuit creation process. For instance, a laminate sheet (base       selectively, it also removes the issue of subjecting the material and
+material and conductive copper layer) can be used in a laser cutter       electronic components to thermal stress across the entire sheet.
+to create circuit traces on the sheet’s surface via cutting (Foldtron­        Rather than adding existing electronic components to the circuit,
+ics [34]) or ablation (LASEC [5]). Another technology, inkjet print­      several researchers have investigated how to fabricate electronic
+ing of silver ink, can print circuit traces directly onto existing     components from scratch. Lewis et al. [11], for instance, pioneered
+2D substrates (Instant Inkjet Circuits [8], Building Functional Cir­    3D printing an LED. A 3D printer for electromagnetic devices [17]
+cuits [9]). With the availability of conductive flament for 3D print­     showed how motors and solenoids can be created by winding coils
+ing, researchers have also started to co-create object geometry and     around 3D geometry during the printing process. However, since
+
+[page 4]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                                                                                                    Nisser et al.
+
+most electronic components cannot yet be created with personal    3  LASERFACTORY
+fabrication tools, the fabricated objects still need to have commer­      LaserFactory is an integrated fabrication process based on a com­
+cially available electronic components, such as a microcontroller,      mercially available laser cutter that has been augmented with a
+added to their circuit after fabrication.                                      silver dispenser and pick-and-place mechanism to support the man­
+                                                                    ufacture of fully functioning electronic devices without human
+                                                                        intervention. Figure 2 illustrates the LaserFactory fabrication pro­
+                                                                               cess: After users download the design fle, load it into the standard
+2.3  Augmenting Existing Fabrication Machines
+                                                                             laser cutter software, and initiate the laser cutter job, LaserFactory
+Several research projects have augmented existing fabrication ma­      frst cuts out the device geometry using the regular functionality
+chines with additional hardware to perform new tasks. One of the       of the laser cutter (Figure 2a). Next, LaserFactory’s silver dispenser
+frst extensions of fabrication machines was to augment laser cut­      deposits silver for the circuit traces (Figure 2b). Following this,
+ters with a camera to be able to detect the material on the fabrication      LaserFactory’s pick-and-place head picks up components from the
+bed (LaserCooking [3], PacCam [19]). More recently, researchers     component storage inside the laser cutter and assembles them onto
+created hardware add-ons to fabricate new types of geometries,      the circuit traces (Figure 2c). Finally, the laser cures the traces which
+for instance, by adding a mill head to an existing 3D printer (Re-      rigidly connects the components to the circuit (Figure 2d). Once
+Form [33]). A mill can also be used to undo previous fabrication      LaserFactory completes these steps, the device is fully functional;
+steps, by removing formerly created geometry (Patching Physical       here, the quadcopter readily fies of the fabrication platform (Fig­
+Objects [26], Scotty [14]). Researchers have also modifed the ex­      ure 2e).
+isting stationary build plate of 3D printers and replaced it with         In the following sections we describe each of the four main con­
+a rotating platform to allow 3D printing onto objects at an angle       tributions in order. We start by describing the hardware add-on that
+(Patching Physical Objects [26], Revomaker [4]). To assemble 3D      incorporates a silver dispenser and a pick-and-place mechanism.
+printed parts into more complex mechanisms, researchers created      Next we explain the laser soldering technique. After this, we present
+an extension to a 3D printer’s head that can pick up parts from the      our motion-based signaling technique and fnally we illustrate an
+platform and place the parts into a new position (3D Printer Head      end-to-end design and fabrication workfow based on our design
+as a Robotic Manipulator [7]). Finally, researchers added custom     and visualization tool coupled with the translation pipeline that
+hardware add-ons to existing fabrication devices to investigate how      converts the design into machine instructions.
+to fabricate electronic components from scratch. A 3D Printer for
+Interactive Electromagnetic Devices [17], for instance, uses a wire
+delivery mechanism to wind coils thereby creating a frst set of 3D    4 HARDWARE ADD-ON: SILVER DISPENSER
+printed electromagnetic devices.                    AND PICK-AND PLACE MECHANISM
+   Jubilee [30] highlights that building fabrication machines is a    We developed an add-on for a laser cutter that allows it to fabri­
+signifcant obstacle to creating novel fabrication processes facing      cate functional electromechanical devices. Our hardware add-on
+researchers. While this motivates augmenting existing platforms     complements the laser cutter’s native abilities to create the geome­
+rather than building them from scratch, this introduces the chal­      try of a device with circuit creation and assembly capabilities. We
+lenge of how to synchronize the add-on’s functionality with that      accomplish this by adding a silver dispenser and a pick-and-place
+of the existing platform. Xprint [32] underlines that hardware con­     mechanism to the laser cutter head (Figure 3).
+straints and non-open source frmware remain major challenges to
+integrating new fabrication processes into commercial platforms.
+                                                         4.1  Add-on Functionality: Circuit TraceExisting hardware add-ons, such as those mentioned in the previous
+section, have thus mostly relied on open-source hardware: A 3D         Creation and Component Assembly
+Printer for Interactive Electromagnetic Devices [17], for instance,     Our hardware add-on together with the laser cutter’s native func­
+modifed a 3D printer’s software control fles to accept their custom       tionality creates functional devices in the following way: (1) To
+G-code for controlling their wire-coiling add-on. Similarly, Patch­      create the geometry, our system uses the regular laser cutter head
+ing Physical Objects [26] used an open-source implementation of       to cut 2D geometries and optionally bend them into 3D using tech­
+the MakerBot 3D Printer frmware to control the timing of the      niques, such as LaserOrigami [15]. (2) To add circuit traces, our
+added mill, pump, camera and 5-axis rotating platform. However,       silver dispenser in the form of a syringe extrudes silver paste. It can
+relying solely on open-source implementations signifcantly limits       create highly conductive circuit traces down to (3.2Ω/m) sufcient
+the number of fabrication devices that can be augmented.               for most electronic components. (3) To assemble components, a pick-
+  To be able to augment existing fabrication devices without the      and-place mechanism consisting of a second syringe on the add-on
+need to modify the underlying frmware, we developed a new      enables moving components inside the laser cutter. Components
+motion-based signaling technique. Our technique embeds signals      are picked from a storage area within the laser cutter platform. Our
+into the fabrication fle that result in specifc movements of the      add-on accommodates lifting components up to a mass of 65g and
+fabrication head, which can then be sensed with a motion sensor      small SMD components down to size 2010. (4) Finally, we use laser
+(accelerometer) attached to the fabrication head. Such signals can       soldering (explained in section 6) to cure the traces and make them
+inform the hardware add-on when to start and stop its operation      conductive using the existing laser. The housing of the add-on was
+since they represent which part of the fabrication fle is currently      3D-printed using an Ultimaker 3. With all onboard parts, the add-on
+executed.                                                        weights 550g and costs $150 in parts.
+
+[page 5]
+LaserFactory                                                                                       CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+Figure 2: Making a Device with LaserFactory: (a) Cutting the device geometry, (b) dispensing silver to form the circuit traces,
+(c) picking-and-placing the components, here a quadcopter’s rotor, and (d) curing the uncured silver traces. (e) When the last
+trace is cured, the device is fully functional; here, the quadcopter lifts directly of from the platform.
+
+4.2  Hardware Implementation                     LSM9DS1 IMU). To switch the pump between the silver dispensing
+                                                                     syringe and the pick-and-place syringe, three parallel NPN transis­Pneumatic Actuation for Dispensing Silver and Picking/Placing Com­
+ponents: The add-on’s silver extrusion and pick-and-place mech­      tors (2N2222) are used for overcurrent protection, each ftted with
+anisms are both actuated pneumatically. The silver extruder con­     1.5Ω series ballast resistors to avoid thermal runaway.
+sists of a 3ml syringe tipped with a 18-gauge needle flled with
+silver paste. The pick-and-place includes a second 3ml syringe con­     4.3  Technical Evaluation of Hardware Add-on
+nected to a rubber-tipped 14-gauge needle. For both dispensing and
+                                            We evaluated both the silver deposition and pick-and-place capa­
+pick-and-place, we use a single pneumatic pump (TCS Electrical,
+                                                                                        bilities to provide insight into which type of circuits can be created
+6V-rated) that supports both mechanisms by regulating air supply
+                                                               with LaserFactory.
+via a network of three identical 3-port, 2-position solenoid valves
+                                                                                    Silver deposition trace characteristics: Since the needle gauge has
+(Phoncoo, 6V-rated).
+                                                                  a signifcant impact on the minimum trace width, we ran an exper­
+   Vertical Actuation for Picking-and-Placing Components from the
+                                                              iment to determine the smallest needle gauge through which our
+Fabrication Bed: The pick-and-place syringe must travel vertically
+                                                                     6V-rated pump could dispense silver. Smaller needle gauges require
+during its operation, descending to the fabrication bed to pick/place
+                                                                 higher pressures to dispense the highly viscous silver. We found
+components, and ascending during traveling to avoid collisions with
+                                                                          that by testing needle gauges from 14 to 21, that 18 was the highest
+other components. The pick-and-place syringe is actuated vertically
+                                                              gauge through which our 6V-rated pump was able to dispense silver.
+by a NEMA 14 stepper motor (StepperOnline) via a lead screw
+                                              We then tested depositing this silver two ways. First, by depositing
+and rigid coupling, to which it is connected in serial via a spring-
+                                                                          directly onto a material substrate, which facilitates rapid device
+loaded linear potentiometer (Sensata 9600). This afords the pick-
+                                                                        fabrication but allows silver to spread across the substrate over
+and-place mechanism the compliance required to avoid damage
+                                                                       time, increasing trace widths up to 3mm. As a second slower al­
+while allowing the controller software to evaluate the contact forces
+                                                                           ternative, we engraved 0.75mm channels using a defocused laser
+during component handling. It is also rigidly attached to a second
+                                                          and dispensed silver into these, yielding a minimum trace width
+linear potentiometer (BOURNS) which allows sensing of its height
+                                                                        of 0.75mm with our current setup. For the future, this trace width
+and thus distance to the material sheet in real-time.
+                                                                 could be further reduced by using a stronger pump and narrower
+   Control Logic of Add-on: To enable the control logic for the add-
+                                                                        nozzle; Valentine et al. [29] for instance, use a 0.2mm nozzle with
+on, we mounted a micro-controller (Arduino Mega 2560) onto the
+                                                                            their platform.
+add-on and shielded it with a custom PCB that houses the support­
+                                                                         After determining the minimum trace width, we also determined
+ing electronics required for the add-on. The supporting electronics
+                                                                   the minimum distance between two adjacent traces, which is im­
+include one motor driver (Adafruit DRV8833), one 6V buck regula­
+                                                                     portant since it determines the pin spacing and thus the size of the
+tor (Pololu D24V25F6), and the accelerometer (part of a Sparkfun
+                                                           components that can be used. To fnd the minimum trace distance
+
+[page 6]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                                                                                                    Nisser et al.
+
+                                                           from the substrate, leading to silver occasionally being spread be­
+                                                            tween traces. This, however, does not cause short circuits or impact
+                                                                     the device functionally since silver only becomes conductive where
+                                                                 addressed by the laser which only targets the actual traces, thus
+                                                                    the remaining silver can be wiped of. For future work, we plan to
+                                                    make the dispenser retractable to avoid additional spread. Based
+                                                       on these results, we conclude that we can currently create traces
+                                                        fne enough to work with SMD components down to a 1.55 mm
+                                                                 pin spacing in ideal conditions where the silver was refrigerated
+                                                                     before use, and 2.3mm when silver is at room temperature, which
+                                                               can be used for components with standard pin spacings of 2.54mm.
+                                                                            Pick and place component criteria: We evaluated the criteria under
+                                                          which LaserFactory can pick and place components. First, compo­
+                                                                 nents require a minimum fat surface area of 3x3mm above the
+                                                             component’s center of mass for the suction tip’s 2.5mm diameter
+                                                                     nozzle to form a good contact. We found this could be increased or
+                                                                    decreased by increasing or decreasing the diameter of the pick-and­
+                                                                     place nozzle, respectively. Second, components must have a mass
+                                                                     smaller than 65g for the pump suction to lift them. This threshold
+                                                                   allows lifting large components, such as an Arduino Mega micro-
+                                                                           controller (37g). A stronger pump could further raise this threshold.
+                                                                       Third, their height cannot exceed 27 mm, currently limited by the
+                                                   maximum extension of the linear potentiometer used to assess pick­
+                                                                  ing height. Given these constraints, LaserFactory can pick large,
+                                                           heavy components, such as typical 3V batteries; tall components
+                                                             such as rotors; and a variety of small components, such as SMD
+                                                                              resistors down to size 2010. For future work, these constraints can
+                                                               be further lifted by using a smaller nozzle, larger pump, and longer
+                                                                      lead screw.
+                                                                  Use over time: During the course of fabrication, the peak power
+                                                         draw measured from the two on-board parallel 9V lithium ion bat­
+                                                                             teries was 13.5W. Between no-load cases of cutting/folding and
+                                                                      variable-load cases of PCB-making, this is sufcient for approx­
+                                                                  imately 4 hours of continuous device creation. We detected no
+Figure 3: Our hardware add-on shown as (a) a CAD render­                                                                             irregularities in laser carriage motion that would indicate undue
+ing and (b) a photo of the physical device. The add-on con­                                                                             stress on the laser cutter during use.
+sists of a silver dispenser to create circuit traces and a pick-
+and-place mechanism to assemble electronic components. It
+attaches to the laser head, which is used to create the de­    5  LASER SOLDERING: CURING CIRCUIT
+vice’s geometry and to cure the circuit traces. The image also      TRACES USING A CO2 LASER
+shows the accelerometer used for detecting the motion sig­                                                When both the silver paste has been deposited and the components
+naling when the add-on should start/stop its operation.                                                            have been placed onto a substrate in the laser cutter, the silver is
+                                                                  not yet conductive, nor does it rigidly bond components to the sub­
+                                                                                   strate. For this, the silver requires curing via heating, traditionally
+                                                                   achieved via baking the created device in an oven before it becomes
+between adjacent traces, we deposited and soldered parallel traces       functional. However, this has several drawbacks, such as that the
+spaced between 0.4mm and 1.8mm apart in 0.2 mm increments. We      heat in the oven can damage the material substrate and the elec­
+found that the minimum distance was 0.8mm between traces for       tronic components due to the thermal stresses. To solve this issue,
+silver that had been appropriately refrigerated before use, as the sil­    we developed a technique that uses the laser to cure the circuit
+ver’s high viscosity and surface tension prevents it from spreading       traces and connect components electrically. A beneft of using the
+after it has been dispensed. However, for silver left at room tempera­       laser is that it allows for a fully integrated fabrication process with
+ture, 1.5mm was the minimum distance achievable with our chosen     no manual work required. In addition, heat is only applied locally
+needle gauge. Smaller distances may cause short-circuits between       to traces and thus afects the material sheet only in the locations of
+adjacent traces due to the silver spreading across the substrate or      the trace. Finally, using the laser is fast, approximately 5 minutes in
+ballooning slightly during laser curing. In addition, while our silver       contrast to the 2 hours achieved via uniform heating in an oven [29].
+dispenser negatively pressurizes to de-ooze before moving between     Once the last circuit trace is cured, the device is functional right of
+traces, it is not actuated in the z-axis and can therefore not retract      the fabrication bed.
+
+[page 7]
+LaserFactory                                                                                       CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+5.1  Fabrication Settings for Laser Soldering           high mechanical strain, it also has the beneft that components can
+We ran a set of experiments to determine the best power, speed,     be re-used, as users can pull them of with reasonable force.
+and z-axis settings for curing silver traces. For the experiments, we        Warping: Warping is a form of material distortion that can oc­
+used a Universal Laser Systems ULS.PLS.150D laser cutter equipped      cur during laser cutting, and can arise from laser soldering too.
+with a 2.0 inch lens. For the silver, we used the silver paste from      This occurs due to rapid local temperature changes from selective
+SunChemical (C2180423D2), which has a composition of 56.69%      heating of areas being targeted. The amount of warping is afected
+24K silver and 43.31% a blend of resin and solvents.                 by both the choice of material and the part size, as heat cannot
+   Power/Speed/Height Settings: To fnd admissible laser cutter set­      dissipate out of smaller parts via conduction. To explore this, we
+tings that successfully cured the silver, we dispensed a series of       tested its efect on three materials: extruded acrylic, and two cast
+100mm silver traces, then soldered them with diferent parameters.       acrylics (unbranded plexiglass). All were of equal transparency and
+We frst calibrated the vertical ofset that produced a defocused      thickness (1.5mm). While we observed no warping for the cast
+laser spot diameter equal to trace width of silver. We then irradi­       acrylic, we found that extruded acrylic did exhibit warping, and we
+ated the silver using permutations of power and speed settings on       calibrated our laser cutting settings to minimize its efects. Since
+the interval 0.2% to 90%, recording the resistance of the traces using     some of our devices are made from extruded acrylic, this warping
+a Greenlee DM-820A Multimeter and recording whether it was     can be observed as a result of the laser soldering process in the
+viscous (uncured), solid (cured), or burnt (overcured) to touch. We     accompanying video. While this distortion can impact both the
+found numerous admissible power-speed combinations producing       visual appeal of devices as well as their operation if their function
+rigid, conductive traces. These are bounded by the combination       relies on precise planar surfaces, the efects can be largely avoided
+of 0.2% speed with 7% power on the lower bound, and the combi­     by using one of the alternative materials. In addition, we found that
+nation of 7% speed with 90% power on the upper bound. Linear     warping can be further reduced by cutting the device out in the
+interpolation between these lower and upper bounds yield further      fnal stage in the fabrication process instead of at the beginning,
+admissible settings, showing that lower powers require commensu­      allowing the surrounding material to hold it in place during sol­
+rately lower speeds to efectively cure the silver. Power/speed ratios       dering. Alternatively, connector tabs can be left on the cut outline
+greater than this produce charred, brittle traces, while power/speed      to achieve the same efect, i.e. keeping the device attached to the
+ratios lower than this leave the silver poorly conductive and un­      sheet during soldering, and cutting these tabs to release the device
+cured. In addition, high speeds above 7% produce traces that remain       at the end.
+subcutaneously uncured regardless of power, while powers below         Materials: We tested LaserFactory’s compatibility with a range
+1% do not elevate temperatures sufciently to cure traces at all.         of materials, including extruded acrylic, cast acrylic, leather, card­
+                                                                    board, hardwood (oak) and plywood. Extruded and cast acrylics
+                                                          were compatible with the full LaserFactory suite, including the
+5.2  Technical Evaluation of Laser Soldering           engraving of trace channels (4.3) and bending of the substrate (5.3)
+To determine the conductivity of traces cured via laser soldering and      to create 2.5D geometries; however, extruded acrylic was prone
+the soldering connection quality between traces and components,      to warping. The woods and and cardboard were also tested suc­
+we ran the following technical evaluation.                                 cessfully, although these char visibly during soldering if the laser
+   Conductivity: To evaluate the conductivity that laser soldering      contacts the material directly. Furthermore, while not susceptible
+achieves in a single pass of the laser, we fabricated 8 traces of       to warping, they cannot support bending or the engraving of trace
+length 0.5m and with a minimum trace width of 0.8mm. we then      channels. Lastly, leather and other soft textiles were not able to
+measured the resistance between the traces’ ends using a Multime­      support the silver traces due to the traces cracking upon being bent
+ter (Greenlee DM-820A). The resistance was normally distributed       after curing. This, however, can be addressed by attaching a frm
+about 3.2Ω/m with a standard deviation of 0.0005. LaserFactory      backing to the soft material.
+thus supports a range of electronic components, actuators, I2C         In summary, we conclude that laser soldering using a CO2 laser
+communication, PWM, and medium to high-power applications.          is suitable for creating highly conductive traces, that the soldering
+  Power and frequency: We used a current-limited power supply      connection holds components in place while allowing components
+to pass DC current through fve 100mm traces at 1A, 2A and 3A      to be removed using manual force, and that warping due to laser-
+power without observing arcing or warming. In addition, we used      induced local heating only afects certain materials signifcantly.
+a frequency generator to deliver an AC signal from 0Hz to 100kHz
+in logarithmic increments. Investigating the signal with an oscillo­
+scope showed there was no signifcant signal attenuation.           5.3  Creating Non-planar Geometries
+   Soldering connection quality of traces and components: To test      In this section, we report on two proof-of-concepts that showcase
+how strong the cured connections between the traces and the com­      diferent methods of creating non-planar geometries using Laser-
+ponents are, we evaluated their mechanical rigidity. We used a       Factory.
+two-pad component and hung weights to the face of the compo­        Laser Soldering Folded 2.5D Circuit Traces: Since our technique
+nent to apply normal forces between 25g and 300g in increments        is built based on a laser cutter, which has been shown to not only
+of 25g. We found that a normal force of 225g was required to dis­     be able to create 2D geometries but also 3D geometries via folding
+connect the component from the trace. The strength of the curing      (LaserOrigami [15]), we also investigated if we can dispense and
+connection is considerably less than that of a traditional solder      cure circuit traces that are positioned across a fold, which would
+connection. While this can be a drawback for devices that undergo      allow LaserFactory to fabricate 2.5D geometries with embedded
+
+[page 8]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                                                                                                    Nisser et al.
+
+traces and electronics (Figure 4a). Our early experiments showed      platform. However, interfacing with a commercial fabrication plat­
+that by using the laser to slowly heat traces across a hinge, the      form that is not built to accommodate an expansion of its function­
+silver remains viscous and uncured, which allows the substrate to       ality is challenging [30, 32]. In building our hardware augmentation
+become compliant and fold under its own gravity. By continuing the       to a laser head, we investigated solutions that do not require access
+heating process after folding, the silver gradually cures and hardens,      to the proprietary software of the fabrication platform and that
+producing 2.5D geometries with embedded traces. While we did       therefore could potentially be platform-agnostic to permit augment­
+not evaluate the diferent power/speed settings in a controlled      ing a range of diferent fabrication devices. To this end, our method
+experiment, we did not observe a diference in resistance between      involves two primary stages. First, our method embeds additional
+folded and planar traces. We include the associated laser settings       lines in the fabrication fle. These include additional paths such
+in Table 1.                                                           as trajectories for navigating between electrical components, and
+   Cutting and stacking layerwise 3D structures: In addition to fold­      also specifc motion patterns that signal instructions to the add-on.
+ing 2.5D traces, we report on a second method of creating 3D      Second, our method detects these motion patterns using a motion-
+geometries that leverages the unique combination of our pick-and­     based classifer based on accelerometer data running locally on the
+place mechanism with a laser cutter. In addition to placing electrical      add-on. Our method to transmit fabrication instructions thereby
+components on a device, we can also pick-and-place pieces of the       relies only on the fabrication platform’s ability to execute motion in
+material substrate. To harvest these pieces, shapes are frst cut from      the X-Y plane; the add-on has no explicit knowledge of the contents
+the substrate and then the pick-and-place is used to stack them to      of the fabrication fle itself. In the next section, we provide more
+create 3D structures (Figure 4b). By discretizing a structure into       details on how we create the additional lines to produce carriage
+layers, these layers can be cut using a focused laser, stacked via      motion of the laser cutter and how we signal the transition between
+pick-and-place, and welded using a defocused laser [27] to produce      diferent fabrication stages using the motion patterns in the design
+rigid 3D structures without manual intervention.                          fle.
+
+                                                         6.1  Creating Carriage Motion by Embedding
+                                                       Additional Lines in the Design File
+                                                        To generate carriage motion without accessing the laser cutter’s
+                                                           frmware, we add extra lines into the design fle that is sent to
+                                                                    the laser cutter. Figure 5 illustrates this using a quadcopter design
+                                                                    fle that has additional lines embedded for dispensing silver, pick
+                                                          and place, and soldering. The lines are ofset in the design fle to
+                                                              compensate for the add-on’s position with respect to the laser head.
+                                                         The original design fle as created by a user can be seen in Figure 8g.
+
+Figure 4: LaserFactory can be used to create (a) 2.5D geome­
+tries via folding, (b) as well as discretized 3D geometries via
+cutting and pick-and-placing the material substrate itself.
+
+6 AUGMENTING A LASER CUTTER
+  THROUGH MOTION-BASED SIGNALING
+Augmenting existing fabrication devices reduces engineering efort      Figure 5: Adding lines to the design fle to create additional
+by piggy-backing existing platforms rather than building hard­     carriage motion for pick-and-place operations, silver dis­
+ware/software from scratch, and by making the new functionality      pensing, and soldering. Lines are ofset to compensate for
+available to a wide range of users who already own or operate the     each add-on part’s position with respect to the laser head.
+
+[page 9]
+LaserFactory                                                                                       CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+6.2  Signaling Fabrication Instructions using
+    Motion Patterns in the Design File
+After additional lines have been embedded to create trajectories
+that guide the laser head to execute silver dispensing and pick-and­
+place manoeuvres, a separate step involves relaying fabrication
+instructions to the add-on (when to start and stop silver dispens­
+ing and pick-and-place maneuvers) without communication with
+the laser cutter. This involves frst embedding additional lines that
+encode these fabrication instructions, and then interpreting these
+using sensors. In choosing sensors, we disqualifed candidates that
+could not be entirely integrated into the add-on, such as external
+position tracking. We also disqualifed candidates that may intro­
+duce platform-specifc dependencies, such as onboard cameras or
+position sensors that measure the inside volume of the fabrication
+platform.
+  On the other hand, an accelerometer afxed to the laser head
+measures only its inertial motion in terms of acceleration, which
+                                                             Figure 6: Filtered accelerometer data during execution of the
+makes it possible to recreate on other platforms. By appending
+                                                   embedded pattern. When the pattern is executed, the (blue)
+a unique line pattern to the beginning and end of paths in the
+                                                                acceleration produces oppositely signed spikes in rapid suc­
+fabrication fle, we elicit a specifc motion from the laser head,
+                                                                   cession. (a,d) This characterized template causes the (or­
+which the onboard accelerometer interprets in order to start or stop
+                                                            ange) error signal to drop below the (green) threshold which
+a fabrication procedure (silver deposition or pick-and-place).
+                                                           fips the control signal to start/stop a command; here, start­
+  Motion Pattern Shape: To select a motion pattern for our signal,
+                                                              ing/stopping the silver extrusion. (b) Periods of constant ve­
+we investigated the motion of diferent shapes. In particular, we
+                                                                     locity are marked by accelerations around 0; (c) volatile ma­
+considered the motion of straight lines, squares and circles in order
+                                                          neuvers such as moving between contiguous traces causes
+to test independent, sequential, and simultaneous motions in the
+                                                                 large errors and thus can be diferentiated from actual
+X-Y plane, respectively. While all candidates yielded a uniquely
+                                                            motion-signal instructions embedded in the fabrication fle.
+classifable signal, we found that squares and circles were unsuitable
+as performing their motions may cause extrusion of silver outside
+of a trace or collision with other components. A one-dimensional
+line that programmatically tracks backward along a previously
+deposited trace, in contrast, provides a trajectory that keeps the tip
+and any dispensed silver above traces.
+                                                                      pattern at 300 Hz and low-pass flter it using a 24-point averaging
+   Duration of Line Pattern: The motion pattern’s duration, and
+                                                                           flter to remove noise to construct the signal template.
+therefore physical length, must be small enough to be quickly eval­
+                                                            To choose the error signal threshold to identify a signal, we built
+uated by the classifer to allow rapid transmission of fabrication
+                                                                  a dataset of true positives by sampling the signal pattern 100 times,
+instructions yet long enough for the digital sampling to produce
+                                                                   recording the maximum negative error produced by the matched
+sufciently many data points for the classifer. We tested the execu­
+                                                                          flter for each. Equivalently, we built a dataset of true negatives,
+tion of straight lines of lengths between 0.5mm - 6mm in 0.5mm
+                                                                compiling a further 100 measurements taken during manoeuvres
+increments, measuring the duration of each. For our processor’s
+                                                                  not associated with a signal. Modeling each as a normal distribution
+maximum sampling speed of 300 Hz, 3mm lines constituted the
+                                                          N(µ, σ2), we found the mean and standard deviation for the truefastest signal (150ms) that had a sufcient number of data points (45
+                                                                         positives (X) and true negatives (Z) were X ∼N(-0.311,0.002) andsamples) to encode a uniquely identifable signal. By accelerating
+                                                             Z∼N(0.057,0.008) respectively and choose our threshold at the
+along the trace for 3mm, then decelerating to stop, the signal elicits
+                                                                         intersection of these curves (-0.18) in order to minimize misfrings
+two consecutive equal but opposite spikes on the accelerometer.
+                                                                                  (false positives and negatives).
+This creates a unique signal, as no other maneuver requires re­
+                                                                         After the one-time calibration, our add-on is ready for real-time
+tracing the exact same path, that can be reliably classifed using the
+                                                                     detection of the motion signals embedded in the design fle. For
+accelerometer (Figure 6).
+                                                                   the real-time detection, we low-pass flter the raw acceleration
+                                                                   data using a 24-point averaging flter and save it into a 45-point
+                                                                          circular bufer. We then build a matched flter by evaluating this
+6.3  One-time signal calibration and Real-Time                                                            bufer against the signal template using the L2 norm at 300 Hz.
+     Classifcation                                           This produces an error signal of the low-pass fltered data that our
+To build the classifer, we perform a one-time calibration of the      detection algorithm normalizes around 0. We then continuously
+3mm line signal described above. We perform this calibration by      evaluate the output of the matched flter and signal an instruction
+executing the pattern and measuring the corresponding linear ac­      to the silver extruder or pick-and-place mechanism when the error
+celerations from the accelerometer in the X-Y plane. We sample the       signal surpasses a characterized threshold.
+
+[page 10]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                                                                                                    Nisser et al.
+
+Table 1: Fabrication settings. Columns, from left to right, show (a) process order (b) line manipulations, (c) laser cutter settings,
+(d) add-on settings for the silver dispenser and pick-and-place mechanism. A tilde indicates varying a value.
+
+             Fabrication Process              Line Manipulation                  Laser Cutter Settings                      LaserFactory Hardware Settings
+
+    Step        Primitive       Mandatory?   Ofset (X/Y mm)    Passes     Color    Power (%)   Speed (%)   Height (mm)   Pump   Stepper   Valve 1   Valve 2   Valve 3
+
+    #1a      Cut outline          Yes                 (0,0)           1       Red         80          30            5        OFF     OFF     OFF     OFF     OFF
+    #1b    Raster footprints      No                 (0,0)           1       Black        30          30            5        OFF     OFF     OFF     OFF     OFF
+    #1c    Engrave channels      No               (0.4,0.7)         1      Green        70          25           22       OFF     OFF     OFF     OFF     OFF
+    #2a     Dispense silver         Yes              (-1.8,-68)         1       Yellow        0            1.5             0.8      ON     OFF     OFF    ON    ON
+    #2b     Signal/De-ooze         Yes              (-1.8,-68)         1       Yellow        0            1.5             0.8      ON     OFF    ON    ON     OFF
+    #3a          Pick              Yes                (1.5,3)          1        Blue         0            1.5        ∼      ON     ∼      OFF     OFF    ON
+    #3b    Carry component       Yes                (1.5,3)          1        Blue         0            1.5           28      ON     OFF     OFF     OFF    ON
+    #3c          Place             Yes                (1.5,3)          1        Blue         0            1.5        ∼      ON     ∼     ON     OFF     OFF
+     #4       Cure silver           Yes                (1.5,3)          1     Magenta       7           1            68       OFF     OFF     OFF     OFF     OFF
+    #5a       Fold hinge        No                 (0,0)          60      Cyan        30         100           68       OFF     OFF     OFF     OFF     OFF
+    #5b    Cut 2nd outline      No                 (0,0)           1      Orange       30         100           5        OFF     OFF     OFF     OFF     OFF
+
+6.4  Technical Evaluation of the Motion-Based         this fle 10 times on the Ultimaker 3 and achieved a 100% signal
+     Classifer                                                     classifcation accuracy. While additional tests on other fabrication
+                                                                    devices are needed before full transferability can be claimed, the
+We evaluate both how reliable our motion-based classifer can detect
+                                                                              results show that motion-based signaling has the potential to work
+the motion-signals and if the motion-based classifcation approach
+                                                                       across diferent fabrication devices. Before motion-based signaling
+transfers across diferent fabrication machines.
+                                                             can be used on a new machine, the motion-signal must frst be
+   Performance: First, we evaluated the accuracy with which our
+                                                                        characterized via the one-time calibration and the add-on’s physical
+motion-based classifer detects signals embedded in the fabrication
+                                                                               clips need to be adjusted to the diferently shaped tool head.
+fle. To determine this, we mounted the add-on to the laser head,
+then started fabrication of a design consisting of 5 horizontal lines
+and 5 vertical lines, each 50mm in length, totalling a combined 10    7  DESIGNING A DEVICE FOR USE WITH
+start signals and 10 stop signals (20 signals in total). For each signal,      LASERFACTORY
+we noted whether detection was successful, and after all lines were     To support the creation of devices with LaserFactory, we provide
+executed, we dismounted the add-on. We repeated this procedure 10      the end-to-end fabrication pipeline shown in Figure 7. It consists of
+times, for a total of 200 signals. One signal was undetected, yielding      a design and visualization tool as well as a post-processing script
+a classifcation accuracy of 99.5% for this test, with 0 false positives,      that converts the design fle into a set of machine instructions
+and 1 false negative. We then executed fabrication of our three ap­      for fabricating the device with LaserFactory on the augmented
+plication examples; the quadcopter, wristband, and PCB, fve times       laser cutter. The design tool lets users create 2D designs using
+each. These consist of a total of 465 signals, including 305 silver     drawing tools for the geometry (‘cut’, ‘fold’), the circuit traces
+deposition sequences between 7mm and 90mm in length, and 115        (‘wire’), and for placing electronic components (‘place part’). This
+pick-and-place sequences between 140 and 190mm in length. No sig­      allows users to concurrently design the geometry and the electronic
+nal misfrings were registered during these trials. By integrating the        circuit. The accompanying visualization tool renders both the fnal
+cumulative distribution functions of our normal distributions from    2D or 3D design and allows users to animate each step of the
+Section 6 to evaluate the Receiver Operating Characteristic (ROC)      fabrication process. This assists users who may fnd it difcult to
+curve for our characterized classifcation threshold, we fnd that our       visualize the abstract 2D drawing. In addition, it allows users to
+model predicts a false positive rate of approximately 0.2% and false       inspect the order of each step in the fabrication process. On export,
+negative rate of 0.1%, which agrees with these results. This result      our post-processing script automatically translates the design fle
+shows that our procedure produces a reliable classifcation due to      into machine instructions. Users do not have to add any explicit
+our ability to freely design a unique signal for detection. However,      instructions for the add-on.
+in case the detection misfres, LaserFactory currently has no way to
+detect it. We plan to explore such detection as part of future work     7.1  Design Tool
+by embedding additional lines that function as interrupts.
+                                                      Our design tool (developed as a plugin to the 2D editor Adobe
+   Transferability: We designed the hardware add-on to be fully
+                                                                                 Illustrator) supports users in placing components, drawing circuit
+self-contained and the fabrication signaling to be motion-based in
+                                                                           traces and designing the geometry of their devices. Figure 8a shows
+order to demonstrate an add-on design that can be used to augment
+                                                                     the toolbar of our design tool, which has the following functionality.
+diferent fabrication machines. To test if our add-on can indeed
+                                                                             Electronic component library: To facilitate circuit design, users
+work on diferent fabrication machines, we tested our approach on
+                                                               can select electronic components from a library of parts. Common
+the 3D printer Ultimaker 3. To conduct this test, we wrote a custom
+                                                          components can be accessed directly from the toolbar and others
+G-code script that mimicks silver deposition by executing frst a
+                                                               can be found using the ’fnd part’ button that opens the component
+vertical then a horizontal 30mm line, with our 3mm signal pattern
+                                                                            library (Figure 8a). After selecting a component, it is loaded as a 2D
+appended at every line end. We use the G0 command to execute
+                                                                      representation onto the canvas (Figure 8b). Components appear as
+the pattern, representing a co-ordinated movement at rapid rate
+                                                                             their physical footprint superimposed with their electronic symbol.
+without material extrusion with feed rate set to F15000. We deployed
+                                                                  Seeing the electronic components allows users to appraise the size
+
+[page 11]
+LaserFactory                                                                                       CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+Figure 7: LaserFactory Pipeline: (a) Design Tool: Users place components, and draw geometry and circuit traces. (b) Visualiza­
+tion Tool: Users can preview the design in 3D and visualize the fabrication steps for debugging the design. (c) Post-Processing:
+On export, the design fle is converted into machine instructions for the augmented laser cutter. (d) Fabrication: The augmented
+laser cutter then executes the post-processed fle, i.e. cuts the geometry, dispenses silver for circuit traces, pick-and-places com­
+ponents, and then cures the silver to make the traces conductive and solders the components. Once fabricated, the device is
+fully functional.
+
+of the main geometry in their design and adjust the design as      design process. Figure 9 shows the visualization tool, which has
+needed.                                                             the following functionality.
+  Wire drawing tool: LaserFactory ofers a wire drawing tool (Fig­        Rendering the 3D design: The visualization tool shows the design
+ure 8b), which is used to connect electronic components with traces.      as a solid 3D geometry, including any folded parts. This allows the
+While free-form traces are possible, we enforce the wire tool to snap      user to see if the folds are placed correctly and result in the desired
+to 0/90° in order to align signaling motion with trace geometry for     3D geometry. In addition, all electronic component footprints are
+cleaner fabrication. Traces can also snap to the electrodes of com­      replaced with their respective 3D models, providing a preview of
+ponents on approach to them, ensuring good electrical connections      the fnal device.
+during fabrication. In the drawing, circuit traces are diferentiated        Order of fabrication steps: Besides showing the design as a 3D
+from other types of lines by color coding them in green (Figure 8g).      shape, the visualization tool also contains a video playback that
+  Geometry drawing tools: The LaserFactory user interface ofers      animates each step of the fabrication process. This allow users to
+two drawing tools to defne the geometry of the object (Figure 8c):      double check if the post-processed design fle contains the correct
+the cut drawing tool and the bend drawing tool. In the drawing,      fabrication order. For instance, folded geometry must be released
+cut lines are visualized in red and bend lines are visualized in cyan.     with a cut frst before any folding can occur, which can be observed
+For bending, users only have to indicate where to bend, but not in       in the animation.
+which order, which is taken care of by our post-processing script.         Visualizing the movement of the tool head: Finally, the visualiza­
+For bending, users must use the ’anchor’ tool to assign a section       tion tool also renders the tool used in each fabrication step: the laser
+as the anchor plane which constrains this section as the one that      during cutting and curing (and any folding), the silver dispenser
+remains planar in the event of folding.                              during trace creation, and the pick-and-place nozzle during com­
+   Export tools: Finally, the interface includes a set of tools for use on     ponent placement. This allows users to assess potential collision
+completion of the design (Figure 8d). The "estimate time" tool parses       in their design, such as unwanted intersections between the laser
+the fle to estimate the total fabrication time that is then displayed in     beam and placed components to prevent damage.
+the view. The ’Preview Part’ tool opens the visualization tool, which
+we describe in more detail in the next section. Finally, the ’create
+laser cutting fle’ tool post-processes the design for fabrication and
+generates the fnal fabrication fle.                              7.3  Post-processing of Design File
+                                                When exporting the design fle, a number of post-processing steps
+                                                                       are applied to the design fle to make it work with the LaserFactory
+7.2  Visualization Tool                                      add-on. The user’s exported design contains only the cut and bend
+Since the 2D drawing is an abstract representation of the resulting       lines, the circuit traces, and the locations of components on the
+design, we developed a 3D visualization tool (developed as a plugin       device. In a frst post-processing step, additional motion lines are
+to the 3D editor Blender) that users can launch at any time in the     added for picking-and-placing components and curing the traces.
+
+[page 12]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                                                                                                    Nisser et al.
+
+                 4-5 panel-with-steps-vert.png
+
+                                                             Figure 9: Visualization showing the resulting 3D geometry
+                                                     and order of fabrication steps: (a) cutting, (b) silver depo­
+                                                                         sition, (c) component placement, (d) soldering and deploy­
+                                                        ment.
+
+                                                            components on the canvas. While the user only draws circuit traces
+                                                                      once, the path of each circuit trace must be tracked twice: once for
+                                                                    dispensing the silver with the silver dispenser and once for curing
+                                                                with the defocused laser. We thus create a second copy of the circuit
+                                                                           traces to be used for curing. Finally, we append the motion patterns
+                                                                       to signal to the silver dispenser and pick-and-place mechanism
+                                                    when to start/stop their operation as explained in section 6.
+                                                                         Ofsetting lines in the X-Y plane: As part of the post-processing, we
+                                                                  apply ofsets in the X-Y plane to the diferent fabrication steps. First
+                                                                     the circuit traces and pick-and-place paths are ofset to account for
+                                                                    the physical ofset between the laser head and the silver dispenser
+                                                                    nozzle and the pick-and-place nozzle, respectively. Next, we apply
+                                                                 a second round of ofsets for curing and folding which involve the
+Figure 8: Users use the design toolbar to design a device such
+                                                                defocused laser at diferent heights. This is done to account for a
+as a quadcopter. The steps involved (a,e) placing components
+                                                                               slight misalignment between our laser and the z-axis, and requires
+from a part library, (b,f) routing circuit traces, (c,g) drawing
+                                                                 a one-time calibration.
+lines for the geometry, here showing cut lines and (d,h) us­
+                                                                     Order of execution: Most laser cutters, including the ULS.PLS.150D
+ing export tools, here showing rendering the output of the
+                                                                used here, order the execution of lines by color and allow assigning
+visualization tool.
+                                                              each color to a diferent power/speed/z-axis setting. To enforce
+                                                                    the correct ordering of steps in our fabrication pipeline, we assign
+                                                                each step a designated color. Because lines of the same color are by
+Next, all lines that belong to the silver dispenser and pick-and­      default executed in the order in which they are drawn and written
+place head are ofset by each add-on’s distance to the laser head. In      to the design fle (.svg), we re-order lines of the same color, for
+addition, all curing lines are ofset by a small amount to account       instance, to encode which bend lines should be executed frst in
+for the laser beams ofset at larger heights. After this, the pre­      the event of serial folds. Our system automatically post-processes
+designed motion pattern that encodes the start/stop signal for the      the design fle with the modifcations detailed above, producing a
+silver dispenser and the pick-and-place mechanism are added to       fabrication fle ready for the laser cutter.
+the drawing. Finally, all lines are color-coded to ensure proper        Loading onto the laser cutter: Following post-processing, users
+fabrication order. All line-manipulations are summarized in Table 1.     can load the output fle into the regular laser cutter software to
+  Adding lines for soldering and pick-and-place trajectories: The      begin fabrication. Before starting fabrication, the user must also
+original design fle does not contain lines for picking up components      load the corresponding laser setting fles (.las) that assigns power,
+from the component storage on the laser cutter’s periphery and      speed, and z-axis settings for each color in the drawing. Settings for
+placing them onto the device geometry. We thus generate additional      the pump and other hardware supporting the LaserFactory add-on’s
+lines to guide the laser head between the pick-up locations of each      operation are programmed once onto its microcontroller and then
+component, and the target locations on the device as specifed      valid independent of the design fle. All laser cutter settings and
+in the design fle. To generate the lines, we use a simple path-     hardware add-on settings are summarized in Table 1. Users place
+planning procedure that allows for obstacle-avoidance of all other      material in the bed, mount the LaserFactory add-on onto the laser
+
+[page 13]
+LaserFactory                                                                                       CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+head using three 3D printed clips, load components into the storage
+area, and then execute the job.
+
+8  APPLICATIONS
+The results from our evaluation indicate that devices created by
+Laserfactory can be used for applications requiring fne sensing
+and control, high frequency signals, and actuator driving with
+minimal loss. We demonstrate several of these capabilities through
+our example applications: a self-deploying quadcopter, a sensor-
+equipped wristband, and a printed circuit board (Figure 10).
+
+8.1  Self-deploying quadcopter
+As our frst example, we designed and fabricated a quadcopter (Fig­
+ure 10a) to showcase three of LaserFactory’s capabilities. When
+designing a quadcopter, one primary concern is minimizing its total
+mass. By using LaserFactory’s ability to create geometry and circuit
+traces in tandem, we were able to reduce the area of the quadcopter
+platform to only contain material where circuit traces or compo­
+nents need to be placed, minimizing the overall mass. Second, this
+example illustrates LaserFactory’s capability to fabricate devices      Figure 10: Functional Devices made with LaserFactory: (a)
+that require non-trivial electrical currents, which is only practical     a quadcopter that can lift of the fabrication platform, (b) a
+with low resistance traces, such as those made by LaserFactory.     sensor-equipped wristband capable of gesture recognition,
+Third, this example illustrates LaserFactory’s capability to create     and (c) a printed circuit board, specifcally an H bridge.
+devices end-to-end without human intervention; in this case the
+quadcopter can self-deploy directly from the build plate if needed.                                                                             directly from their pins. The H bridge takes 12 minutes to fabricate
+The total fabrication time of the quadcopter was 11 minutes. The                                                          and is made up of 13 components: two PNP transistors, two NPN
+electronic components placed as part of the fabrication process                                                                                transistors, four resistors and fve female header connectors. These
+include the four rotors plus an integrated PCB and battery. Note                                                                 connectors are used to easily mate with the four required control
+that unlike regular SMD components that can be used as-is, we har­                                                                          signals and a motor. This application demonstrates LaserFactory’s
+vested these components from an existing quadcopter and therefore                                                                          capability to create ICs from basic SMD components, such as tran­
+had to expose and position the pins by fastening them to acrylic                                                                               sistors and resistors. Since transistors and resistors can be used to
+substrates prior to placing them on the LaserFactory component                                                                         create a variety of diferent ICs with diferent functionality (e.g., H
+storage area in order to be compatible with our technique.                                                                          bridges, Op Amps), this example showcases that LaserFactory can
+                                                                         create a diverse set of devices even when only basic components are
+8.2  Personalized devices and wearables                 loaded into the component storage area. Thus, rather than ordering
+We fabricated a personalized, sensor-equipped wristband (Figure      the ICs, LaserFactory can make them on demand. Moreover, as a
+10b) capable of sensing gestures that can be transmitted to control       single fabrication fle encodes all fabrication instructions, such fles
+a mobile phone via bluetooth. It is comprised of a white sheet of     can be easily shared and downloaded in order to fabricate PCBs
+acrylic with a personalized cutting pattern and a living hinge, in       that other experts have designed.
+addition to an Arduino Sense BLE, battery, and passive components.
+By gesturing in one of four diferent directions (forward, backward,    9  LIMITATIONS AND FUTURE WORK
+left, right), a diferent command is issued, and an LED changes    We next discuss design decisions made while developing the Laser-
+color. The total fabrication time for this device was 9 minutes,      Factory system and lay out future opportunities for improvements.
+after which the wristband can be picked out of the laser cutter                                                                               Transferability between diferent laser cutters: Just as power, speed
+and used immediately. This highlight’s LaserFactory’s ability to     and height settings must be characterized for cutting the same
+rapidly create personalized electronics on-demand. We also created      material on two diferent laser cutters, the same is true for the
+capacitive sensors from traces themselves, showing how simple       settings of the LaserFactory add-on. The laser cutter settings in
+touch and humidity sensors as well as antennae can be fabricated      Table 1, 3D printed clips for mounting the add-on, and the motion
+without the need to procure dedicated external components.            signal used are all calibrated for use on our specifc laser cutter
+                                                                 machine, i.e. the ULS.PLS.150D system. Thus, the settings need to be
+8.3  Printed circuit boards                                      re-calibrated to work with the specifc laser power, laser head shape,
+We fabricated an H bridge motor driver as an individual PCB (Figure     and carriage motion that is expected to difer between machines.
+10c). H bridges are circuits used to switch the polarity of a load,      Underlying this is the requirement for the frmware to allow reading
+allowing them to directly drive a DC motor bidirectionally. They     an SVG/PDF fle line by line, and to not automatically smooth
+are frequently used by hobbyists and electronic novices because mi­       all accelerations. For laser soldering, we tested and confrmed its
+crocontrollers, such as the Arduino platform, cannot drive motors       compatibility with a range of power, speed and height permutations.
+
+[page 14]
+CHI ’21, May 8–13, 2021, Yokohama, Japan                                                                                                                    Nisser et al.
+
+This suggests that laser cutters within a range of power ratings      cure dispensed silver paste and discussed which laser cutter set­
+could potentially be compatible for use with laser soldering as long      tings are most suitable to cure the traces. Finally, we showed our
+as they have an adjustable platform height. While outside the scope      end-to-end design and fabrication pipeline consisting of a design
+of our work, it would be an important future work to validate this       tool, a visualization tool, and a post-processing script that trans­
+cross-device functioning.                                        forms the design fle into machine instructions for LaserFactory.
+   Unidirectional communication: The platform agnosticism gained    We also showed example applications that included a quadcopter
+by leveraging uni-directional communications comes with the trade-     with actuators, a sensor-enhanced wristband, and a PCB assembled
+of that LaserFactory is not set up to transmit instructions back to     from basic transistors and resistors. For future work, we plan to
+the laser cutter frmware. In its current state, this prevents LaserFac­      evaluate the transferability of our add-on to diferent laser cutting
+tory from being able to communicate interrupts to the laser cutter      machines, investigate how to improve component loading, and
+software to allow for potential interventions. Such interrupts would      evaluate diferent methods to deploy control logic onto a fabri­
+be useful to allow aborting fabrication in cases of malfunction or      cated device. Researchers have in recent decades made signifcant
+an unexpected contact detected by the pick-and-place sensor. One      progress toward the long-term vision of being able to download
+method of enabling bidirectional communication would be to ft the      a device fle and have it fabricated at the push of a button. While
+hardware add-on with an onboard transceiver, however interfacing      laypeople can today do so for passive, primarily decorative objects
+it with laser cutter frmware would necessarily be platform specifc.      via commercially available laser cutters and 3D printers, we hope
+  Component Loading: In the current version of LaserFactory, we      that the fabrication of fully functional, electromechanical devices
+use a pre-loaded component storage inside the laser cutter that users      demonstrated in this paper will help spur further research toward
+can re-stock as needed. The storage consists of engraved footprints       that shared vision.
+of electronic components that help the user align them correctly
+during loading. LaserFactory uses these positions to compute paths   ACKNOWLEDGMENTS
+for the pick and place operations. The current system thus relies
+                                                                   This material is based upon work supported by the National Science
+on foreknowledge about what components will be used. For future
+                                                                 Foundation under Grant No. 1716413. The work was also supported
+work, we plan to investigate how we can enable pre-stocking of
+                                                            by a Microsoft Research Faculty Fellowship and The Royal Swedish
+a larger number of components and how to feed in components
+                                                      Academy of Sciences.
+on-demand to accommodate real-time design decisions. In addition,
+LaserFactory’s hardware currently does not support electronic com­
+ponent rotation. Thus, the orientation of pre-stocked components   REFERENCES
+must match that of their virtual counterparts. For future work, we          [1] Enkeleda Balliu, Henrik Andersson, Magnus Engholm, Thomas Öhlund, Hans-
+                                                                                            Erik Nilsson, and Håkan Olin. 2018. Selective laser sintering of inkjet-printed
+plan to add a rotation axis to the pick-and-place tool to extend the               silver nanoparticle inks on paper substrates to achieve highly conductive patterns.
+degrees of freedom available to designers. We also plan to investi­              Scientifc reports 8, 1 (2018), 1–9.
+                                                                                                  [2] Jesse Burstyn, Nicholas Fellion, Paul Strohmeier, and Roel Vertegaal. 2015. Print-
+gate stocking material sheet in the component storage area, which              put: Resistive and capacitive input widgets for interactive 3D prints. In IFIP
+can be cut and stacked to form multimaterial structures.                        Conference on Human-Computer Interaction. Springer, Springer International
+  On-Demand Device Programming: The microcontrollers that are              Publishing, Bamberg, Germany, 332–339.
+                                                                                                  [3] Kentaro Fukuchi, Kazuhiro Jo, Akifumi Tomiyama, and Shunsuke Takao. 2012.
+picked-and-placed as part of the fabrication process are currently             Laser Cooking: A Novel Culinary Technique for Dry Heating Using a Laser Cutter
+manually pre-programmed ahead of time, requiring foreknowledge           and Vision Technology. In Proceedings of the ACM Multimedia 2012 Workshop on
+of the device in which they will be used and its context. For future            Multimedia for Cooking and Eating Activities (Nara, Japan) (CEA ’12). Association
+                                                                                                      for Computing Machinery, New York, NY, USA, 55–58.  https://doi.org/10.1145/
+work, we plan to explore methods for fashing programs on-demand             2390776.2390788
+to accommodate more versatile deployment; a promising candidate          [4] Wei Gao, Yunbo Zhang, Diogo C. Nazzetta, Karthik Ramani, and Raymond J.
+                                                                                                   Cipra. 2015. RevoMaker: Enabling Multi-Directional and Functionally-Embedded
+for this could be programming via infrared receivers (Kilobots [18]).         3D Printing Using a Rotational Cuboidal Platform. In Proceedings of the 28th
+                                                                                    Annual ACM Symposium on User Interface Software & Technology (Charlotte, NC,
+                                                                          USA) (UIST ’15). Association for Computing Machinery, New York, NY, USA,
+                                                                                          437–446.  https://doi.org/10.1145/2807442.2807476
+                                                                                                  [5] Daniel Groeger and Jürgen Steimle. 2019. LASEC: Instant Fabrication of Stretch­
+10  CONCLUSION                                                               able Circuits Using a Laser Cutter. In Proceedings of the 2019 CHI Conference
+In this paper, we presented LaserFactory, an integrated fabrication           on Human Factors in Computing Systems (Glasgow, Scotland Uk) (CHI ’19).
+                                                                                           Association for Computing Machinery, New York, NY, USA, 1–14.   https:
+platform that can rapidly create the geometry of a device, create             //doi.org/10.1145/3290605.3300929
+its circuit traces and assemble components without manual inter­         [6] Steve Hodges, Nicolas Villar, Nicholas Chen, Tushar Chugh, Jie Qi, Diana
+                                                                               Nowacka, and Yoshihiro Kawahara. 2014. Circuit Stickers: Peel-and-Stick Con­
+vention. We demonstrated how we can augment an existing laser              struction of Interactive Electronic Prototypes. In Proceedings of the SIGCHI Con­
+cutter with a hardware add-on without interfacing with its under­              ference on Human Factors in Computing Systems (Toronto, Ontario, Canada) (CHI
+lying frmware by using a motion-based signaling technique that                ’14). Association for Computing Machinery, New York, NY, USA, 1743–1746.
+                                                                                                https://doi.org/10.1145/2556288.2557150
+can inform the add-on when to start and stop its operation. We          [7] Shohei Katakura, Yuto Kuroki, and Keita Watanabe. 2019. A 3D Printer Head
+illustrated the two main features of our hardware add-on, a silver             as a Robotic Manipulator. In Proceedings of the 32nd Annual ACM Symposium
+dispenser used for circuit trace creation and a pick-and-place mech­           on User Interface Software and Technology (New Orleans, LA, USA) (UIST ’19).
+                                                                                           Association for Computing Machinery, New York, NY, USA, 535–548.  https:
+anism used for assembling electronic components, and showed that             //doi.org/10.1145/3332165.3347885
+the add-on can create high-resolution traces of high conductivity          [8] Yoshihiro Kawahara, Steve Hodges, Benjamin S. Cook, Cheng Zhang, and Gre­
+                                                                                   gory D. Abowd. 2013.  Instant Inkjet Circuits: Lab-Based Inkjet Printing to
+and assemble a range of diferent electronic components. We then            Support Rapid Prototyping of UbiComp Devices. In Proceedings of the 2013 ACM
+showcased laser soldering, a technique that uses a CO2 laser to              International Joint Conference on Pervasive and Ubiquitous Computing (Zurich,
+
+[page 15]
+LaserFactory                                                                                       CHI ’21, May 8–13, 2021, Yokohama, Japan
+
+     Switzerland) (UbiComp ’13). Association for Computing Machinery, New York,              Pipeline to Design and 3D Print Capacitive Touch Sensors for Interactive Objects.
+     NY, USA, 363–372.  https://doi.org/10.1145/2493432.2493486                                In Proceedings of the 28th Annual ACM Symposium on User Interface Software &
+ [9] Yoshihiro Kawahara, Steve Hodges, Nan-Wei Gong, Simon Olberding, and Jürgen             Technology (Charlotte, NC, USA) (UIST ’15). Association for Computing Machin­
+     Steimle. 2014. Building functional prototypes using conductive inkjet printing.               ery, New York, NY, USA, 253–258.  https://doi.org/10.1145/2807442.2807503
+     IEEE Pervasive computing 13, 3 (2014), 30–38.                                          [23] Martin Schmitz, Jürgen Steimle, Jochen Huber, Niloofar Dezfuli, and Max
+[10] Mannu Lambrichts, Jose Maria Tijerina, Tom De Weyer, and Raf Ramakers.            Mühlhäuser. 2017.  Flexibles: Deformation-Aware 3D-Printed Tangibles for
+     2020. DIY Fabrication of High Performance Multi-Layered Flexible PCBs. In             Capacitive Touchscreens. In Proceedings of the 2017 CHI Conference on Hu­
+     Proceedings of the Fourteenth International Conference on Tangible, Embedded,         man Factors in Computing Systems (Denver, Colorado, USA) (CHI ’17). Asso­
+    and Embodied Interaction (Sydney NSW, Australia) (TEI ’20). Association for              ciation for Computing Machinery, New York, NY, USA, 1001–1014.   https:
+    Computing Machinery, New York, NY, USA, 565–571.  https://doi.org/10.1145/             //doi.org/10.1145/3025453.3025663
+     3374920.3374988                                                                      [24] Martin Schmitz, Martin Stitz, Florian Müller, Markus Funk, and Max Mühlhäuser.
+[11] Jennifer A Lewis and Bok Y Ahn. 2015. Device fabrication: Three-dimensional              2019. ../Trilaterate: A Fabrication Pipeline to Design and 3D Print Hover-, Touch-,
+     printed electronics. Nature 518, 7537 (2015), 42–43.                                   and Force-Sensitive Objects. In Proceedings of the 2019 CHI Conference on Human
+[12] Joanne Lo and Eric Paulos. 2014. ShrinkyCircuits: Sketching, Shrinking, and              Factors in Computing Systems (Glasgow, Scotland Uk) (CHI ’19). Association
+     Formgiving for Electronic Circuits. In Proceedings of the 27th Annual ACM Sym­              for Computing Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/
+     posium on User Interface Software and Technology (Honolulu, Hawaii, USA)            3290605.3300684
+     (UIST ’14). Association for Computing Machinery, New York, NY, USA, 291–299.        [25] Saiganesh Swaminathan, Kadri Bugra Ozutemiz, Carmel Majidi, and Scott E.
+     https://doi.org/10.1145/2642918.2647421                                            Hudson. 2019. FiberWire: Embedding Electronic Function into 3D Printed Me­
+[13] David A. Mellis, Sam Jacoby, Leah Buechley, Hannah Perner-Wilson, and Jie Qi.             chanically Strong, Lightweight Carbon Fiber Composite Objects. In Proceedings
+     2013. Microcontrollers as Material: Crafting Circuits with Paper, Conductive Ink,              of the 2019 CHI Conference on Human Factors in Computing Systems (Glasgow,
+     Electronic Components, and an "Untoolkit". In Proceedings of the 7th International             Scotland Uk) (CHI ’19). Association for Computing Machinery, New York, NY,
+     Conference on Tangible, Embedded and Embodied Interaction (Barcelona, Spain)           USA, 1–11.  https://doi.org/10.1145/3290605.3300797
+     (TEI ’13). Association for Computing Machinery, New York, NY, USA, 83–90.        [26] Alexander Teibrich, Stefanie Mueller, François Guimbretière, Robert Kovacs, Ste­
+     https://doi.org/10.1145/2460625.2460638                                                   fan Neubert, and Patrick Baudisch. 2015. Patching Physical Objects. In Proceedings
+[14] Stefanie Mueller, Martin Fritzsche, Jan Kossmann, Maximilian Schneider,               of the 28th Annual ACM Symposium on User Interface Software & Technology (Char­
+     Jonathan Striebel, and Patrick Baudisch. 2015. Scotty: Relocating Physical Objects                 lotte, NC, USA) (UIST ’15). Association for Computing Machinery, New York, NY,
+     Across Distances Using Destructive Scanning, Encryption, and 3D Printing. In           USA, 83–91.  https://doi.org/10.1145/2807442.2807467
+     Proceedings of the Ninth International Conference on Tangible, Embedded, and        [27] Udayan Umapathi, Hsiang-Ting Chen, Stefanie Mueller, Ludwig Wall, Anna
+     Embodied Interaction (Stanford, California, USA) (TEI ’15). Association for Com­              Seufert, and Patrick Baudisch. 2015. LaserStacker: Fabricating 3D Objects by
+     puting Machinery, New York, NY, USA, 233–240. https://doi.org/10.1145/2677199.             Laser Cutting and Welding. In Proceedings of the 28th Annual ACM Symposium on
+     2680547                                                                                 User Interface Software & Technology (Charlotte, NC, USA) (UIST ’15). Association
+[15] Stefanie Mueller, Bastian Kruck, and Patrick Baudisch. 2013.  LaserOrigami:              for Computing Machinery, New York, NY, USA, 575–582.  https://doi.org/10.
+     Laser-Cutting 3D Objects. In Proceedings of the SIGCHI Conference on Human             1145/2807442.2807512
+      Factors in Computing Systems (Paris, France) (CHI ’13). Association for Computing        [28] Nobuyuki Umetani and Ryan Schmidt. 2017. SurfCuit: Surface-Mounted Circuits
+     Machinery, New York, NY, USA, 2585–2592.  https://doi.org/10.1145/2470654.          on 3D Prints. IEEE Comput. Graph. Appl. 38, 3 (May 2017), 52–60.  https://doi.
+     2481358                                                                            org/10.1109/MCG.2017.40
+[16] Martin EW Nisser, Samuel M Felton, Michael T Tolley, Michael Rubenstein, and        [29] Alexander D Valentine, Travis A Busbee, John William Boley, Jordan R Raney,
+     Robert J Wood. 2016. Feedback-controlled self-folding of autonomous robot            Alex Chortos, Arda Kotikian, John Daniel Berrigan, Michael F Durstock, and
+      collectives. In 2016 IEEE/RSJ International Conference on Intelligent Robots and              Jennifer A Lewis. 2017. Hybrid 3D printing of soft electronics. advanced Materials
+     Systems (IROS) (Daejeon, South Korea). IEEE, IEEE, Washington, DC, USA, 1254–              29, 40 (2017), 1703817.
+     1261.                                                                                  [30] Joshua Vasquez, Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek.
+[17] Huaishu Peng, François Guimbretière, James McCann, and Scott Hudson. 2016.             2020. Jubilee: An Extensible Machine for Multi-Tool Fabrication. In Proceedings
+   A 3D Printer for Interactive Electromagnetic Devices. In Proceedings of the 29th               of the 2020 CHI Conference on Human Factors in Computing Systems (Honolulu,
+    Annual Symposium on User Interface Software and Technology (Tokyo, Japan)             HI, USA) (CHI ’20). Association for Computing Machinery, New York, NY, USA,
+     (UIST ’16). Association for Computing Machinery, New York, NY, USA, 553–562.             1–13.  https://doi.org/10.1145/3313831.3376425
+     https://doi.org/10.1145/2984511.2984523                                               [31] Voxel8. 2019. Voxel8. Voxel8. Retrieved November 21, 2019 from https://www.
+[18] Michael Rubenstein, Christian Ahler, and Radhika Nagpal. 2012. Kilobot: A low            voxel8.com/
+     cost scalable robot system for collective behaviors. In 2012 IEEE International        [32] Guanyun Wang, Lining Yao, Wen Wang, Jifei Ou, Chin-Yi Cheng, and Hiroshi
+     Conference on Robotics and Automation. IEEE, IEEE, Saint Paul, MN, USA, 3293–                 Ishii. 2016. XPrint: A Modularized Liquid Printer for Smart Materials Deposition.
+     3298.                                                                                       In Proceedings of the 2016 CHI Conference on Human Factors in Computing Systems
+[19] Daniel Saakes, Thomas Cambazard, Jun Mitani, and Takeo Igarashi. 2013. Pac-            (San Jose, California, USA) (CHI ’16). Association for Computing Machinery, New
+    CAM: Material Capture and Interactive 2D Packing for Efcient Material Usage             York, NY, USA, 5743–5752.  https://doi.org/10.1145/2858036.2858281
+    on CNC Cutting Machines. In Proceedings of the 26th Annual ACM Symposium on        [33] Christian Weichel, John Hardy, Jason Alexander, and Hans Gellersen. 2015. Re-
+     User Interface Software and Technology (St. Andrews, Scotland, United Kingdom)            Form: Integrating Physical and Digital Design through Bidirectional Fabrication.
+     (UIST ’13). Association for Computing Machinery, New York, NY, USA, 441–446.             In Proceedings of the 28th Annual ACM Symposium on User Interface Software &
+     https://doi.org/10.1145/2501988.2501990                                                 Technology (Charlotte, NC, USA) (UIST ’15). Association for Computing Machin­
+[20] Valkyrie Savage, Ryan Schmidt, Tovi Grossman, George Fitzmaurice, and Björn               ery, New York, NY, USA, 93–102.  https://doi.org/10.1145/2807442.2807451
+    Hartmann. 2014. A Series of Tubes: Adding Interactivity to 3D Prints Using        [34] Junichi Yamaoka, Mustafa Doga Dogan, Katarina Bulovic, Kazuya Saito, Yoshihiro
+      Internal Pipes. In Proceedings of the 27th Annual ACM Symposium on User Interface            Kawahara, Yasuaki Kakehi, and Stefanie Mueller. 2019. FoldTronics: Creating 3D
+     Software and Technology (Honolulu, Hawaii, USA) (UIST ’14). Association for             Objects with Integrated Electronics Using Foldable Honeycomb Structures. In
+    Computing Machinery, New York, NY, USA, 3–12.   https://doi.org/10.1145/             Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems
+     2642918.2647374                                                                     (Glasgow, Scotland Uk) (CHI ’19). Association for Computing Machinery, New
+[21] Valkyrie Savage, Xiaohan Zhang, and Björn Hartmann. 2012. Midas: Fabricating             York, NY, USA, 1–14.  https://doi.org/10.1145/3290605.3300858
+    Custom Capacitive Touch Sensors to Prototype Interactive Objects. In Proceedings        [35] Junyi Zhu, Lotta-Gili Blumberg, Yunyi Zhu, Martin Nisser, Ethan Levi Carlson,
+      of the 25th Annual ACM Symposium on User Interface Software and Technology            Xin Wen, Kevin Shum, Jessica Ayeley Quaye, and Stefanie Mueller. 2020. Curve-
+     (Cambridge, Massachusetts, USA) (UIST ’12). Association for Computing Machin­             Boards: Integrating Breadboards into Physical Objects to Prototype Function in
+      ery, New York, NY, USA, 579–588.  https://doi.org/10.1145/2380116.2380189                 the Context of Form. In Proceedings of the 2020 CHI Conference on Human Factors
+[22] Martin Schmitz, Mohammadreza Khalilbeigi, Matthias Balwierz, Roman Lisser­              in Computing Systems (Honolulu, HI, USA) (CHI ’20). Association for Computing
+    mann, Max Mühlhäuser, and Jürgen Steimle. 2015.  Capricate: A Fabrication            Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/3313831.3376617

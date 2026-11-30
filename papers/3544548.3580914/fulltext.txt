@@ -1,0 +1,743 @@
+[page 1]
+Kerfmeter: Automatic Kerf Calibration for Laser Cuting
+
+         Shohei Katakura                 Martin Taraz           Muhammad Abdullah
+   Hasso Plattner Institute University of  Hasso Plattner Institute University of  Hasso Plattner Institute University of
+              Potsdam                          Potsdam                          Potsdam
+         shohei.katakura@hpi.de                 martin.taraz@hpi.de             muhammad.abdullah@hpi.de
+
+         Paul Methfessel               Lukas Rambold                 Robert Kovacs
+   Hasso Plattner Institute University of  Hasso Plattner Institute University of  Hasso Plattner Institute University of
+              Potsdam                          Potsdam                          Potsdam
+         paul.methfessel@hpi.de               lukas.rambold@hpi.de                 robert.kovacs@hpi.de
+
+                                           Patrick Baudisch
+                                    Hasso Plattner Institute University of
+                                               Potsdam
+                                              patrick.baudisch@hpi.de
+
+Figure 1: Kerfmeter is a hardware + software device that attaches to the head of a laser cutter. It calibrates the laser cutter’s
+kerf without user intervention. (a) When the user sends a model to the laser cutter, Kerfmeter intercepts the job, injects an
+automated 20s calibration routine that starts by cutting what we call a spiral gauge, (b) inserts its pair of prongs into the spiral
+gauge, and rotates it until it jams. Kerfmeter reads the angle � at which this takes place using an encoder. This angle indicates
+how much material the laser has removed, i.e., the laser’s kerf. (c) Kerfmeter triggers the dilation of the model by kerf, and (d)
+proceeds to fabricate the model. (e) Its kerf-calibrated joints make the model loose enough to allow for comfortable assembly,
+yet can also tight enough to resist tension, such as when suspending the model.
+
+ABSTRACT                                                    user interaction. Kerfmeter attaches to the head of a laser cutter
+We present Kerfmeter, a hardware + software device that automati­     and works as follows: when users send a model to the laser cutter,
+cally determines how much material the laser cutter burns of, also      Kerfmeter intercepts the job, injects a brief calibration routine that
+known as kerf. Its knowledge about kerf allows Kerfmeter to make      determines kerf, dilates the cutting plan according to this kerf, and
+the joints of laser cut 3D models ft together with just the right      then proceeds to fabricate the cutting plan. During the calibration
+tension, i.e., loose enough to allow for comfortable assembly, yet       routine, Kerfmeter cuts a 2cm Archimedean spiral and uses a motor
+tight enough to hold parts together without glue—all this without      to rotate it in place until it jams against the surrounding mate­
+                                                                                          rial; the angle at which the spiral jams allows Kerfmeter to infer
+                                                                               kerf. The calibration process takes about 20s, which is >10x faster
+                                                                 than traditional, manual kerf calibration, while also eliminating the
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                      need for expertise. In our technical evaluation, Kerfmeter produced
+                                                                   functioning press ft joints reliably at a precision comparable to
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                      traditional manual kerf strips. Kerfmeter makes it easy to sample
+© 2023 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9421-5/23/04.                                            repeatedly; we demonstrate how this allows boosting precision past
+https://doi.org/10.1145/3544548.3580914                                 any traditional kerf strip.
+
+[page 2]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                              Shohei Katakura et al.
+
+Figure 2: (a-d) Historically, users have calibrated kerf by performing this 4-step manual process. This included users having to
+run the later cutter twice. (e) Kerfmeter automates kerf calibration and integrates it into the cutting process of the model.
+
+CCS CONCEPTS                                                         [24]), (b) remove the kerf strip from the cutter and insert a separate
+• Human-centered computing → Human computer interaction      part of it into a number of matching openings, thereby identifying
+(HCI); Interactive systems and tools.                                 the opening that fts best. Users then read the kerf value from
+                                                                    the associated scale (e.g., 50�m steps) and enter it into the system.
+KEYWORDS                                                                  (c) Users then dilate the cutting plan by kerf, e.g., using a vector
+                                                                          editing program or using specialized laser cutter modeling software,
+personal fabrication, laser cutting, rapid prototyping
+                                                                                           e.g., FlatFitFab [19] or Kyub [34]) and, fnally, (d) cut the actual
+ACM Reference Format:                                                                 model.
+Shohei Katakura, Martin Taraz, Muhammad Abdullah, Paul Methfessel,                                                                   This process is rather imprecise with 50�m steps in order to
+Lukas Rambold, Robert Kovacs, and Patrick Baudisch. 2023. Kerfmeter:
+                                                              keep the size of the kerf strip feasible, time-consuming (about 5min
+Automatic Kerf Calibration for Laser Cutting. In Proceedings of the 2023
+                                                                           for 4mm MDF on a Trotec Speedy 360 [46] using FlatFab [12]), andCHI Conference on Human Factors in Computing Systems (CHI ’23), April
+23–28, 2023, Hamburg, Germany. ACM, New York, NY, USA, 13 pages. https:      rather laborious in that it requires users to run the laser cutter
+//doi.org/10.1145/3544548.3580914                                      twice instead of once. This user efort is compounded by the fact
+                                                                       that the procedure must be repeated periodically, potentially for
+1  INTRODUCTION                                       every single model, to account for variations in material, power,
+When laser cutting 3D models, precision plays a central role. The     and speed settings, as well as for the wear of laser, air compressor,
+                                                          and lens [47] [25] (see Section 6). Furthermore, worse than that,reason is that 3D models consist of multiple parts, held together
+                                                                            this 4-step process requires expertise, which raises the bar andby joints—most commonly intersecting slits called cross joints or
+                                                      commonly excludes non-expert users from laser cutting.interlocking fngers called box joints. To allow joints to hold without
+glue, parts are designed to overlap by a tiny amount, such as 100�m         In this paper, we alleviate this problem. We present Kerfmeter,
+                                                               a hardware + software device that automates kerf calibration. Asfor certain types of wood [1]. This allows users to assemble such
+                                                                             illustrated by Figure 1, Kerfmeter prefxes cutting with a fast, au­press fts by forcing parts into each other, which causes the natural
+                                                             tomated calibration procedure that measures kerf automaticallyspringiness of the material to hold the parts together. This is what
+                                                               compensates for it and then proceeds to cut the actual model, whererequires precision, i.e., if dimensions are not precise within 100�m,
+                                                                   the joints hold together with just the right amount of force. Thethe resulting model, such as the lamp shown in Figure 1e, may
+                                                                          entire process takes place inside the laser cutter and without usereither be impossible to assemble or fall apart under tension.
+                                                                         intervention, thereby alleviating users from having to deal with or  However, reaching this precision is complicated by the fact that
+                                                              even to know about kerf.all dimensions are impacted by a second factor: laser cutters burn
+of a certain amount of material during cutting, the width of the
+                                               2 KERFMETERremoved material being known as kerf. In order to achieve a func­
+tional press ft, the dimensions of parts sent to the cutter thus need      Kerfmeter consists of two components: frst, a hardware compo­
+to frst be made wider (or "dilated") by the expected kerf in order      nent built into the laser cutter, which measures kerf, and second
+to achieve the desired dimensions after kerf. This requires users to      a software component, which acts as a server, controls the laser
+fgure out kerf prior to cutting.                                             cutter, and dilates the cutting plan. Kerfmeter starts by the user
+   Unfortunately, determining kerf turns out to be a challenging      sending a model to the cutter. This triggers the following automated
+process. As illustrated by Figure 2, today’s technology enthusiasts      seven-step process.
+(aka makers) commonly determine kerf using the following four-          1. Material sheet: Kerfmeter pauses until users insert a sheet of
+step process: (a) They cut a specifcally designed "kerf strip" (e.g.,      material into the laser cutter. Users position the sheet fush against
+
+[page 3]
+Kerfmeter: Automatic Kerf Calibration for Laser Cuting                                                     CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+the stops that most laser cutters feature at the left and left top       spiral gauge, Kerfmeter cuts a pair of holes into it. As illustrated in
+edges of their cutting area (Figure 3). This will prevent the material      Figure 5, Kerfmeter positions the spiral gauge so as to locate the
+from rotating when a force is applied (see Step 5 below). In case      holes over openings in the laser cutter’s grating; this allows the
+the material is warped, users fatten it out by placing a weight on     round pieces of residue to drop through the grating, clearing the
+it, keeping the material in focus and the Kerfmeter’s spiral gauge     way for the prongs.
+cutout aligned with its perimeter (see Step 5 below).
+
+                                                            Figure 5: (a) Most laser cutters feature a metal inset inside
+                                                            the cutting volume, onto which the material is to be placed.
+                                                    Here the inset has the shape of a grid (Trotec Speedy 360 ).
+Figure 3: Kerfmeter uses the alignment aids of the laser cutter
+                                                                          (b) Kerfmeter positions the gauge to position the two holes
+to prevent the material from rotating during operation.
+                                                             over openings in the grid table. This causes the insets to drop,
+                                                  making space for the prongs that (c) allows Kerfmeter to
+   2. Spiral gauge: As shown in Figure 4a, Kerfmeter’s hardware      insert its prongs into the holes.
+device now becomes active. It starts cutting what we call a spiral
+gauge, This gauge is the key element of our overall design, and
+                                                                                  4. Inserting prongs: Kerfmeter now inserts the two prongs into
+its purpose is to make kerf "visible" to a rotary encoder. (b) Like
+                                                                   the holes and, as illustrated by Figure 6a, Kerfmeter orients the
+everything cut using the laser cutter, the spiral gauge is subject to
+                                                              prongs so as to match the holes in the gauge, (b) moves the laser
+kerf, but the secret of its specifc shape is that (c) rotating the spiral
+                                                              head so as to align the two prongs with the holes, and then (c) raises
+(counterclockwise) produces the same efect as growing it in place.
+                                                                   the worktable of the laser cutter so as to just barely stay clear of
+Later (see step 5), we will use this property to measure kerf, as the
+                                                                    the grating.
+amount of rotation a specifc spiral gauge permits, here shown as �,
+indicates the size of the gap around, i.e., kerf. (d) To make this work,
+we gave the spiral gauge the shape of the outermost revolution of
+a self-similar spiral, also known as an Archimedean spiral [3].
+
+                                                            Figure 6: Kerfmeter (a,b) orients the prongs to match the
+                                                            holes in the gauge, moves the laser head to align the two
+                                                          prongs with the holes (c), and then raises the worktable so as
+                                                                barely to stay clear of the grid table. (d) Kerfmeter pushes the
+                                                                      spiral inset against its surrounding with the same amount of
+                                                                force that occurs when assembling box joints.
+
+Figure 4: (a) Kerfmeter cutting its spiral gauge. (b) When
+rotated (counterclockwise), the spiral inset "grows" until (c) it          5. Measuring kerf: As shown in Figure 6e, Kerfmeter now con­
+eventually jams. The fnal orientation of the spiral inset now      ducts the actual kerf measurement. By gradually increasing the
+refects kerf. (d) The shape of the spiral gauge is derived from      torque of the DC motor, it causes the spiral inset to rotate—until
+an Archimedean spiral.                                                               it eventually jams. During the procedure, Kerfmeter controls the
+                                                                   motor’s torque so that the pressure of the spiral inset against its sur­
+                                                               rounding matches the pressure between fngers when assembling   3. Holes: Eventually, Kerfmeter will spin the spiral gauge using
+                                                            box joints (see Section 5 for the underlying math). Throughout the
+a pair of prongs (see Step 5). In order to allow the prongs to grip the
+                                                                     procedure, Kerfmeter continually reads the rotary encoder attached
+
+[page 4]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                              Shohei Katakura et al.
+
+to its DC motor and stores pairs of applied torque and resulting       sets of blocks for 3-Axis CNC milling machine [2]. MatchSticks [36]
+gauge angles, as measured by the encoder.                           supports hand-milled joints by custom hardware and interactive
+   6. Dilating & fabricating the model: The Kerfmeter software      software systems.
+now translates gauge angles into kerf as described in Section 5,
+dilates the model’s cutting plan by that kerf, and sends it to the     4.2  Enabling non-expert use of laser cutters
+cutter. Our specifc implementation of Kerfmeter accomplishes the      Laser cutting 3D objects has traditionally required expert knowl­
+dilation by asking the modeling software that produced the model      edge. Recently, substantial research has gone into lowering the
+(Kyub [34] ) to re-export with the additional kerf. Alternatively,      entry barrier, so as to allow a broader range of users to participate.
+models represented in appropriately extended SVG formats, such         Modeling: Kyub [34] and FlatFitFab [19] allow users to design 3D
+as MetaSVG [30] or laserSVG [13], allow dilation directly, as they       laser cut models in a 3D modeling environment. LaserFactory [27]
+already contain surface information. For models represented in     and Platener [11] convert 3D objects to laser-cuttable representa­
+legacy SVG, the surfaces can be inferred as described in [43].            tions without user intervention.
+   7. Assembly: Users then retrieve the laser-cut parts from the        Assembly: Roadkill [28] embeds visual assembly guidance ele­
+cutter and assemble the model. Since kerf has now been properly     ments into workpieces, allowing users to assemble 3D models faster.
+accounted for, the model’s joints hold together with just the right      Daedalus in the Dark [35] embeds haptic assembly guidance ele­
+amount of force to allow a human user to assemble the model      ments, empowering blind users. FoolProofJoint [22] disambiguates
+comfortably, while its joints also hold together (see Section 5). In      the assembly of laser-cut 3D models by giving identical parts iden­
+Figure 1e, for example, kerf calibration through Kerfmeter allows        tical joint patterns, while giving diferent parts diferent joint pat­
+the lamp to hold up when suspended by a plate held by press-ft       terns.
+box joints.                                                                Fabrication and calibration: HCI researchers have implemented
+                                                               a number of software and hardware extensions that simplify the
+3  CONTRIBUTION, BENEFITS, AND                     calibration and set-up process for laser cutters: SensiCut [29] iden­
+   LIMITATIONS                                                 tifes materials inserted into the cutter automatically—based on
+Our main contribution is the mechanical, hardware, and software      speckle sensing. Fabricaide [44] and PacCAM [10] allow users to
+design of a device that calibrates kerf. The beneft of Kerfmeter is      nest models on non-standard plate shapes and sizes.
+that it makes the traditional manual 4-step test cut, assemble, read       The Glowforge [15] consumer-level laser-cutter integrates a num­
+value, dilate model, cut again workfow shown in Figure 2a-d obso­      ber of set-up and calibration aides in a single, integrated system.
+lete. Instead, Kerfmeter performs a fully automated kerf calibration      This system, for example, allows users to nest parts on a camera
+procedure and integrates it into the regular cutting process of mod­     image of the inserted material sheet. Glowforge also provides mate­
+els shown in Figure 2e. The process takes about 20 seconds (with        rials with QR codes, allowing laser cutters to identify materials, and
+4mm MDF on a Trotec Speedy 360 laser cutter), which is about 10x      then recall the appropriate laser power settings for the respective
+faster than the manual process it replaces. Kerfmeter thus reduces       material.
+user efort, speeds up personal fabrication, and, most of all, allows
+users without technical expertise to fabricate well-ftting joints and     4.3  Engineering ft
+thus laser-cut 3D models.                               When fabricating laser-cut 3D models based on cross joints or box
+   Limitations include the fact that Kerfmeter can be used neither       joints, parts are held together using so-called interference fts or
+with flm materials nor with strongly warped materials, as both       press fts, i.e., as discussed earlier, parts are forced into slightly
+make run the risk of the spiral gauge not properly engaging the      smaller openings, allowing the resulting object to resist a certain
+material outside the gauge.                                   amount of tension. Since the force induced by press-fts grows
+                                                                        quadratically [6] with the size of the interference, parts have to be
+4  RELATED WORK                                      manufactured with very small (such as 10�m) tolerances, in order
+Kerfmeter builds on related work on laser cutting, not expert use,      to achieve the desired ft. Similar requirements tend to apply to
+ft, and kerf.                                                           certain types of mechanism, such as gears or axles and bearings.
+                                                                Engineering ft and the associated tolerance classes (e.g., ISO286
+4.1  3D models from multiple parts                           [6]) defne interactions between parts by specifying the desired size
+                                                                         of holes and shafts etc. and their permittable error ranges. JIS [18]Researchers in various felds including graphics and HCI have ex­
+                                                                    provides a list of fts and corresponding tolerance classes.plored the fabrication of 3D models that users assemble from multi­
+                                                                            Precise ft can be challenging to achieve, as many fabrication de­ple individual parts. Larson et al. developed a software system that
+                                                                                vices, including laser cutters, are subject to variation in repeatabilityallows users to design traditional Japanese wood joinery [26]; while
+                                                                        [17] and kerf [42], both of which tend to afect ft.users focus on designing joints, their system checks fabricability
+                                                     One approach to sidestepping the kerf/ft issue is to replaceand assemblability. Magrisso et al. propose a generative design ap­
+                                                                            kerf/ft-sensitive elements with elements capable of tolerating largeproach to 3D-printing joints for wood furniture [37]. Joinery [8]
+                                                                       variations in terms of kerf/ft, such as SpringFit [42] and Kerf­allows generating parametric joints for laser-cut assemblies. Wang
+                                                                      canceling mechanisms [41]—the latter using a spiral-shaped jam­et al. [50] and Fu et al. [7] have presented a framework that allows
+                                                       ming mechanism. LaserOrigami [39] eliminates joints altogetherusers to design interlocking furniture and puzzles. Muntoni et al.
+                                                           by instead bending parts into 3D shape.propose an algorithm for decomposing 3D geometries into small
+
+[page 5]
+Kerfmeter: Automatic Kerf Calibration for Laser Cuting                                                     CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+  Given the popularity of box joints, however, ft tends to be a    5  DESIGN AND ENGINEERING BEHIND
+major concern. Khoshaim et. al. [23] conducted a large-scale ex­     KERFMETER
+perimental study to understand the impact of diferent infuences
+                                                                     In order to help readers replicate our results, we now explain the
+on shape and composition of kerf for laser cutting polymethyl
+                                                                    engineering requirements, the underlying technology, the geometry,
+methacrylate sheets. Horisawa et. al. [16] focus their analysis on
+                                                           and the math.
+the fow characteristics of the gas jet used in many laser cutting
+systems.                                                  5.1  Hardware
+   In the related feld of 3D printing, Kim et al. [20] identifed the
+                                                      As illustrated in Figure 7a, our Kerfmeter prototype is based on achallenge of measuring and creating precise mounts and joints
+                                             DC motor (Maxon DCX22S) ftted with a planetary gearbox (Maxonfor 3D printed objects, and proposed strategies for giving de­
+                                                        GPX22 C 21:1) as well as a magnetic encoder (AMS AS5048A). A uni­signed 3D models fexibility for adjustment. Chen et al. [49] opti­
+                                                                           versal aluminum mounting hub attached to the shaft holds the twomize snap ft geometry for injection molding. Sigmund [31] deals
+                                                                   prongs, here implemented in the form of two bolts. A downward-with the problem of manufacturing tolerances in the nanofabri­
+                                                                      facing coil spring mounted to the center of the hub is designed tocation domain. They eliminate tolerances for ft by introducing
+                                                            keep the spiral gauge in place to assure good physical contact be­compliant materials or mechanisms such as spring washers or
+                                                            tween the spiral inset and the material surrounding it. The encoderspring couplers. On a larger scale, industrial engineers tune toler­
+                                                                                         is connected to a microcontroller (ESP32), which drives the motorances based on stochastic metrics, such as in the Robust Design
+                                                               with the help of a motor driver (Pololu G2).Methodology [14].
+                                                         The microcontroller communicates with Kerfmeter server
+4.4  Measuring kerf                                      through a serial connection over USB. As shown in Figure 7b, we
+                                                            run serial and power cables through the drag chain of the laser
+In order to reduce the infuence of kerf, operators of subtractive
+                                                                         cutter (here, a Trotec Speedy 360).
+fabrication machinery tend to measure and calibrate kerf. In the
+context of CNC milling machines, integrated touch probes are com­
+monly used to achieve the sub-millimeter precision required to
+achieve a desired ft [9].
+   In the domain of laser cutting, various tools have been proposed
+for calibrating kerf. They vary along multiple dimensions, including
+the precision of measurement. The simplest approach is to measure
+cut parts using calipers [21]. A more involved approach is to insert
+parts of diferent degrees of dilation into a reference opening [38].
+Finally, the aforementioned kerf strips [24] tends to produce better
+precision by using an incline to map small diferences in kerf to
+large distances on its scale.
+   Unfortunately, all of these devices still tend to be subject to two
+key limitations. (1) None of them represent the force exerted at
+an actual (box) joint. This is problematic, as kerf measured at a
+force of quasi zero (e.g., calipers) does not allow concluding kerf
+at an actual joint. While such a conversion is possible in theory,
+it would at very least require knowledge about the stifness of the
+material at hand. However, none of the aforementioned calibration
+tools measure material stifness. (2) Manual kerf calibration proce­
+dures and tools tend to be not only time-consuming, but also raise
+the entrance barrier for non-experts. This hurdle stems from the
+fact that kerf calibration requires at least some basic understand­
+ing of the underlying manufacturing process—which non-experts
+do not tend to possess (and, we argue, should not be required      Figure 7: (a) The Kerfmeter device, (b) mounted in the cutter
+to possess).                                                     (Trotec Speedy 360) with cables piggybacked on the laser
+  Kerfmeter is designed to overcome both hurdles. (1) using a      cutter’s drag chain.
+geared motor, further amplifed by a rotary incline (the spiral gauge)
+Kerfmeter produces the forces that apply at actual joints. By sweep­
+ing a whole range of forces, it is capable of determining a material’s     5.2  Design alternatives
+response to a whole range of joint situations. (2) By automating
+                                                               Kerfmeter is the result of a larger design exploration. Figure 8the process, it eliminates the need for users to understand or even
+                                                                                 illustrates the design space we examined, the design decisions weknow about kerf and the underlying manufacturing process that
+                                                              made, and highlights the selected design alternatives we considered.
+causes it.
+
+[page 6]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                              Shohei Katakura et al.
+
+                    Figure 8: The design space of automatic kerf measurement devices we considered.
+
+  The frst three of the design decisions shown in Figure 8 allowed
+us to maximize the fdelity of our measurement: (a) Our frst design
+decision was to apply a load, namely a load properly representing
+the amount of force exchanged when mounting (box) joints. (b) We
+then decided to apply a tangential force, so as to properly represent
+the type of force exchanged when assembling box joints. (c) We
+decided to sweep a range of forces, as this would allow us to calibrate
+a wider range of forces, such as the forces emerging as cross joints,
+the forces emerging as box joints, etc.
+  The remaining fve design decisions helped us optimize our me­
+chanical design: (d) Rather than inserting a (reusable, e.g., ceramics)
+wedge into a cutout from above, we opted for having the device
+fabricate both halves of a joint, which required us to fabricate this
+                                                            Figure 9: Sequence diagram showing the communication
+joint in-plane. In addition to allowing for higher fdelity, this also
+                                                      between the modeling system, Kerfmeter’s software server,
+reduced the risk of accidentally pulling the material sheet upwards
+                                                     and the laser cutter’s API.
+upon release. (e) We opted for a rotary mechanism, as a rotary
+force was easier to produce using (geared) motors. The cartesian
+approach would have been quite feasible too. However, we found         It then sends a vector drawing of the spiral gauge to the laser cutter,
+some gantries to not be quite strong and sturdy enough to pro­     which starts fabricating it.
+duce the required ∼50N. (f) The resulting design is subject to a       As discussed earlier, when the spiral and holes have been cut, the
+horizontal net force upon release. While we considered canceling      Kerfmeter server positions the laser head over the spiral shape and
+this force using a second opposing mechanism, it proved difcult      programmatically raises the cutting table by sending the according
+to synchronize two mechanisms to the necessary degree. We thus     move commands to the laser cutter REST API to insert the prongs
+chose to go with a single mechanism. (g) We then opted for an      into the holes in the spiral inset. It then sends the start command
+incline/wedge shapes for its mechanical advantage and fnally (h)     with the specifed force and fnger length to the Kerfmeter device
+we picked the Archimedes spiral, because its outer and inner spirals      via the serial connection.
+coincide when rotating the inner spiral (it is “self-similar”).            The Kerfmeter device continuously reads the encoder, adjusts
+                                                                     the target torque, and fnally reports force and rotation angle pairs
+5.3  Software                                             back to the Kerfmeter server, allowing it to calculate kerf, which
+In order to produce end-to-end automation, the Kerfmeter server         it sends back to the modeling software through the WebSocket
+software, which is running on a computer connected to the laser      connection, which in turn triggers the dilation of the cutting plan.
+cutter via serial over USB, talks to the modeling software (in the       Finally, this cutting plan gets sent to the Kerfmeter server, which
+case of our prototype, this is kyub [34]), and the laser cutter driver      forwards it to the laser cutter, where it gets fabricated.
+(in the case of our prototype Trotec Ruby [45]), as illustrated by        Kerfmeter provides this functionality by means of an application-
+Figure 9.                                                         independent API that ofers three calls: run_kerfmeter() actuates the
+  When the user exports a model in the modeling software (in our       spiral gauge, get_kerf_value() retrieves the measured kerf value, and
+case kyub [34]), the modeling software sends information about the       reset_kerfmeter() resets kerfmeter to its zero position. All functions
+material thickness and the desired assembly force to the Kerfmeter      are implemented as python scripts using the simple_rpc library [4].
+server via a WebSocket connection. The Kerfmeter server responds      These three API calls allow integrating Kerfmeter into arbitray laser
+by sending the material information to the laser cutter’s REST API.      cutting design systems, such as fatFab or Onshape, as well as kyub.
+
+[page 7]
+Kerfmeter: Automatic Kerf Calibration for Laser Cuting                                                     CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+5.4  Translating between rotation and kerf            Our Kerfmeter software compensates for this error by solving
+As mentioned earlier, the spiral type that archives the desired self-      the following recurrence:
+                                                                                                              ���                                                                                                                                                               � ′similarity             is an                                               Its                                     curve                                                           is                                                described                                                 by                                                            the             Archimedean                                spiral[3].
+                                                                               ��� � = ��� � ′ − a  · �ℎ + arctan                 �polar equation           = �� + � where                                    � is the                                       radius                                               of                                               the                                                             spiral, �                                                                            is                                                            the                                                                                                  2�
+distance between loops, and � is the distance from the center to the                                                         where a is the spiral constant, and ��� � ′ is the result of the previ­
+start of the spiral. � defnes the angle of rotation for each point on                                                                   ously calculated kerf value.
+the curve. We represent all angles in degrees throughout this paper.
+Rotating the spiral inset causes it to "grow" based on the formula
+                         ��� � = � · �
+where � is the rotation angle, as measured by Kerfmeter’s encoder.
+We determine the spiral parameter b as
+                � = ������ � /�����������
+
+Using a manual kerf gauge, we empirically determined kerf values
+on our cutter to lay well below maxKerf = 430�m in wood and MDF
+materials (in our Trotec 360). Note that proper maxKerf highly
+depends on the lens, and laser power of given laser cutters. Once     Figure 11: Kerfmeter recursively computes the angles, con­
+maxKerf is known, any laser cutter can use this spiral gauge by      sidering the radius of the hole and Ahk.
+changing the parameter �. The inset of the spiral geometrically
+disengages like Figure 10a, once the tangent line at the endpoint of     5.6  Translating between forces and torque
+the inner spiral (Figure 10b, green line) is parallel to the tangent line                                                                                 Finally, the Kerfmeter workfow from Section 2 requires translating
+at the starting point of the outer counterpart (Figure 10b, red line),                                                             back and forth between the motor torque � applied to the spiral
+which is reached at 180 degrees rotation. However, the inner spiral                                                              gauge and the force F required to assemble box joints. This conver­
+can also overcome the outer spiral by compressing the material                                                                    sion is governed by � = ��E�� [32], where � is the coefcient of
+holding it in place earlier. Based on our experiments, rotating the                                                                              friction of the given material and �E is the pressure between joint
+inner spiral up to 155/180 did not cause the inner spiral to disengage.                                                          and joint, which depends on the material’s Young’s modulus and
+Applying maxKerf/maxRotation gives us an � of 2.774�m, the value                                                                                strain, as well as the sum of the contact areas of the box joints AJ.
+throughout this paper.                                                                    Figure 12a illustrates this contact area.
+
+5.5  Compensating for the hole kerf
+
+The two holes on the spiral gauge are also subject to kerf, allow­
+ing the motor and encoder to rotate before engaging the spiral
+inset. Figure 11 illustrates the geometry of the problem at hand:
+Ah denotes the angle between the outline of the prong and the
+hole’s theoretical outline, while Ahk denotes the angle between the
+theoretical outline of the hole and the outline of the hole, e.g., the
+additional rotation introduced by kerf. Without compensation for
+this, we would for kerf values from 100�m to 300�m introduce an
+                                                            Figure 12: (a) The force that holds a joint together is de­
+error of 14�m to 17�m by not correcting.
+                                                   fned by the area of the contact surface AJ and the material-
+                                                         dependent constant ����� . (b) The torque required to tighten
+                                                            the spiral swatch is defned by the material thickness L, the
+                                                            angle of rotation
+                                                           The torque � is defned as � = ��E (2� −− 2�) � 2 · � , where �
+                                                                                          is the angle of rotation, � is the radius of the spiral gauge, and � is
+                                                                   the material thickness, as illustrated by Figure 12b, simplifed by
+                                                               approximating the circumference of the spiral inset with a circle.
+                                                                   Since both the box joints and the spiral are made from the same
+                                                                       material and will cause the same strain, ��E is the same. We obtain
+Figure 10: (a) Rotating the spiral inset past 180° causes it to                          � = (2� − 2�)  � 2 · � � /��
+disengage from the surrounding material, thus break. (b)
+                                                          The specifed force � depends on torque � and rotation angle � .This is because the inset is not held in place anymore by the
+                                                                  For the computation of the used torque, Kerfmeter uses the angle ofsurrounding.
+                                                                          rotation � measured by the encoder after the torque overcomes the
+                                                                                friction between the spiral and the table (Figure 12b). For example, if
+                                                                  a user wants to assembly three fngers of a box joint made from 4mm
+
+[page 8]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                              Shohei Katakura et al.
+
+thick material with 50N force, Kerfmeter needs to apply ∼0.62Nm       of left half-joints and one random sample from a box of right half-
+at an angle of 45 degrees, ∼0.41Nm at an angle of 90 degrees or any       joints. The pairings were of diferent tightness, i.e., kerf between
+other pair of � and � as described above.                          150�m–200�m; we had cut them from 6mm MDF board on a Trotec
+   This model requires Kerfmeter to apply a well-controlled torque,     speedy 360, thus requiring diferent amounts of force.
+which we produce by varying the length of the pulse-width modu­
+lation duty cycle. As illustrated in Figure 13, we verifed that the
+length of the duty cycle linearly afects our motor torque.
+
+                                                            Figure 14: (a) We used this apparatus to measure the force
+                                                              applied by participants while assembling box joints. (b) The
+                                                               half joint held by the slot pushed down on a force gauge,
+                                                     which performed the measurement.
+
+                                                          As illustrated by Figure 14b, the participant’s task was to assem­
+Figure 13: The torque of Kerfmeters’ motor increases linearly       ble the two halves into a joint. To do so, participants placed the left
+with the length of the PWM duty cycle.                              half into the shown slot and then pressed the right half into the left
+                                                                           half using one or two thumbs.
+                                                         The bottom of the slot was formed by a digital force gauge
+6  CALIBRATING KERFMETER                                                   (BAOSHISHAN WLS-107), which allowed us to measure the force
+The Kerfmeter device, as described above gives us a kerf value.      participants applied while assembling the joint as the maximum
+However, kerf is just a means to an end—and that end is ft. To      force across the respective trial. An experimenter logged whether
+apply Kerfmeter, we need to have a sense of what ft values we       participants succeeded at assembling or gave up.
+should be aiming for. In order to fnd out, we conducted a simple      Results: Figure 15 shows the results. All participant managed to
+user study in which we had participants assemble box joints. We      assemble all box joints requiring 97.7 N of compression force or
+then measured how much force they were willing to apply. This        less. These 97.7N are comparable to the pinch strength from the
+tells us what ft to aim for.                                               related work. In this paper, we defned 97.7N as an upper bound of
+  A desired force alone is not sufcient though, as the production      three fnger box joints.
+of joints is subject to a certain amount of error, caused by the
+limitations of the laser cutter itself. Rather than picking a single
+target force, we want to make sure that if possible the entire range
+of possible outcomes produces useful results, i.e., we want to avoid
+joints that are impossible to assemble, just like how we want to
+avoid creating joints that would fall apart. We therefore conducted
+additional analysis and study of the error we would be expecting.
+
+6.1  Study 1: What ft value to aim for: sampling
+     the force users are willing to apply when
+     assembling box joints
+                                                              Figure 15: All participants applied 97.7N of force or more.
+In order to understand how much torque to apply, Kerfmeter needs
+to know what forces users are able and willing to apply when
+                                                         6.2  Analysis of the limitation imposed by the
+assembling a 3D laser cut model. Naturally, such values will vary
+across users. While there is research on the pinch and grip strength          repeatability of the laser cutter’s gantry
+of adults [48], resulting in an average pinch strength of 109N for      Mechanical devices, including the gantry inside the laser cutter,
+male and 72N for female adults, we performed a study on measuring      support only a limited precision, also known as repeatability. In
+the force participants applied during the assembly.                    the case of the Trotec Speedy 360 used in this evaluation, the re­
+  We had participants assemble three-fnger box joints designed       peatability is ±15�m. More specifcally, repeatability is a statement
+to require diferent amounts of force. We observed which ones they      issued by the manufacturer. It states the precision at which their
+managed to assemble.                                          machines are capable of positioning the laser head—and for that
+   Participants: we recruited six male participants, three female      matter cutting lines (assuming lines to be parallel to the X or Y-axis).
+participants, and one participant who preferred not to state a gender,     As shared in ISO230-2[17], the positioning accuracy of machining
+aged 23 to 32 from our institution.                                              is normally distributed, and the reported range forms a 95% con­
+  Apparatus and procedure: As illustrated by Figure 14a, partic­      fdential interval. Therefore, the standard deviation of the Trotec
+ipants began each trial by grabbing one random sample from a box      360’s positioning system is 7.5�m.
+
+[page 9]
+Kerfmeter: Automatic Kerf Calibration for Laser Cuting                                                     CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+  Some types of cutting tasks incur repeatability multiple times.
+When cutting a square, for example, the width of that square is
+subject to 2x repeatability: one for the left and one for the right        √
+edge, thus ±2  2 · 7.52�m = ±21.2�m for the 95% confdence in­
+terval (assuming the repeatability of each edge to be statistically
+independent). When cutting box joints, repeatability comes into
+play four times. This gives the overlap, i.e., the aforementioned
+interference, ±30�m for 95% confdence interval. As illustrated in
+Figure 16, the worst case occurs when all four edges are either all
+extended or retracted.
+                                                              Figure 17: (a) We laid out 50x50mm material swatches in a 4
+                                                      x 3 grid and (b) cut 17x 17 mm squares from each swatch, the
+                                                         width of which we then (c) measured using a digital microm­
+                                                                   eter (Mitutoyo 293-831-30).
+
+                                                                                cutters. An ANOVA with location as a factor (12 levels) found signif­
+                                                                     cant efects of location on kerf for all laser cutters, Trotec 360: p<0.01
+                                                                                   (5.7*10-9), Glowforge: p<0.01(2.5*10-25), Universal: p<0.01(1.7*10-15),
+                                                                                                          i.e., as expected, location did afect kerf, i.e., kerf difered signif­
+                                                                     cantly across locations for all three cutters. The main results areFigure 16: Due to the limited repeatability of the laser cutter
+                                                                   the standard deviations of the three cutters, i.e., 13�m on Trotec,(here a Trotec 360), 5% of samples would be expected to be
+                                                      63�m on Glowforge, and 73�m on Universal. Note how the negative+30�m tighter or -30�m looser than calibrated joints.
+                                                                      values produced by the universal cutter indicate yet another source
+6.3  Study 2: The efect of cutting location               of error, such as a systematic bias of the gantry.
+     within the laser cutter on kerf
+                                                         6.4  DiscussionThe related work [5] suggests that laser cutter might be subject to
+additional variation based on “cut location”, i.e., cutting on some     The analysis and two studies reported above provide us with the
+specifc position in the cutter might produce one kerf range while      information we need to deploy Kerfmeter.
+cutting at a diferent position in the cutter might produce a diferent       To summarize what we found out, at the example of the Trotec
+kerf range.                                                                  laser cutter: (1) the repeatability of the gantry introduces a standard
+   In order to assess the efect of cutting location within the laser      deviation of 10.6�m as we measured the width of the rectangle. (2)
+cutter on kerf, we conducted a simple study, in which we cut test      This compounded with variability caused by the cutting location,
+objects (squares) at 12 diferent locations across each and assessed          i.e., an additional standard deviation of 13�m (on the Trotec cutter;
+their kerf. In order to validate that the efect was not just specifc to       substantially worse on the two other cutters). (3) We now have a
+the cutter tested, we extended the study to include three diferent      sense of the variation resulting from the machine alone (i.e., without
+laser cutters.                                               any kerf strip√ or Kerfmeter): the machine produces a standard
+  We measured the resulting squares using a digital micrometer      deviation of  10.62 + 132 = 16.7�m.
+(Mitutoyo 293-831-30, see Figure 17). For a somewhat realistic setting,        This number is non-trivial, as it is not too far from, for example,
+we calibrated the device to apply a compression force of 5-10N (0.2–      the 50�m steps that form the basis of the kerf strip’s scale [24]. This
+0.4MPa) using the built-in ratchet stop. We computed kerf as: 17mm       sets our expectations for kerf calibration: a highly precise laser cut­
+minus the measured width of the rectangles.                              ter (for example, ExactCut 430 Coherent advertises repeatability of
+   Positions: We sampled on a 4 x 3 grid of samples across the     1�m) would allow us to aim for a specifc ft; we might, for example,
+entire cutting volume as shown in Figure 17a and b.                 aim for maximum stability by setting the intended assembly force
+   Trials: Each sample was a 17x 17 mm square. We ran eight       close to the human limit determined above.
+repetitions per location.                                          However, the use of less specialized machines produces data
+   Cutters: We tested three cutters: (1) Trotec Speedy 360 with      that tells us that we need to be more conservative. Our primary
+120W CO2 laser source. (2) an (older) Universal PLS6.150D with dual       objective has to be to stay within the interval of acceptable ft values
+75W CO2 laser sources, and (3) a Glowforge with a 45W CO2 laser      in either direction: we neither want to run the risk of making a
+source.                                                    model impossible to assemble, nor do we want to run the risk of
+   Material: to minimize the efect of material variations, we used       joints falling apart.
+a highly homogeneous material, i.e., MDF.                                In order to minimize either risk, we should therefore aim for the
+   Order: To eliminate sequence efects, the MDF swatches were       center of the assembly force interval.
+assigned to locations randomly                                     Note that this observation and the resulting strategy is only based
+   Results: Figure 18 shows the kerf values for each of the eight     on our analysis of laser cutter hardware. These insights therefore
+samples on each of the 4 x 3 grid locations on each of the three      apply to any kerf strip to the same extent they apply to Kerfmeter.
+
+[page 10]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                              Shohei Katakura et al.
+
+Figure 18: The kerf values for each of the eight samples on each of the 4 x 3 grid locations for each of the three laser cutters.
+Low kerf values are shown as green, and high kerf values as red. Since the ranges varied substantially between cutters (250�m
+(SD = 13�m) on the Trotec cutter, 88�m (SD = 73�m) on Universal, and 172�m (SD = 63�m) on Glowforge, we color-coded samples
+per cuter, i.e., sample colors are visually comparable within a cutter but not across cutters.
+
+  Now that we have defned our strategy for picking a ft, we are
+ready to evaluate the performance of Kerfmeter.
+
+7  TECHNICAL EVALUATION OF THE
+   PRECISION OF KERFMETER
+
+To validate our design, we conducted a technical evaluation. We
+measured the precision with which Kerfmeter measures kerf and
+computed its implications on assembling press ft joints.
+
+7.1  Apparatus and procedure                          Figure 19: (a) We had Kerfmeter perform 30 measurements
+As shown in Figure 19a, we started by placing sheets of material     on MDF 4mm, all taking place at the same location within the
+(4mm MDF) into a laser cutter (the same Trotec 360 we had used      cutter. For each kerf measurement, we had the laser cutter
+earlier). For each trial, we ran Kerfmeter, causing it to cut a spiral      cut a one-fnger box joints next to the spiral gauge. (b) We
+gauge, measure it, and compute the resulting kerf value. We then     then measured the force to assemble the box joints.
+had the laser cutter cut a one-fnger box joint next to the spiral
+gauge, adjusted with the kerf value determined by the Kerfmeter                                                         7.2  Results
+measurement taken a few seconds earlier.
+  We then measured the force required to assemble the box joints      Figure 20 shows the kerf measurements made by Kerfmeter. Mea­
+using the measuring apparatus shown in Figure 19b: an experi­      sured kerf values ranged between 244�m and 317�m, but the main
+menter aligned the two halves of a box joint on an aluminum tray      observation here is the standard deviation, which was 15.5�m.
+and moved the joint into the force gauge using a linear rail with a         Overall this is a good result, as this standard deviation of 15.5�m
+ball screw.                                                                           is smaller than the standard deviation 19.5�m manual kerf strips
+  We set up Kerfmeter to calibrate kerf for an assembly force of      are subject to the repeatability �� of the laser cutter (here ±15�m
+18.3N (55N for three-fnger box joints). As discussed above, we had       for a Trotec 360) combines with an average error of a quarter of
+picked this value as the midpoint between the 32.6N (97.7N for      the step size s of the kerf strip (50�m [24]), resulting in a standard
+                                                                       + 2�2�  .three fngers) users were willing to produce in Section 6.1 and a      deviation of � = √ ( �4 )2
+somewhat arbitrary lower limit of 2.7N (8N for three fngers) we       As illustrated by Figure 20, we succeeded at placing the produced
+had picked out for a reliable box joint.                                ft into the center point between the minimum force require for a
+  We conducted 30 trials, i.e., we repeated this procedure at the       stable joint and the maximum force users are willing to produce:
+same location 30 times (power 100%, speed 0.4% at Trotec 360),      the mean of the assembly force of 17.5N (SD 9.7N) is equivalent
+resulting in 30 (spiral, box joint) pairs.                                  to 52.5N for a three-fnger box joint, which is close to the force of
+
+[page 11]
+Kerfmeter: Automatic Kerf Calibration for Laser Cuting                                                     CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+                                                                        subject to a standard deviation of 6.3N. Comparing these values to
+                                                                    standard deviation of 9.7N we had found in Section 7.2, we conclude
+                                                                          that about two thirds of the standard deviation are indeed explained
+                                                           by the limited repeatability of the cutter, rather than by Kerfmeter.
+
+                                                         7.4  Discussion
+
+                                                        Our fndings confrm that Kerfmeter achieves the desired precision,
+                                                                                                          i.e., reliable press fts and that its precision is comparable to a
+                                                         manual kerf strip. At the same time, Kerfmeter is 15x faster and
+                                                            consumes 25x less material than a manual kerf strip [24]. Kerfmeter
+                                                                  thus achieves automation without sacrifcing precision.
+                                                         The variation of kerf and assembly force with Kerfmeter cali­
+                                                                      bration was 15.5�m and 9.7N each. Without Kerfmeter calibration,
+                                                                     the variation of kerf (concave joints) and assembly force was 14�m
+Figure 20: The result of the assembly force of one-fnger                                                          and 6.3N. Therefore, due to the additivity of variance, a variation
+box joints calibrated by Kerfmeter. The blue-colored strip                                                                        of assembly force in SD=7.4N is produced by Kerfmeter.
+indicates the range between stable joints and maximum force
+users are willing to produce, as discussed in Section 6(For     7.5  Improving Kerfmeter’s precision by
+three-fnger box joints, all values would be tripled, i.e., 9N –                                                      multiple sampling at run-time
+97.7N).
+                                                                Kerfmeter performs its task in fully automated fashion while also
+                                                            consuming substantially less material than the traditional kerf strips.
+55N we had targeted. As illustrated using a blue ribbon, 28 of the      This lowers the bar for performing multiple measurements. We can
+30 measurements ft in this interval.                                                                         exploit this to increase the precision of the device further so as to
+                                                                     surpass the precision of manual kerf measurement substantially, as
+7.3  The majority of the observed variation is                                                                    repeated measuring allows us to counteract the limited repeatability
+     indeed caused by the limited repeatability of       of the cutter, which caused 2 of 30 samples to miss our requirements
+     the machine                                                 in the evaluation reported above.
+The vast majority of the observed variation was indeed explained       The fact that we can increase precision by measuring multiple
+by the limited repeatability of the machine. To prove this point, we      times is based on the observation that limited repeatability hits pre­
+conducted another cutting session—this time leaving out Kerfmeter       cision twice: During calibration and during fabrication. In the worst
+and instead cut all samples using the same kerf value. More specif­       case, repeatability errors in one direction during calibration and in
+cally, we cut 30 identical one-fnger box joints (MDF 4mm) with the      the opposite direction during fabrication, allowing both errors to
+same Trotec 360 laser cutter, again at identical locations (Figure 21a).      accumulate. While we cannot improve repeatability issues during
+Again, we measured the size of parts using a micrometer and we       fabrication, we can reduce repeatability issues during calibration
+measured the assembly force using the linear ball screw mechanism     by running the calibration device multiple times.
+described earlier.                                                Running Kerfmeter (or any kerf calibration tool for that matter)√
+                                                                         twice lowers the efect of limited repeatability by a factor of   2, i.e.,
+                                                            from ±15.5�m to ±11�m. Sampling 3 times increase precision fur­
+                                                                        ther to ±8.9�m. Given that limited repeatability turned out to be the
+                                                         main limitation of kerf calibration, we feel multiple measurement
+                                                                      are worth pursuing.
+
+                                                         7.6  Compensating kerf based on location
+
+                                                          With the same reasoning, Kerfmeter makes it more feasible to mea­
+                                                                     sure kerf across cutting locations in the laser cutter. This allows us
+                                                                        to compensate for the local variations in kerf discussed in Section
+                                                                                    6.3. To validate this, we used Kerfmeter to cut 3 x 4 samples laid
+                                                                 out across the laser cutter with three samples each.
+Figure 21: (a) To understand whether the variation of kerf and         Figure 22b shows the result. (c) shows the resulting local compen­
+assembly comes from Kerfmeter or laser cutter, we also cut      sation values for each location, which we obtained by computing
+and measured 30 identical one-box joints without Kerfmeter      the median across the three samples and subtracting from the top
+calibration. (b) The result of measuring the assembly force        left corner.
+of one-fnger box joints without Kerfmeter calibration.         We then generated 12 one-fnger box joints and cut them at each
+                                                                         location three times. Figure 23 shows the results (b) without and (c)
+   Figure 21b shows the map between overlap and assembly force.     with location-specifc compensation. The results show that local
+The main fnding is that resulting box joints assembled with a force
+
+[page 12]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                                              Shohei Katakura et al.
+
+                                                                              joints without the manual efort traditional kerf calibration entails.
+                                                                   This not only speeds up the laser cutting process but, arguably most
+                                                                     importantly, lowers the bar to laser cutting, allowing non-experts
+                                                                         to laser cut 3D models successfully. The latter is key, as it bears the
+                                                                       potential to get laser cutting into peoples’ hands past its current
+                                                                   niche with technology enthusiasts and into the much bigger space
+                                                                        of use by "consumers" [33].
+                                                                          In future work, we will continue down this route of automating
+                                                                     the pipeline between a cutting plan and assembled physical model,
+                                                                with the ultimate objective of turning laser cutters into "appliances."
+
+                                      REFERENCES
+                                                                                                  [1] Accuracy of mortise and tenon joints https://woodgears.ca/mortise/accuracy.html
+                                                                                    September 2022.
+                                                                                                  [2] Alessandro Muntoni, Marco Livesu, Riccardo Scateni, Alla Shefer, and Daniele
+                                                                                       Panozzo. 2018. Axis-Aligned Height-Field Block Decomposition of 3D Shapes.
+                                                         ACM Trans. Graph. 37, 5, Article 169 (October 2018), 15 pages. https://doi.org/10.
+                                                                                         1145/3204458
+                                                                                                  [3] Archimedean spiral https://en.wikipedia.org/wiki/Archimedean_spiral Accessed
+                                                                                    September 2022.
+                                                                                                  [4] Arduino-simple-rpc https://github.com/jfjlaros/arduino-simple-rpc Accessed
+                                                                              December 2022.
+Figure 22: (a) Kerfmeter measured kerf 3 times at 12 diferent          [5] Ben Schilling, Yadunund Vijay, Yuwen Zhang, Minimization of Kerf and Spatial
+locations (b) the result of 36 measurements. (c) the local kerf             Variation Analysis for Laser Cutting Process, https://www.yadunundvijay.com/
+                                                                                              laser-kerf-minimization Accessed September 2022.
+compensation map based on the measured result.                         [6] Boresi, A. P., Schmidt, R. J., and Sidebottom, O. M. Advanced Mechanics of
+                                                                                                    Materials, 1952.
+                                                                                                  [7] Chi-Wing Fu, Peng Song, Xiaoqi Yan, Lee Wei Yang, Pradeep Kumar Jayaraman,
+                                                                                  and Daniel Cohen-Or. 2015. Computational interlocking furniture assembly. ACM
+                                                                                             Trans. Graph. 34, 4, Article 91 (August 2015), 11 pages. https://doi.org/10.1145/
+                                                                                      2766892
+                                                                                                  [8] Clement Zheng, Ellen Yi-Luen Do, and Jim Budd. 2017. Joinery: Parametric Joint
+                                                                                       Generation for Laser Cut Assemblies. In Proceedings of the 2017 ACM SIGCHI
+                                                                                      Conference on Creativity and Cognition (C&C ’17). Association for Computing
+                                                                                        Machinery, New York, NY, USA, 63–74. https://doi.org/10.1145/3059454.3059459
+                                                                                                  [9] CNC & Manual Touch Probe https://www.instructables.com/CNC-Manual­
+                                                                                      Touch-Probe/Accessed September 2022.
+                                                                                            [10] Daniel Saakes, Thomas Cambazard, Jun Mitani, and Takeo Igarashi. 2013. Pac-
+                                                                    CAM: material capture and interactive 2D packing for efcient material usage on
+                                                            CNC cutting machines. In Proceedings of the 26th annual ACM symposium on
+                                                                                     User interface software and technology (UIST ’13). Association for Computing
+                                                                                       Machinery, New York, NY, USA, 441–446. DOI:https://doi.org/10.1145/2501988.
+                                                                                      2501990
+                                                                                            [11] Dustin Beyer, Serafma Gurevich, Stefanie Mueller, Hsiang-Ting Chen, and
+                                                                                               Patrick Baudisch. 2015. Platener: Low-Fidelity Fabrication of 3D Objects by
+                                                                                                 Substituting 3D Print with Laser-Cut Plates. In Proceedings of the 33rd Annual
+                                                       ACM Conference on Human Factors in Computing Systems (CHI ’15). Asso­
+                                                                                                   ciation for Computing Machinery, New York, NY, USA, 1799–1806. DOI:https:
+                                                                                               //doi.org/10.1145/2702123.2702225
+                                                                                            [12] FlatFab http://fatfab.com Accessed September 2022.
+                                                                                            [13] Florian Heller, Raf Ramakers, and Kris Luyten. 2022. LaserSVG: Responsive
+                                                                                              Laser-Cutter Templates. arXiv [cs.HC]. Retrieved September 12, 2022 from http:
+                                                                                                  //arxiv.org/abs/2209.00116
+                                                                                            [14] Genichi Taguchi and Anthony J. Rafanelli. Taguchi on robust technology devel­
+                                                                                    opment: bringing quRality engineering upstream.1994.
+                                                                                            [15] Glowforge, https://glowforge.com/latest-improvements/snap-and-store-and­
+Figure 23: (a) We cut 36 one-fnger box joints for two con­             rotate-and-refer Accessed February 2022                                                                                            [16] H. Horisawa, T. Fushimi, T. Takasaki and S. Yamaguchi, "Flow characterization in
+ditions. (b) the result of the assembly force without and (c)            a laser cut kerf," Technical Digest. CLEO/Pacifc Rim ’99. Pacifc Rim Conference
+with compensation.                                                      on Lasers and Electro-Optics (Cat. No.99TH8464), 1999, pp. 358-359 vol.2, doi:
+                                                                                         10.1109/CLEOPR.1999.811467.
+                                                                                            [17] International Organization for Standardization. (2014). ISO 230-2:2014
+                                                                                            [18] ISO system of limits and fts – Part 1: Bases of tolerances, deviations and fts, JIS
+compensation successfully reduced the assembly force variation          B 0401-1:1998.
+from 15.9 N to 7.76 N.                                                                [19] James McCrae, Nobuyuki Umetani, and Karan Singh. 2014. FlatFitFab: interactive
+                                                                                   modeling with planar sections. In Proceedings of the 27th annual ACM sympo­
+                                                                                   sium on User interface software and technology (UIST ’14). ACM, New York, NY,
+8  CONCLUSION                                                     USA, 13-22. DOI: https://doi.org/10.1145/2642918.2647388
+                                                                                            [20] Jeeeun Kim, Anhong Guo, Tom Yeh, Scott E. Hudson, and Jennifer Mankof. 2017.
+In this paper, we presented Kerfmeter, a hardware device that cali­            Understanding Uncertainty in Measurement and Accommodating its Impact in
+brates kerf in an automatic fashion. Our main contribution is the          3D Modeling and Printing. In Proceedings of the 2017 Conference on Designing
+automation of kerf measurement, allowing for reliable press ft              Interactive Systems (DIS ’17). ACM, New York, NY, USA, 1067-1078. DOI: https:
+                                                                                               //doi.org/10.1145/3064663.3064690
+
+[page 13]
+Kerfmeter: Automatic Kerf Calibration for Laser Cuting                                                     CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+[21] Kerf Correction for Laser Cutting With MakerCase https://www.instructables.            3474754
+     com/Kerf-Correction-for-Laser-Cutting-With-MakerCase Accessed December        [36] Rundong Tian, Sarah Sterman, Ethan Chiou, Jeremy Warner, and Eric Paulos.
+     2022.                                                                                     2018. MatchSticks: Woodworking through Improvisational Digital Fabrication.
+[22] Keunwoo Park, Conrad Lempert, Muhammad Abdullah, Shohei Katakura, Jotaro             In Proceedings of the 2018 CHI Conference on Human Factors in Computing
+     Shigeyama, Thijs Roumen, and Patrick Baudisch. 2022. FoolProofJoint: Reducing            Systems (CHI ’18). Association for Computing Machinery, New York, NY, USA,
+    Assembly Errors of Laser Cut 3D Models by Means of Custom Joint Patterns.            Paper 149, 1–12. https://doi.org/10.1145/3173574.3173723
+     In Proceedings of the 2022 CHI Conference on Human Factors in Computing        [37] Shiran Magrisso, Moran Mizrahi, and Amit Zoran. 2018. Digital Joinery For
+     Systems (CHI ’22). Association for Computing Machinery, New York, NY, USA,            Hybrid Carpentry. In Proceedings of the 2018 CHI Conference on Human Factors
+     Article 271, 1–12. https://doi.org/10.1145/3491102.3501919                                   in Computing Systems (CHI ’18). Association for Computing Machinery, New
+[23] Khoshaim, Ahmed & Elsheikh, Ammar & Moustafa, Essam & Basha, Muhammad             York, NY, USA, Paper 167, 1–11. https://doi.org/10.1145/3173574.3173741
+   & Showaib, Ezzat. (2021). Experimental investigation on laser cutting of PMMA        [38] Special   Project:  Measuring   Laser   Kerf   https://web.archive.org/web/
+     sheets: Efects of process factors on kerf characteristics. Journal of Materials            20130831135948/http://www.brainstormkingston.com/measuring-laser-kerf
+     Research and Technology. 11. 10.1016/j.jmrt.2021.01.012.                                Accessed December 2022.
+[24] Laser Cutter Kerf Gauge https://elplatt.com/laser-cutter-kerf-gauge Accessed        [39] Stefanie Mueller, Bastian Kruck, and Patrick Baudisch. 2013. LaserOrigami: laser-
+     September 2022                                                                             cutting 3D objects. In Proceedings of the SIGCHI Conference on Human Factors
+[25] Luke Wallace, A fully lasercut kit 3D printer, on https://hackaday.io/project/             in Computing Systems (CHI ’13). Association for Computing Machinery, New
+     164156-lp3d-a-fully-lasercut-kit-3d-printer Accessed September 2022                      York, NY, USA, 2585–2592. DOI:https://doi.org/10.1145/2470654.2481358
+[26] Maria Larsson, Hironori Yoshida, Nobuyuki Umetani, and Takeo Igarashi. 2020.        [40] Taylor, J. R. (1997). Introduction to Error Analysis, second edition: The study of
+     Tsugite: Interactive Design and Fabrication of Wood Joints. In Proceedings of              uncertainties in physical measurements (2nd ed.). University Science Books.
+     the 33rd Annual ACM Symposium on User Interface Software and Technology        [41] Thijs Roumen, Ingo Apel, Jotaro Shigeyama, Abdullah Muhammad, and Patrick
+     (UIST ’20). Association for Computing Machinery, New York, NY, USA, 317–327.            Baudisch. 2020. Kerf-Canceling Mechanisms: Making Laser-Cut Mechanisms
+     https://doi.org/10.1145/3379337.3415899                                             Operate across Diferent Laser Cutters. Proceedings of the 33rd Annual ACM
+[27] Martin Nisser, Christina Chen Liao, Yuchen Chai, Aradhana Adhikari, Steve          Symposium on User Interface Software and Technology. Association for Com­
+     Hodges, and Stefanie Mueller. 2021. LaserFactory: A Laser Cutter-based Elec­            puting Machinery, New York, NY, USA, 293–303. DOI:https://doi.org/10.1145/
+     tromechanical Assembly and Fabrication Platform to Make Functional Devices &             3379337.3415895
+     Robots. Proceedings of the 2021 CHI Conference on Human Factors in Comput­        [42] Thijs Roumen, Jotaro Shigeyama, Julius Cosmo Romeo Rudolph, Felix Grzelka,
+     ing Systems. Association for Computing Machinery, New York, NY, USA, Article           and Patrick Baudisch. SpringFit Joints and Mounts that Fabricate on Any Laser
+     663, 1–15. DOI:https://doi.org/10.1145/3411764.3445692                                      Cutter. In Proceedings of the 32th annual ACM symposium on User interface
+[28] Muhammad Abdullah, Romeo Sommerfeld, Laurenz Seidel, Jonas Noack, Ran             software and technology (UIST ’19). ACM, New York, NY, USA, DOI: https:
+     Zhang, Thijs Roumen, and Patrick Baudisch. 2021. Roadkill: Nesting Laser-Cut             //doi.org/10.1145/3332165.3347930
+     Objects for Fast Assembly. In The 34th Annual ACM Symposium on User Interface        [43] Thijs Roumen, Yannis Kommana, Ingo Apel, Conrad Lempert, Markus Brand, Erik
+     Software and Technology (UIST ’21). Association for Computing Machinery, New             Brendel, Laurenz Seidel, Lukas Rambold, Carl Goedecken, Pascal Crenzin, Ben
+     York, NY, USA, 972–984. DOI:https://doi.org/10.1145/3472749.3474799                     Hurdelhey, Muhammad Abdullah, and Patrick Baudisch. 2021. Assembler3: 3D
+[29] Mustafa Doga Dogan, Steven Vidal Acevedo Colon, Varnika Sinha, Kaan Akşit,             Reconstruction of Laser-Cut Models. In Proceedings of the 2021 CHI Conference
+     and Stefanie Mueller. 2021. SensiCut: Material-Aware Laser Cutting Using Speckle           on Human Factors in Computing Systems (CHI ’21). Association for Computing
+     Sensing and Deep Learning. In The 34th Annual ACM Symposium on User Inter­            Machinery, New York, NY, USA, Article 672, 1–11. DOI:https://doi.org/10.1145/
+      face Software and Technology (UIST ’21). Association for Computing Machinery,            3411764.3445453
+    New York, NY, USA, 24–38. DOI:https://doi.org/10.1145/3472749.3474733               [44] Ticha Sethapakdi, Daniel Anderson, Adrian Reginald Chua Sy, and Stefanie
+[30] Nur Yildirim, Matthew Franklin, Daniel Zeng, John Zimmerman, and James             Mueller. 2021. Fabricaide: Fabrication-Aware Design for 2D Cutting Machines.
+    Mccann. metaSVG: A Portable Exchange Format for Adaptable Laser Cutting             In Proceedings of the 2021 CHI Conference on Human Factors in Computing
+     Plans. Openreview.net. Retrieved September 12, 2022 from https://openreview.           Systems (CHI ’21). Association for Computing Machinery, New York, NY, USA,
+     net/pdf?id$=$rfplK46z9                                                                      Article 664, 1–12. DOI:https://doi.org/10.1145/3411764.3445345
+[31] Ole Sigmund, 2009 Manufacturing tolerant topology optimization. Acta Mechan­        [45] Trotec Ruby https://www.troteclaser.com/en/laser-machines/laser-software Ac­
+      ica Sinica 25, no. 2: 227- 239. DOI: https://doi.org/10.1007/s10409-009-0240-z                cessed September 2022.
+[32] Optimize Your Interference/Transition Fit Design https://www.meadinfo.org/        [46] Trotec Speedy 360  laser  cutter,  https://www.troteclaser.comhttps://www.
+     2009/07/press-ft-pressure-calculator-optimize.html                                          troteclaser.com/, Accessed September 2022.
+[33] Patrick Baudisch and Stefanie Mueller. "Personal fabrication." Foundations and        [47] Uslan, I. (2005) ’CO2 laser cutting: Kerf width variation during cutting’, Proceed­
+     Trends in Human-Computer Interaction 10, no. 3-4 (2016): 165-293.                         ings of the Institution of Mechanical Engineers, Part B: Journal of Engineering
+[34] Patrick Baudisch, Arthur Silber, Yannis Kommana, Milan Gruner, Ludwig Wall,            Manufacture, 219(8), pp. 571–577. doi: 10.1243/095440505X32508.
+     Kevin Reuss, Lukas Heilman, Robert Kovacs, Daniel Rechlitz, and Thijs Roumen.        [48] Virgil Mathiowetz, Nancy Kashman, Gloria Volland, Karen Weber, Mary Dowe,
+     2019. Kyub: A 3D Editor for Modeling Sturdy Laser-Cut Objects. In Proceedings           and Sandra Rogers. 1985. Grip and pinch strength: normative data for adults.
+      of the 2019 CHI Conference on Human Factors in Computing Systems (CHI ’19).            Archives of physical medicine and rehabilitation 66, 2: 69–74. Retrieved September
+    ACM, New York, NY, USA, Paper 566, 12 pages. DOI: https://doi.org/10.1145/              12, 2022 from https://asset-pdf.scinapse.io/prod/1586793705/1586793705.pdf
+     3290605.3300796                                                                      [49] Yi-Ho Chen, and Chao-Chieh Lan. 2012. Design of a constant-force snap-ft
+[35] Ruei-Che Chang, Chih-An Tsao, Fang-Ying Liao, Seraphina Yong, Tom Yeh, and           mechanism for minimal mating uncertainty. Mechanism and Machine Theory
+     Bing-Yu Chen. 2021. Daedalus in the Dark: Designing for Non-Visual Accessible               55: 34- 50. DOI: https://doi.org/10.1016/j.mechmachtheory.2012.04.006
+     Construction of Laser-Cut Architecture. In The 34th Annual ACM Symposium on        [50] Ziqi Wang, Peng Song, and Mark Pauly. 2018. DESIA: a general framework
+     User Interface Software and Technology (UIST ’21). Association for Computing              for designing interlocking assemblies. ACM Trans. Graph. 37, 6, Article 191
+     Machinery, New York, NY, USA, 344–358. DOI:https://doi.org/10.1145/3472749.           (December 2018), 14 pages. https://doi.org/10.1145/3272127.3275034

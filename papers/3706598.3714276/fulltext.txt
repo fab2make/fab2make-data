@@ -1,0 +1,1119 @@
+[page 1]
+PCB Renewal: Iterative Reuse of PCB Substrates for Sustainable
+                       Electronic Making
+
+           Zeyu Yan                    Advait Vartak                    Jiasheng Li
+    Department of Computer Science      Department of Computer Science      Department of Computer Science
+         University Of Maryland                University of Maryland                University of Maryland
+       College Park, Maryland, USA          College Park, Maryland, USA          College Park, Maryland, USA
+          zeyuy@umd.edu                avartak@terpmail.umd.edu                 jsli@umd.edu
+
+                         Zining Zhang                Huaishu Peng
+                     Department of Computer Science      Department of Computer Science
+                             University of Maryland                University of Maryland
+                         College Park, Maryland, USA          College Park, Maryland, USA
+                         znzhang@umd.edu                 huaishu@umd.edu
+
+Figure 1: PCB Renewal: a single piece of FR-4 was renewed for four iterations across three projects, significantly reducing
+resource consumption compared to engraving new circuits for each iteration.
+Abstract                                                                areas, transforming isolated paths into conductive planes that sup­
+PCB (printed circuit board) substrates are often single-use, lead­      port new traces. We present the PCB Renewal workflow, evaluate
+ing to material waste in electronics making. We introduce PCB        its electrical performance and mechanical durability, and model its
+Renewal, a novel technique that “erases” and “reconfigures” PCB       sustainability impact, including material usage, cost, energy con­
+traces by selectively depositing conductive epoxy onto outdated      sumption, and time savings. We develop a software plug-in that
+                                                                    guides epoxy deposition, generates updated PCB profiles, and calcu­
+                                                                                lates resource usage. To demonstrate PCB Renewal ’s effectiveness
+                                                            and versatility, we repurpose a single PCB across four design itera­
+                                                                          tions spanning three projects: a camera roller, a WiFi radio, and an
+This work is licensed under a Creative Commons Attribution-NonCommercial-     ESPboy game console. We also show how an outsourced double-
+ShareAlike 4.0 International License.                                            layer PCB can be reconfigured, transforming it from an LED watch
+CHI ’25, Yokohama, Japan
+                                                                         to an interactive cat toy. The paper concludes with limitations and
+© 2025 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-1394-1/25/04                                            future directions.
+https://doi.org/10.1145/3706598.3714276
+
+[page 2]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                             Yan, et al.
+
+CCS Concepts                                                     In this paper, we contribute to sustainable PCB practices by
+• Social and professional topics → Sustainability; • Hardware      proposing a reversible PCB substrate fabrication process that en­
+→ Printed circuit boards; • Human-centered computing →       ables the “erasure” and “reconfiguration” of copper layouts. Central
+Systems and tools for interaction design.                                 to this process is the additive restoration of removed copper areas
+                                                                    using conductive fillers, such as conductive epoxy, to renew the PCB
+Keywords                                                         substrate for fresh trace patterns. Analogous to a correction pen
+                                                                   overwriting mistakes on paper, our approach extends the lifespan
+PCB Prototyping, Sustainability, Reuse, Renewal, Fabrication                                                                          of PCB substrates by enabling physical re-editing to correct design
+ACM Reference Format:                                                 errors or remove obsolete traces. This transforms what would oth­
+                                                                 erwise become e-waste into new designs (Figure 1). We call thisZeyu Yan, Advait Vartak, Jiasheng Li, Zining Zhang, and Huaishu Peng. 2025.
+PCB Renewal: Iterative Reuse of PCB Substrates for Sustainable Electronic      approach PCB Renewal.
+Making. In CHI Conference on Human Factors in Computing Systems (CHI         In the remainder of this paper, we introduce the workflow of
+’25), April 26–May 01, 2025, Yokohama, Japan. ACM, New York, NY, USA,    PCB Renewal, providing a detailed examination of conductive
+18 pages. https://doi.org/10.1145/3706598.3714276                                    filler materials and the key fabrication processes involved in the
+                                                              renewal of the commonly used PCB substrate FR-4. We validate
+                                                              our approach through a series of experiments that evaluate key
+1  Introduction
+                                                                                 electrical parameters, including conductivity, current capacity, sol­
+Printed circuit boards (PCBs) are critical components in nearly all      der joint durability, and the number of renewal iterations a single
+electronic devices. However, the obsolescence of PCBs, from their      FR-4 board can undergo. These experiments demonstrate that the
+design process to end-of-life disposal, has become an increasingly     renewed substrate exhibits electrical performance comparable to
+significant source of electronic waste (e-waste).                        that of raw FR-4. To assess the sustainability impact of PCB Re­
+  The design of a functional PCB typically involves multiple stages,     newal, we present a quantitative analysis model that compares
+including software simulation, circuit validation (e.g., via bread­    PCB Renewal with the fabrication of new circuits using raw FR-4.
+boarding), and prototyping with custom PCB batches. While the      This model includes estimates of material usage, cost, time, and
+simulation and breadboard validation phases generate minimal      energy consumption. To help end-users incorporate PCB Renewal
+e-waste—since engineers test functionality digitally or reconfig­      into their workflow to save PCB substrates during prototyping or
+ure reusable components like breakout boards, through-hole elec­     repurpose PCB designs in general, we develop an EDA software
+tronics, and jumper wires—the subsequent PCB prototyping stage       plug-in. This plug-in allows end users to update a circuit design
+inevitably contributes to e-waste production.                        with changes visualized across iterations, evaluate the sustainabil­
+  PCBs are made using a subtractive fabrication method, where       ity impact of specific renewed designs, and generate the fabrication
+copper layers are permanently etched from laminated substrates       profiles required for renewal.
+(e.g., FR-4, a fiberglass-reinforced epoxy), making the process in­      PCB Renewal can be applied to PCBs fabricated either in-house
+herently irreversible. During PCB prototyping, minor errors—such      or through outsourcing. To demonstrate its versatility, we provide a
+as flaws in electronic design automation (EDA) schematics or mis­      detailed account of a single PCB reused across four in-house design
+matches between PCB dimensions and their housing—are often       iterations for three distinct projects: a wireless camera roller, a WiFi
+discovered. While these issues may be small and easily corrected       radio, and an ESPboy game console. Additionally, we demonstrate
+digitally, they are physically embedded into the substrates, ren­      that an outsourced double-layer PCB, originally made for an LED
+dering the entire prototype (or batches, if outsourced to factories)      watch, can be renewed and repurposed for a cat toy using the
+unusable. This necessitates the repeated production of new PCBs,    PCB Renewal process. We report the sustainability impact of each
+while discarded ones contribute to e-waste.                           design iteration for all examples. We conclude with a discussion on
+  Mass-produced PCBs further exacerbate the e-waste problem      the limitations of PCB Renewal and its potential future directions.
+when devices reach the end of their life cycle. In 2022, less than 23%
+of globally generated e-waste was formally collected and recycled.                                               2  Related Work
+Even when PCBs are recycled, their inherently irreversible fabri­
+cation process forces them into centralized waste streams, where     Our work is inspired by a substantial body of prior research in
+they are processed indiscriminately. As a result, they are rarely      sustainable human-computer interaction (SHCI), methods for recy­
+repaired, repurposed, or reused—even though many PCBs and their       cling or reusing electronic and electronic waste, as well as technical
+substrates remain functional [4].                                      explorations in PCB substrate repair and renewal.
+  These e-waste challenges have garnered attention in the HCI
+community, as evidenced by sustainable making and unmaking     2.1  Sustainability in HCI: Making and
+workshops at UIST and CHI [56, 66], and a dedicated TOCHI special
+                                                      Prototyping
+issue [60]. Recent work has also called for a reimagining of end-
+users’ roles, emphasizing their potential not only as consumers     The notion of Sustainable Interaction Design (SID) was introduced
+but also as active participants in PCB recycling and reuse [43].     by Blevis [9] over a decade ago, providing a foundational framework
+Additionally, researchers have advocated for the development of       for addressing environmental impacts and human behavior in the
+new processes, tools, and infrastructure to address e-waste and      design of interactive technologies. This concept has since evolved
+promote sustainable practices [67].                                     into the broader field of SHCI.
+
+[page 3]
+PCB Renewal: Iterative Reuse of PCB Substrates for Sustainable Electronic Making                                CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+   Early discussions in SHCI often centered on mobile applications    PCB waste [29, 48]. Although effective, these industrial and cen­
+and their influence on end-users’ daily behaviors, such as reduc­       tralized approaches void the opportunities for PCBs that might be
+ing energy consumption through persuasive computing [24, 25].      repurposed, repaired, or reused, and they may fall short as more
+More recently, attention has shifted to the environmental impact      individuals become involved in creating electronics through the
+of making and physical prototyping [56, 66], driven by the democ­      democratization of making tools.
+ratization of personal fabrication tools and the growing maker        Recent HCI literature points out that many end users are no
+movement [31, 55].                                                 longer just consumers of physical artifacts but also their creators.
+   Several studies have explored end-users’ (creative) approaches      Consequently, they bear greater responsibility for managing the ma­
+to engaging with wasted physical materials in daily activities. For        terial waste generated during the individual making process [43, 67].
+example, Yan et al. [67] have presented a qualitative research that      In this context, much of the HCI research focuses on promoting
+maps out the sustainability practices, challenges and opportunities      the reuse and recycling of electronics at the individual level. For
+in modern makerspace setups and have called for new tools and      example, the CurveBoards project [73] proposes a custom-shaped
+infrastructure to support making sustainably. Kim and Paulos [36]      breadboard design that is versatile for rapid prototyping with form-
+have proposed a reuse composition framework, based on online       specific requirements. CircuitGlue [38] reduces waste in prototyp­
+surveys and observations, to inspire the creative reuse of material      ing by allowing easy integration and reuse of off-the-shelf com­
+waste. Dew and Rosner [21] have conducted design explorations      ponents. SolderlessPCB [68] demonstrates a pressure-based PCB
+that examine how designers conceptualize, manage, and rework      assembly method using 3D printed or CNC-made housings, allow­
+waste materials in educational makerspaces. Similarly, Maestri and      ing easy disassembly and reuse of surface-mounted components.
+Wakkary [45] have studied the intersection of repair and creativ­     ecoEDA [42] shows how interactive circuit design software, by in­
+ity within household settings. These ideas have since evolved into       tegrating early-stage suggestions for utilizing recyclable electronic
+broader concepts, such as unmaking [58], uncrafting [50], and un-     components from stock PCBs, can facilitate the reuse of electronics
+fabricating [65], which employ speculative or participatory design      throughout the design process.
+lenses to explore the afterlife of objects and materials.                 New, more environmentally friendly PCB materials and compo­
+   Alongside the exploration of reusing daily waste, HCI researchers       sitions have also been explored. For example, transesterification
+have begun investigating the use of decomposable and biodegrad­      vitrimers have been proposed as PCB substrate materials, which
+able materials in making. For example, several projects have pro­     can be recycled through polymer swelling, achieving a 98% poly­
+posed using edible materials [11, 57] or substances derived from     mer recovery [71]. Several studies have investigated PCB substrates
+food waste [54] as construction materials for molding and 3D print­     based on paper [15, 35, 64], wood [33], and water-soluble materi­
+ing. Microbe-based materials, such as yeast [7] and fungi [34, 62],       als [2, 8, 26]. Water-soluble materials are particularly interesting in
+as well as biomaterials derived from living organisms, including al­      the context of sustainable electronics, as their degrading processes
+gae [6] and cellulose-based fibers [27, 37], have also been proposed      are controllable. This enables the creation of transient electronic
+as building materials for the prototyping of interactive devices.        prototypes [30, 70] with programmable lifespans, simplifying the
+   In addition, new fabrication processes and tools have been devel­      recycling of materials once they are no longer needed [16, 17, 59].
+oped to support more sustainable making practices. For example,       Our work also aims to reduce material waste from PCBs. How­
+Filament Wiring [20] and Substiports [63] introduce alternative       ever, instead of focusing on new materials that may not be readily
+fabrication pipelines that repurpose wasted 3D printing filament or       available to many, we seek to improve the workflow of the existing
+failed prints for new designs. EcoThreads [74] and Desktop Biofibers      FR-4 substrate-based PCB manufacturing process. Our approach
+Spinning [40] have developed new machines and processes to make       relies solely on off-the-shelf conductive epoxy and CNC engraving
+water-dissolvable yarns easily accessible for sustainable textile ap­      machines, which have become more affordable and widely available
+plications.                                                             in makerspaces. As a result, our method has the potential to be
+  Our work is greatly inspired by the aforementioned advance­     adopted at scale.
+ments in sustainable making, with a specific focus on the processes
+involved in PCB making. As discussed in the introduction, PCBs
+are among the largest contributors to e-waste. Our work aims to
+                                                         2.3  PCB Substrate Repair and Renewal
+reduce this environmental impact.
+                                                           Although PCBs are generally considered irreversible, several so­
+                                                                        lutions have been proposed to repair minor errors or shorts. For
+2.2  Supporting the Reuse and Recycling of           example, jumper wires can restore electrical continuity between
+                                                                 disconnected points [18], while conductive ink pens enable tem­
+     Electronics
+                                                                     porary, ad-hoc circuit repairs [13]. However, these methods are
+E-waste recycling requires interdisciplinary research and collabo­      primarily effective for minor fixes, such as bridging gaps over short
+rative practices.                                                           distances, and are not suitable for more complex repairs that require
+   In the electronics management industry, the primarily focus is     removing multiple conductors or altering component footprints
+on infrastructure and large-scale processes that can extract raw     and placements.
+materials from PCB scrap. For example, chemical and mechanical         Several studies have investigated methods for fixing regional
+techniques are used to recover valuable materials, including refrac­       circuit errors. For example, Chen et al. [14] have developed a local
+tory metals and elements of the platinum group found in standard      electroplating technique to repair constrictions in copper traces.
+
+[page 4]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                             Yan, et al.
+
+Lim et al. [41] have proposed repairing broken circuit traces us­     making it suitable for both in-house and factory-made PCBs, as
+ing reduced graphene oxide on a laser direct writing platform.      well as single- and double-sided designs, though creating new vias
+Lange [39] has demonstrated the use of UV and IR lasers to trim       for double-sided PCBs requires manual effort.
+fuzzy edges of conductor shapes on PCBs, reducing the defect rates         In the following sections, we use in-house PCBs with FR-4 sub­
+in PCB products. However, these approaches focus on repairing       strates to explore key considerations and experiments related to
+defects in PCB traces rather than addressing circuit design errors     PCB Renewal. In Section 7, we showcase examples of repairing and
+through rerouting or editing existing circuits.                        repurposing PCB substrates fabricated both in-house and through
+   Prior to our work, preliminary explorations have demonstrated      outsourced manufacturers.
+the potential of using conductive filler deposition to modify or
+repair existing circuit diagrams on substrates. For example, Self-
+healing UI [51] has introduced a composite material capable of au­
+tonomously repairing circuit wiring made of multiwall carbon nan-
+otubes by leveraging the dynamic cross-linking properties of poly-
+borosiloxane polymers. However, carbon nanotubes are hazardous
+and require specialized handling, and circuits made with this com­
+posite are limited to low-fidelity prototypes. Circuit Eraser [52] has
+proposed using a standard eraser to remove circuit traces printed
+with conductive ink, facilitating rapid iteration of circuit design.     Figure 2: PCB Renewal principle illustration: a) initial PCB
+Silver Tape [15] enables circuit trace repair via tape transfer of      engraved, b) selectively depositing conductive filler into iso­
+inkjet-printed silver ink. Furthermore, Marghescu et al. [22] and      lation grooves, c) re-engraving new circuit trace.
+Drumea et al. [46] have evaluated the current-carrying capacity of
+sectional circuit traces made with nickel and silver paste, confirm­
+ing the potential of PCB repair using conductive pastes.
+                                                         3.1  Material
+   Building upon previous research, we investigate the additive
+method of paste deposition as an alternative to the conventional     The key to PCB Renewal is refilling the isolation grooves of a
+subtractive PCB engraving process. This approach enables the re­    PCB substrate to restore the conductive plane. This requires the
+newal of circuit boards originally fabricated using methods such      conductive filler material to exhibit high conductivity, comparable
+as CNC engraving or photochemical etching. Furthermore, our      to that of the original copper conductors. In addition, the filler
+method enables the editing of large conductive areas, allowing an      material must form a robust bond with the PCB substrate while
+existing PCB designed for a specific purpose to be repurposed for      possessing physical properties that allow for controlled and precise
+different projects. This, therefore, increases the opportunity to reuse       deposition.
+otherwise wasted PCBs, reducing unnecessary e-waste.               Our search for suitable materials began with solder wire and
+                                                                      solder paste, widely accessible conductive materials known for
+                                                                             their excellent electrical conductivity. However, these materials are
+3  PCB Renewal
+                                                                  designed primarily to create strong metal-to-metal bonds between
+PCB Renewal is a simple yet effective approach to repurposing       electronic components and copper circuit pads. Specifically, they
+PCB substrates that would otherwise be discarded. It helps reduce e-      exhibit high surface tension in their liquid state and are formulated
+waste during PCB prototyping by enabling the correction of design      to form metallurgical bonds exclusively with unoxidized metal
+errors, such as incorrect circuit trace connections or component       surfaces [32]. As fiberglass is inert to metallurgical bonding, solder
+misplacements, directly on faulty PCBs. Additionally, PCB Renewal      tends to flow toward the copper surface rather than settling in
+facilitates the reuse of obsolete outsourced PCBs, particularly open-      isolation grooves.
+source designs. By updating trace areas that are no longer needed,         In contrast to solder, conductive epoxy products are widely used
+it provides retired PCBs with new functionalities.                       in PCB screen printing and plotting processes. These polymer-based
+  As illustrated in Figure 2, the core of the renewal process is      conductive epoxies exhibit high electrical conductivity for circuit
+the selective deposition of conductive filler material into isolation       traces and cure to a glassy state rather than transition to a high-
+grooves to “erase” existing circuit traces or pads, allowing new      surface-tension liquid, as is the case with solder. This property
+conductive traces to be re-engraved. PCB Renewal assumes access      allows for uniform bonding to both metallic and inert substrates.
+to conductive epoxy as a filler material and a CNC or laser-cutting        Conductive epoxies are formulated with a variety of fillers, in­
+machine for modifying the PCB substrate. To support this process,      cluding silver, nickel, copper, carbon, and graphene. Notably, silver-
+an EDA software plug-in (Section 6) has been developed to compare      based epoxies are available in single-part formulations that require
+new circuit designs with the existing layout and apply selective     no mixing and do not need specialized curing treatments, such as
+modifications only where necessary.                                 formic acid fumes, laser processing, or flash lamp exposure. There­
+  By preserving existing copper conductors and much of the fiber­       fore, we surveyed a range of off-the-shelf, single-part, thermoset
+glass substrate, PCB Renewal significantly reduces material waste,      silver-based conductive epoxies, as shown in Table 1.
+manufacturing costs, and energy consumption while maintaining      We considered four technical criteria when selecting the appro­
+a fabrication time comparable to producing a new PCB. Its core       priate conductive epoxy. First, the curing temperature must not
+refilling and re-engraving processes are independent of board type,     exceed the maximum operating temperature of commonly used
+
+[page 5]
+PCB Renewal: Iterative Reuse of PCB Substrates for Sustainable Electronic Making                                CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+                                          Table 1: Silver Epoxies Surveyed
+
+         Name (code)          Volume resistance (µΩ · cm)   Viscosity (Pa · s)  Curing time (min)  Curing temp (◦C)
+
+            Voltera Conductor 3               127             not reported             15                170
+          AA-duct 2979                     30                    65                15                150
+          ACI FS0142                       6                    15                15                150
+          DM-SIP-3072S                        7.5                    10                10                150
+          Metalon® HPS-021LV               10.4                       2.6               30                150
+
+PCB substrates such as FR-4 (150 ◦C for Tg150 FR-4). Second, we     3.2  Fabrication Pipeline
+prioritized materials with lower volume resistivity to maximize the     The fabrication pipeline for renewing a PCB consists of four main
+current-carrying capacity of the traces passing through epoxy-filled       steps: desoldering, depositing, curing, and engraving. We illustrate
+areas. Therefore, we targeted a volume resistivity of the conductive       this process (Figure 4) by correcting an in-house PCB with a trace
+epoxy that does not exceed 10 µΩ · cm, which is within the same      that was incorrectly connected due to a design error. Specifically,
+order of magnitude as copper. Third, the viscosity of the material      the example circuit includes an ATtiny85, a toggle switch, a JST
+at room temperature is critical. Through empirical testing, we ob­      connector, an LED, and a resistor that was mistakenly connected
+served that excessive viscosity hinders efficient flow and proper      to the wrong pin of the ATtiny. During the renewal process, the
+filling of the filler material in tiny engraved grooves, resulting in      incorrect trace is rerouted to connect to the correct pin, which
+poor mechanical bonding and unreliable electrical connections (Fig­       is programmed to control the LED’s blinking. As noted earlier,
+ure 3a). On the other hand, excessively low viscosity causes the      while we used a single-sided, CNC-milled PCB as the walkthrough
+epoxy to flow away from the intended deposition areas or spread      example, our method is applicable to double-sided PCBs and those
+unevenly along the engraved grooves (Figure 3b). Based on our      manufactured through outsourcing.
+experiments, we determined that a room-temperature viscosity of
+approximately 10-15 Pa · s satisfies our requirements. Fourth, to
+simplify the filler deposition process, we exclusively considered
+single-part conductive epoxy. This choice eliminates the need for
+mixing and minimizes material waste from residual mixtures.
+
+                                                             Figure 4: Fabrication workflow: a) old board, b) desoldering,Figure 3: Illustration of conductive epoxy behavior at differ­
+                                                                              c) manual epoxy deposition with a stencil„ d) epoxy curing, e)ent viscosities: a) excessively high viscosity, b) excessively
+                                                            engraving new traces, f) new functional PCB with a modifiedlow viscosity.
+                                                                        trace.
+
+  These criteria led to the selection of two materials from the tested         Step 1 — Desoldering: PCB Renewal begins with desoldering the
+silver-based conductive epoxies: ACI FS0142 and DM-SIP-3072S.     components from the old PCB (Figure 4a-b). This step is essential
+Based on material availability at the site the research was conducted,      because material deposition, curing, and new trace engraving can
+ACI FS0142 was chosen for all samples in this study unless otherwise      only be performed safely on a bare board. Although components
+noted. This heat-cured, single-part epoxy is specifically designed for       far from affected areas might theoretically remain in place during
+PCB screen printing, has a viscosity of 15 Pa · s at room temperature,      small, localized modifications, we recommend fully removing all
+and cures at 150 ◦C in 15 minutes.                                components. The heat curing process often reaches the solder’s
+  Note that the goal of this search was to identify one conductive      soaking temperature range, potentially compromising connection
+filler that meets our design requirements for PCB Renewal. This      performance if components are left on the board.
+survey is not exhaustive, and other materials may perform equally         Step 2 — Depositing: After desoldering, conductive epoxy is de­
+well or better.                                                         posited into the engraved grooves to be restored. This process can
+
+[page 6]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                             Yan, et al.
+
+be performed manually, similar to applying solder paste, or using a
+CNC machine with a paste extruder add-on. In our case, we use a
+syringe with a 23-gauge tapered blunt tip to manually deposit the
+conductive epoxy. An optional stencil can be generated from our
+software plugin (see Section 6). The stencil profile features openings
+that align with the isolation areas to be restored (Figure 4c). When
+applying epoxy, it is important to ensure that there are no visible
+gaps between the epoxy and the adjacent copper to prevent open
+circuit spots on the updated board. Excess material can be removed
+manually before peeling the stencil offthe board or with a CNC
+milling machine after the epoxy has cured.
+                                                            Figure 5: Fabrication resolution: trace engraving was at­
+   Step 3 — Curing: Once the epoxy is applied, the board is cured by
+                                                        tempted on a conductive epoxy pour at various trace widths.
+placing it in a convection oven or on a soldering hot plate. We cure
+the epoxy at 150 ◦C for 15 minutes using a hot plate (see Figure 4d).
+   Step 4 — Engraving: After curing, the board is allowed to cool to
+room temperature before being placed on the CNC milling machine      onto the epoxy surface. The trace widths ranged from 2 to 20 mil,
+to engrave the updated traces (Figure 4e). An alignment bracket is      increasing in 2-mil increments. Each width was tested three times,
+used to position the bottom-left corner of the board at the machine      with the results shown in Figure 5. Traces narrower than 6 mil
+origin. The engraving profile, obtained from the software plug-in,       failed in all three attempts, while those 6 mil and above consistently
+is then imported and aligned with the machine origin in the CNC      succeeded, aligning with the recommended minimum trace width
+control software. Since cured silver epoxy is softer than the FR-4       for CNC copper circuits. In practice, we recommend designing
+substrate, the engraving Gerber file and G-code can be generated       circuit traces with the widest width that a design can accommodate
+using the same tooling and settings as a standard FR-4 PCB. In this       to ensure optimal reliability.
+project, all samples are engraved using a Bantam Tools desktop
+CNC milling machine [5].                                     4.2  Electrical Conductivity
+
+                                          A renewed PCB contains circuit traces made of silver epoxy or a
+4  Performance Characterization                                                                   hybrid of silver epoxy and copper. To understand how variations in
+As PCB Renewal introduces conductive materials other than cop­      material composition affect trace conductivity, we conducted two
+per for creating new PCB traces, it is essential to evaluate its electri­      sets of experiments.
+cal and mechanical performance to determine whether it can serve
+                                                                                  4.2.1  Conductive Epoxy Trace Conductivity. To evaluate the con­as a reliable iterative PCB making approach. To this end, this section
+                                                                       ductivity performance of the silver epoxy traces, we used tracesoutlines a series of experiments designed to evaluate PCB Renewal
+                                                              with widths of 6 mil and above from the samples fabricated in’s performance, focusing on factors such as fabrication resolution in
+                                                                    Section 4.1. Since the actual width of the engraved traces is in­epoxy areas, electrical conductivity at copper-epoxy intersections,
+                                                                   fluenced by manufacturing errors, we measured the actual tracethe current-carrying capacity of the traces, soldering performance,
+                                                               width using a microscope stage, interpolating measurements to 0.1and the maximum number of renewal cycles achievable with this
+                                                                           mil. The resistance of each trace was measured using a Keysightmethod.
+                                                       3446SECU digital multimeter. The average measured trace width
+                                                           and resistance for each specified trace width were calculated from4.1  Fabrication Resolution
+                                                           measurements taken across three individual traces. The average
+In CNC-engraved PCBs, the bonding strength between the con­      trace widths were rounded to two decimal places, while the av­
+ductive and dielectric layers is inversely related to the minimum      erage resistance values were rounded to three decimal places, as
+trace width. Thinner traces are more prone to delamination from      presented in Table 2.
+the fiberglass substrate. Consumer-grade CNC milling machines
+generally recommend trace widths of at least 10 mil (where 1 mil
+                                                                Table 2: Conductivity of Conductive Epoxy Traces
+is one-thousandth of an inch or 0.0254 mm) [1]. Renewed PCBs,
+which bond conductive epoxy to the fiberglass substrate through
+heat curing, may exhibit different bonding strengths compared to       Nominal width (mil)  Measured width (mil)   Resistance (Ω)
+copper in standard FR-4. To determine the minimal engravable
+                                                                          6                     3.47                0.287
+trace width for renewed PCBs, we conducted an experiment using
+                                                                          8                     6.83                0.134
+varying trace widths in a conductive epoxy pour.
+                                                                         10                     9.50                0.136
+  We began by engraving a rectangular area on an FR-4 board to a
+                                                                         12                    10.93               0.108
+depth of 0.15 mm, which is the typical depth for creating PCBs with
+                                                                         14                    12.20               0.105
+desktop CNC machines. The engraved area was then filled with
+                                                                         16                    14.37               0.102
+conductive epoxy, leveled to flush with the surrounding copper,
+                                                                         18                    16.33               0.101
+and cured on a hot plate. Once the epoxy was fully cured, 10 mm
+                                                                         20                    18.03               0.088
+circuit traces with contact pads at both ends were engraved directly
+
+[page 7]
+PCB Renewal: Iterative Reuse of PCB Substrates for Sustainable Electronic Making                                CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+  As shown in the table, all the traces exhibit a resistance of less
+than 0.3 Ω per centimeter, with the majority below 0.15 Ω, making
+them suitable for implementing most low-frequency DC circuit
+functionalities.
+
+4.2.2  Material Interface Conductivity. PCB Renewal creates bond­
+ing seams between copper and epoxy, through which current flows.
+To assess the reliability of these seams, we conducted an experi­
+ment simulating real-world conditions to evaluate the quality of
+the connections at these points.
+
+                                                             Figure 7: Current capacity experiment–thermal camera im­
+                                                              ages of: a) 6 mil trace under 1A, b) 8 mil trace under 3A, c) 20
+                                                          mil trace under 5A, d) hybrid material 20 mil trace under 5A.
+
+Figure 6: Material interface experiment: a) hybrid material
+traces (20 mil wide), b) illustration of measurement points.
+                                                                   Furthermore, we observed that the hybrid traces fabricated in
+                                                                   Section 4.2.2 exhibited higher temperature increases at the con­
+  We began with five parallel grooves, each 15 mil wide—the small­      ductive epoxy segments. However, at the same current levels, the
+est typical square end mill diameter used for circuit boards with      temperature rise did not exceed that of traces made entirely from
+desktop CNC milling machines. Then, conductive epoxy was de­      conductive epoxy (Figure 7d).
+posited in each groove. After curing, we engraved five 20 mil traces
+perpendicular to the grooves. As a result, each trace contained 10     4.3  Solder Joint Performance
+epoxy-copper bonding seams for investigation (Figure 6a). We mea­
+                                                                       In addition to circuit traces, PCB assemblies must ensure both con­
+sured the resistance of all 50 seams using a Keysight 3446SECU
+                                                                        ductivity and mechanical durability at solder joints. The renewed
+digital multimeter, probing as closely as possible to both sides of
+                                                  PCB design will likely incorporate solder pads partially or entirely
+each seam (Figure 6). The seams consistently exhibited a resistance
+                                                       made of silver epoxy. We investigated the conductivity and strength
+of 0.146 Ω with a standard deviation of 0.0345 Ω, demonstrating that
+                                                                          of the solder joint using 0805 resistors and their corresponding sol­
+hybrid-material circuit traces can achieve electrical performance
+                                                                 der pads. Following a process similar to that in Section 4.1, we
+comparable to pure copper traces.
+                                                                         fabricated silver epoxy-based traces with solder pads designed for
+4.2.3  Current Capacity. Introducing an additional material into      0805 resistors. The resistors were soldered (Figure 8a) to six samples
+circuit trace formation can result in localized thermal accumulation      using low-temperature solder paste [12], as recommended by the
+due to uneven resistance. To evaluate the performance of conduc­       silver epoxy manufacturer. Three samples were soldered using a
+tive epoxy traces under high-current conditions, we tested the      hot plate, while the other three were soldered with a hot air blower.
+current-carrying capacity of the traces fabricated in Sections 4.1       The resistance of the solder joint was measured by probing
+and 4.2.2. Fixed currents of 1 A, 3 A, and 5 A were applied to each      the solder pad and the corresponding resistor terminal, using a
+trace using a bench power supply, and the temperature was moni­     3446SECU digital multimeter (Figure 8b). For comparison, we fabri­
+tored with a thermal camera. All experiments were conducted at a      cated another set of samples on copper substrates with identical
+room temperature of 22 ◦C.                                            trace and pad geometry, soldering 0805 resistors using the same
+  We observed that the temperature increase of all traces remained      solder paste and soldering methods. For both copper and epoxy
+below 23 ◦C under a current of 1 A (Figure 7a). When subjected to      pads, the hot air blower and hot plate methods produced similar
+3 A, 6-mil traces fused within three seconds, while the remaining      solder joint resistance (Table 3, rows 1 and 2). The difference in
+traces exhibited a maximum temperature rise of 66 ◦C (Figure 7b).      resistance between solder joints on copper and epoxy pads was less
+Under a 5 A load, traces narrower than 20 mils fused in five seconds.     than 0.1 Ω, a negligible value that does not affect the functionality
+However, the 20-mil traces remained functional, with a temperature       of DC or AC signal circuits.
+increase below 120 ◦C, which is within the 150 ◦C Tg rating of the         In addition to conductivity, we used the same set of samples to
+FR-4 board (Figure 7c). These results indicate that traces produced      evaluate the strength of the solder joints. Pressure was applied to
+by our method have sufficient current-carrying capacity for low-      the soldered resistors at a 30-degree angle (Figure 8c) until they de­
+current DC signal circuits. For applications requiring currents above      tached from the solder pad. A DFS100 force gauge recorded the peak
+3 A, a minimum trace width of 20 mils is recommended.                 force value. The samples soldered on epoxy pads broke offwith an
+
+[page 8]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                             Yan, et al.
+
+                                                                      empirical results, we recommend that with each renewal iteration,
+                                                                     the cutting depth be at least 0.05 mm deeper than the previous one.
+
+                                                            Figure 9: Multi-iteration renewal: a) original circuit, b)-f)
+                                                          second to sixth iteration of circuit modification, each rotated
+                                                     by 45 degrees counter-clockwise, g) the seventh iteration
+                                                            modification with broken traces and pads, h) zoom in view
+                                                               of a broken pad at the interface of copper and epoxy.
+
+Figure 8: Solder joint experiment: a) an example of a solder       As the cutting depth gradually increases with each renewal iter­
+joint experiment sample, b) the probing location adopted       ation on an FR-4 board, the trace is positioned progressively higher
+when measuring solder joint resistance, c) force gauge press­      relative to the bottom of the isolation grooves, making the circuit
+ing on the soldered resistor at 30-degree angle, d) epoxy trace       traces more vulnerable during engraving. We tested the maximum
+failure while the solder joint stays intact.                    number of renewal iterations using an octagon-shaped PCB. The
+                                                                                     initial circuit consisted of an ATTiny85, a resistor, an LED, a JST
+      Table 3: Solder Joint Conductivity and Strength            connector for a LiPo battery, and a mini toggle switch. It was origi­
+                                                                        nally engraved with an isolation depth of 0.15 mm. The minimum
+                                                            nominal trace width in the circuit was 16 mil (see Figure 9a). For
+   Solder equipment       Hot plate  Hot air   All samples                                                                each renewal iteration, we completely erased the old circuit by fill­
+  Copper conductivity (Ω)     0.17       0.18        0.18            ing all engraved grooves with conductive epoxy, rotated the board
+  Epoxy conductivity (Ω)       0.22       0.27        0.24          by 45 degrees, and engraved the same circuit with an additional
+  Copper strength (N)         87.67      71.40       79.53            0.05 mm isolation depth (see Figure 9b-f). We found that the circuit
+  Epoxy strength (N)          39.32      39.21       39.27            traces remained functional until the seventh iteration, at which
+                                                                      point small solder pads and traces began to break (Figure 9g and h).
+
+                                               5  Modeling the Sustainability Impact of PCBaverage force of 39.27 N, with a standard deviation of 16.16 N, while
+those soldered on copper pads withstood an average of 79.53 N,      Renewal
+with a standard deviation of 17.51 N. Note that for the silver epoxy     The primary goal of PCB Renewal is to promote sustainable PCB
+samples, all break points occurred at the interface between the     making by enabling the reuse of PCB substrates. To fully under­
+epoxy layer and the fiberglass, while the solder joints themselves      stand its impact, a detailed evaluation is essential. Ideally, a lifecycle
+remained intact (Figure 8d). In practice, we recommend avoiding      assessment (LCA) [28] would be conducted to comprehensively as­
+pure silver pads; however, if their use is necessary, increasing the      sess the environmental effects of PCB Renewal. However, the
+pad size and the width of the connecting traces can help mitigate       variability of each renewal scenario makes it difficult to generalize
+the risk of delamination. Additionally, during testing, all connection        its impact. For example, if a new circuit design shares no traces with
+points remained intact and functional, even after multiple drops      the old one, the renewal process requires a near-complete removal
+from a height of 1.5 m.                                                   of all old traces and the engraving of entirely new ones. Depending
+                                                          on the PCB size, this may result in a trade-off, where a minor reduc­
+4.4  Number of Renewal Iterations
+                                                                          tion in FR-4 usage is offset by higher energy consumption for epoxy
+In theory, an FR-4 substrate can be renewed indefinitely, provided       curing, potentially negating any environmental benefits when an­
+that the newly engraved grooves consistently and completely re­      alyzed quantitatively. Additionally, the lack of LCA data on most
+move the previous epoxy at the exact same Z-height. However, in       silver-based epoxy products further complicates a comprehensive
+practice, achieving this level of machining precision is not feasible.    LCA evaluation in practice.
+To successfully renew a PCB, the engraving depth for new traces       To address this, we adopted the DeltaLCA framework [72] and
+must be set deeper than the epoxy deposited in the previous iter­      developed a quantitative comparison model that evaluates key sus­
+ation, which corresponds to the prior engraving depth. Based on       tainability metrics commonly considered in LCA on a case-by-case
+
+[page 9]
+PCB Renewal: Iterative Reuse of PCB Substrates for Sustainable Electronic Making                                CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+basis. This model estimates and compares material usage, cost, time,     We calculate the cost difference between the two methods (de­
+and energy consumption between renewing a PCB and fabricating      noted as 𝑃 ) based on the unit prices (𝑝𝑢 ) of each raw material and
+a new one from fresh FR-4. By analyzing these sustainability met­      the estimated material usage.
+rics, end-users can make informed decisions, determining whether
+                                                                                         𝑃𝑑𝑒𝑙𝑡 𝑎 = 𝑀𝑒 𝑝𝑢 _𝑒 + 𝐴𝑠 𝑝𝑢 _𝑠 − 𝐴𝐹 𝑅 −4𝑝𝑢_𝐹 𝑅 −4renewing a PCB substrate is the more sustainable option or if fabri­
+cating a new one is preferable.                                          A negative value indicates monetary savings when using PCB Re­
+  Note that while this section focuses on modeling the sustainabil­                                                            newal, while a positive value indicates additional costs. Disposable
+ity impact of PCB Renewal, the model is also integrated into the                                                            hardware and equipment, such as tooling, double-sided tape, and
+software plug-in (Section 6). As a result, all modeling parameters—                                                                       glassware, are excluded from the material usage and cost estimation.
+such as deposition path length and trace contour length—can be
+directly extracted from PCB design profiles, enabling the automatic     5.2  Modeling Fabrication Time Differences
+calculation of PCB Renewal’s sustainability impact for each given
+                                                         The fabrication time for creating a circuit on a new substrate is thePCB design.
+                                                   sum of trace engraving time, determined by the path length (𝐿𝑡 ),
+5.1  Modeling Material Usage and Cost               and board outline cutting time. The feed rate (𝐹𝑡 ) depends on the
+     Differences                                            engraving bit. The number of passes is determined by the ceiling
+                                                                          of the fraction of the engraving depth (𝑑𝑡 )—typically 0.15 mm—and
+We chose to estimate material usage based on weight. While weight      the stepdown (𝛿𝑧𝑡 ), which also depends on the engraving bit. The
+alone does not fully capture the material trade-offs between a PCB      board outline engraving time is calculated in the similar manner,
+manufactured using the renewal approach and one made with new      based on the outline length (𝐿𝑜 ), feed rate (𝐹𝑜 ), board thickness as
+substrate, it provides the most practical basis for comparison, given      cutting depth (𝑑𝑜 ), and stepdown (𝛿𝑧𝑜 ). The total fabrication time
+the lack of comprehensive carbon footprint data for most silver-     can be estimated as follows:
+based conductive epoxies. In PCB Renewal, users are free to select
+any homemade or commercially available conductive filler follow­                                   𝐿𝑡   𝑑𝑡     𝐿𝑜  𝑑𝑜
+                                                                                                                ⌈                                                                        ⌉+                                                                                                                             ⌈                                                                                                                                   ⌉                                                                                𝑇𝐹 𝑅 −4 =ing our guidelines. However, variations in the filler’s composition,                                                                                                             𝐹𝑡                                                                                                       𝛿𝑧𝑡                                                                                                          𝐹𝑜                                                                                                          𝛿𝑧𝑜
+manufacturing process, shipping distance, curing conditions, and
+                                                           The fabrication time in PCB Renewal comprises several compo­
+cured material properties, along with other relevant factors, can
+                                                                         nents: desoldering time, solder pad cleaning time, epoxy deposition
+significantly influence environmental impact metrics, including but
+                                                                         time, epoxy curing time, engraving time, and an optional laser cut­
+not limited to carbon emissions, energy footprint, and toxicity. For
+                                                                       ting time for manufacturing the deposition stencil. Desoldering
+example, the energy footprint associated with mining and produc­
+                                                               time and solder pad cleaning time are highly dependent on the
+ing different metal elements used in conductive materials can vary
+                                                            equipment used and the operator’s skill level. In practice, desol-
+by several orders of magnitude [61]. Given these uncertainties, we
+                                                                  dering time (𝑇𝑑𝑒 ) requires user estimation based on their specific
+provide material usage data in terms of weight as a reliable and
+                                                                         scenario. The default value for desoldering time is set to 1 minute,
+conservative basis for further environmental impact modeling. This
+                                                                      as all example circuits in our experiments were desoldered within
+approach ensures consistency and prevents both overestimation
+                                                                            this time frame using a hot plate. The solder pad cleaning time
+and underestimation of the environmental implications of adopting
+                                                                                          (𝑇𝑐𝑙 ) is calculated as the number of solder pads on the old board
+PCB Renewal.
+                                                                        (𝑛𝑝 ) multiplied by the estimated cleaning time per pad (𝑡𝑝 ). Based
+   For PCB Renewal, the primary new materials introduced are
+                                                         on empirical experiments, the typical cleaning time per solder pad
+conductive epoxy and, optionally, a deposition stencil sheet. The
+                                                                 using a soldering iron is approximately 6 seconds. This value isweight of epoxy required (𝑀𝑒 ) can be estimated by multiplying the
+                                                                            set as the default, but users can adjust it to match their skill level.area of the isolation grooves to be filled (𝐴𝑔 ) by the depth of the
+                                                          Epoxy is deposited along the contours of the conductors designatedgrooves from the previous engraving iteration (𝑑 ) and the epoxy
+                                                                            for removal, with the extruder moving at a constant rate during de­density (𝜌𝑒 ). We offset the deposition depth by 0.1 mm by default
+                                                                            position. The estimated deposition time (𝑇𝑑 ) is calculated based on
+to account for excess material. This parameter can be adjusted
+                                                                    the total deposition path length (𝐿𝑑 ) and the feed rate (𝐹𝑑 ), which
+based on actual deposition needs. The area of the stencil sheet
+                                                                                         is set at 3 mm/s for manual deposition.(𝐴𝑠 ) corresponds to the surface area of the previous board design
+(𝐴𝑏_𝑜𝑙𝑑 ).                                                                                       𝐿𝑑                                                                                          𝑇𝑑 =
+                                                                                                  𝐹𝑑
+                   𝑀𝑒 = 𝜌𝑒 𝐴𝑔𝑑                                                         Epoxy curing time (𝑇𝑐 ) is a fixed duration specified in the conduc­
+                       𝐴𝑠 = 𝐴𝑏_𝑜𝑙𝑑                                   tive epoxy’s datasheet. Engraving time consists of the same two
+                                                          components as engraving a new board: trace engraving time and
+                                                                board outline cutting time. These are calculated using the methods
+  When calculating material usage for engraving a circuit on a new                                                                      described above, with the corresponding path lengths denoted as 𝐿𝑡′
+substrate, neither epoxy nor stencil material is involved. Instead, a                                                                          for trace engraving and 𝐿′𝑜for board outline modification cutting.
+fresh piece of FR-4 is used, with an area (𝐴𝐹 𝑅 −4) that matches the     The primary difference lies in the trace engraving depth. In PCB
+new board design (𝐴𝑏_𝑛𝑒𝑤 ).                                   Renewal, the new conductors must be engraved 0.05 mm deeper
+                  𝐴𝐹 𝑅 −4 = 𝐴𝑏_𝑛𝑒𝑤                            than previous iterations (see Section 4.4). Since the current renewal
+
+[page 10]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                             Yan, et al.
+
+is the 𝑛𝑡ℎ iteration, the engraving depth is:
+                   𝑑 𝑡′ = 𝑑𝑡 + 0.05(𝑛 − 1)
+
+The stencil cutting time is estimated based on the contour length
+of the conductors to be removed (𝐿𝑠 ) and the feed rate of a CO2
+laser cutter (𝐹𝑙 ). Hence, the time difference between renewing and
+engraving a new PCB is:
+                  𝐿𝑑      𝐿𝑠  𝐿𝑡′  𝑑 𝑡′    𝐿𝑡   𝑑𝑡    𝐿′𝑜 − 𝐿𝑜  𝑑𝑜
+𝑇𝑑𝑒𝑙𝑡𝑎 = 𝑇𝑑𝑒 +𝑛𝑝 𝑡𝑝 +   +𝑇𝑐 +  +   ⌈   ⌉−   ⌈   ⌉+         ⌈     ⌉
+                  𝐹𝑑       𝐹𝑙   𝐹𝑡  𝛿𝑧𝑡    𝐹𝑡  𝛿𝑧𝑡      𝐹𝑜    𝛿𝑧𝑜
+
+5.3  Modeling Energy Consumption Differences
+
+The primary energy consumption arises from the epoxy heat cur­
+ing process, as well as the power drawn by machinery for epoxy
+deposition, engraving, and stencil fabrication. Energy consumption
+for desoldering, pad cleaning, deposition, engraving and stencil
+cutting is calculated by multiplying the estimated time for each
+stage by its respective power consumption. Thus, the difference in
+energy consumption can be expressed as:
+
+                                𝐿𝑑             𝐿𝑠                 Figure 10: User Interface: a) importing boards, b) board align­
+        𝐸𝑑𝑒𝑙 𝑡 𝑎 = 𝑇𝑑𝑒 𝑃𝑑𝑒 + 𝑛𝑝 𝑡𝑝 𝑃𝑖 +   𝑃𝑑 +𝑇𝑐 𝑃𝑐 +    𝑃𝑙              ment, c) board comparison, d) sustainability analysis param­                                 𝐹𝑑               𝐹𝑙
+                                                                   eters made customizable for different machine and tooling
+              𝐿𝑡′  𝑑 𝑡′     𝐿𝑡   𝑑𝑡     𝐿′𝑜 − 𝐿𝑜  𝑑𝑜
+           + (   ⌈  ⌉−    ⌈   ⌉+          ⌈    ⌉)𝑃𝑒            adoption.
+                    𝐹𝑡  𝛿𝑧𝑡     𝐹𝑡  𝛿𝑧𝑡       𝐹𝑜    𝛿𝑧𝑜
+   where, 𝑃𝑖 denotes the power required by the soldering iron.
+
+6  Software                                                   Output and Analysis. After comparison, the software automati­
+                                                                           cally exports the stencil profile and engraving pattern as fabrica­
+The PCB Renewal software (open-sourced on GitHub1) serves       tion inputs to the same directory as the “new board” design. While
+three main purposes: visualizing and enabling direct comparison      exporting these files, the software also performs a sustainability
+of two circuit designs, generating stencil profiles for epoxy filling      analysis for the given renewal scenario and displays the result in
+and milling profiles for selective trace renewal, and automatically      the log at the bottom of the plug-in interface. Based on these results,
+estimating the material usage, cost, time, and energy consumption      users can decide whether to proceed with PCB Renewal or create
+savings or trade-offs of a given design. The software is developed      a new PCB from scratch. Calculation parameters are initialized
+as a plug-in for the open-source EDA software KiCAD. The plug-in      with default values that match the machines and tools used in our
+uses KiCAD’s Python bindings2 to access PCB data, shapely3 for      demonstrations. Users can reconfigure these parameters in a pop­
+geometric operations, and wxPython4 for the user interface.         up window by clicking the “Edit Analysis Params” button (Figure
+                                                                            10d).
+6.1  Software Plug-in Features
+The user interface includes a sequence of essential features: loading     6.2  PCB Design Comparison Algorithms
+EDA files, aligning design layouts, selecting PCB layers for compar­                                                        The circuit design comparison results are used as both fabrication
+ison, executing the comparison process, conducting sustainability                                                                     input and sustainability impact analysis data. This process requires
+analyses, and exporting cutting profiles. A responsive visualization                                                                  highly accurate output to ensure minimal fabrication errors and
+panel remains active throughout the workflow, providing real-time                                                                               reliable analysis results. To achieve a precise comparison between
+updates based on user interactions to ensure immediate feedback.                                                        two KiCad board designs, we developed a custom algorithm that
+   Board Comparison. Our software allows users to load two Ki-      extracts board information from KiCad and converts it into vector-
+Cad PCB designs for comparison (Figure 10a). Because the designs      based geometries.
+may vary in size and position, an optional feature enables users to      We used KiCAD’s Python bindings to access the board informa­
+align them using selected reference points, such as the corners of       tion. Every PCB component (e.g. pads, tracks, holes) incorporated
+board outline bounding boxes or the geometric centers of electronic      in our comparison algorithm is represented as a user-defined in­
+component footprints (Figure 10b). Once aligned, the software ex­      stance to preserve the integrity of the original data. Each board
+ecutes the comparison algorithm in the background and displays        is represented by an instance of a custom Board class. A Board
+the results in the visualization window.                               instance contains a collection of nets—groups of electrical nodes
+                                                                              (or pins) and tracks that are electrically connected on copper layers.
+1Software plug-in: https://github.com/zyyan20h/PCBRenewal.git                                                              These nets are stored in a nested hash map, 𝐻 , where each key cor­
+2KiCAD Python Bindings: https://dev-docs.kicad.org/en/apis-and-binding/pcbnew/
+3shapely: https://shapely.readthedocs.io/en/stable/                              responds to a layer names (e.g., F.Cu for the front layer or B.Cu for
+4wxPython: https://wxpython.org/index.html                                   the back layer), and each key points to a list of nets present on that
+
+[page 11]
+PCB Renewal: Iterative Reuse of PCB Substrates for Sustainable Electronic Making                                CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+layer. Nets are represented by a custom class, and each net instance        Geometric Comparison. In this step, we convert all remaining
+contains a list of tracks, a list of pads, and the layer name to which      unique nets into polygons for further comparison. Algorithm 2
+it belongs. When the boards are imported, we initialize the board       details the parsing process for these remaining nets within a single
+instances according to the layer and net information retrieved from      board.
+KiCad. We refer to the two board instances as 𝐵𝑜𝑙𝑑 and 𝐵𝑛𝑒 𝑤 , and
+their respective net hash maps as 𝐻𝑜𝑙𝑑 and 𝐻𝑛𝑒 𝑤 .                  Algorithm 2: createPaths(𝐻 , 𝑆)
+  The comparison is carried out in two steps. First, all nets from         in: Hash map of nets 𝐻 , Layers to compare
+the old board are compared against each net of the new board. This         out: Hash map of paths 𝑃
+step identifies nets with identical geometry and position, which         local: offset outline of an individual net 𝑝𝑛𝑒𝑡 , compound
+remain unchanged and can be excluded from further comparison.                                                                geometry of all net in a layer 𝑝
+   Next, the remaining nets in both board instances are converted
+                                                                                          (1) 𝑃 ← empty hash map
+into flat polygons and subjected to Boolean union operations within
+                                                                                          (2) for each layer 𝐿 in 𝑆 do:
+each board. A second round of comparison is then performed on
+                                                                                          (3)     𝑝 ← blank shape
+the resulting compound polygon outlines, producing the final com­
+                                                                   // place holder for the Boolean union paths
+parison results.
+                                                                                          (4)     for each net 𝑁 in 𝐻 [𝐿] do:
+   Net Wise Comparison. This step takes 𝐻𝑜𝑙𝑑 and 𝐻𝑛𝑒 𝑤 , and gener­              (5)           𝑝𝑛𝑒𝑡 ← offset outline of 𝑁
+ates two new hash maps, 𝐻𝑜𝑙𝑑 _𝑢𝑛𝑖𝑞𝑢𝑒 and 𝐻𝑛𝑒 𝑤_𝑢𝑛𝑖𝑞𝑢𝑒 , each con­              (6)         𝑝 ← Boolean union of 𝑝 and 𝑝𝑛𝑒𝑡
+taining nets with unique geometries from their respective boards.5              (7)     𝑃 [𝐿] ← 𝑝
+If the two boards share no common nets, then 𝐻𝑜𝑙𝑑 _𝑢𝑛𝑖𝑞𝑢𝑒 will              (8) Return 𝑃
+contain all the net instances from 𝐵𝑜𝑙𝑑 and 𝐻𝑛𝑒 𝑤_𝑢𝑛𝑖𝑞𝑢𝑒 will con­
+tain all the conductors from 𝐵𝑛𝑒 𝑤 . The pseudocode block below
+illustrates the pairwise comparison of each list of nets within the        For each net—whether it is to be removed from the old board
+corresponding layers of the boards.                                 design or engraved into the new one—the fabrication process fo­
+                                                                  cuses on the isolation area outside that net, either covering it or
+                                                           removing materials. The minimum width of the isolation area is
+ Algorithm 1: compareNets(𝐻𝑜𝑙𝑑 , 𝐻𝑛𝑒 𝑤 , 𝑆)                          usually defined in the design rule checking (DRC) configuration. To
+   in: Hash map of nets on the old board 𝐻𝑜𝑙𝑑 , Hash map of           determine the midline of the isolation area, we offset the outlines
+    nets on the new board 𝐻𝑛𝑒 𝑤 , Layers selected for                    of each net by half of the minimum isolation width. This midline
+   comparison 𝑆                                                    conservatively represents any possible machining or deposition
+   out: Hash map of unique old nets 𝐻𝑜𝑙𝑑 _𝑢𝑛𝑖𝑞𝑢𝑒 , Hash map of         path outside the net. Within each board layer, we then compute
+   unique new nets 𝐻𝑛𝑒 𝑤_𝑢𝑛𝑖𝑞𝑢𝑒                                    the Boolean union of all polygons generated for the leftover nets
+   local: Flag denoting whether a net in the old board has an           in that layer, and store the resulting path in a new hash map 𝑃 .
+    identical match in the new board 𝐹                               Using Algorithm 2, we parse the leftover nets across all layers
+       (1) 𝐻𝑜𝑙𝑑 _𝑢𝑛𝑖𝑞𝑢𝑒 ← empty hash map                              in both boards. We then apply Boolean subtraction between the
+       (2) 𝐻𝑛𝑒 𝑤_𝑢𝑛𝑖𝑞𝑢𝑒 ← empty hash map                            parsing results of each layer from each board (Algorithm 3). This
+       (3) for each layer 𝐿 in 𝑆 do:                                   process yields paths for deposition (𝐷𝑝𝑎𝑡 ℎ ) and engraving (𝐸𝑝𝑎𝑡 ℎ ),
+       (4)    𝐻 𝑜𝑙𝑑𝑢𝑛𝑖𝑞𝑢𝑒_      [𝐿] ← empty list                         each having a equal to the minimum isolation width defined in
+       (5)     𝐻𝑛𝑒 𝑤_𝑢𝑛𝑖𝑞𝑢𝑒 [𝐿] ← 𝐻𝑛𝑒 𝑤 [𝐿]                      DRC.
+       (6)     for each old net 𝑁𝑜𝑙𝑑 in 𝐻𝑜𝑙𝑑 [ 𝐿] do:
+       (7)          𝐹 ← FALSE                                 Algorithm 3: comparePaths(𝐻𝑜𝑙𝑑 , 𝐻𝑛𝑒 𝑤 , 𝑆)
+       (8)          for each new net 𝑁𝑛𝑒 𝑤 in 𝐻𝑛𝑒 𝑤_𝑢𝑛𝑖𝑞𝑢𝑒 [𝐿] do:         in: Hash map of nets on the old board 𝐻𝑜𝑙𝑑 , Hash map of
+       (9)                  if 𝑁𝑜𝑙𝑑 = 𝑁𝑛𝑒 𝑤 then:                             nets on the new board 𝐻𝑛𝑒 𝑤 , Layers selected for
+     (10)                𝐹 ← TRUE                                 comparison 𝑆
+     (11)             Pop 𝑁𝑛𝑒 𝑤 from 𝐻𝑛𝑒 𝑤_𝑢𝑛𝑖𝑞𝑢𝑒 [𝐿]               out: Hash map of paths to deposit 𝐷𝑝𝑎𝑡ℎ , Hash map of
+     (12)                Exit loop                                    paths to engrave 𝐸𝑝𝑎𝑡 ℎ
+     (13)            if not 𝐹 then:                                                                                          (1) 𝑃𝑜𝑙𝑑 ← createPaths(𝐻𝑜𝑙𝑑 , 𝑆)
+     (14)           Append 𝑁𝑜𝑙𝑑 to 𝐻𝑜𝑙𝑑 _𝑢𝑛𝑖𝑞𝑢𝑒 [ 𝐿 ]                         (2) 𝑃𝑛𝑒 𝑤 ← createPaths(𝐻𝑛𝑒 𝑤 , 𝑆)
+     (15) Return 𝐻𝑜𝑙𝑑 _𝑢𝑛𝑖𝑞𝑢𝑒 , 𝐻𝑛𝑒 𝑤_𝑢𝑛𝑖𝑞𝑢𝑒                                        (3) 𝐷𝑝𝑎𝑡 ℎ ← empty hash map
+                                                                                          (4) 𝐸𝑝𝑎𝑡ℎ ← empty hash map
+                                                                                          (5) for each layer 𝐿 in 𝑆 do:
+  When comparing two nets (line 9 in Algorithm 1), we verify that              (6)     𝐷𝑝𝑎𝑡ℎ [𝐿] ← Boolean subtraction of 𝑃𝑜𝑙𝑑 [𝐿] and
+the position and geometry of all pads and tracks in both nets are               𝑃𝑛𝑒 𝑤 [𝐿]
+identical.                                                                               (7)     𝐸𝑝𝑎𝑡ℎ [𝐿] ← Boolean subtraction of 𝑃𝑛𝑒 𝑤 [𝐿] and
+                                                                                  𝑃𝑜𝑙𝑑 [𝐿]
+5We use the notation hashmap[key] ← value to represent inserting or updating a
+value associated with a specific key in the hash map, mirroring Python’s dictionary              (8) Return 𝐷𝑝𝑎𝑡ℎ , 𝐸𝑝𝑎𝑡ℎ
+syntax.
+
+[page 12]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                             Yan, et al.
+
+  Note that, between individual renewal iterations, certain traces     7.1  Iteration One and Two — Camera Roller
+and pads from the old board do not need to be “erased” if the      In this example, we created a camera roller designed to achieve
+corresponding area is not utilized in the new board design. However,       fluid, dynamic shots, such as tracking, panning, and dollying. The
+it is uncertain whether future iterations will make use of the areas       original circuit board was developed to control two DC gear motors
+these traces and pads occupy. To preserve the potential for all future      using an ESP8266 microcontroller. However, an error was identified
+renewal iterations, our software, by default, “erases” all undesired       in the ESP8266 accessory circuit—its enable pin requires an external
+nets from the old board.                                              pull-up resistor when resetting the board or entering download
+                                                            mode, preventing us from uploading code to the ESP8266.
+                                                            To correct this, we needed to add a resistor and connect it to two
+   Support of Vias and Through-Hole Components. Vias are com­
+                                                                        existing conductors, which also required relocating some compo­
+pared within their own category across the two boards. When a
+                                                                  nents and traces. In a conventional PCB prototyping process, this
+via from the old board is no longer used in the new design, it is
+                                                           would have required manufacturing an entirely new PCB, as traces
+replaced with a hole in the engraving profile. These holes, along
+                                                               cannot be easily altered or added.
+with existing holes in the old board designed for through-hole com­
+                                                            With PCB Renewal, however, we were able to make these minor
+ponents and mechanical assembly, are considered outside board
+                                                                  adjustments directly on the existing prototype. This enabled us to
+usable profile and do not support new traces and pads. If any new
+                                                              implement the necessary modifications without the waste of materi­
+traces or pads overlap with these areas, our software will generate
+                                                                                 als or energy required to fabricate a new board. The corrected PCB
+an error message and a corresponding visualization layer in yellow
+                                                 now functions as intended, allowing control code to be uploaded
+color to alert the user.
+                                                          and ensuring smooth operation of the camera roller (see the left
+                                                          column of Figure 11).
+                                                           Between the first and second design iterations, PCB Renewal   Outline Comparison. In addition to comparing the copper layers,
+                                                                allowed us to save 6402.90 mg of FR-4, 71.91 kJ of energy andthe plugin also compares the board outlines. It does this by by con­
+                                                                     15.25 min in fabrication time, while consuming only 4.06 mg ofverting the board outlines into polygons and performing a Boolean
+                                                                               silver epoxy, reducing the cost of raw material by 98.4%.subtraction on those polygons. This results in a polygon that serves
+as a guide for trimming the old board to convert it into the new
+one.
+  The plugin uses the shapely python library to perform geometric
+parsing and Boolean operations.                                7.2  Iteration Three — WiFi Radio
+
+                                                         With the camera roller design finalized, the prototype PCB was no
+                                                                  longer needed. However, much of its circuitry, especially the sec­
+7  Example PCB Renewal Scenarios
+                                                                          tions supporting the ESP8266 microcontroller, remained potentially
+In this section, we present a series of walkthrough examples. Sec­      useful for other projects. Instead of discarding the entire board, we
+tions 7.1 through 7.3 showcase a single CNC-milled substrate being       selectively removed and updated only the necessary components
+reused across four design iterations within three distinct projects.      of the camera roller PCB, repurposing it for a new project.
+Section 7.4 further demonstrates that PCB Renewal can be applied         In this case, we transformed the otherwise obsolete camera roller
+to factory-made, double-layer PCBs. These examples highlight how     PCB into a WiFi radio controller while retaining much of the origi­
+PCB Renewal facilitates local alterations to circuit traces and board      nal microcontroller circuitry. The modifications mainly involved
+outlines, enabling error correction and functional updates. Addi­     swapping out the motor driver and connectors for an audio ampli­
+tionally, they demonstrate the versatility and range of electrical        fier, speaker connections, and a potentiometer. We designed the
+functionalities achievable with these updated hybrid material cir­    new circuit layout using KiCAD and utilized the PCB Renewal
+cuits.                                                                  plug-in to evaluate the sustainable impact of updating the old board.
+  We report the sustainability analysis results for each example.    We then physically implemented the updated PCB by selectively
+For trace engraving, we used a 1/64-inch square end mill, while     removing and updating the traces and pads, as well as reducing
+a 1/32-inch square end mill was used for outline engraving. The      the board size to fit the new radio design. The renewal process is
+corresponding tooling parameters were applied to estimate the     documented in the middle column of Figure 11.
+fabrication time. Additionally, we measured the average power         In addition to demonstrating how PCB Renewal can support the
+consumption of our machines using an appliance wattage moni­      prototyping of a complete new project using an obsolete PCB, this
+tor. During operation, the CNC machine consumes approximately     WiFi radio example also showed that the renewed PCB, with circuit
+47 W for engraving, the hotplate averages 22 W for desoldering,      traces made from hybrid materials, could support audible-frequency
+the solder iron used for pad cleaning consumes 21.5 W, the laser      data transmission while maintaining low noise levels.
+cutter requires 8 W for stencil cutting, and the heater operates at         In this design iteration, renewing the PCB allowed us to save
+an average of 22 W during the heat-curing process. We set the des-      5602.15 mg of FR-4 and 32.03 kJ of energy while consuming only
+oldering time to 1 minute and the cleaning time for each solder pad      105 mg of silver epoxy, reducing material cost by 74.6%. The fabrica­
+to 3 seconds. These values are used as inputs for energy estimation.      tion time is comparable to engraving a new piece of FR-4, with PCB
+The standardized analysis data are visualized in radar graphs for     Renewal taking only 3.89 minutes longer despite the additional
+each renewal iteration.                                               desoldering and cleaning steps.
+
+[page 13]
+PCB Renewal: Iterative Reuse of PCB Substrates for Sustainable Electronic Making                                CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 11: Multi-iteration renewal on a single piece of FR-4. Each column presents the software-generated PCB comparison
+result, the renewal process, the prototype assembly, and the amount of resources saved. Left column: correction of a mistaken
+connection in the camera roller PCB. Middle column: trimming the board size and modifying part of the camera roller circuit
+for the WiFi radio prototype. Right column: converting the WiFi radio circuit into the ESPboy motherboard, along with a
+daughterboard to expand functionality.
+
+[page 14]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                             Yan, et al.
+
+7.3  Iteration Four — ESPBoy Game Console
+
+One FR-4 board can undergo multiple iterations across different
+projects. Here, we demonstrate that the same PCB substrate can be
+reused for yet another new project, even after three prior iterations.
+   Specifically, we retrofitted the previous WiFi radio controller
+into a game console based on the open-source ESPBoy design [23].
+In this iteration, we repurposed the WiFi radio circuit as the mother­
+board of the ESPBoy assembly, retaining the ESP8266 circuitry and
+adding two multi-pin JST connectors. Additionally, we fabricated a
+daughterboard that hosts an OLED display and joystick controls,
+serving as the console’s main input and output interface. These
+components were positioned ergonomically to ensure comfortable
+operation. The multi-pin JST connectors linked the ESP8266 moth­
+erboard with the daughterboard.
+  The updated motherboard effectively handled high-frequency,
+real-time data transmission, as demonstrated by the I2C communi­
+cation at 100 kbit/s between the microcontroller, the display, and
+the GPIO extender that processed the button inputs. The renewal
+process is documented in the right column of Figure 11.
+  While this iteration introduced an additional PCB, we still re­
+duced material waste by largely reusing the original PCB as the
+motherboard of the ESPBoy game console. Specifically, we saved
+5608.24 mg of FR-4 and 25.99 kJ of energy while consuming only
+98.91 mg of silver epoxy, reducing material costs by 87.5%. The fab­
+rication time remains comparable to engraving a new FR-4 board,
+with a difference of less than 5 min.
+
+7.4  Renewing an Outsourced PCB
+
+While previous examples showcased how PCB Renewal reduces
+material waste for CNC-milled PCBs, its versatility extends to
+factory-made PCBs, such as those ordered online or found in com­
+mercial electronic devices. In this example, we repurposed a digital
+LED watch PCB, manufactured as a double-layer board with a solder
+mask by a small-batch PCB producer, into a PCB for an interactive
+cat toy.
+  We began by outsourcing an open-source LED watch PCB [49]
+to a small-batch manufacturer. The PCB featured a standard double-
+layer configuration, a black solder mask, and a round shape (top
+                                                             Figure 12: Renewal of an outsourced double-layer PCB: theimage in the left column of Figure 12). Since the manufacturer
+                                                                          left column shows the production of LED watch PCBs, in­requires a minimum order quantity of five PCBs, we had several ex­
+                                                            cluding assembly into a working watch. The right columntra boards remaining after successfully assembling the LED watch
+                                                                        illustrates the renewal process, showcasing PCB design com­(shown in the bottom images of the left column in Figure 12). Typ­
+                                                                 parisons, solder mask removal, and board modifications forically, such boards are difficult to reuse in other projects due to
+                                                           a cat toy, and its final assembly. A radar chart highlights thetheir specific design. However, with the PCB Renewal approach,
+                                                             resources saved through PCB Renewal versus creating athese surplus PCBs can be easily repurposed. In this case, they were
+                                               new FR4 board.modified to function as the controller for an interactive cat toy ball.
+  The renewal process for an outsourced, double-sided PCB is
+largely identical to that of an in-house, CNC-milled PCB, with
+two exceptions: the removal of the solder mask in the area to be      exposed the copper conductors using rastering mode (row two in
+modified, and the editing of vias, if necessary.                         the right column of Figure 12). Alternatively, the solder mask can
+  Removing the solder mask was based on the engraving profile      be removed using either a 1064 nm wavelength fiber laser [69] or a
+generated from the KiCAD plug-in (top image in the right column of      diode laser [53].
+Figure 12). Specifically, the plug-in computed the areas of difference         In the new toy ball circuit design, new trace areas required electri­
+between the original LED watch PCB and the newly designed toy       cal connections between both sides of the PCB, while some existing
+PCB for both sides. These differential areas were then sent to a       vias from the original PCB needed to be removed. To achieve this,
+𝐶𝑂2 laser cutter, which selectively removed the solder mask and      undesired vias were drilled out using a square end mill during the
+
+[page 15]
+PCB Renewal: Iterative Reuse of PCB Substrates for Sustainable Electronic Making                                CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+engraving process. New vias are created using the same process,     remains one of the few standardized metrics accessible for com­
+followed by either manual soldering into these through-holes to      paring different materials. This limitation highlights the need for
+establish electrical connections or filling the entire via hole with      a more open-data approach to LCA [19, 47], particularly as new
+conductive epoxy. The modified PCB is shown in row three of the      materials are developed and introduced to the market.
+right column in Figure 12.
+  The repurosed PCB was then assembled and installed into a
+                                                         8.2  Automating PCB Renewal
+custom 3D printed housing to complete the final cat toy (row four
+in the right column of Figure 12). The renewal process significantly     While our current work has evaluated PCB Renewal in terms
+reduced material waste, manufacturing energy, and fabrication time.      of material, time, and energy costs, other practical factors must
+The sustainability modeling results are presented at the bottom      be considered, such as the increased likelihood of manual errors
+of right column in Figure 12. These estimates assume that the      introduced during the renewal process. For example, manually
+benchmark board is made using a CNC FR-4 board and account for      depositing silver-epoxy may require skills and experience, while
+the energy required for laser cutting during solder mask removal.      curing the epoxy-filled PCB necessitates transferring the board
+  PCB Renewal notably provides a much shorter turnaround time      to an additional heating device. Additionally, cutting new traces
+compared to ordering new PCBs from a manufacturer. Furthermore,     on an existing board needs precise alignment, requiring users to
+it eliminates shipping-related energy costs, making PCB Renewal       carefully position the board in the CNC machine. For some users,
+a more efficient and sustainable solution.                             these extra steps and the increased risk of manual mistakes are
+                                                                important trade-offs to consider when weighing PCB Renewal
+8  Discussion                                                    against the simplicity of creating a new board from scratch.
+                                              We envision that a few simple upgrades to a desktop CNC ma­
+PCB Renewal enables multiple iterations on a single FR-4 substrate,
+                                                                   chine could reduce some of the labor effort, making PCB Renewal
+both within and across projects, promoting more sustainable PCB
+                                                         more accessible. For example, epoxy deposition could be automated
+making practices. However, this approach also has its limitations.
+                                                              with desktop CNC machines that support syringe extruders. InIn this section, we discuss these limitations and outline potential
+                                                                         addition, the CNC cutting plate could be equipped with a heatingfuture research opportunities.
+                                                              element (e.g., a 3D printer heating bed), allowing the curing pro­
+8.1  Unpacking Sustainability Benefits and              cess to be integrated into the automated workflow within the CNC
+                                                                machine. Finally, alignment could also be automated, for example,
+     Trade-Offs
+                                                              through a camera-based calibration process. If these changes are
+Across various examples and design iterations, we observed consis­     implemented, we can potentially transform an off-the-shelf CNC
+tent savings in materials, costs, and energy, though time savings     machine designed for making PCBs into one that also supports
+varied. For example, in the iteration of the camera roller for the      the remaking or renewal process, promoting more sustainable PCB
+same project, PCB Renewal saved up to 60% of the time by re-     making practices.
+engraving only a small section of copper rather than engraving
+all traces on a fresh substrate. In other cases, such as the ESPboy,
+                                                         8.3  Supported PCB Materials and Types
+PCB Renewal required slightly more time than fabricating a new
+PCB due to the increased amount of editing required. From the      This paper focuses on the FR-4 PCB substrate, as it is the most
+timing perspective, if a circuit design is straightforward to mill, the     commonly used material for both in-house and outsourced PCB
+renewal approach might not be time-efficient. This underscores      production. However, other more environmentally friendly PCB
+that the decision between creating a PCB from scratch and using       substrates, such as paper-based FR-1 or cellulose-based FR-3, might
+PCB Renewal is case-dependent and dynamic. The sustainability      also be compatible with the current workflow, though we have
+model developed in Section 5, along with its implementation in the      not explored these options. We suspect that working with FR-1
+software plug-in (Section 6), provides end-users a practical tool for      or FR-3 materials may require alternative conductive epoxies that
+making informed decisions by offering comprehensive comparison      cure through UV processes rather than heat, given these substrates’
+data for each design iteration.                                     lower operating temperature. This suggests a potential future di­
+  However, our current sustainability model has its own limitations      rection for comprehensively understanding the comparability of
+and can be further improved. For example, the time and energy costs       different substrate materials and conductive epoxies.
+associated with the delivery of outsourced PCBs are not currently       Our method supports single- and double-layer PCBs, whether
+factored in, even though delivery is often the most time-consuming      manufactured in-house or outsourced. While our example (Sec­
+aspect of the PCB manufacturing process. In fact, if delivery time      tion 7.4) demonstrates the technical viability of renewing and up­
+is considered, renewing a factory-made PCB is almost always more      dating externally manufactured PCBs, it depends on having access
+time-efficient than ordering a new one.                                to the original circuit design. For commercial PCBs that are not
+   Additionally, the current calculation of material savings is rudi­     open source, this requirement poses a significant obstacle. To enable
+mentary, focusing solely on the total weight of the material in­      the renewal process for commercial PCBs, reverse engineering tech­
+volved. Ideally, the model would be more precise and informative      niques utilizing X-ray tomography [3, 10] or computer vision [44]
+if it considered the carbon footprint of the FR-4 material saved in     would be necessary. However, integrating this approach into the
+comparison to the additional use of silver-epoxy. However, since      current workflow remains an open question and requires further
+carbon footprint data for silver-epoxy is unavailable, total weight       research.
+
+[page 16]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                             Yan, et al.
+
+8.4  Toward PCB Reuse in the Long Run                         Deepali S. Khetriwal, Vittoria Luda di Cortemiglia, Yuliya Lobuntsova, Inno-
+                                                                                           cent Nnorom, Noémie Pralat, and Michelle Wagner. 2024. The Global E-waste
+Our work primarily explores the technical feasibility of PCB Re­           Monitor 2024. International Telecommunication Union (ITU) and United Nations
+newal. However, achieving a long-term impact in sustainable mak­               Institute for Training and Research (2024). ISBN pdf: 978-92-61-38781-5.
+ing requires understanding end-users’ willingness to adopt PCB          [5] Bantam. 2024.  Othermill (V2).   https://support.bantamtools.com/hc/en-us/
+                                                                                              articles/115001668853-Othermill-V2. Accessed: 09-11-2024.
+Renewal, which necessitates deployment and active community          [6] Fiona Bell, Latifa Al Naimi, Ella McQuaid, and Mirela Alistar. 2022. Designing
+engagement.                                                                       with Alganyl. In Sixteenth International Conference on Tangible, Embedded, and
+                                                                                 Embodied Interaction (Daejeon, Republic of Korea) (TEI ’22). Association for
+  As a first step, we have open-sourced the PCB Renewal software           Computing Machinery, New York, NY, USA, Article 2, 14 pages.  https://doi.org/
+plug-in (Section 6). Future deployment will allow us to explore             10.1145/3490149.3501308
+integrating PCB Renewal with other complementary methods that          [7] Fiona Bell, Derrek Chow, Hyelin Choi, and Mirela Alistar. 2023. SCOBY BREAST­
+                                                                              PLATE: SLOWLY GROWING A MICROBIAL INTERFACE. In Proceedings of the
+support PCB reuse. For example, the SolderlessPCB [68] method             Seventeenth International Conference on Tangible, Embedded, and Embodied Inter­
+enables the reuse of electronic components without soldering, while              action (Warsaw, Poland) (TEI ’23). Association for Computing Machinery, New
+ecoEDA [42] facilitates component reuse across multiple projects.             York, NY, USA, Article 34, 15 pages.  https://doi.org/10.1145/3569009.3572805
+                                                                                                  [8] Kurki N. Bharath, Puttegowda Madhu, Thyavihalli G. Y. Gowda, Akarsh Verma,
+It would be interesting to explore whether a more integrated and            Mavinkere R. Sanjay, and Suchart Siengchin. 2020. A novel approach for develop­
+comprehensive PCB reuse system could influence end-users’ PCB           ment of printed circuit board from biofiber based composites. Polymer Composites
+                                                                                                         41, 11 (2020), 4550–4558.  https://doi.org/10.1002/pc.25732
+making and usage practice over time.                                                [9]  Eli Blevis. 2007. Sustainable Interaction Design: Invention & Disposal, Renewal
+   Finally, while this paper primarily considers PCB Renewal in        & Reuse. In Proceedings of the SIGCHI Conference on Human Factors in Computing
+the context of individual PCB fabrication, it also holds potential for            Systems (San Jose, California, USA) (CHI ’07). Association for Computing Ma­
+                                                                                                   chinery, New York, NY, USA, 503–512.  https://doi.org/10.1145/1240624.1240705
+industrial-scale recycling. For example, integrating a PCB layout        [10] Ulbert J Botero, David Koblah, Daniel E Capecci, Fatemeh Ganji, Navid Asadizan-
+recognition system into recycling facilities could potentially enable                jani, Damon L Woodard, and Domenic Forte. 2020. Automated via detection
+centralized operations to adopt PCB Renewal, allowing useful PCBs              for PCB reverse engineering. In International Symposium for Testing and Failure
+                                                                                                     Analysis, Vol. 83348. ASM International, 157–171. https://doi.org/10.31399/asm.
+to be repurposed before entering the waste stream. Investigating             cp.istfa2020p0157
+industrial applications could uncover new opportunities for PCB        [11] Leah Buechley, Ruby Ta, and Alyssa Johnson. 2023. 3D Printable Play-Dough. In
+                                                                                        Extended Abstracts of the 2023 CHI Conference on Human Factors in Computing
+Renewal on a larger scale.                                                           Systems (CHI EA ’23). Association for Computing Machinery, New York, NY, USA,
+                                                                                                     Article 428, 4 pages.  https://doi.org/10.1145/3544549.3583927
+9  Conclusion                                                                   [12] MG Chamicals. 2024. Technical data sheet of 4902P. https://mgchemicals.com/
+                                                                                             downloads/tds/tds-4902p.pdf. Accessed: 09-11-2024.
+In this paper, we introduced PCB Renewal, a novel technique that        [13] Chemtronics. 2019. HOW-TO: PCB Trace Repair With Conductive Ink | Chemtron-
+“erases” and “reconfigures” existing circuit traces. We presented                 ics. https://www.chemtronics.com/how-to-pcb-trace-repair-with-conductive-
+                                                                                                        ink. Accessed: 09-11-2024.
+PCB Renewal workflow and evaluate its electrical performance        [14] CJ Chen, JP Partridge, B Hussey, and A Gupta. 1991. Self-induced repair of printed
+and mechanical durability. We modeled the sustainability impact of               circuit boards. Plating and surface finishing 78, 6 (1991), 45–49.
+                                                                                             [15] Tingyu Cheng, Koya Narumi, Youngwook Do, Yang Zhang, Tung D. Ta, Takuya
+PCB Renewal by calculating the material usage, cost, power, and              Sasatani, Eric Markvicka, Yoshihiro Kawahara, Lining Yao, Gregory D. Abowd,
+time consumption for renewing PCB versus using new substrates.           and HyunJoo Oh. 2020.   Silver Tape: Inkjet-Printed Circuits Peeled-and-
+We implemented a custom EDA software plug-in that guides epoxy             Transferred on Versatile Substrates. Proc. ACM Interact. Mob. Wearable Ubiquitous
+                                                                                                   Technol. 4, 1, Article 6 (mar 2020), 17 pages. https://doi.org/10.1145/3381013
+deposition, generates updated profiles, and calculates resource use.        [16] Tingyu Cheng, Taylor Tabb, Jung Wook Park, Eric M Gallo, Aditi Maheshwari,
+We showcased the effectiveness of PCB Renewal with a set of           Gregory D. Abowd, Hyunjoo Oh, and Andreea Danielescu. 2023. Functional
+walkthrough examples, and concluded the paper by discussing its              Destruction: Utilizing Sustainable Materials’ Physical Transiency for Electronics
+                                                                                               Applications. In Proceedings of the 2023 CHI Conference on Human Factors in
+limitations and proposing future directions.                                   Computing Systems (Hamburg, Germany) (CHI ’23). Association for Computing
+                                                                                        Machinery, New York, NY, USA, Article 366, 16 pages.  https://doi.org/10.1145/
+Acknowledgments                                                            3544548.3580811
+                                                                                             [17] Tingyu Cheng, Zhihan Zhang, Han Huang, Yingting Gao, Wei Sun, Gregory D
+We thank Sandbox, the Jagdeep Singh Family Makerspace, for pro­          Abowd, HyunJoo Oh, and Josiah Hester. 2024. Recy-ctronics: Designing Fully
+                                                                                               Recyclable Electronics With Varied Form Factors. arXiv preprint arXiv:2406.09611
+viding access to tools during the development and documentation               (2024).
+of this project. We also thank our cat, Zhu Yuanzhang, for enjoying        [18] Circuit Technology Center [n.d.]. 6.1 Jumper Wires. https://www.circuitrework.
+the custom cat toy and serving as a great model for Figure 12. An             com/guides/6-1.html. Accessed: 09-11-2024.
+                                                                                             [19] Andreas Cirotha, Claudia Di Noia, Salwa Syed Burhana, and Michael Srockaa.
+LLM service was used exclusively for proofreading.                                2019. LCA database creation: Current challenges and the way forward. Indonesian
+                                                                                              Journal of Life Cycle Assessment and Sustainability 3, 2 (2019), 41–51.
+References                                                                         [20] Himani Deshpande, Haruki Takahashi, and Jeeeun Kim. 2024. Unmake to Remake:
+                                                                                                Materiality-Driven Rapid Prototyping. ACM Trans. Comput.-Hum. Interact. 31, 6,
+  [1] Altium. 2024.  Altium.    https://support.bantamtools.com/hc/en-us/articles/              Article 78 (Dec. 2024), 31 pages.  https://doi.org/10.1145/3685270
+     115001656813-Altium. Accessed: 09-11-2024.                                           [21] Kristin N. Dew and Daniela K. Rosner. 2019. Designing with Waste: A Situated
+  [2] Vicente Arroyos, Maria L K Viitaniemi, Nicholas Keehn, Vaidehi Oruganti, Win­             Inquiry into the Material Excess of Making. In Proceedings of the 2019 on Designing
+     ston Saunders, Karin Strauss, Vikram Iyer, and Bichlien H Nguyen. 2022. A Tale of               Interactive Systems Conference (San Diego, CA, USA) (DIS ’19). Association for
+    Two Mice: Sustainable Electronics Design and Prototyping. In Extended Abstracts           Computing Machinery, New York, NY, USA, 1307–1319.  https://doi.org/10.1145/
+      of the 2022 CHI Conference on Human Factors in Computing Systems (New Orleans,            3322276.3322320
+     LA, USA) (CHI EA ’22). Association for Computing Machinery, New York, NY,        [22] Andrei Drumea and Cristina Ioana Marghescu. 2015. Analysis of current car­
+     USA, Article 263, 10 pages.  https://doi.org/10.1145/3491101.3519823                      rying capacity of silver-based conductive pastes for PCB repair. In 2015 IEEE
+  [3] Navid Asadizanjani, Mark Tehranipoor, and Domenic Forte. 2017. PCB Reverse               21st International Symposium for Design and Technology in Electronic Packaging
+     Engineering Using Nondestructive X-ray Tomography and Advanced Image             (SIITME). 297–300. https://doi.org/10.1109/SIITME.2015.7342343
+      Processing. IEEE Transactions on Components, Packaging and Manufacturing        [23] ESPBoy: Open-source ESP8266 Game Console [n.d.]. https://www.espboy.com/.
+     Technology 7, 2 (2017), 292–299. https://doi.org/10.1109/TCPMT.2016.2642824              Accessed: 09-11-2024.
+  [4] Cornelis P. Baldé, Ruediger Kuehr, Tales Yamamoto, Rosie McDonald, Elena        [24] Brian J Fogg. 2003. Persuasive Technology: Using Computers to Change What We
+     D’Angelo, Shahana Althaf, Garam Bel, Otmar Deubzer, Elena Fernandez-Cubillo,            Think and Do. Morgan Kaufmann, San Francisco, CA.  https://doi.org/10.1016/
+     Vanessa Forti, Vanessa Gray, Sunil Herat, Shunichi Honda, Giulia Iattoni,            B978-1-55860-643-2.X5000-8
+
+[page 17]
+PCB Renewal: Iterative Reuse of PCB Substrates for Sustainable Electronic Making                                CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+[25] Jon Froehlich, Tawanna Dillahunt, Predrag Klasnja, Jennifer Mankoff, Sunny             (San Francisco, CA, USA) (UIST ’23). Association for Computing Machinery, New
+     Consolvo, Beverly Harrison, and James A. Landay. 2009. UbiGreen: investigating             York, NY, USA, Article 30, 14 pages.  https://doi.org/10.1145/3586183.3606745
+     a mobile tool for tracking and supporting green transportation habits. In Proceed­        [43] Jasmine Lu and Pedro Lopes. 2024. Re-Envisioning the Role of a User in Sus-
+     ings of the SIGCHI Conference on Human Factors in Computing Systems (Boston,             tainable Computing.  IEEE Pervasive Computing 23, 2 (2024), 38–44.   https:
+    MA, USA) (CHI ’09). Association for Computing Machinery, New York, NY, USA,             //doi.org/10.1109/MPRV.2024.3383793
+     1043–1052.  https://doi.org/10.1145/1518701.1518861                                   [44] Jasmine Lu, Sai Rishitha Boddu, and Pedro Lopes. 2025. ProtoPCB: Reclaiming
+[26] Daniel Groeger and Jürgen Steimle. 2018. ObjectSkin: Augmenting Everyday             Printed Circuit Board E-waste as Prototyping Material (CHI ’25). Association for
+     Objects with Hydroprinted Touch Sensors and Displays.  Proc. ACM Interact.           Computing Machinery, New York, NY, USA.  https://doi.org/10.1145/3613904.
+     Mob. Wearable Ubiquitous Technol. 1, 4, Article 134 (jan 2018), 23 pages.  https:            3642765
+     //doi.org/10.1145/3161165                                                              [45] Leah Maestri and Ron Wakkary. 2011. Understanding repair as a creative pro­
+[27] Sofía Guridi, Emmi Pouta, Ari Hokkanen, and Aayush Jaiswal. 2023. LIGHT              cess of everyday design. In Proceedings of the 8th ACM Conference on Creativity
+     TISSUE: Development of Cellulose-Based Optical Textile Sensors. In Proceedings           and Cognition (Atlanta, Georgia, USA) (C&C ’11). Association for Computing
+      of the Seventeenth International Conference on Tangible, Embedded, and Embodied             Machinery, New York, NY, USA, 81–90.  https://doi.org/10.1145/2069618.2069633
+      Interaction (Warsaw, Poland) (TEI ’23). Association for Computing Machinery,        [46] Cristina I. Marghescu, Andrei Drumea, and Bogdan T. Mihailescu. 2015. Investi-
+    New York, NY, USA, Article 27, 14 pages. https://doi.org/10.1145/3569009.3572798             gation on current capabilities of Ni-based conductive pastes for PCB repair. In
+[28] Michael Z Hauschild, Ralph K Rosenbaum, Stig Irving Olsen, et al. 2018. Life             2015 38th International Spring Seminar on Electronics Technology (ISSE). 324–328.
+     Cycle Assessment: Theory and Practice. Springer International Publishing, Cham,             https://doi.org/10.1109/ISSE.2015.7248015
+     Switzerland.  https://doi.org/10.1007/978-3-319-56475-3                               [47] A. Martínez-Rocamora, J. Solís-Guzmán, and M. Marrero. 2016. LCA databases
+[29] Emily Hsu, Katayun Barmak, Alan C. West, and Ah-Hyung A. Park. 2019. Ad­            focused on construction materials: A review. Renewable and Sustainable Energy
+    vancements in the treatment and processing of electronic waste with sustain­            Reviews 58 (2016), 565–573.  https://doi.org/10.1016/j.rser.2015.12.243
+      ability: a review of metal extraction and recovery technologies. Green Chem. 21        [48] Ange A. Maurice, Khang Ngoc Dinh, Nicolas M. Charpentier, Andrea Brambilla,
+      (2019), 919–936. Issue 5. https://doi.org/10.1039/C8GC03688H                         and Jean-Christophe P. Gabriel. 2021. Dismantling of Printed Circuit Boards
+[30] Xian Huang, Yuhao Liu, Suk-Won Hwang, Seung-Kyun Kang, Dwipayan Patnaik,            Enabling Electronic Components Sorting and Their Subsequent Treatment Open
+     Jonathan Fajardo Cortes, and John A. Rogers. 2014. Biodegradable Materials for           Improved Elemental Sustainability Opportunities. Sustainability 13, 18 (2021).
+     Multilayer Transient Printed Circuit Boards. Advanced Materials 26, 43 (2014),             https://doi.org/10.3390/su131810357
+     7371–7377. https://onlinelibrary.wiley.com/doi/abs/10.1002/adma.201403164           [49] mblaz. 2019. IO Watch (Arduino IDE Powered Wristwatch) : 8 Steps (with Pictures)
+[31] Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understanding                - Instructables. https://www.instructables.com/Arduino-Wristwatch/. Accessed:
+    Newcomers to 3D Printing: Motivations, Workflows, and Barriers of Casual Mak­             09-11-2024.
+      ers. In Proceedings of the 2016 CHI Conference on Human Factors in Computing        [50] Martin Murer, Anna Vallgårda, Mattias Jacobsson, and Manfred Tscheligi. 2015.
+     Systems (San Jose, California, USA) (CHI ’16). Association for Computing Ma-            Un-Crafting: Exploring Tangible Practices for Deconstruction in Interactive
+     chinery, New York, NY, USA, 384–396.  https://doi.org/10.1145/2858036.2858266           System Design. In Proceedings of the Ninth International Conference on Tangi­
+[32] Giles Humpston and David M. Jacobson. 2004.  Principles of Soldering. ASM                ble, Embedded, and Embodied Interaction (Stanford, California, USA) (TEI ’15).
+      International.  https://doi.org/10.31399/asm.tb.ps.9781627083522                          Association for Computing Machinery, New York, NY, USA, 469–472.  https:
+[33] Ayaka Ishii, Kunihiro Kato, Kaori Ikematsu, Yoshihiro Kawahara, and Itiro Siio.             //doi.org/10.1145/2677199.2683582
+     2021. Fabricating Wooden Circuit Boards by Laser Beam Machining. In Adjunct        [51] Koya Narumi, Fang Qin, Siyuan Liu, Huai-Yu Cheng, Jianzhe Gu, Yoshihiro
+     Proceedings of the 34th Annual ACM Symposium on User Interface Software and            Kawahara, Mohammad Islam, and Lining Yao. 2019. Self-healing UI: Mechanically
+     Technology (Virtual Event, USA) (UIST ’21 Adjunct). Association for Comput­           and Electrically Self-healing Materials for Sensing and Actuation Interfaces
+     ing Machinery, New York, NY, USA, 109–111.  https://doi.org/10.1145/3474349.            (UIST ’19). Association for Computing Machinery, New York, NY, USA, 293–306.
+     3480191                                                                                   https://doi.org/10.1145/3332165.3347901
+[34] Elvin Karana, Davine Blauwhoff, Erik-Jan Hultink, and Serena Camere. 2018.        [52] Koya Narumi, Xinyang Shi, Steve Hodges, Yoshihiro Kawahara, Shinya Shimizu,
+   When the Material Grows: A Case Study on Designing (with) Mycelium-Based           and Tohru Asami. 2015. Circuit Eraser: A Tool for Iterative Design with Conduc­
+     Materials. International Journal of Design 12, 2 (2018), 119–136.  http://www.               tive Ink. In Proceedings of the 33rd Annual ACM Conference Extended Abstracts on
+     ijdesign.org/index.php/IJDesign/article/view/2918                             Human Factors in Computing Systems (CHI EA ’15). Association for Computing
+[35] Yoshihiro Kawahara, Steve Hodges, Benjamin S. Cook, Cheng Zhang, and Gre­            Machinery, New York, NY, USA, 2307–2312.  https://doi.org/10.1145/2702613.
+     gory D. Abowd. 2013.  Instant Inkjet Circuits: Lab-Based Inkjet Printing to            2732876
+     Support Rapid Prototyping of UbiComp Devices. In Proceedings of the 2013 ACM        [53] Marcus Paulo Raele, Lucas Ramos De Pretto, and Denise Maria Zezell. 2017.
+     International Joint Conference on Pervasive and Ubiquitous Computing (Zurich,             Soldering mask laser removal from printed circuit boards aiming copper recycling.
+     Switzerland) (UbiComp ’13). Association for Computing Machinery, New York,           Waste Management 68 (2017), 475–481.  https://doi.org/10.1016/j.wasman.2017.
+     NY, USA, 363–372.  https://doi.org/10.1145/2493432.2493486                               07.019
+[36] Sunyoung Kim and Eric Paulos. 2011. Practices in the Creative Reuse of E-Waste.        [54] Michael L. Rivera, S. Sandra Bae, and Scott E. Hudson. 2023. Designing a Sus­
+     In Proceedings of the SIGCHI Conference on Human Factors in Computing Systems              tainable Material for 3D Printing with Spent Coffee Grounds. In Proceedings of
+     (Vancouver, BC, Canada) (CHI ’11). Association for Computing Machinery, New             the 2023 ACM Designing Interactive Systems Conference (Pittsburgh, PA, USA)
+     York, NY, USA, 2395–2404.  https://doi.org/10.1145/1978942.1979292                       (DIS ’23). Association for Computing Machinery, New York, NY, USA, 294–311.
+[37] Marion Koelle, Madalina Nicolae, Aditya Shekhar Nittala, Marc Teyssier, and              https://doi.org/10.1145/3563657.3595983
+     Jürgen Steimle. 2022. Prototyping Soft Devices with Interactive Bioplastics. In        [55] Rita Shewbridge, Amy Hurst, and Shaun K. Kane. 2014.  Everyday making:
+     Proceedings of the 35th Annual ACM Symposium on User Interface Software and              identifying future uses for 3D printing in the home. In Proceedings of the 2014
+     Technology (Bend, OR, USA) (UIST ’22). Association for Computing Machinery,             Conference on Designing Interactive Systems (Vancouver, BC, Canada) (DIS ’14).
+    New York, NY, USA, Article 19, 16 pages. https://doi.org/10.1145/3526113.3545623             Association for Computing Machinery, New York, NY, USA, 815–824.  https:
+[38] Mannu Lambrichts, Raf Ramakers, Steve Hodges, James Devine, Lorraine Under-             //doi.org/10.1145/2598510.2598544
+    wood, and Joe Finney. 2023. CircuitGlue: A Software Configurable Converter        [56] Katherine W Song, Fiona Bell, Himani Deshpande, Ilan Mandel, Tiffany Wun,
+      for Interconnecting Multiple Heterogeneous Electronic Components. Proc. ACM             Mirela Alistar, Leah Buechley, Wendy Ju, Jeeeun Kim, Eric Paulos, Samar Sabie,
+      Interact. Mob. Wearable Ubiquitous Technol. 7, 2, Article 63 (June 2023), 30 pages.           and Ron Wakkary. 2024. Sustainable Unmaking: Designing for Biodegradation,
+     https://doi.org/10.1145/3596265                                                      Decay, and Disassembly. In Extended Abstracts of the 2024 CHI Conference on
+[39] Bernd Lange. 2005. PCB machining and repair via laser. OnBoard Technol 2, 1         Human Factors in Computing Systems (CHI EA ’24). Association for Computing
+      (2005), 12–14.                                                                     Machinery, New York, NY, USA, Article 489, 7 pages.  https://doi.org/10.1145/
+[40] Eldy S. Lazaro Vasquez, Mirela Alistar, Laura Devendorf, and Michael L. Rivera.            3613905.3636300
+     2024.  Desktop Biofibers Spinning: An Open-Source Machine for Exploring        [57] Katherine W Song, Aditi Maheshwari, Eric M Gallo, Andreea Danielescu, and
+     Biobased Fibers and Their Application Towards Sustainable Smart Textile Design.             Eric Paulos. 2022. Towards Decomposable Interactive Systems: Design of a
+     In Proceedings of the CHI Conference on Human Factors in Computing Systems            Backyard-Degradable Wireless Heating Interface. In Proceedings of the 2022 CHI
+     (Honolulu, HI, USA) (CHI ’24). Association for Computing Machinery, New York,            Conference on Human Factors in Computing Systems (New Orleans, LA, USA)
+     NY, USA, Article 856, 18 pages.  https://doi.org/10.1145/3613904.3642387                 (CHI ’22). Association for Computing Machinery, New York, NY, USA, Article
+[41] Chin Huat Joel Lim, C. S. Suchand Sandeep, Vadakke Matham Murukeshan,              100, 12 pages.  https://doi.org/10.1145/3491102.3502007
+    and Young-Jin Kim. 2021. Direct Laser Writing of Graphene-Based Electrical        [58] Katherine W Song and Eric Paulos. 2021. Unmaking: Enabling and Celebrating the
+     Interconnects for Printed Circuit Board Repair. Advanced Materials Technologies             Creative Material of Failure, Destruction, Decay, and Deformation. In Proceedings
+      6, 12 (2021), 2100514. https://doi.org/10.1002/admt.202100514                                 of the 2021 CHI Conference on Human Factors in Computing Systems (CHI ’21).
+[42] Jasmine Lu, Beza Desta, K. D. Wu, Romain Nith, Joyce E Passananti, and Pedro             Association for Computing Machinery, New York, NY, USA, Article 429, 12 pages.
+     Lopes. 2023. EcoEDA: Recycling E-Waste During Electronics Design. In Proceed­             https://doi.org/10.1145/3411764.3445529
+      ings of the 36th Annual ACM Symposium on User Interface Software and Technology
+
+[page 18]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                                             Yan, et al.
+
+[59] Katherine W Song and Eric Paulos. 2023. Vim: Customizable, Decomposable              HI, USA) (CHI ’24). Association for Computing Machinery, New York, NY, USA,
+      Electrical Energy Storage. In Proceedings of the 2023 CHI Conference on Human              Article 857, 17 pages.  https://doi.org/10.1145/3613904.3642718
+     Factors in Computing Systems (Hamburg, Germany) (CHI ’23). Association for
+    Computing Machinery, New York, NY, USA, Article 180, 18 pages.  https://doi.
+     org/10.1145/3544548.3581110
+[60] Katherine W. Song, Samar Sabie, Steven J. Jackson, Kristina Lindström, Eric
+     Paulos, Åsa Ståhl, and Ron Wakkary. 2025. Unmaking and HCI: Techniques,
+     Technologies, Materials, and Philosophies beyond Making. ACM Trans. Comput.-
+    Hum. Interact. 31, 6, Article 76 (Jan. 2025), 6 pages.  https://doi.org/10.1145/
+     3689047
+[61] Jorge Torrubia, Alicia Valero, and Antonio Valero. 2023. Energy and carbon
+      footprint of metals through physical allocation. Implications for energy transition.
+      Resources, Conservation and Recycling 199 (2023), 107281.  https://doi.org/10.1016/
+     j.resconrec.2023.107281
+[62] Eldy S. Lazaro Vasquez and Katia Vega. 2019.  Myco-Accessories: Sustain­
+     able Wearables with Biodegradable Materials. In Proceedings of the 2019 ACM
+     International Symposium on Wearable Computers (London, United Kingdom)
+    (ISWC ’19). Association for Computing Machinery, New York, NY, USA, 306–311.
+     https://doi.org/10.1145/3341163.3346938
+[63] Ludwig Wilhelm Wall, Oliver Schneider, and Daniel Vogel. 2023. Substiports:
+     User-Inserted Ad Hoc Objects as Reusable Structural Support for Unmodified
+   FDM 3D Printers. In Proceedings of the 36th Annual ACM Symposium on User
+      Interface Software and Technology (San Francisco, CA, USA) (UIST ’23). Association
+     for Computing Machinery, New York, NY, USA, Article 34, 20 pages.  https:
+     //doi.org/10.1145/3586183.3606718
+[64] Guanyun Wang, Tingyu Cheng, Youngwook Do, Humphrey Yang, Ye Tao, Jianzhe
+     Gu, Byoungkwon An, and Lining Yao. 2018. Printed Paper Actuator: A Low-Cost
+     Reversible Actuation and Sensing Method for Shape Changing Interfaces. In
+     Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems
+     (Montreal QC, Canada) (CHI ’18). Association for Computing Machinery, New
+     York, NY, USA, 1–12.  https://doi.org/10.1145/3173574.3174143
+[65] Shanel Wu and Laura Devendorf. 2020. Unfabricate: Designing Smart Textiles
+      for Disassembly. In Proceedings of the 2020 CHI Conference on Human Factors in
+    Computing Systems (Honolulu, HI, USA) (CHI ’20). Association for Computing
+     Machinery, New York, NY, USA, 1–14.  https://doi.org/10.1145/3313831.3376227
+[66] Zeyu Yan, Tingyu Cheng, Jasmine Lu, Pedro Lopes, and Huaishu Peng. 2023.
+     Future Paradigms for Sustainable Making. In Adjunct Proceedings of the 36th
+     Annual ACM Symposium on User Interface Software and Technology (San Francisco,
+    CA, USA) (UIST ’23 Adjunct). Association for Computing Machinery, New York,
+     NY, USA, Article 109, 3 pages.  https://doi.org/10.1145/3586182.3617433
+[67] Zeyu Yan, Mrunal Dhagude, and Huaishu Peng. 2025. Make Making Sustainable:
+     Exploring Sustainability Practices, Challenges, and Opportunities in Making
+      Activities (CHI ’25). Association for Computing Machinery, New York, NY, USA.
+     https://doi.org/10.1145/3706598.3713665
+[68] Zeyu Yan, Jiasheng Li, Zining Zhang, and Huaishu Peng. 2024. SolderlessPCB:
+     Reusing Electronic Components in PCB Prototyping through Detachable 3D
+     Printed Housings. In Proceedings of the CHI Conference on Human Factors in
+     Computing Systems (CHI ’24). Association for Computing Machinery, New York,
+     NY, USA, Article 345, 17 pages.  https://doi.org/10.1145/3613904.3642765
+[69] Zeyu Yan, Anup Sathya, Sahra Yusuf, Jyh-Ming Lien, and Huaishu Peng. 2022.
+      Fibercuit: Prototyping High-Resolution Flexible and Kirigami Circuits with a
+     Fiber Laser Engraver. In Proceedings of the 35th Annual ACM Symposium on
+     User Interface Software and Technology (Bend, OR, USA) (UIST ’22). Association
+     for Computing Machinery, New York, NY, USA, Article 12, 13 pages.  https:
+     //doi.org/10.1145/3526113.3545652
+[70] Lan Yin, Huanyu Cheng, Shimin Mao, Richard Haasch, Yuhao Liu, Xu Xie, Suk-
+   Won Hwang, Harshvardhan Jain, Seung-Kyun Kang, Yewang Su, Rui Li, Yonggang
+    Huang, and John A. Rogers. 2014. Dissolvable Metals for Transient Electronics.
+    Advanced Functional Materials 24, 5 (2014), 645–658.  https://doi.org/10.1002/
+     adfm.201301847
+[71] Zhihan Zhang, Agni K Biswal, Ankush Nandi, Kali Frost, Jake A Smith, Bichlien H
+    Nguyen, Shwetak Patel, Aniruddh Vashisth, and Vikram Iyer. 2024. Recyclable
+     vitrimer-based printed circuit boards for sustainable electronics. Nature Sustain-
+      ability 7, 5 (May 2024), 616–627.  https://doi.org/10.1038/s41893-024-01333-7
+[72] Zhihan Zhang, Felix Hähnlein, Yuxuan Mei, Zachary Englhardt, Shwetak Patel,
+     Adriana Schulz, and Vikram Iyer. 2024.  DeltaLCA: Comparative Life-Cycle
+     Assessment for Electronics Design. Proc. ACM Interact. Mob. Wearable Ubiquitous
+     Technol. 8, 1, Article 29 (mar 2024), 29 pages. https://doi.org/10.1145/3643561
+[73] Junyi Zhu, Lotta-Gili Blumberg, Yunyi Zhu, Martin Nisser, Ethan Levi Carlson,
+    Xin Wen, Kevin Shum, Jessica Ayeley Quaye, and Stefanie Mueller. 2020. Curve-
+     Boards: Integrating Breadboards into Physical Objects to Prototype Function in
+     the Context of Form. In Proceedings of the 2020 CHI Conference on Human Factors
+      in Computing Systems (Honolulu, HI, USA) (CHI ’20). Association for Computing
+     Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/3313831.3376617
+[74] Jingwen Zhu, Lily Winagle, and Hsin-Liu (Cindy) Kao. 2024. EcoThreads: Proto-
+     typing Biodegradable E-textiles Through Thread-based Fabrication. In Proceed­
+     ings of the CHI Conference on Human Factors in Computing Systems (Honolulu,

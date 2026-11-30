@@ -1,0 +1,668 @@
+[page 1]
+Constraint-Driven Robotic Surfaces, At Human-Scale
+
+          Jesse T. Gonzalez                Sonia Prashant                 Sapna Tayal
+          jtgonzal@cs.cmu.edu             sprashan@andrew.cmu.edu            sapnat@andrew.cmu.edu
+       Carnegie Mellon University           Carnegie Mellon University           Carnegie Mellon University
+            Pittsburgh, PA, USA                    Pittsburgh, PA, USA                    Pittsburgh, PA, USA
+
+             Juhi Kedia                   Alexandra Ion                  Scott E. Hudson
+        jkedia@andrew.cmu.edu              alexandraion@cmu.edu              scott.hudson@cs.cmu.edu
+       Carnegie Mellon University           Carnegie Mellon University           Carnegie Mellon University
+            Pittsburgh, PA, USA                    Pittsburgh, PA, USA                    Pittsburgh, PA, USA
+
+ABSTRACT
+Robotic surfaces, whose form and function are under computational
+control, ofer exciting new possibilities for environments that can
+be customized to ft user-specifc needs. When these surfaces can be
+reprogrammed, a once-static structure can be repurposed to serve
+multiple diferent roles over time. In this paper, we introduce such
+a system. This is an architectural-scale robotic surface, which is
+able to begin in a neutral state, assume a desired functional shape,
+and later return to its neutral (fat) position. The surface can then
+assume a completely diferent functional shape, all under program
+control.
+  Though designed for large-scale applications, our surface uses
+small, power-efcient constraints to reconfgure itself dynamically.
+The driving actuation force, instead of being positioned at each
+"joint" of the structure, is relocated to outer edges of the surface.
+Within the work presented here, we illustrate the design and imple­
+mentation of such a surface, showcase a number of human-scale
+example functional forms that can be achieved (such as dynamic
+furniture), and present technical evaluations of the results.
+
+KEYWORDS
+Human Scale Interaction, Shape-Changing Devices
+
+ACM Reference Format:
+Jesse T. Gonzalez, Sonia Prashant, Sapna Tayal, Juhi Kedia, Alexandra Ion,
+and Scott E. Hudson. 2023. Constraint-Driven Robotic Surfaces, At Human-
+Scale. In The 36th Annual ACM Symposium on User Interface Software and
+Technology (UIST ’23), October 29–November 01, 2023, San Francisco, CA, USA.
+ACM, New York, NY, USA, 12 pages. https://doi.org/10.1145/3586183.3606740
+
+1  INTRODUCTION                                     Figure 1: By constraining the cells of our robotic surface in
+                                                             various patterns, we are able to create robust, human-scaleShape-changing structures enable tangible interfaces and inter­
+                                                               structures that "pop out" of a living room wall (a-d). Theseactive environments. Since their form, and hence function, can
+                                                               constraints are added and removed through the computer-be established under computational control, they ofer interesting
+                                                              controlled rotation of a rigid clamp, which adds mountainnew possibilities for highly adaptive objects. Fittingly, these shape-
+                                                    and valley folds (f) to an otherwise rigid surface (e). Onceshifting surfaces have a diverse history of implementations. To
+                                                                 constrained, a squeezing force (located at the top and bottomname a few: 4D-printed structures, that deform in response to an
+                                                            edges of the structure) pushes the cell columns out-of-plane,
+                                                      and locks them in position. Our surface can render shapes in
+                                                            a few seconds or less, allowing for the possibility of real-time
+This work is licensed under a Creative Commons Attribution-NonCommercial
+International 4.0 License.                                            user interactions.
+
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+© 2023 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-0132-0/23/10.
+https://doi.org/10.1145/3586183.3606740
+
+[page 2]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                   Gonzalez et al.
+
+external trigger (e.g., heat) [38]; foldable origami-inspired materials,
+that can be bent into 3D shapes using embedded actuators (e.g.,
+shape memory polymers) [31]; and robotic constructs known as
+shape displays [8, 26], which consist of many (perhaps hundreds
+of) actuators that drive the change in shape by repositioning their
+parts.
+  Such shape displays ofer the highest fexibility in terms of the
+number of shapes that can be formed. However, this comes at a
+cost. Beyond requiring an actuator (e.g., motor) at each confgurable
+bit, the actuator must be strong enough to hold its position under
+load. Such actuators are not only pricey, but also power-hungry,
+which further require expensive equipment, such as sophisticated
+power supplies. To mitigate the cost and implementation issues, the
+demonstrated capabilities are often limited to low-force and often
+small-scale applications (data physicalization, or manipulation of
+lightweight, centimeter-scale objects).
+   In this paper, we propose a shape-changing robotic surface that
+is designed for large-scale applications, but still uses small, power-
+efcient actuators to reconfgure itself dynamically. The key to our
+material is this: instead of driving the shape change at many points
+(i.e. at each hinge of our structure), we simply constrain its shape,
+and relocate the transformative actuation force to the outer edges
+of our surface.
+
+1.1  Constraint-Driven Robotic Surfaces
+We introduce a reconfgurable surface which is able to begin in a                                                              Figure 2: A physical ripple efect (resembling a stadium wave)
+neutral — in this case fat — state, and then under computational                                                            propagates across the wall, reminding a nearby user to grab
+control, assume a desired functional shape. The material can later be                                                                 their umbrella. The makeshift shelf has a small divot to
+returned to its neutral state, and then assume a completely diferent                                                                cradle the umbrella.
+functional shape. Our surface works at human-scale — larger than
+the typical hand-scale of many HCI devices, but still designed to ft
+alongside room-scale structures. It uses a series of actuated columns
+each made up of a linear collection of identical cells, with bending           (3) An exploration of the application space, within the context
+joints between each pair of cells. Rather than directly actuating each             of interactive architecture.
+bend, which would require powerful, heavy, and expensive motors,
+cells establish constraints on the bend angle at each joint using    2  LIVING WITH ROBOTIC SURFACES
+small, lightweight, and inexpensive actuators. Once constraints
+                                                               Lee is an imagined person, living in a small apartment full of robotichave been established, bending actuation is then provided by a
+                                                                         surfaces. Their space is too cramped for roving robotic agents,simple but more powerful system which presses from the ends of
+                                                                 but nevertheless, Lee’s apartment is flled with functionality —the columns in order to achieve and hold the fnal desired shape.
+                                                                       neatly concealed within the walls and foors of their home. Though  The work presented here details the design and implementation
+                                                                       Lee’s story is fctional, the shape-changing surfaces that they willof our material, which we refer to as a "constraint-driven robotic
+                                                                encounter are all realizable by our system today.surface". We include techniques that make partial use of a layered
+                                                               Wearing a coat and carrying a bag of groceries, Lee enters theirfabrication method which simplifes construction. We consider a
+                                                                apartment and is greeted by a subtle waving gesture from the wallnumber of example functional forms that can be achieved, and
+                                                                       across the room. Lee would like to take of their coat, but they frstpresent some simple technical evaluations that test strength and
+                                                              need a spot to set down their bag of groceries — fortunately, a shelfstifness of the material when deployed.
+                                                             emerges from a portion of the wall beside them (Figure 3). As Lee
+                                                                           sets down the bag, a coat hook descends from the wall (3b). Lee1.2  Contributions
+                                                             hangs up their jacket, grabs the groceries again (3c), and goes into
+The main contribution of this work is the concept of constraint-                                                                   the kitchen. As Lee leaves, the coat is raised upwards, out of the
+driven robotic surfaces. We make the following specifc contribu-                                                               way, and the shelf collapses back into the wall, its purpose served
+tions:                                                                       (Figure 3d-f).
+    (1) A technique for surface reconfguration through programmable    A bit later, Lee returns to the living room with a meal in hand,
+       constraints.                                               ready to eat. A small table rises from the ground – a bit low, but
+    (2) A novel structure for a bendable column, and the associated      Lee doesn’t mind sitting on the foor (Figure 4). The furniture folds
+       fabrication method.                                           fat once it’s no longer in use.
+
+[page 3]
+Constraint-Driven Robotic Surfaces, At Human-Scale                                              UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+                                                             Figure 4: A tables rises from the foor, shifting into place in
+                                                                     just a few seconds (a-e). It is able to hold the 2 kg pitcher of
+                                                          water (f) without any visible defection.
+
+Figure 3: From the wall, a small shelf emerges (a), able to      "material" and "machine". Such surfaces, however, are difcult to
+support loads such as the grocery bag in (b). This temporary      construct if we insist on directly actuating every joint. If we want
+holding spot allows a human user to (for example) remove     something that scales as a material does, then we instead might
+their coat, and hang it on a hook that pops out of the wall     want to examine a constraint-driven solution.
+(c). When the shelf is no longer needed, it folds back into the
+wall (d,e,f), and the coat hook rises out of the way (f).         3  RELATED WORK
+                                                               There is an ongoing fascination, shared by many researchers, around
+                                                                    bringing the dynamism of software into the physical world [3, 34].
+  Lee has some work to catch up on, so they turn back towards      This is not a straightforward task — physical objects are much
+their wall and solicit a small desk for their laptop (Figure 5). Lee      harder to reconfgure than digital ones.
+has been sitting for a while and would like to work while standing
+up, so the wall adjusts the height of the desk.                     3.1  Tangible, Shape-Changing Interfaces
+   Afterwards, Lee decides to settle in for some reading. As they      Perhaps the most recognizable style of shape-shifting interface is
+lean against the wall behind them, the vertical surface transforms      the “pin display” and its variants [22]. These devices consist of indi­
+into a reading nook (Figure 6). An "appendage" emerges as well,      vidually controlled physical “bits”, arranged in a two-dimensional
+angling a nearby gooseneck lamp to illuminate Lee’s book for the       array, that can each move up and down to alter the overall topogra­
+evening (6b,c).                                              phy of a surface. The pins are typically motorized, driven by linear
+  The next day, when rain is forecast, Lee’s wall reminds them to      actuators [8], though pneumatic control schemes have been studied
+take their umbrella with them before they leave (Figure 2).             as well [37]. The handheld [45] and tabletop [30] demonstrations of
+  The robotic functionality in Lee’s apartment is seamlessly in­      these interfaces are compelling, and there is interest in expanding
+tegrated into their environment — it lies in the space between      such shape-shifting surfaces to the architectural scale [16, 36].
+
+[page 4]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                   Gonzalez et al.
+
+                                                              Figure 6: Our robotic surface forms a small canopy — a person
+                                                        can sit underneath, and use it as a cozy reading nook (a). To
+                                                                 signal the user to engage with the space, one column of the
+                                                               robotic surface forms an appendage and pushes a nearby
+                                                         gooseneck lamp (b-d), angling it downward and illuminating
+Figure 5: A lightweight desk emerges from the wall in seconds                                                            the seating area.
+(a-c), easily able to support a laptop computer (d). In this
+example, the user would prefer to work while standing, so
+the desk raises the laptop to a comfortable height (e).             actuate one-dimensional hinges and folds, deforming the surface.
+                                                                      (This is closer to the approach we take in this work).
+                                                                These joints can be motorized [2], but many researchers instead
+  However, the construction of pin displays makes this level of      leverage material properties (i.e. shape memory polymers) in order
+scalability a challenge. In these interfaces, there is a unique actua­      to trigger a shape change [42]. These composite materials lend
+tor for each physical bit, and the shape-change capabilities of the      themselves well to miniaturization [5]. However, at larger scales,
+surface are dictated by the size and strength of those actuators.      these types of actuators are often under-powered. Such challenges
+Practically, this often limits us to smaller areas, and lightweight      are familiar to roboticists; we discuss this further in the next section.
+object manipulation.
+  At larger scales, researchers have tried to solve this problem     3.2  Serpentine and Continuum Robots
+by using latching mechanisms. Je et al. [18] demonstrate a shape-    Many researchers look to the natural world for insights, and in the
+shifting foor — a single large actuator sweeps across the surface,      realm of shape-change, the snake is a frequent source of inspiration.
+adjusting the height of physical bits one row at a time. After each     The resulting serpentine robots have earned a good deal of attention,
+confguration step, a brake (one for each bit) locks the piece in     due to their ability to bend and wiggle their way through complex
+place. The resulting surface is robust (a user can stand on it), but      environments [24]. Typically, these robots are built with a motor at
+the transformation process takes a long time. Researchers have      each joint, for maximum confgurability [40, 41].
+also explored infatable surfaces [36, 37]. This technique has the       HCI researchers have adopted some of these designs for use as
+advantage of being soft and clearly safe for human interaction, and      “one-dimensional” shape-changing interfaces such as LineFORM
+additionally, can be collapsed into a fat state.                      and ChainFORM [25, 26]. But there are challenges associated with
+  One constraint of pin-like shape displays (both motorized and       directly driving each joint — the structure becomes heavy, and
+pneumatic) is that their rendering capabilities are limited to “2.5”      difcult to actuate at greater lengths. As a result, these interfaces
+dimensions — overhangs and voids are impossible to achieve [34]. A      are usually designed to sit fat on a table or other surface (as opposed
+diferent approach leverages origami-inspired techniques (bending       to bending out-of-plane).
+and folding) [4]. Like pin displays, these “self-folding” surfaces       Some of these issues are addressed by continuum robots. These
+also start in a fat state. But instead of actuating two-dimensional      designs feature tendons, threaded through a tubular structure, that
+subsections (moving them orthogonally), these techniques instead      are pulled to alter the overall curvature of the robot. The powerful
+
+[page 5]
+Constraint-Driven Robotic Surfaces, At Human-Scale                                              UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+Figure 7: Our robotic surface consists of four fully-actuated columns, fanked by two decorative columns (a). Each column
+contains seventeen double-hinged cells, which can be constrained in either a valley (l), rigid (m), or mountain (n) orientation.
+These constraints are achieved by rotating a plastic clamp with a low-cost servo motor (e,f). For each cell pair, the clamp
+prevents either one or both sets of hinges from opening. After confguration, a belt-drive system (g) squeezes the column
+endpoints together, resulting in a rendered shape (c). This process is illustrated in (h-k), which models unconstrained hinges as
+fxed-length tendons, and models constrained hinges as ultra-stif springs. The frst and last cells are attached to servo motors
+(b,d), used for deployment and retraction procedures. All electronics within the column draw power from a shared 6V bus,
+running on fexible cables that are integrated into the cell structure. However, the servo motors attached to the topmost cell (b)
+are powered by a 7.4V rechargeable battery, to compensate for a small voltage drop across the column.
+
+actuation (motors that pull the tendons) is moved outside of the      construction process, these kinetic, "pin-display-esque" walls ex­
+main structure.                                                                      ist primarily as art installations today. Within HCI, research in
+   In traditional implementations, multiple curves require multiple      actuated architecture has mostly centered around controlling the
+sets of tendons. However, some roboticists instead approach this      in-room position of free-standing walls. When attached to motor­
+by using one set of tendons, but then altering the stifness of the       ized platforms, these roving structures can support automatic room
+robot (i.e. constraining it) at various points along their primary       partitioning [28], or form “just-in-time” surfaces for virtual reality
+axis [7, 20, 43]. Once these continuum robots are appropriately      experiences [35, 44]. In these instances, however, shape-change is
+stifened, the actuating tendon then pulls the robot into a newly-      limited to adjusting the overall height of the wall.
+defned shape. This constraint-driven technique is what we adopt        Non-rectangular surfaces, when built from an combination of
+and expand upon in our work.                                          active and passive truss members, can change form as well[21].
+                                                            These mesh-based approaches are typically accompanied by an
+3.3  Actuated Architecture                                  inverse design pipeline[14] — users specify multiple "keyframes",
+                                                            and a software system generates construction plans for a structureWhile not traditionally thought of as a "user interface", there has
+                                                                         that can alternate between these pre-specifed states.been recent interest in using the built environment (i.e. architecture)
+                                                          To achieve greater shape fexibility in the "post-construction"as an interactive medium [13]. Shape-shifting walls, foors, and
+                                                                     phase, some researchers have embraced a fully-actuated, modularfurniture can greatly impact how we experience environments
+                                                                 design for reconfgurable structures [15, 33]. Within this line of[12], collaborate with others [11], adjust our posture [9], and move
+                                                                work, a popular demonstration is self-assembling furniture — chairsthrough physical space [27].
+                                                          and tables that are composed, for instance, of multiple spherical   Walls, in particular, are ubiquitous in our daily life, and have
+                                                                        robots. The assembly process is fascinating to watch, but therethe potential to support rich, engaging interactions — transforming
+into multi-use structures [16]. But perhaps due to their expensive
+
+[page 6]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                   Gonzalez et al.
+
+are limitations regarding power and speed, particularly for larger
+structures.
+  An apparent conclusion is that the “actuators-everywhere” ap­
+proach is difcult to implement at the architectural scale — at least
+when the actuators are responsible for driving the shape-change.
+Our strategy is to instead adopt the constraint-driven tactic seen
+in some serpentine robots, moving the powerful actuators to the
+edges of the structure, as opposed to the joints.
+
+4  BUILDING ROBOTIC SURFACES AT
+  HUMAN-SCALE
+It is rare to see a slim robotic arm that can contend with human-scale
+forces. In most designs, since the end efector is relatively free to
+move (connected only to the last link of the kinematic chain), power-
+hungry motors are required at each joint to hold the assembly in
+                                                            Figure 8: A fat, pre-cut sheet (left) can be folded to formposition. At the number of junctions increase, the torque demands
+                                                         a column of double-jointed cells (right). While ultimately,become greater and greater, adding weight and expense to the
+                                              we used fasteners and 3D-printed pillars in our prototypemachine. Though this is often acceptable in an industrial setting, it
+                                                      columns (for quick repairability during the research phase),is impractical to build a shape-changing surface in this manner —
+                                                        our design is intended to support this style of foldable con­particularly if we’d like such surfaces to become ubiquitous in the
+                                                                    struction.built environment.
+  A more lightweight and scalable option is to take advantage of
+joint constraints (often seen in fexible, continuum robots). Under
+this paradigm, the heavy, powerful actuators are brought to the      the earliest stages of this research. Planar fabrication processes,
+edges of the surface, leaving only lightweight "constraining" actua­     such as those used in circuit board production (i.e. laser cutting,
+tors at the joints. This is one of the key ideas in our implementation,      layup/bonding) are highly scalable, and our procedure is designed
+which allows us to create robotic materials that can be integrated      to be achievable within the context of this already-mature manu­
+into the surfaces around us.                                             facturing pipeline. Both FR4 and PET are common materials in this
+                                                                         process, which led us to choose an FR4-PET composite as our base
+4.1  System Overview                                           material. (The high strength-to-weight ratio is also desirable.)
+Our prototype surface is a semi-modular material — it consists of          Cells were fabricated in groups of three, as shown in Figure 9. To
+multiple independent columns (in our prototype we provide four,      begin, two sheets of a heat-activated adhesive, each with a paper
+but additional copies can be added), each comprising seventeen      backing, were bonded to the front and back sides of a metalized PET
+double-jointed cells. By rotating a rigid clamp with a low force servo      flm1. Bonding was achieved with an of-the-shelf heat press2, at
+motor, each cell pair can be constrained in one of three orientations:     120◦C for 3 seconds. After cooling, the paper backing was removed,
+a mountain position, a valley position, and a coplanar (fat) position.     and the cell pattern was laser cut3 into the PET-adhesive composite.
+When the endpoints of each column are squeezed together, the      This layer was then sandwiched between two externally-machined
+structure buckles out of plane, and the column forms a curve that is     FR4 sheets4, along with six fexible fat (FFC) cables5, and bonded
+governed by the cell constraints (Figure 7). Each column functions       at 180◦C for 20 seconds. (To ensure consistent alignment, we found
+as a "cross-section" of a larger three-dimensional surface.                     it helpful to add a small amount of masking tape around the edges
+  The cells themselves are designed with a planar manufacturing       of the still-to-be-laminated layers.)
+process in mind, initially intended to be folded and assembled from         Following the bonding process, cell segments were manually cut
+a single fat sheet (Figure 8). This sheet is a laminated, FR4-PET     from their parent sheets, and the exposed FFC cables were attached
+composite: the rigid outer layers serve as lightweight skeleton, and      to individual circuit boards, joining the cells electrically (Figure
+the fexible inner layer works as an integrated hinge. (Similar rigid-       9d,e). Note that each group of three cells contains at least one "half­
+fex constructions can be seen in [19, 29]). For ease of prototyping,      piece" at its end (Figure 9e), which is connected via a "jumper" board
+we opted to replace the "pillars" of the cell with 3D-printed PLA       to another group of three cells (mating with a corresponding "half­
+components, allowing for faster disassembly and reassembly during       piece"). At scale, these extra jumper boards may not be necessary, as
+development (Figure 7f). (These "hybrid" cells are the ones that      a rigid-fex PCB manufacturing process could ensure connectivity
+we feature in all our application scenarios, mechanical tests, and      without the use of external components [17]. Cells in a column all
+supplementary video.) A single cell is 65 mm on each side, and      share power connections for the motor-driven clamps, and each cell
+weighs 140 grams (including all internal components).
+
+                                                                                            10.05 mm, McMaster-Carr 7538T11
+4.2  Cell Fabrication and Assembly                     2CREWORKS 15"x15" Heat Press
+                                                                                       3Rabbit Laser RL-80-1290
+Because we are interested in shape-changing surfaces at archi­       40.8mm, JLCPCB
+tectural scales, mass-manufacturability was front-of-mind from      5JUSHUO JS05A-30P-100-4-8
+
+[page 7]
+Constraint-Driven Robotic Surfaces, At Human-Scale                                              UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+                                                            Figure 10: Circuit boards for driving small servo motors (a)
+                                                      and larger gearmotors (b), one pair per column. The gearmo-
+                                                                  tor control frmware runs on a Raspberry Pi Pico.
+
+                                           A standard PID controller has some difculty steering the col­
+                                               umn endpoints along the rail. Because the shape of the column is
+                                                                     constantly changing, there are many non-linearities in the system
+                                        — the same force from the gearmotor can have diferent efects on
+                                                                   the endpoint movement, depending on both the column confgu­
+                                                                       ration and the deployment status. For instance, in Figure 11b, the
+                                                           column starts in a "stifer" state, closer to the vertical than in Figure
+                                                                         11c. As a consequence, the endpoint in (b) does not move as far
+                                                                    as the endpoint in (c), even when they are subjected to the same
+                                                                     control signal. To compensate for this, our lower-level controller
+Figure 9: Fabrication process for our double-jointed, confg­     runs two feedback loops: an inner loop that ramps a PWM signal
+urable columns. PET-adhesive composites are laminated then      to maintain a constant velocity, and an outer loop that generates
+and laser-cut (a). The patterned sheet is then sandwiched be­     a target velocity as a function of position error. This allows for
+tween two FR4 plates (b), alongside several FFC cables, and     smooth-running control in any column confguration. (We also
+laminated (C). The completed FR4-PET composite is shown      get the added beneft of speed control, which can allow for more
+in (d). The exposed FFC cables are attached to a connecting      "animated" or expressive movements.)
+PCB (e). A small servo motor is attached to a mounting plate         In addition to axial movement, we can also control the angular
+(f). This mounting plate is attached to two PLA 3D-printed       position of the endpoint cells. Servo motors8 at the ends of each col­
+frames, which are fastened to the composite (g). SLA 3D­    umn are sufcient to raise the structure out of plane in a controlled
+printed clamps are added, and the structure is fnalized (h).       fashion (Figure 7), and are used primarily for the deployment and
+                                                                         retraction procedures described in Section 5.
+
+has a unique data line for receiving servo commands. (We discuss     4.4  Power, Modularity, and Mounting
+a more extensible, daisy-chaining scheme in Section 7.)
+                                                          Each column of our surface can be constructed and controlled
+  By rotating a passive, 3D-printed clamp (Figure 7e,f), we are
+                                                                   independently, which allows us to extend the surface by adding
+able to constrain each cell pair in a either a mountain, valley, or
+                                                                       additional identical copies. We built two dedicated driver boards
+rigid orientation. This clamp is driven by low-cost servo motor6,
+                                                                         for each column — one to control the smaller motors that confg­
+which we mount on a small FR4 plate (Figure 9f). This motor plate
+                                                                 ure the column hinges (Figure 10a), and one to control the larger
+is attached to two 3D-printed frames, and the entire assembly is
+                                                               gearmotors that move the column endpoints (Figure 10b).
+then fastened to the PET-FR4 laminates (Figure 9g,h).
+                                                           The driver board for the servo motors is attached to the bottom
+                                                                                      cell of the column as shown in Figure 7d, it and travels with the cell
+4.3  Endpoint Actuation                                                                    as it moves along the linear rail. It receives instructions over I2C
+The endpoints of each column (the frst and last cell) can be moved     from a master computer, and sends PWM signals to each of servo
+axially, squeezing and stretching the chain of cells that sit in-     motors in the column. These servo motors run of a 6V supply that
+between. A pair of belt-drive assemblies control the endpoint po­        is routed the integrated fex cables in the FR4-PET composite.
+sitions, pulling them along a two meter aluminum rail. These belt       The driver board for the gearmotors is stationary, located at the
+drives are where our more powerful gear motors7 appear. An inte­     bottom of the rail near the gearmotors themselves (Figure 7e). An
+gral worm gear at the output shaft prevents back driving, so after      onboard Raspberry Pi Pico runs a low-level position controller, and
+the endpoints are moved into position, the device consumes no      receives high-level position commands from a master computer
+power. (This is important for surfaces that may be used as furniture,      over a USB connection.
+and will be static for long periods of time.)                         The linear rail is a two-meter v-slot aluminum extrusion, with
+                                                               a 20mm x 40mm cross section. Belt drives for both the top and
+6EMAX ES08MA II
+7E-S Motor 5840WG-555PM-17-EN                                                   8DS5160, 60 kg-cm
+
+[page 8]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                   Gonzalez et al.
+
+                                                                     four Raspberry Pi Picos shown in Figure 10b (one microcontroller
+                                                                  per column).
+                                                            Through a remote Python REPL, we can use the high-level API
+                                                                         to alter individual joint constraints (mountain/valley/rigid); control
+                                                                    the position, velocity, and angle of column endpoints; and trigger
+                                                                          scripted movement sequences. These scripted movement sequences
+                                                                     (such as our deployment/retraction procedures, or pre-defned joint
+                                                                confgurations for common shapes) are themselves written with
+                                                                     the high-level API. During development, we would often construct
+                                                               shapes by SSH-ing into the Pi 3B and using the Python REPL to
+                                                                        adjust joints and move endpoints.
+                                                          Our low-level API is used for driving the column endpoints with
+                                                               a DRV8874 IC (see Figure 11 for the nested feedback loops that
+                                                     make up this motor controller). Our frmware accepts simple, "G­
+                                                                         code-like" commands over a USB serial port, and can act as either
+                                                               a velocity or a position controller. (During normal operation, we
+                                                         do not send these commands directly; rather, this is done via the
+                                                            Python API).
+
+                                               5  HEURISTICS FOR CONTROL
+                                                     By design, the mechanics of our shape-change procedure are rela­
+                                                                           tively straightforward (simply confgure a column, then squeeze
+                                                                   the endpoints together). Still, there are some subtleties that bear
+                                                                          discussing, as the nonlinear behavior of our robotic columns is not
+                                                               always intuitive.
+                                                  When considering how to control a novel structure, it’s helpful
+                                                                       to construct a rough model of the system dynamics. For our sur­
+                                                                                 face, we can describe each column as a collection of square-shaped
+                                                                              rigid bodies, connected by pairs of ultra-stif springs. (See Figure 7,
+                                                         where the blue and yellow markers represent clamping forces at
+Figure 11: Since a column can be confgured in many diferent      the valley and mountain hinges respectively.) This small amount
+ways, and because additional shape-change happens during       of compliance is explicitly used in our deployment and retraction
+the deployment process, there are many nonlinearities in our      procedures; so representing the hinges as simpler, revolute joints
+system response. The same force, applied at the endpoints of     would not be entirely sufcient.
+a column, may result in a diferent displacement depending         Conceptually, confguring a column is akin to removing one (or
+on the initial confguration (b,c). We solve this by adding an       zero) clamping springs from each cell pair. Each newly unclamped
+inner loop to our position controller (left), that drives the      hinge can be represented as a fxed-length cable, which will be
+column endpoints at a consistent velocity irrespective of the      pulled taut when the corresponding cell pair is bent at 45 degrees
+confguration. The target velocity is function of the real-time      (Figure 7).
+position error (it is a linear function, with a confgurable            It’s also useful to draw a distinction between our system of
+limit). The proportional and integral gains transform the      winged, double-jointed cells, and a more “textbook” kinematic chain.
+real-time velocity error into a PWM signal that maintains      Importantly, while the latter chain remains at a constant length
+the target velocity.                                                   regardless of the joint confguration, our robotic column grows in
+                                                                   length as the tucked-in wings unfold from between the cells (Fig­
+                                                                 ure 12). This has implications for our control strategies (endpoint
+                                                                        positioning) as well as the space of shapes that we can render.
+bottom cell run on this rail. Two 3D-printed brackets, at the ends
+of each rail, are used to bolt the assemblies to a free-standing wall     5.1  Deploying Shapes
+or horizontal base.
+                                               When a column is in its fully-retracted (fat) state, squeezing it
+                                                            from the edges will not trigger any transformation. The sequence
+4.5  Software Pipeline                                         of mountain and valley constraints has no efect here — the cells
+To demonstrate the actuation capabilities of our robotic surface, we       will simply push against each other until the axial motors stall.
+built a lightweight software system, used to reconfgure columns,       Similarly, if the “crest” of the column lies below the line-of-action
+pre-program shapes and initiate transformations. It consists of (1) a      imposed by the cell endpoints (Figure 13), then a squeezing motion
+custom, high-level Python API, running on a Raspberry Pi 3B, and       will only bring the column back to a neutral position (as opposed
+(2) a custom, low-level motor control API, running on each of the       to popping it out-of-plane).
+
+[page 9]
+Constraint-Driven Robotic Surfaces, At Human-Scale                                              UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+Figure 12: When the joints of a typical snake-like robot are
+articulated (right), the overall length of the robot does not
+change. However, in our double-hinged construction (left), a
+column will grow length as its joints rotate. This change in
+length has implications for our control techniques, as well
+as the space of shapes we can achieve.
+
+  To successfully deploy a column, we must frst move it from a
+“retractable” state (crest below the line-of-action) to a “deployable”     Figure 13: A confgured column (a) may exist in a bistable
+state (crest above the line-of-action). However, since the length       state. The mechanical singularity is depicted in (c) — though
+of the column increases as the unclamped wings unfold, there is a     the endpoints are fxed, the column has slightly grown in
+region between these two states where cells are squeezed together –     length (see Figure 12), and the folded hinges act as internal
+this forms a small mechanical energy barrier that we must overcome      springs, pushing the cells apart. From this state, the column
+(Figure 13c). Put another way, the column exhibits a degree of      will snap to either (b) or (d), depending the external distur­
+bistability. Near this energy barrier, spring forces in the hinges      bance. In state (b), the crest of the column is below the line
+will push the column into either the deployable or retractable state.     of action imposed by the endpoints, so squeezing the column
+(Anecdotally, colleagues who have physically interacted with the      will return it to state (a). In state (d), the crest of the column is
+wall have described this feeling as “magnetic”.)                    above the line of action, so squeezing the column will deploy
+  While a user can transverse this energy barrier by physically     the shape.
+pushing or pulling on a column, an automated control strategy is
+often more desirable. To allow for this, the frst and last cells in
+our columns are attached to servo motors (Figure 7), which can      the endpoint line-of-action. With precise timing, we can “catch”
+tilt these endpoints out-of-plane. Importantly, since the pivot is      the crest at the right moment, squeeze the endpoints together, and
+located on the side of the cell closest to the wall (the opposite of a      return to the neutral (fat) state. The entire sequence occurs within
+typical valley fold), this rotation also creates additional space for      a one-second timeframe – the squeeze is initiated approximately
+the newly-lengthened column to pass through. Once the crest is      300 ms after the stretch. (Once empirically determined, we used
+sufciently out of plane, we can return the endpoint to its original       this timing for all application examples without issue).
+fat state.                                                      Even though this is an open-loop routine, we are able to reliably
+  From here, deployment becomes more intuitive. Moving the col­       retract the columns using this “stretch-oscillate-squeeze” approach.
+umn endpoints closer together will cause the confgured structure         Still, for a more robust procedure, it may be benefcial to add an
+to bend, and the desired shape is achieved.                            accelerometer to our FR4 cells, and leverage orientation data from
+                                                                    the structure (see section 6 for a brief discussion).
+5.2  Retracting Shapes
+The bistability that we encounter during deployment adds some     5.3  Axial Movement
+complexity to the retraction process as well. To retract a shape, we      In the procedures so far, we’ve only considered manipulating the
+begin by driving the endpoints of the deployed column back to their      position of one endpoint; the other has remained fxed. However,
+original position. At this point, however, we are still on the “wrong       in our columns, both the frst and last cells can be driven indepen­
+side” of the energy barrier — and unlike the deployment procedure,      dently along a linear rail. This allows us to alter the deployment
+we can not rely on the endpoint servos to push the column over this       trajectory as well as the resultant shape. In Figure 6 for example,
+boundary. (Flush with the rest of the wall, these frst and last cells    we squeeze our columns from the bottom rather than the top, ar­
+are already at or near their minimum angular position.) Instead,      riving at an alcove-like structure that a person can sit underneath.
+we drive the endpoints even further apart, stretching the column      In Figure 7, we squeeze both top and bottom endpoints together
+as far as the confguration allows. This quick motion triggers an      simultaneously, so that during deployment, the crest of the column
+oscillation within the column, and the crest bobs above and below       travels perpendicular to the surface (as opposed to an upward or
+
+[page 10]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                   Gonzalez et al.
+
+downward angle). This latter type of motion is particularly rele­
+vant for robotic manipulation tasks, for which we require position
+control of an end efector at multiple points along a trajectory.
+   In addition, we can axially reposition the deployed columns, by
+moving both endpoints in the same direction. (The position control
+loop described in Section 4.3 helps keep these endpoints in sync —
+without it, we are at risk of damaging the column by over-stretching
+or over-squeezing.) This is how we achieve the adjustable-height
+desk in Figure 5, and the “wave” greeting in Figure 2.
+
+6 MECHANICAL CHARACTERIZATION
+One of the main contributions of our work is a lightweight robotic
+material capable of withstanding human-scale forces. During the
+development of our application scenarios, we found that the sur­
+face could handle common household objects (full pitchers of wa­
+ter, laptop computers, cast-iron pans) without any visible trouble.
+Specifcally, we tested the two-column shelf confguration (shown
+in Figure 5d) at loads up to 5 kg (11 lb), and our system was able
+to move these loads vertically at 12 cm/s. This load capacity is
+shape-dependent. A surface confguration made with "triangular
+supports" (see the right-most column in Figure 6a) is most robust,
+and when constructed with two columns, this "reinforced shelf"
+was able to handle loads of 7 kg before noticeable fatigue. (Note     Figure 14: Mechanical tests for cell pairs in multiple con-
+that for the above examples, we did not test to failure; see the next      fgurations. (a) Compression test on cells with both hinges
+section for these characteristics).                              clamped mounted in a 45° degree angle. They can withstand
+  For a more precise characterization, we measured the forces     302 N of force. (b) Compression test with only the bottom
+on our cells in the three confgurations of clamping and under     hinge clamped yields 486 N of strength. (c) Tensile test on
+tension and compression. We performed three tests, as outlined in       cells with the top hinge clamped shows 126 N of strength.
+the following subsections. We used a Mark-10 ESM303 Motorized
+Tension/Compression Test Stand with a 1.5 kN load cell for all tests.
+
+  Compression - both hinges clamped. Bending forces are gener­
+ally of most concern to our robotic column. To evaluate these, we
+mounted two cells onto a custom made jig that positions them in
+a 45° angle. In this setup, we clamped both hinges to produce our
+rigid connection and performed a compression test, i.e., pushed the
+load cell down onto the cell. We show the test setup and the results
+in Figure 14a. Our test shows that the cells can withstand up to
+302 N.
+                                                              Figure 15: Test confguration for cell pairs (a-c). Failure occurs
+  Compression - bottom hinge clamped. Next, we were interested      at the SLA 3D-printed clamp (d) circled in red.
+in how much force the cells can withstand if the only the bottom
+hinge is clamped, while the top hinge can extend. We kept the same
+                                                  we still prefer for the clamp to be the frst component to fail, since
+test setup and only altered the clamping confguration, as shown
+                                                                                                     it is the easiest component to replace.
+in Figure 14b. The force that it can withstand is higher at 486 N,
+where it started to fail. The increase in strength is contributed by    7  DISCUSSION, FUTURE WORK, AND
+the top hinge being in tension, which is more favorable for our
+                                       CONCLUSIONconstruction.
+                                                                           Typically, programmable surfaces make use of a separate actuator
+   Tension - top hinge clamped. Lastly, we tested how our cells per­      for each confgurable bit, with the actuators themselves responsible
+form under tension. As the test setup in Figure 14c shows, we clamp       for driving the shape change in their own local areas. This technique
+the top hinge and pull on the cell. This is the weakest confguration        is difcult to implement at large scales, because a high-powered
+of our robotic column and withstands 126 N before the SLA-printed      actuator is required for each individual cell. Our constraint-driven
+clamp breaks.                                                 approach circumvents this problem. By decoupling the “per-cell”
+  When we test the cell pairs to failure, the failure reliably occurs      actuation from the “driving” actuation (moving powerful motors to
+at the SLA 3D-printed clamp, as shown in Figure 15d. A diferent      the surface boundaries) we are able to achieve human-scale shape
+material choice for the clamp could postpone this breakage — but     change without the use of large motors for each cell.
+
+[page 11]
+Constraint-Driven Robotic Surfaces, At Human-Scale                                              UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA
+
+                                                                             will not scale to longer columns — for better extensibility, we may
+                                                             wish to adopt a daisy-chained control scheme [10].
+                                                                        In our current system, cells are 65mm on each side. If we wish
+                                                                       to increase our resolution (decrease the cell size), we may also
+                                                        want to explore alternate clamping mechanisms. Some possibili­
+                                                                                  ties include stifness control though shape-memory polymers [7],
+                                                                   pneumatically-actuated pressurized joints [32], and electrostatics
+                                                                               [23].
+                                                                                 Finally, future work should go towards making these surface
+                                                        more "expressive". Especially for non-anthropomorphic robots, ex­
+                                                                    aggerated or animated movements can be useful for communicating
+                                                                            intent, and are generally more engaging for human users [1, 39].
+                                                      Some users also enjoy the perceived companionship they get from
+                                                                       objects such as these, particularly as an add-on to an otherwise
+Figure 16: A mock interaction with our robotic surface. A      functional device [46]. Subtle gestures from these robotic objects
+user knocks on a section of the wall (a) and the corresponding      can even mediate human-human communications, while still exist­
+piece pops out of plane (b). A user could potentially use this      ing on the periphery of our attention [6]. Architecture can shape
+as a handle to pull on the column, and shape the surface into     human interactions, and robotic architecture expands this space
+a desirable object. To return the handle to a neutral state, the      even further.
+user might nudge the protrusion (c), and the surface would       Our robotic surface provides a platform for exploring topics such
+retract this piece (d).                                                as these. By adopting a constraint-based confguration method (as
+                                                            opposed to directly driving the joints), we are able to build shape-
+                                                             changing surfaces at human-scale, allowing for rich new interac­
+   Constraints in our system can be quickly added and removed,      tions between people and the built environment. Our fabrication
+and the deployment process takes a few seconds or less. This speedy      technique, which makes use of rigid-fex composites, is not only
+reconfguration means that our surface can support real-time user      accessible to researchers, but can be readily industrialized using
+interactions, which we plan to explore more extensively in future      planar manufacturing processes. Our application examples demon­
+work. In Figure 16, we show a mock example — a user knocks on a       strate the validity of this approach, as we are able to render multiple
+portion of the wall, and the wall “responds” by popping that small       architectural objects (shelves, desks, and alcoves), all from a single
+portion out-of-plane. The user could then use this newly emerged       surface.
+section as a “handle” to pull and sculpt the column into a desired
+shape. If, on the other hand, they decide that they do not need this
+handle, they could give it a nudge (Figure 16c), and watch it retract   REFERENCES
+back into the wall. (While we consider this to be a relatively safe          [1] Lucy Anderson-Bashan, Benny Megidish, Hadas Erel, Iddo Wald, Guy Hofman,
+                                                                               Oren Zuckerman, and Andrey Grishko. 2018. The greeting machine: an abstract
+interaction, users would have to be be mindful of a pinching force              robotic object for opening encounters. In 2018 27th IEEE International Symposium
+that can occur between cells, particularly as a column folds into the            on Robot and Human Interactive Communication (RO-MAN). IEEE, 595–602.
+fat state. A fully-featured, user-facing robotic surface might operate          [2] Christoph H Belke and Jamie Paik. 2017.  Mori: a modular origami robot.
+                                                                               IEEE/ASME Transactions on Mechatronics 22, 5 (2017), 2153–2164.
+similarly to an automatic doorway, reopening upon detection of an          [3] Alberto Boem and Giovanni Maria Troiano. 2019. Non-rigid HCI: A review of
+obstruction).                                                                          deformable interfaces and input. In Proceedings of the 2019 on Designing Interactive
+                                                                                         Systems Conference. 885–906.
+  The interactions that we describe require input sensing, to per­         [4] Sebastien JP Callens and Amir A Zadpoor. 2018. From fat sheets to curved
+ceive both intentional and unintentional user contact. Such sensors             geometries: Origami and kirigami approaches.  Materials Today 21, 3 (2018),
+(i.e. for detecting acceleration, orientation, or capacitance) could             241–264.
+                                                                                                  [5] Shanshan Chen, Jianfeng Chen, Xiangdong Zhang, Zhi-Yuan Li, and Jiafang Li.
+be added to our FR4 column with little or no change to the overall             2020. Kirigami/origami: unfolding the new regime of advanced 3D microfabri­
+structure (the integrated fex cables already provide power and data             cation/nanofabrication with “folding”. Light: Science & Applications 9, 1 (2020),
+connections to each cell).                                                                      75.
+                                                                                                  [6] Hadas Erel, Denis Trayman, Chen Levy, Adi Manor, Mario Mikulincer, and Oren
+  Beyond detecting human touch, adding these sensors would           Zuckerman. 2022. Enhancing emotional support: The efect of a robotic object
+also allow for a tighter control loop. Although we already have           on human–human support quality. International Journal of Social Robotics 14, 1
+                                                                                                         (2022), 257–276.
+closed-loop control over the column endpoints and clamp position,          [7] Amir Firouzeh, Marco Salerno, and Jamie Paik. 2017.  Stifness control with
+the column can still fall into an “unknown” state if it is in an un­            shape memory polymer in underactuated robotic origamis. IEEE Transactions on
+derconstrained confguration (multiple angles under 45 degrees).             Robotics 33, 4 (2017), 765–777.
+                                                                                                  [8] Sean Follmer, Daniel Leithinger, Alex Olwal, Akimitsu Hogge, and Hiroshi Ishii.
+While it’s good to know that we can successfully deploy and retract              2013. inFORM: dynamic physical afordances and constraints through shape and
+shapes with an open-loop approach, additional orientation data              object actuation.. In Uist, Vol. 13. Citeseer, 2501–988.
+would allow for robust, in-situ reconfgurations.                                 [9] Kazuyuki Fujita, Aoi Suzuki, Kazuki Takashima, Kaori Ikematsu, and Yoshifumi
+                                                                                         Kitamura. 2021. TiltChair: manipulative posture guidance by actively inclining
+  Going forward, we may also wish to alter our cell-to-cell commu­            the seat of an ofce chair. In Proceedings of the 2021 CHI Conference on Human
+nication scheme. Currently, each cell in a column receives a PWM              Factors in Computing Systems. 1–14.
+                                                                                            [10] Jesse T Gonzalez and Scott E Hudson. 2022. Layer by Layer, Patterned Valves
+signal from a per-column control board (Figure 10a), which rotates             Enable Programmable Soft Surfaces. Proceedings of the ACM on Interactive, Mobile,
+the associated clamp. However, a separate data line for each cell            Wearable and Ubiquitous Technologies 6, 1 (2022), 1–25.
+
+[page 12]
+UIST ’23, October 29–November 01, 2023, San Francisco, CA, USA                                                                                   Gonzalez et al.
+
+[11] Jens Emil Grønbæk, Henrik Korsgaard, Marianne Graves Petersen, Morten Hen­             Surveys (CSUR) 51, 1 (2018), 1–32.
+     riksen Birk, and Peter Gall Krogh. 2017. Proxemic transitions: designing shape-        [35] Ryo Suzuki, Hooman Hedayati, Clement Zheng, James L Bohn, Daniel Szafr,
+     changing furniture for informal meetings. In Proceedings of the 2017 CHI conference              Ellen Yi-Luen Do, Mark D Gross, and Daniel Leithinger. 2020. Roomshift: Room-
+     on human factors in computing systems. 7029–7041.                                            scale dynamic haptics for vr with furniture-moving swarm robots. In Proceedings
+[12] Erik Grönvall, Sofe Kinch, Marianne Graves Petersen, and Majken K Rasmussen.              of the 2020 CHI conference on human factors in computing systems. 1–11.
+     2014. Causing commotion with a shape-changing bench: experiencing shape-        [36] Ryo Suzuki, Ryosuke Nakayama, Dan Liu, Yasuaki Kakehi, Mark D Gross, and
+     changing interfaces in use. In Proceedings of the SIGCHI Conference on Human             Daniel Leithinger. 2020. LiftTiles: constructive building blocks for prototyping
+      Factors in Computing Systems. 2559–2568.                                              room-scale shape-changing interfaces. In Proceedings of the fourteenth interna­
+[13] Mark D Gross and Keith Evan Green. 2012. Architectural robotics, inevitably.              tional conference on tangible, embedded, and embodied interaction. 143–151.
+      Interactions 19, 1 (2012), 28–33.                                                        [37] Shan-Yuan Teng, Cheng-Lung Lin, Chi-huan Chiang, Tzu-Sheng Kuo, Liwei
+[14] Jianzhe Gu, Yuyu Lin, Qiang Cui, Xiaoqian Li, Jiaji Li, Lingyun Sun, Cheng Yao,            Chan, Da-Yuan Huang, and Bing-Yu Chen. 2019. Tilepop: Tile-type pop-up prop
+     Fangtian Ying, Guanyun Wang, and Lining Yao. 2022. PneuMesh: Pneumatic-              for virtual reality. In Proceedings of the 32nd Annual ACM Symposium on User
+     driven truss-based shape changing system. In Proceedings of the 2022 CHI Confer­              Interface Software and Technology. 639–649.
+     ence on Human Factors in Computing Systems. 1–12.                                    [38] Guanyun Wang, Ye Tao, Ozguc Bertug Capunaman, Humphrey Yang, and Lining
+[15] Simon Hauser, Mehmet Mutlu, P-A Léziart, Hala Khodr, Alexandre Bernardino,             Yao. 2019. A-line: 4D printing morphing linear composite structures. In Pro­
+    and Auke Jan Ijspeert. 2020. Roombots extended: Challenges in the next genera­             ceedings of the 2019 CHI Conference on Human Factors in Computing Systems.
+     tion of self-reconfgurable modular robots and their application in adaptive and             1–12.
+      assistive furniture. Robotics and Autonomous Systems 127 (2020), 103467.               [39] Steve Whittaker, Yvonne Rogers, Elena Petrovskaya, and Hongbin Zhuang. 2021.
+[16]  Jiayi Hong, Xiyao Wang, Aluna Everitt, and Anne Roudaut. 2023. Interacting            Designing personas for expressive robots: Personality in the new breed of moving,
+     with actuated walls: Exploring applications and input types. International Journal             speaking, and colorful social home robots. ACM Transactions on Human-Robot
+      of Human-Computer Studies 172 (2023), 102986.                                                Interaction (THRI) 10, 1 (2021), 1–25.
+[17] John Isaac. 2007.  Rigid-fex technology: mainstream use but more complex        [40] Cornell Wright, Austin Buchan, Ben Brown, Jason Geist, Michael Schwerin, David
+     designs. CIRCUITREE-CAMPBELL- 20, 10 (2007), 30.                                         Rollinson, Matthew Tesch, and Howie Choset. 2012. Design and architecture of
+[18] Seungwoo Je, Hyunseung Lim, Kongpyung Moon, Shan-Yuan Teng, Jas Brooks,             the unifed modular snake robot. In 2012 IEEE international conference on robotics
+     Pedro Lopes, and Andrea Bianchi. 2021. Elevate: A walkable pin-array for large           and automation. IEEE, 4347–4354.
+     shape-changing terrains. In Proceedings of the 2021 CHI Conference on human        [41] Cornell Wright, Aaron Johnson, Aaron Peck, Zachary McCord, Allison Naakt­
+      Factors in Computing Systems. 1–11.                                                     geboren, Philip Gianfortoni, Manuel Gonzalez-Rivero, Ross Hatton, and Howie
+[19] Jaakko T Karras, Christine L Fuller, Kalind C Carpenter, Alessandro Buscicchio,            Choset. 2007. Design of a modular snake robot. In 2007 IEEE/RSJ International
+     Dale McKeeby, Christopher J Norman, Carolyn E Parcheta, Ivan Davydychev, and             Conference on Intelligent Robots and Systems. IEEE, 2609–2614.
+     Ronald S Fearing. 2017. Pop-up mars rover with textile-enhanced rigid-fex PCB        [42] Zheng Yan, Fan Zhang, Jiechen Wang, Fei Liu, Xuelin Guo, Kewang Nan, Qing
+     body. In 2017 IEEE International Conference on Robotics and Automation (ICRA).              Lin, Mingye Gao, Dongqing Xiao, Yan Shi, et al. 2016. Controlled mechanical
+     IEEE, 5459–5466.                                                                     buckling for origami-inspired construction of 3D microstructures in advanced
+[20] Joshua Kaufmann, Priyanka Bhovad, and Suyi Li. 2022. Harnessing the multi-              materials. Advanced functional materials 26, 16 (2016), 2629–2639.
+      stability of kresling origami for reconfgurable articulation in soft robotic arms.        [43] Yang Yang, Yonghua Chen, Yingtian Li, and Michael Zhiqiang Chen. 2016. 3D
+      Soft Robotics 9, 2 (2022), 212–223.                                                           printing of variable stifness hyper-redundant robotic arm. In 2016 IEEE Interna­
+[21] Robert Kovacs, Alexandra Ion, Pedro Lopes, Tim Oesterreich, Johannes Filter,              tional Conference on Robotics and Automation (ICRA). IEEE, 3871–3877.
+     Philipp Otto, Tobias Arndt, Nico Ring, Melvin Witte, Anton Synytsia, et al. 2018.        [44] Yan Yixian, Kazuki Takashima, Anthony Tang, Takayuki Tanno, Kazuyuki Fujita,
+     TrussFormer: 3D printing large kinetic structures. In Proceedings of the 31st           and Yoshifumi Kitamura. 2020. Zoomwalls: Dynamic walls that simulate haptic
+     Annual ACM Symposium on User Interface Software and Technology. 113–125.                infrastructure for room-scale vr world. In Proceedings of the 33rd Annual ACM
+[22] Daniel Leithinger, Sean Follmer, Alex Olwal, and Hiroshi Ishii. 2015. Shape           Symposium on User Interface Software and Technology. 223–235.
+      displays: Spatial interaction with dynamic physical form. IEEE computer graphics        [45] Shigeo Yoshida, Yuqian Sun, and Hideaki Kuzuoka. 2020. Pocopo: Handheld
+    and applications 35, 5 (2015), 5–11.                                                      pin-based shape display for haptic rendering in virtual reality. In Proceedings of
+[23] David J Levine, Kevin T Turner, and James H Pikul. 2021. Materials with electro-             the 2020 CHI Conference on Human Factors in Computing Systems. 1–13.
+    programmable stifness. Advanced Materials 33, 35 (2021), 2007952.                    [46] Oren Zuckerman, Dina Walker, Andrey Grishko, Tal Moran, Chen Levy, Barak
+[24] Jindong Liu, Yuchuang Tong, and Jinguo Liu. 2021. Review of snake robots in              Lisak, Iddo Yehoshua Wald, and Hadas Erel. 2020. Companionship is not a
+     constrained environments. Robotics and Autonomous Systems 141 (2021), 103785.              function: The efect of a novel robotic object on healthy older adults’ feelings
+[25] Ken Nakagaki, Artem Dementyev, Sean Follmer, Joseph A Paradiso, and Hiroshi              of" being-seen". In Proceedings of the 2020 CHI conference on human factors in
+       Ishii. 2016. ChainFORM: a linear integrated modular hardware system for shape            computing systems. 1–14.
+     changing interfaces. In Proceedings of the 29th Annual Symposium on User Interface
+     Software and Technology. 87–96.
+[26] Ken Nakagaki, Sean Follmer, and Hiroshi Ishii. 2015. Lineform: Actuated curve
+      interfaces for display, interaction, and constraint. In Proceedings of the 28th Annual
+   ACM Symposium on User Interface Software & Technology. 333–339.
+[27] Binh Vinh Duc Nguyen, Jihae Han, and ANDREW VANDE MOERE. 2022. Towards
+     Responsive Architecture that Mediates Place: Recommendations on How and
+   When an Autonomously Moving Robotic Wall Should Adapt a Spatial Layout.
+     Proceedings of the ACM on Human-Computer Interaction 6, CSCW2 (2022), 1–27.
+[28] Yuki Onishi, Kazuki Takashima, Shoi Higashiyama, Kazuyuki Fujita, and Yoshi­
+     fumi Kitamura. 2022. WaddleWalls: Room-scale Interactive Partitioning System
+     using a Swarm of Robotic Partitions. In Proceedings of the 35th Annual ACM
+    Symposium on User Interface Software and Technology. 1–15.
+[29] Daniela Rus and Michael T Tolley. 2018.  Design, fabrication and control of
+     origami robots. Nature Reviews Materials 3, 6 (2018), 101–112.
+[30] Alexa F Siu, Eric J Gonzalez, Shenli Yuan, Jason B Ginsberg, and Sean Follmer. 2018.
+      Shapeshift: 2D spatial manipulation and self-actuation of tabletop shape displays
+      for tangible and haptic interaction. In Proceedings of the 2018 CHI Conference on
+    Human Factors in Computing Systems. 1–13.
+[31] Hyegyo Son, Yunha Park, Youngjin Na, and ChangKyu Yoon. 2022. 4D Multiscale
+     Origami Soft Robots: A Review. Polymers 14, 19 (2022), 4235.
+[32] Canberk Sozer, Linda Paternò, Giuseppe Tortora, and Arianna Menciassi. 2022.
+   A novel pressure-controlled revolute joint with variable stifness. Soft Robotics 9,
+     4 (2022), 723–733.
+[33] Alexander Sproewitz, Aude Billard, Pierre Dillenbourg, and Auke Jan Ijspeert.
+     2009. Roombots-mechanical design of self-reconfguring modular robots for adap­
+      tive furniture. In 2009 IEEE international conference on robotics and automation.
+     IEEE, 4259–4264.
+[34] Miriam Sturdee and Jason Alexander. 2018. Analysis and classifcation of shape-
+     changing interfaces for design and application-based research. ACM Computing

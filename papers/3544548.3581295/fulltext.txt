@@ -1,0 +1,989 @@
+[page 1]
+TexonMask: Facial Expression Recognition
+      Using Textile Electrodes on Commodity Facemasks
+
+                Zengrong Guo                           Rong-Hao Liang
+           Eindhoven University of Technology                    Eindhoven University of Technology
+                Eindhoven, The Netherlands                            Eindhoven, The Netherlands
+                       z.guo@tue.nl                                              r.liang@tue.nl
+
+Figure 1: TexonMask is a system of wearable facial expression recognition using the textile electrodes augmented on a
+commodity facemask: (a) Hardware overview; (b) Plausible styles of wearing.
+
+ABSTRACT                              CCS CONCEPTS
+This paper presents TexonMask, a facial expression recognition sys-       • Human-centered computing →User interface toolkits; Ubiq-
+tem using lightweight electrode-augmented commodity facemasks.     uitous and mobile computing systems and tools.
+With a matrix of textile electrodes carefully deployed on a commod-
+ity mask, our edge computing system recognizes the wearer’s facial   KEYWORDS
+expressions with machine learning based on the capacitive sensor       facial expression recognition, embedded interaction, capacitive
+readings, provides a wearable affective display and communicates      sensing, facemasks, textile electrodes, wearable, edge computing
+with external devices using low bandwidth. Results from user stud-
+ies show that the system is effective and efficient at recognizing five    ACM Reference Format:
+                                                                 Zengrong Guo and Rong-Hao Liang. 2023. TexonMask: Facial Expressionor ten facial expressions with an accuracy of around 90%, using a
+                                                                            Recognition Using Textile Electrodes on Commodity Facemasks. In Proceed-
+personalized classifier trained with only six data points per expres-
+                                                                                ings of the 2023 CHI Conference on Human Factors in Computing Systems
+sion. The system’s performance is stable across the use sessions and                                                                        (CHI ’23), April 23–28, 2023, Hamburg, Germany. ACM, New York, NY, USA,
+further improves when more data points are collected. We further      15 pages. https://doi.org/10.1145/3544548.3581295
+developed two LiveEmoji applications for facilitating online and
+face-to-face communication of facemask wearers, demonstrated
+                                               1  INTRODUCTION
+them in user interviews, and obtained positive participant feedback.
+Based on the results and findings of the study, we discuss impli-     As people witnessed in the time of pandemics, wearing a facemask
+cations and future research directions for facilitating emotional       effectively reduces the chance of infection based on aerosol trans-
+communication between facemask wearers and others.                mission [22, 24]. However, the facemask also impedes people from
+                                                                 observing each other’s facial expressions [8], which are essential
+                                                                           for emotional communication.
+                                                                     Since people’s first impression is related to an individual’s af-
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                                   fective display, the social information loss introduced by facemask
+                                                                      occlusion may reduce people’s trustworthiness and empathy when
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                     interacting with a facemask wearer [39]. Wearing a facemask also
+© 2023 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9421-5/23/04.                                  makes it harder for the users to speak because it blocks the trans-
+https://doi.org/10.1145/3544548.3581295                                      mission of sounds with frequencies higher than 1000Hz, making it
+
+[page 2]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                             Zengrong Guo and Rong-Hao Liang
+
+Figure 2: System architecture and data flow. The edge machine learning classifier enables the system to (a) provide a wearable
+affective display and (b) communicate with external devices using low bandwidth.
+
+difficult for the consonants in human language to be effectively con-       affective display (Figure 2a) and communicate with external devices
+veyed [42, 60]. Facemask occlusion also reduces people’s empathy      using low bandwidth (Figure 2b).
+in actions that compromise facial mimicry and behavioral syn-
+chrony [39], which is crucial for preschoolers to learn social inter-
+actions. People with cognitive impairments such as high-function
+autism, Asperger syndrome [4], and anxiety are more difficult to
+recognize emotions with facemasks [45, 50]. The loss of social in-
+formation is even more significant for people with hearing deficits
+because a facemask disables their lip-reading [39, 47].
+   Researchers have proposed computer-mediated solutions for
+unmasking the users’ facial expressions when they are wearing      Figure 3: LiveEmoji for facemask wearers: (a) Online conver-
+a commodity facemask during their daily activities. For instance,      sation; (b) Offline conversation.
+Chen et al. [11] proposed a wearable facial expression recognition
+method based on a system with two miniature cameras mounted                                                                     Figure 3 shows two application examples with an additional
+on the user’s ears to track the facemask wearer’s facial expressions                                                                         display: a computer screen for online conversation (Figure 3a) or
+by observing their face contour. Nonetheless, these cameras usu-                                                                 wearable LED matrix for face-to-face conversation (Figure 3b), the
+ally are sensitive to environmental lighting conditions and may                                                               system provides a new channel of real-time facial expression feed-
+introduce privacy issues to the users themselves and their sur-                                                              back for the facemask wearers to better communication their feel-
+roundings [59, 64]. Previous researchers also developed systems of                                                                       ings with others. A LiveEmoji provides an abstract version of facial
+wearable sensors [33, 41, 53, 62, 65] for recognizing facial expres-                                                                  expression for people who are used to online chat, allowing the
+sions in real-time, but these systems required either obtrusive (e.g.,                                                                       users to disambiguate their verbal expressions without taking extra
+on-body) instrumentation on the users or introduced noticeable                                                                        actions (e.g., explicitly saying what they are feeling) and further re-
+mechanisms, making them challenging to be adopted into more                                                                 duces their dependency on verbal languages [71]. The emoji display
+inclusive and unobtrusive forms for everyday applications.                                                      was placed next to the facemask wearer’s face so that it does not
+   In this paper, we present TexonMask (Figure 1), a non-obtrusive                                                                    occlude the user’s face or facemask. TexonMask also reliably recog-
+facial expression recognition method using the textile electrodes                                                                       nizes a few additional facial expressions (e.g., bulging) that can be
+augmented on commodity facemask as a user-friendly wearable                                                               used as commands for controlling a mobile device hands-freely.
+facial expression recognition system. Inspired by the guidelines                                                          Our study first explored various materials and fabrication meth-
+of embedded interaction design [28], we strive for a minimal aug-                                                                ods to make sure such a sensor augmentation does not compromise
+mentation that keeps the original functions, looks, and feels of a                                                                   the functions, looks, and feels of a facemask, and then parametri-
+commodity facemask. We intentionally keep the facemask a fully                                                                              cally explored several signal processing and machine learning meth-
+passive component without adding any active electronics. With a                                                                ods to ensure an expressive set of capacitive touch sensor readings
+matrix of lightweight textile electrodes carefully deployed on the                                                              can be reliably captured for discrete facial expression recognition.
+surface of a commodity facemask as touch sensors, our system                                                        With these methods and obtained parameters, a wearable facial
+captures the capacitive touch sensor readings as a proxy for detect-                                                                     expression recognition system has been carefully implemented and
+ing the users’ facial muscle movement [25]. Our system then uses                                                                         tested according to the design objectives.
+capacitive sensor readings to recognize facial expressions with a                                                                          Studies have been conducted to assess the system’s performance
+simple and lightweight machine learning (ML) classifier that can be                                                            and the application’s usefulness when used by human subjects. The
+used with limited computing resources, such as microcontrollers.                                                                                        first user study shows that the proposed method effectively and
+This edge ML classifier enables the system to provide a wearable                                                                                 efficiently recognized five facial expressions (four emotion-related
+                                                                   expressions and one neutral expression) with a mean accuracy
+
+[page 3]
+TexonMask: Facial Expression Recognition Using Textile Electrodes on Commodity Facemasks                         CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+of around 90% in real-time across multiple sessions of use and     and their surroundings [20]. Researchers also applied sensor-based
+facemask re-wearing, using a personalized classifier trained on     methods for camera-free facial expression recognition using Elec-
+only 6 data points per expression. The results also showed that     tromyography (EMG) [19] with sticky electrodes, head-mounted
+the system could reliably handle three mouth expressions, such      devices based on capacitive sensing [53] or acoustic interferom-
+as bulging, without affecting the recognition performance of the      etry [23], piezoelectric sensing [57] or strain sensing [34]. Less
+emotion-related expressions. When more data points were used for      obtrusive forms of wearables such as eyewear [52, 54], and (in-ear)
+training, the mean recognition accuracy further improved to around      earphones [40, 66] were also considered, but they are still consid-
+95%, indicating that the system can continue to improve over time.      ered extra wearables that burden the user adaptation.
+In the second user study, users also agreed on the motivation of
+this work and reported positive feedback on the usefulness of the     2.3  Facemask Augmentation for Facilitating
+applications in a semi-structured interview. The comfort of wearing         Interpersonal Communication
+was also supported by a series of objective measurements.
+                                                                   Researchers appropriate sensor-embedded facemasks for facial ex-
+  The main contribution of this paper is the development of a
+                                                                      pression recognition by incorporating capacitive sensing [62], cam-
+method for recognizing discrete facial expressions using a com-
+                                                                    era [41, 65], photo-reflective sensing [30, 33], triboelectric sens-
+mercially available facemask that has been enhanced with textile
+                                                                   ing [38], accelerometry and IMU [31, 41] inside the facemask, and
+sensing electrodes. This method enables the facemask to retain
+                                                                  put a visual display directly outside the facemask, as summarized in
+its usual look while still being able to identify and respond to the
+                                                                  Table 1. However, their looks and feels deviate from a commodity
+wearer’s occluded facial expressions. The paper also describes an
+                                                             facemask as they are no longer lightweight, soft, stretchable, and
+edge computing system that enables the facemask to be used for
+                                                                    washable. Their rigid component and structure not only make them
+human-computer interaction (HCI) applications.
+                                                                  uncomfortable to wear but also may restrict facial movements. Fur-
+  The rest of the paper is organized as follows. Related work is
+                                                                   thermore, having some electronic components exposed outside of
+discussed in Section 2. Designing and implementation are presented
+                                                                    the facemask may reduce their social acceptability [27].
+in Section 3. User studies are presented in Section 4. Other applica-
+tions, limitations, and future work are discussed in Section 5. The
+                                               3  DESIGN AND IMPLEMENTATIONconclusion is drawn in Section 6.
+                                                         3.1  Design Considerations
+2  RELATED WORK                                                              According to the guidelines for designing for embedded interac-
+2.1  Facial Expression vs. Mask Wearing                 tion [28], we formulate three design considerations for the Tex-
+                                                          onMask, a specialized input device in a daily wearable form forFacial expression recognition is the basis of emotional understand-
+                                                                  sensing facial expression, and discuss the requirements to fulfill.ing that plays an essential role in communication [3]. Ekman de-
+                                                             These requirements are:fined six basic facial expressions: happy, angry, surprise, fear, dis-
+gust, and sad [16] that can express emotion, but facemasks that         • (C1) A TexonMask should keep a facemask’s original
+occlude the lower portion of the face may significantly impair            functions, looks, and feels. The device will be worn and
+their readability [5], especially for happiness [6], sadness, and            used in both personal and social contexts, so all the techno-
+anger [17, 29]. Therefore, individuals preferred having a visual-              logical elements should be invisibly, comfortably, and seam-
+ization of the wearer’s mouth outside the facemask to mitigate              lessly integrated into the facemask to support the wearer
+facial expression occlusion [18]. Marini et al. [39] demonstrated             in keeping their existing personal and social activities. The
+that transparent facemasks can significantly boost the ability to de-           facemask should also stay effective in its filtration capability.
+tect emotional expressions, except for neutral ones; however, these         • (C2) A TexonMask should support both short-term and
+masks are still not a commonly available product. Face shields could           long-term life cycles of use. The device has to be easy to
+provide better visibility of facial expressions [46], but they are less            use and maintain. Therefore, the facemask should be light-
+effective than cloth masks in the prevention of aerosol exposure           weight to put on and take off. The material chosen should
+and source control [67].                                              be low-cost and sustainable enough to keep the facemask
+                                                                            disposable and washable.
+2.2  Facial Expression Recognition for                    • (C3) A TexonMask should support on-demand uses.
+     Facilitating Interpersonal Communication           The device should leave the users to decide when to use
+                                                                                                                     it. Therefore, it should provide a lightweight and accessi-Most computer-mediated facial expression recognition solutions
+                                                                                 ble activation mechanism with clear visual feedback, whichare camera-based methods. Researchers address the challenge of
+                                                                       should be located close to the face yet without occluding it.facial expression recognition under facemask occlusion by adding
+                                                   On the other hand, it is supposed to behave like a normalan attention mechanism in their model training process [12, 35] or
+                                                                     facemask when it is not in use. Last but not least, the Texon-using a new local feature descriptor [13]. For mobile applications,
+                                                           Mask should be reliable enough during the operation so theresearchers proposed mounting two miniature cameras mounted
+                                                                            users want to activate and use it.on the user’s ears [11] or a neckband [10] to track the facemask
+wearer’s facial expressions by observing part of their face so they        Based on these considerations, we argue that a system that de-
+don’t have to put a camera in front of their face. Still, these camera-      couples the form of an electrode-augmented facemask from the
+based methods may introduce privacy issues to the users themselves     computing components is a more practical approach, as shown in
+
+[page 4]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                             Zengrong Guo and Rong-Hao Liang
+
+        Table 1: Comparison of related work that augmented facemasks to facilitate interpersonal communication.
+
+                                               Sensing Method                          Objective(s)            Facemask Components   Stretchable
+
+                MAScreen [33]      Photo-reflective sensors, microphone        Lip and speech detection                 Rigid           No
+                       Yijia et al. [38]               Triboelectric sensors               Decoding lip language                  Flexible          No
+                Unmasked [41]        Accelerometers | LED+Camera      Feedback mouth/facial expression     Soft + sensors | rigid      No
+                   IBUKI [31]           Breathing sensor, 9-DoF IMU       Detecting breathing+head gestures            Rigid           No
+                Genç et al. [18]             Handheld switch               Feedback facial expression        Rigid (e-ink displays)      No
+               Kumazaki et al. [30]            Photo reflectors             A mask-type display                   Rigid           No
+                  e2-Mask [65]                 Camera                       a mask-type display                   Rigid           No
+                  Suzuki et al. [62]              Capacitive sensing               Recognizing mouth shapes         Flexible (copper-foil)      No
+               TexonMask             Capacitive sensing            Facial expression recognition       Flexible (textile)        Yes
+
+Figure 1. Unlike a fully integrated facemask design like FaceBit [14],
+our approach keeps the original looks and feels (C1) as it does not
+require mounting all the necessary yet bulky components, such
+as a battery or energy harvester, a signal aggregator, and/or an        a  happy          sad          surprised        angry              all four
+optional information display directly on the facemask itself. With
+these design considerations as requirements, we conducted two
+iterations of design, implementation, and evaluation.
+                                                                                     b                       c                       d
+
+3.2  Iteration 1: Concept Proofing
+                                                              Figure 4: First iteration of design: (a) Facial muscles involvedThe first iteration aims at concept proofing. We first referred to
+                                                                in the four emotion-related expressions; (b) Electrode design;Suzuki et al. [62] and prototyped a simple capacitive sensing face-
+                                                                                   (c) Prototype; (d) Evaluation results.mask with vinyl-cut copper-foil electrodes because they can be
+invisibly integrated into a facemask (C1) and lightweight enough
+to keep the facemask disposable (C2).
+                                                                accuracy on the test set. The confusion matrix (Figure 4d) shows
+  The positions of the electrodes on the facemask are crucial be-
+                                                                         that the classifier correctly recognized most of the happy, sad, and
+cause the facial expressions are driven by the facial muscles. We first
+                                                             angry cases. False recognition mostly occurs between neutral and
+identify the muscles of a greater influence on expressions based on
+                                                                       surprised expressions. In surprised cases, we observed that the nose
+the current studies on the analysis of facial expressions and muscle
+                                                                                                 lifts the facemask so the user’s mouth movements were not always
+movements [25, 70] and summarized facial muscles involved in the
+                                                                          clearly captured by the facemask. Some neutral cases were also
+four basic emotion-related expressions: happy, sad, surprised, and
+                                                                  recognized as sad because the difference between neutral and sad
+angry, that is frequently used in social media (e.g., Facebook) yet
+                                                                         faces is more subtle than other combinations.
+have been reported to be difficult to read while one is wearing a
+facemask [6, 17, 29], as shown in Figure 4a1. An electrode pattern         Discussion. Although the results show the feasibility of recog-
+(Figure 4b) is therefore designed and fabricated using a Brother      nizing facial expressions using this proof-of-concept prototype,
+CM300 vinyl cutter, and deployed on the surface of a commodity      the sensitivity is limited for some expressions due to the limited
+facemask, as shown in Figure 4c. Paper tape was used to insulate     amount and density of the electrodes, which failed to meet our
+the contact between the electrodes and the user’s face for comfort.      design requirement C3. Also, the copper-foil electrodes were not
+  A Teensy 3.2 microcontroller was used for data collection. Each      comfortable to wear after an extended period of data collection,
+of the 12 built-in touch-sensing pins is connected to one of the     which also failed to meet our design requirements C1 and C2.
+electrodes deployed on the facemask. The capacitive sensor readings
+were formed into a 12-dimensional feature vector and sent to a PC     3.3  Iteration 2: Improving Reliability and
+through a serial connection for further analysis.                     Wearability
+   Evaluation. The first author wore the facemask and performed     The second iteration aims at 1) improving the reliability of facial
+each of the five facial expressions (happy, sad, surprised, angry,      expression recognition by increasing the amount and density of
+and neutral). Every session of 5 (expression) × 5 (repetition) × 10       electrodes and 2) improving the facemask’s wearability by consider-
+(sample) = 250 data points of data was collected in a 5×5 Latin-      ing alternative materials and fabrication methods in order to fulfill
+Square order. The facemask was also taken off and put on after      the design requirements.
+every data collection session to simulate multiple uses. A total of
+                                                                            Material. Regarding the materials used for fabrication, conduc-
+8 (session) × 250 = 2000 data points were collected and made a
+                                                                            tive threads were chosen over other options, such as stretchable
+uniform 50-50 train-test split for evaluation.
+                                                                     printed circuits [43] or conductive fabrics [7], for several reasons.
+   Results show that a linear support vector machine (SVM) clas-
+                                                                                      First, it is possible to directly solder the conductive threads to thesifier (𝐶= 1) model with 100% training accuracy achieved 88.4%
+                                                                        interface of the microcontroller without adding rigid and bulky
+1Adopted  from  https://www.dreamstime.com/stock-photos-male-anatomy-face-      connectors, so it is easier to keep the look and feel of the facemask.
+image38101823                                                      Second, compared to highly conductive fabrics that also support
+
+[page 5]
+TexonMask: Facial Expression Recognition Using Textile Electrodes on Commodity Facemasks                         CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+soldering and washability, such as the Zelt Fabrics used in [7],
+conductive yarn is lightweight and more stretchable.
+  The conductive yarn we chose for fabricating the sensing elec-
+trodes is DataStretch2, which is a low-ohmic (4Ω/𝑚) stretchable
+and semi-insulated conductive thread. This yarn has a diameter
+of 0.2mm and consists of 4-strand enameled wires insulated by a
+combination of Elasthane and Polyacrylamide. It is able to stretch
+up to 30% without altering its resistance.
+
+   Electrode Design and Implementation. To effectively and effi-
+ciently increase the amount and density of electrodes, we applied
+an electrode matrix design that decoupled the transmitters and
+                                                            Figure 5: Three fabrication methods and their example sig-receivers from the rows and columns. We initially considered the
+                                                              nal collection: (a) Hand-sewn surface wiring; (b) Hand-sewnclassical two-layered diamond pattern [15] as it provides a higher
+                                                                internal wiring; (c) Machine-sewn surface wiring.signal-to-noise ratio and can be fabricated using conductive yarn as
+well [1]. However, the diamond pattern design also compromises
+the comfort of wearing as it makes the facemask less flexible and      electrode matrix hand-sewn on the surface of a commodity face-
+less stretchable. Therefore, we opt for a warped two-dimensional      mask, as the sample shown in Figure 5a, the weight of the facemask
+matrix layout to fit the curved area of a commodity facemask.         only slightly increased from 8g to 9g after modification.
+
+   Fabrication Methods. With a commodity cloth facemask that         Capacitive Sensing Hardware. We initially implemented the pro-
+has two layers of fabrics, inner and outer layers, three fabrication       jected multi-touch toolkit provided by Pourjafarian et al. [49], but
+methods were applied for fabrication, as shown in Figure 5:         we did not get a clear signal because of the electrode pattern we
+                                                                     used. Therefore, we used the FocalTech FT5316DME capacitive
+    (1) Hand-sewn Surface Wiring: With manual sewing, the
+                                                                multitouch controller with the MuCa3 breakout and the drivers       textile electrodes were floating on the surface of the inner
+                                                                 developed by Teyssier et al. [63]. An Arduino-compatible Adafruit       layer of the facemask. The textile electrodes were fixed by
+                                                                   Feather M0 WiFi w/ATWINC1500 board was used for data collec-       tiny pieces of facemask fabric provoked by a needle without
+                                                                               tion. With a 500mAh LiPo battery, this WiFi solution supports up      punching through the outer layer. This fabrication method
+                                                                       to 2 hours of mobile use with a smartphone serving as an access      provides the lowest entry threshold because only a needle is
+                                                                            point. The signal processing unit supports up to 21 TX lines and 12      needed.
+                                                RX lines and returns clear signals of mutual capacitive multi-touch
+    (2) Hand-sewn Internal Wiring: With manual sewing, the tex-
+                                                                    sensing in real-time (> 15𝐻𝑧). Finally, we make a necklace closure        tile electrodes were sandwiched between the inner and the
+                                                                        to contain all the electronic components and support wireless use      outer layers of the facemask without punching through the
+                                                                        to make it easy to use and maintain (C2), as shown in Figure 1.      outer layer. This method maximizes the comfort of wearing
+      as there is no direct contact between the textile electrodes         Signal Processing. The signal processing pipeline is depicted in
+      and the user’s face.                                             Figure 2. The readings from the capacitive sensors on the facemask
+    (3) Machine-sewn Surface Wiring: With machine sewing, the      are arranged into an 𝑁𝑟× 𝑁𝑐-dimensional vector 𝑉= [𝑣𝑟,𝑐], where
+       textile electrodes were floating on the surface of the inner      1 ≤𝑟≤𝑁𝑟and 1 ≤𝑐≤𝑁𝑐. The background is obtained by aver-
+       layer of the facemask. Cotton threads and conductive yarn      aging the readings from the sensors when the user is wearing the
+     were used as upper and bobbin threads, respectively. This      facemask with a neutral facial expression, resulting in a reference
+     method provides the highest speed and repeatability with a      frame 𝐵= 𝑉𝑘, where 1 ≤𝑘≤𝐾. The background-subtracted fea-
+       digital embroidery machine.                                      ture vector 𝑋= 𝑉−𝐵is then sent to a supervised machine learning
+   Figure 5 also shows comparable signals collected from the three        classifier 𝑓. The classifier has been trained on a collection of labelled
+samples fabricated in different methods yet made in the same size      data 𝐷𝑖= [𝑋𝑖,𝑦𝑖], where 𝑦𝑖is a facial expression type associated
+and used by the same user. Regarding fabrication speed, machine-     with the feature vector 𝑋𝑖. For prediction, every value 𝑥𝑟,𝑐in the
+sewing is the fastest, and surface wiring is faster than internal      feature vector 𝑋was first min-max scaled to 𝑥′𝑟,𝑐using the range
+wiring. However, machine-sewing compromised the function of the       of the training data, 𝑚𝑖𝑛𝑟,𝑐and 𝑚𝑎𝑥𝑟,𝑐, and then the scaled vector
+                                                         𝑋′ is passed to the classifier 𝑓to obtain the classification resultfacemask (C1) as it may reduce the facemask’s filtration effective-
+ness with the upper thread punched through both layers of fabric.     ˆ𝑦= 𝑓(𝑋′). This result is then used to determine the display pattern
+Hence, we mainly focus on the hand-sewn surface wiring method      or sent to external devices through a wired or wireless connection.
+in our later evaluation.                                                               Model Training and Deployment. Due to the limited computing
+   Overall, all three methods keep the original looks and feels of a     and memory capabilities of microcontrollers, it is more practical
+commodity facemask (C1). The textile electrodes keep the facemask      to train and deploy machine learning models using an external
+flexible, stretchable, and comfortable to wear. With an 8×15 textile      computer. To facilitate this, a model training and deployment work-
+                                                                  flow has been developed, involving the microcontroller streaming
+
+2https://www.tibtech.com                                                                  3https://muca.cc/
+
+[page 6]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                             Zengrong Guo and Rong-Hao Liang
+
+sensor data to the model training software running on a computer,
+collecting facial expression data, training the model to a format
+readable by the microcontroller, and uploading an Arduino sketch
+with the necessary code to the microcontroller.
+
+3.4  Applications Examples: Live Emoji                                     neutral         happy          sad          surprised         angry
+To support on-demand uses (C3) in the user’s personal and social
+contexts, we implement two Live emoji applications to exemplify         a
+how TexonMask can mediate interpersonal communication in on-
+line and offline conversion scenarios.
+
+   Live Emoji for Online Conversation. When a user is wearing a
+facemask during video conferencing, the live emoji is showing as
+a call-out bubble in proximity to the user’s face to enhance the                      left bulging      right bulging       bulging          left winking      right winking
+facemask wearer’s facial expression (Figure 3a). The type of emoji
+can be customized according to the user’s gender, skin color, and
+                                                                                      b
+facial features as the Apple Memoji 4. The user can enable or disable
+the emoji display using an on-screen switch in the GUI.
+                                                              Figure 6: Ten facial expressions tested in the studies: (a) Five
+   Live Emoji for Face-to-Face Conversation. When a user is having      emotion-related facial Expressions; (b) Five additional facial
+a face-to-face conversation with others, an always-on live emoji is      expressions involving cheek movements.
+showing on the necklace mounted with an LED matrix to enhance
+the facemask wearer’s facial expression during the conversation
+                                                                                                              happy           sad            surprised          angry
+(Figure 3b). In our example implementation, a low-resolution (8×8)
+yet flexible WS2812B LED matrix is connected to the signal aggrega-              6x11
+tion module to provide a live emoji for face-to-face communication.
+A higher-resolution emoji can be displayed by using an OLED mod-
+                                                                                                                                                                8x15ule. The user can enable or disable the emoji display using a switch
+on the necklace.
+                                                                                                                                                                                                       10x19
+3.5  Technical Evaluation
+Before we evaluated the facemask design with users, we conducted          Figure 7: Electrode resolution and example results.
+a series of technical evaluations to identify the study parameters
+and know whether the implementation fulfilled our requirements.
+
+   Electrode Resolution. According to the facemask’s aspect ratio, we         Results show a linear SVM classifier (𝐶=1) with a 100% training
+fabricated three facemasks with an electrode density of 6×11, 8×15,      accuracy achieved a test accuracy of 100%, 100%, and 99.9% on the
+10×19 using the hand-sewn surface wiring method and used them      6×11, 8×15, 10×19 samples, respectively. The visualization shown
+with the aforementioned hardware as the experimental apparatus,      in Figure 7 portrays a clear improvement from the prototype used
+but all the sensor data were streamed to a PC for analysis. The      in iteration 1 as the subtle features were better captured by the
+first author wore each of the three facemasks and performed a set      increasing amount and density of the electrode matrix.
+of five emotion-related facial expressions (Figure 6a), including
+the neutral and four emotion-related facial expressions (happy,         Signal Stability and Sensitivity. Signal stability was first tested by
+sad, surprised, and angry). Additionally, the first author also chose      measuring the quiescent noise level. A facemask with hand-sewn
+another set of five additional facial expressions (Figure 6b) that      surface wiring 8×15 electrodes was used for testing. We connected
+are straightforward to perform, including three mouth expressions      the facemask to the PC through a signal aggregation device, laid
+(bulging, left bulging, right bulging) and two eye expressions (left      the facemask on the table, and then collected 10 minutes, 3500
+winking, right winking) related to cheek movements.                 frames of raw data at an average of ∼5.8Hz. After the collection,
+  Every session consists of 2 (set) × 5 (expression) × 5 (repetition) ×    we calculated the standard deviation 𝑆𝐷(𝑣𝑟,𝑐) of every electrode
+50 (sample) = 2500 data points, where the collected in a Latin-square       (1 ≤𝑟≤8, 1 ≤𝑐≤15). The mean of all the 𝑆𝐷(𝑣𝑟,𝑐) is 𝑀𝑛𝑜𝑖𝑠𝑒=
+order, where 50 samples were taken for each condition during the      1.42 (𝑆𝐷𝑛𝑜𝑖𝑠𝑒= 0.228).
+normal breathing cycles (around 8 seconds) to let the algorithm        Then, signal sensitivity was tested by a female participant (21
+learn the signal variation during breathing. The subject also took      years old) to perform a round of ten facial expressions (Figure 6) in
+off and put on the facemask after each data session to simulate      the Latin square order described in the Electrode Resolution study,
+multiple uses. A total of 3 (resolution) × 4 (session) × 2500 = 30000     which also took about 10 minutes. After the collection, we retrieved
+data points were collected and made a uniform 80-20 train-test split.    maximum 𝑚𝑎𝑥𝑟,𝑐and minimum 𝑚𝑖𝑛𝑟,𝑐values of every electrode
+                                                                            (1 ≤𝑟≤8, 1 ≤𝑐≤15), and found the maximum difference of all
+4https://support.apple.com/en-us/HT208986                                 𝑑𝑟,𝑐= 𝑚𝑎𝑥𝑟,𝑐−𝑚𝑖𝑛𝑟,𝑐is 𝑀𝑎𝑥(𝑑𝑟,𝑐) = 528, which is about 372 times
+
+[page 7]
+TexonMask: Facial Expression Recognition Using Textile Electrodes on Commodity Facemasks                         CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+of 𝑀𝑛𝑜𝑖𝑠𝑒. These results suggest promising sensitivity and stability
+of this sample over 10 minutes time span.
+
+   Breathability of Modified Facemasks. To support short-term use
+(C2), we tested whether facemasks are comfortable to wear after
+the modification. Breathability is the measure that refers to the
+resistance that a facemask wearer experiences during inhalation
+and exhalation, which is characterized as the difference in pressure
+across the facemask and is typically reported in Pascals (Pa) [44]. To
+understand whether adding textile electrodes affected the breatha-
+bility of the facemask, we did a brief lab measurement using an
+experimental apparatus made of a NaCl pump, a Plexiglas chamber,
+and a barometric sensor. We followed a standard procedure by at-
+taching the facemask to the tube, filling up the compressor, opening
+the valve, and then recording the differential barometric data in the
+first two minutes. Two types of commodity facemasks were used      Figure 8: User study participants and apparatus: (a) overview;
+in the test. Four conditions, including the unmodified and the three       (b) facemask samples used by all participants.
+fabrication methods (Figure 5), were tested. A total of 2 (type) × 4
+(conditions) × 3 = 48 measurements were performed. Results show
+that the modifications increased the breathability of both types of
+                                                                        face gets sufficient electrode density for facial recognition. During
+original facemasks. The mean breathability of the two types of face-
+                                                                     the experiment, each facemask was connected to the same data ag-
+masks increased from 7.52 𝑃𝑎/𝑐𝑚2 (unmodified) to 9.386 𝑝𝑎/𝑐𝑚2
+                                                                      gregator and the same software for data collection. All participants
+for hand-sewn surface wiring, 10.42 𝑃𝑎/𝑐𝑚2 for hand-sewn inter-
+                                                          were recruited from the same region by snowball sampling and
+nal wiring, and 10.71 𝑃𝑎/𝑐𝑚2 (machine-sewn surface wiring. These
+                                                                   considered healthy if they had no physical or mental impairments
+results are all lower than the World Health Organization’s recom-
+                                                                       that limited their participation. Every participant has consented
+mendation: < 40𝑃𝑎/𝑐𝑚2 of maximum differential pressure for an
+                                                                       to the study procedures and the data collection protocols, which
+adult using medical facemasks [44], showing that it is safe and
+                                                          were also approved by the local Ethical Review Board, and have
+comfortable to be worn for user testing.
+                                                               complied with the national and regional pandemic policy.
+   Washability. To support long-term use (C2), we conducted a
+                                                                          Procedures. Similar to the previous technical evaluation, eachpreliminary washability test [55] with a facemask made by hand-
+                                                                        participant was asked to wear their facemask and collect two setssewn surface wiring. In every cycle, the facemask was put in a
+                                                                       of five facial expressions. One set includes emotion-related facialwater basin, soaked into water, rubbed with hands about ten times,
+                                                                   expressions (Figure 6a): neutral, happy, sad, surprised, and angry.and then twisted and laid flat until it was dry. We found that the
+                                                              Another set includes three mouth expressions (bulging, left bulging,sample functioned properly without any broken electrodes after
+                                                                           right bulging) and two eye expressions (left winking, right winking)six rounds of tests.
+                                                                          related to cheek movements (Figure 6b).
+4  USER STUDIES                                      The study involved collecting 1250 data points for each of the
+                                                              5 sessions, with 5 repetitions each, for a total of 6250 data points
+Two user studies were conducted to evaluate the proposed system.
+                                                                  per expression. This was repeated for 5 expressions, resulting in a
+The first study is a technical evaluation to understand the system’s
+                                                                         dataset of 5 × 6250 = 31250 data points. A second data set was also
+performance in recognizing the users’ facial expressions with our
+                                                                           collected with another 5 expressions and then merged into the first
+implementation. The second study is a semi-structured interview
+                                                                       one, resulting in a total of 10 × 6250 = 62500 data points. To simulate
+for gathering feedback on the proposed LiveEmoji applications.
+                                                                             practical use, participants were asked to remove and wear the face
+                                                      mask between each session. Each expression was collected in a
+4.1  Study 1: Facial Expression Recognition
+                                                         5×5 Latin-square order in each session and 50 samples were taken
+4.1.1  Methods.                                                         for each condition during the normal breathing cycles (around 8
+   Participants and Apparatus. Eight subjects (3 males and 5 fe-      seconds) to feature the signal variation during breathing. A total
+males), ranging in age from 21 to 33 years old (𝑀= 25.88,𝑆𝐷= 4.08)      of 8 (subject) × 12500 = 100000 data points were collected. Each
+were recruited in the study. With hygiene and health considerations,       subject’s data collection took approximately one hour, followed by
+each sensing facemask was only used by one subject during the      a brief interview to gain insight into their experience.
+study. We fabricated one facemask for each participant according
+                                                              Data Analysis. The collected data were evaluated by multiple
+to their face dimensions, as the experimental apparatus shown in                                                                  supervised classification algorithms with Weka 5. Each learning
+Figure 8. Six (out of 8) participants (3 males and 3 females) used a
+                                                                 algorithm was applied in a unified pipeline, as described in the
+customized facemask made of the hand-sewn surface wiring method
+                                                                   previous Signal Processing section.
+as they are the easiest to fabricate, while another two participants
+used a facemask made of different methods. The 8×15 setting of elec-
+trodes was chosen to ensure a participant with a larger or smaller        5https://www.cs.waikato.ac.nz/ml/weka/
+
+[page 8]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                             Zengrong Guo and Rong-Hao Liang
+
+         Table 2: Leave-N-session-out cross-validation accuracy and F1-score results of linear SVM classifiers (C=1)
+
+                         Session-Independent Cross-Validation             5 expressions                10 expressions
+                             r = 5 (repetition) × s = 50 (sample) per session      accuracy       F1-score       accuracy       F1-score
+                              Classifier: Linear SVM (C = 1)        M (%)  SD (%)  M    SD  M (%)  SD (%)  M    SD
+
+                          Leave 1 (out of 5) Session Out                    95.62    5.51      0.96    0.02    96.03    4.09      0.96    0.03
+                        Leave 2 (out of 5) Sessions Out               94.52    5.53      0.95    0.03    94.72    4.32      0.95    0.03
+                          Leave 3 (out of 5) Sessions Out                   92.89    6.70      0.93    0.03    92.18    5.74      0.92    0.05
+                          Leave 4 (out of 5) Sessions Out                   88.84    9.73      0.89    0.05    86.06    9.49      0.86    0.08
+
+ 5 expressions                                  10 expressions
+                       Recall                     F1                                Recall                     F1      neutral
+  100%                                 1                                     100%                                 1
+                                                                                                                                                                         happy
+   95%                                   0.95                                             neutral    95%                                   0.95                                     sad
+                                                                                                                                                                                                          surprised
+                                                                                 happy
+   90%                                      0.9                                     90%                                      0.9                                        angry
+                                                                                  sad
+                                                                                                                                                                                                                                                                                     left bulging    recall                                                                                       surprised
+   85%                                   0.85                                     85%                                   0.85                                                   right bulging
+      M = 94.52%                                                                angry        M = 94.72%
+        (SD = 5.53%)                                                  mean           (SD = 4.32%)                                                                    bulging
+   80%                                      0.8                                     80%                                      0.8                                                            left winking
+          M = 92.89%                                           M = 92.18%
+              (SD = 6.70%)                                                             (SD = 5.74%)                                                                         right winking
+   75%                                   0.75                                     75%                                   0.75
+         1       2       3       4        1        2        3        4                     1 4      2     33       4    2  1        2  1    3        4     mean
+  a            n: number of left-out sessions (n out of 5)             b           n: number of left-out sessions (n out of 5)
+
+Figure 9: Leave-N-session-out cross-validation recall and F1-score per expression of linear SVM classifiers (C=1): (a) 5 expressions;
+(b) 10 expressions.
+
+4.1.2  Personalized Classifier Performance across Sessions of Use.     500 data points per expression, as in the previous case. Figure 10
+The train-test split was first determined by leaving out a specific      presents the key findings from the L2SO cross-validation with 5
+number of sessions for testing and using the remaining sessions for     and 10 expressions. Welch’s t-tests showed no significant effects
+training. This was done for all possible combinations of N sessions    (𝑝> 0.05) in the accuracy between every [2 ≤𝑟≤5, 1 ≤𝑠≤50]
+being left out, and the method is called leave-N-session-out (LNSO)      condition and their baseline [𝑟= 5,𝑠= 50] condition, which used
+in this paper. This approach accounts for the ordering and learning      750 datapoints per expression for training the classifier. The most
+effects of the users and ensures that no samples from the same      economical training set, [𝑟= 2,𝑠= 1], requires only 3 sessions × 2
+repetition are included in both the test and training sets.                repetitions × 1 sample = 6 data points per expression for training
+  The results of the leave-𝑁-session-out cross-validation are pre-     a linear SVM classifier (C=1) that achieved a mean accuracy of
+sented in Table 2. Among all values of 𝑁from 1 to 4, the most      89.57% (SD= 9.68%) and 90.25% (SD= 6.16%) for 5 and 10 expressions,
+representative for across-session use are 𝑁= 2 and 𝑁= 3, as       respectively. Collecting more samples per repetition, as the [𝑟=
+both of these cases include face mask removals in both the training     2,𝑠= 50] condition highlighted in Figure 10, also increases accuracy
+and test datasets. The leave-2-session-out (L2SO) cross-validation      without requiring the users to perform more repetitions.
+consists of  42 = 10 rounds, each of which involves a unique com-        Figure 11 shows the confusion matrices of the classifiers dis-
+bination of 3 and 2 sessions for training and testing, respectively.     cussed above. In the 5-expression condition (Figure 11a), a [𝑟=
+The results show a linear SVM classifier (𝐶= 1, default parameter)     2,𝑠= 1] linear SVM classifier (C=1) reliably classified both neutral
+achieved a mean accuracy of 94.52% (SD= 5.53%) and 94.72% (SD=     and happy with a mean accuracy of 96%. About 12% of sad expres-
+4.32%) for 5 and 10 expressions, respectively. No single expression       sions, 8% of surprise expressions, and 9% of angry expressions were
+had a mean F1 score of less than 0.90 for either the 5 or 10 expres-      misclassified as neutral, which may not cause any issues in social
+sion conditions. Welch’s t-tests also showed no significant differ-      situations. The rest of the false classifications were all less than
+ences in accuracy between the L2SO and the L3SO cross-validation      4%. In the 10-expression condition (Figure 11d), a [𝑟= 2,𝑠= 1]
+methods in both 5-expressions (𝑡(13.5) = 0.53, 𝑝= 0.60, Cohen’s       linear SVM classifier (C=1) correctly classified neutral and happy
+𝑑= 0.26) and 10-expressions conditions (𝑡(13) = 1, 𝑝= 0.34, Co-     with a mean accuracy of 95%. In the dataset, 11% of sad expres-
+hen’s 𝑑= 0.50). Therefore, we chose L2SO cross-validation as the       sions, 7% of angry expressions, and 7% of angry expressions were
+baseline performance for further analysis.                                misclassified as neutral. This is unlikely to be an issue in social set-
+  To reduce the burden of per-user training, we simulate shorter       tings. Regarding the five additional mouth and eye expressions, the
+training sessions [𝑟,𝑠] by only using the first 𝑟repetitions (out      three mouth expressions (bulging, left bulging, and right bulging)
+of 5) from each session and the first 𝑠samples (out of 50) from     were all reliably classified with less than 2% confusion with the
+each repetition to train the classifiers. These trained classifiers are      emotion-related expressions. In contrast, the eye expressions (left
+then tested on the full test set, which consists of 2 × 5 × 50 =     winking and right winking) are confused more with the emotion-
+                                                                           related expressions. The rest of the false classifications were all less
+
+[page 9]
+TexonMask: Facial Expression Recognition Using Textile Electrodes on Commodity Facemasks                         CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+      5 expressions                                baseline     10 expressions                               baseline
+  100                                              100
+                                         M = 94.52%                                        M = 94.72%
+   90                                                    (SD = 5.53%)  90                                                   (SD = 4.32%)
+                                                         3                                                                        training                                                                      sessions                                                                                                                                                   3                                                                                                                                                                                      training                                                                                                                                                                     sessions                                                                             3                                                                                                 training                                                                                                                                                                        3                                                                                                                                                                                                               training                                                                                                                                                                                           sessions                      M =                                   92.91%                                                                    M =                                                                                                        93.19%                                                                                           sessions 80   80                                                           x                                                          2                                                                        repetitions                                                                                                                                                        x                                                                                                                                                    2                                                                                                                                                                                    repetitions                                                                                x                                                                               5                                                                                                repetitions                                                                                                                                                                              x                                                                                                                                                                         5                                                                                                                                                                                                             repetitions                               (SD                                  =                                       6.88%)                                                                                                  (SD                                                                                                    =                                                                                                                5.33%)                                                           x                                                          50                                                           samples                                                                =                                                                                                                                                        x                                                                                                                                                    50                                                                                                                                                   samples                                                                                                                                                   =                                                                                x                                                                               50                                                                               samples                                                                                                                                                                              x                                                                                                                                                                         50                                                                                                                                                                       samples
+   70           100      p = 0.79     300 data points       = 750 data points  70           100      p = 0.97    300 data points        = 750 data points
+(%) 60                  (%) 95                                          (%) 60                  (%) 95
+   50            90                                 50            90
+      M = 89.57%                                            M = 90.25%
+   40  (SD = 9.68%)   85                                 40  (SD = 6.16%)    85
+           p = 0.24                                                                     p = 0.15
+                                                      of                                                        repetitions                                                           per                                                               session                                                                                                                                                           of                                                                                                                                                            repetitions                                                                                                                                                  per                                                                                                                                                     session                                                                                                                                                                                                                                                                                                        accuracy 80    number                                                                      accuracy 80    number   30 3 training sessions                                                    30 3 training sessions                                     1                                           2                                                  3                                                        4                                                               5                                                                                                                   1                                                                                                                          2                                                                                                                                3                                                                                                                                       4                                                                                                                                             5 accuracy                                                                                                                                                                                      accuracy
+                                                    20 xx 21 repetitionssample =      750   20 xx 21 repetitionssample =      750
+                                                    10   10                                                                                                                                    100                                                                                                      training data points per expression mean      6 data points                  50                                           6 data points                  50                         training data points per expression100               mean                                                     0    0
+     0          250         500         750            0          250         500         750  a                                                        b                   training data points per expression                                       training data points per expression
+
+Figure 10: Leave-2-sessions-out cross-validation accuracy of linear SVM classifiers (C=1) trained on reduced training data sets.
+This was achieved by training a classifier on the first r repetitions of the first s samples of each expression in each of the three
+training sessions. Then the classifier was tested using the full test data set of the other 2 test sessions, which consisted of 5
+repetitions × 50 samples of each expression. This was done for both (a) 5 expressions and (b) 10 expressions.
+
+                                                             Apple Macbook Pro with an M1 Pro processor and 16 GB of RAM).
+                                                       The results indicate that the linear SVM classifier outperformed
+                                                                    the other classifiers in terms of both accuracy and average predic-
+                                                                       tion time (𝑇𝑝𝑟𝑒𝑑), making it the best choice for deployment on a
+                                                                     microcontroller with limited computing resources. Increasing the
+                                                       amount of data or using a more complex prediction model may
+ a                  b                     c
+                                                            improve classification accuracy, as seen with the [𝑟= 5,𝑠= 50]
+                                                                   kernel SVM classifier in Table 3. However, these approaches also
+                                                                     increase the prediction time, which is important to consider for
+                                                                        real-time applications.
+                                                                                  Finally, we deployed a [𝑟= 2,𝑠= 1] linear SVC classifier (C=1)
+                                                         on our prototype’s ARM Cortex M0 microcontroller (Figure 1). We
+                                                                     trained a 5-expression classifier using LibSVM [9] with 30 data
+                                                                     points (3 sessions × 2 repetitions × 1 sample × 5 expressions) col-
+                                                                        lected in this study, and then deployed the model on the micro-
+                                                                        controller using the Arduino-SVM tool 6. With the SVM model
+                                                                     deployed, the sketch only used 29 KB of the microcontroller’s mem-
+ d                            e                                                                          ory. The average time for each prediction was low at 70 ms for
+                                                                    recognizing 5 facial expressions. We also trained and deployed an-
+Figure 11: Leave-2-sessions-out cross-validation confusion      other 10-expression classifier with 60 data points (3 sessions × 2
+matrices of example classifiers: (a-c) 5 expressions and (d-e)       repetitions × 1 sample × 10 expressions). The sketch used 46 KB of
+10 expressions.                                       memory and each prediction takes 388 ms. The signal processing
+                                                                       unit used to collect each frame of the capacitive image took 13ms,
+                                                           meaning the prototype can recognize five expressions 12 times per
+                                                               second or a smaller duty cycle with a lower recognition frequencythan 4%. Increasing the number of samples, as in the case where
+[𝑟= 2,𝑠= 50] in Figure 11b, or adding repetitions, as in the case       for energy saving.
+where [𝑟= 5,𝑠= 50] in Figures 11c and 11e, can improve the recall                                                                                  4.1.3  Cross-User Model Performance. To determine whether the
+for every facial expression.                                       system allows a user to be excluded from the training process, we
+   Table 3 also compares the performance of a linear SVM classifier      applied leave-one-subject-out cross-validation to test the feasibility
+(with𝐶= 1 and default parameters) with other lightweight machine       of using a cross-user classifier.
+learning approaches. These include a kernel SVM classifier (RBF,      We first tested the data collected from six subjects (S[2-7]) who
+𝐶= 1, 𝛾= 0.1), a 3-layer MLP classifier trained for 10 epochs with      used facemasks fabricated using the same method (hand-sewn sur-
+different learning rates (0.2, 0.8), a random forest classifier (with 100       face wiring) by training a classifier on the combined data from the
+estimators and default parameters), and a simple linear regression
+classifier. The evaluation was conducted on a single computer (an        6https://github.com/radzilu/Arduino-SVM
+
+[page 10]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                             Zengrong Guo and Rong-Hao Liang
+
+Table 3: Leave-2-sessions-out cross-validation results on comparable lightweight machine learning classifiers. 𝑇𝑝𝑟𝑒𝑑stands for
+average prediction time.
+
+             Leave-2-Sessions-Out Cross-Validation        [𝑟= 2,𝑠= 1]              [𝑟= 2,𝑠= 50]              [𝑟= 5,𝑠= 50]
+            5 Expressions              M (%)  SD (%)   𝑇𝑝𝑟𝑒𝑑(ms)  M (%)  SD (%)   𝑇𝑝𝑟𝑒𝑑(ms)  M (%)  SD (%)   𝑇𝑝𝑟𝑒𝑑(ms)
+
+             Linear SVM (C = 1)                       89.57    9.68      0.002        93.52    5.63      0.002         94.52    5.53      0.002
+              Kernel SVM (RBF, C = 1, 𝛾= 0.1)             87.19    11.70     0.071          92.91    6.87      0.235         94.61    5.16      0.398
+          MLP ({120, 64, 5}, learning rate = 0.8)         88.70    8.91      0.076          92.82    6.04      0.077          94.47    5.50      0.076
+          MLP ({120, 64, 5}, learning rate = 0.2)         75.96    13.59     0.075          92.87    5.94      0.075          94.27    5.72      0.074
+           Random Forest (n = 100)                     87.43    8.09      0.009          90.95    6.57      0.012          92.53    6.42      0.014
+                Logistic Regression                          82.38    8.51      0.005          86.32    7.21      0.005          91.45    6.39      0.005
+
+            10 Expressions              M (%)  SD (%)   𝑇𝑝𝑟𝑒𝑑(ms)  M (%)  SD (%)   𝑇𝑝𝑟𝑒𝑑(ms)  M (%)  SD (%)   𝑇𝑝𝑟𝑒𝑑(ms)
+
+             Linear SVM (C = 1)                       90.25    6.16      0.015        93.19    5.33      0.015         94.72    4.32      0.014
+              Kernel SVM (RBF, C = 1, 𝛾= 0.1)             87.96    9.10      0.305          92.91    5.77      0.881         94.96    4.29      1.340
+          MLP ({120, 64, 10}, learning rate = 0.8)        83.17    9.52      0.163          92.54    4.51      0.161          94.66    3.87      0.160
+          MLP ({120, 64, 10}, learning rate = 0.2)        40.85    7.77      0.160          92.58    4.17      0.163          94.65    3.79      0.163
+           Random Forest (n = 100)                     86.13    6.47      0.025          89.85    6.28      0.030          92.31    5.84      0.035
+                Logistic Regression                          82.75    6.34      0.016          84.83    5.82      0.016          90.80    5.31      0.016
+
+                                          Total training data points: 3 (training sessions) × r (repetitions) × s (samples) per expression
+                                             Total test data points: 2 (test sessions) × 5 (repetitions) × 50 (samples) per expression
+
+                               Table 4: Performance of cross-user classifiers (S: Subject).
+
+             Leave-1-Subject-Out Cross-Validation   S2      S3      S4      S5      S6      S7      Accuracy: M (SD)   F1-Score: M (SD)
+
+            5 Expressions
+            Kernel SVM (RBF, C = 1, 𝛾= 0.1)         46.50%   60.66%   99.97%   87.01%   72.19%   50.03%   69.39% (21.11%)     0.652 (0.121)
+               Linear SVM (C = 1)                       42.02%   51.09%   94.29%   82.94%   64.94%   43.25%   63.09% (21.69%)       0.582 (0.124)
+
+            10 Expressions
+            Kernel SVM (RBF, C = 1, 𝛾= 0.1)         37.22%   57.18%   93.63%   90.85%   66.78%   66.96%   68.77% (21.18%)     0.668 (0.148)
+               Linear SVM (C = 1)                       40.27%   54.93%   89.85%   84.89%   60.10%   59.96%   65.00% (18.84%)       0.630 (0.147)
+
+other five subjects and testing it on each of the six subjects’ data,
+which consisted of 5 sessions, 5 repetitions, 50 samples, and 5 or
+10 expressions. However, we found the results unsatisfactory. As
+shown in Table 4, a kernel SVM classifier (RBF, 𝐶= 1,𝛾= 0.1)
+recognized five expressions with a mean accuracy of 𝑀= 69.39%
+                                                                 a
+(𝑆𝐷= 21.11%) and a mean F1-score of 𝑀= 0.652 (𝑆𝐷= 0.121).
+The kernel SVM classifier (RBF, 𝐶= 1,𝛾= 0.1) also recognized five
+expressions with a mean accuracy of 𝑀= 68.77% (𝑆𝐷= 21.18%)
+and a mean F1-score of 𝑀= 0.668 (𝑆𝐷= 0.148). The linear SVM
+classifier did not perform as well as the kernel SVM classifier, but
+it was much faster to train and make predictions.
+   Table 4 also shows that the recognition was unstable among the
+                                                                                      b
+users, as indicated by the large standard deviation in performance.
+For example, in the 5-expression case, user S4 achieved an accuracy
+                                                             Figure 12: Confusion matrices of the cross-user kernel SVM
+of 99.97%, but user S2 only achieved 46.50%; in the 10-expression
+                                                                        classifiers (RBF, C = 1, 𝛾= 0.1): (a) 5 expressions and (b) 10case, S4 still achieved an accuracy of 93.63%, but S2 only achieved
+                                                                expressions.
+37.22%. The confusion matrices shown in Figure 12 further indicate
+that no single expression stood out in the classification. In addition
+to the false negatives that misclassified emotions as neutral, a sig-
+nificant amount of confusion was observed between emotions such                                                              with the data from S1 or S8. Unfortunately, none of these cross-
+as happy and angry, which is less appropriate in social contexts.                                                                  fabrication-method validations achieved a mean accuracy higher
+Mouth expressions, such as bulging, were more reliable in recall,                                                                 than 50% or an F1 score higher than 0.5, indicating that the trained
+but their sensitivity was still unsatisfactory.                                                                                   classifiers cannot be generalized to facemasks made using different
+   For completeness, we also tested the performance of our classi-                                                           methods at this time.
+fiers on two subjects (S1 and S8) who used facemasks made using
+different methods than the other six subjects (S[2-7]) who used        4.1.4  User Experience. Seven (out of 8) subjects reported no abnor-
+facemasks made using the hand-sewn surface wiring method. We       malities after completing the one-hour data collection. S5 reported
+trained a classifier on the combined data from S[2-7] and test it      her face was a little itchy after being rubbed by the facemask a few
+
+[page 11]
+TexonMask: Facial Expression Recognition Using Textile Electrodes on Commodity Facemasks                         CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+times. S1 indicated that the Hand-sewn Internal Wiring sample was     and sometimes they couldn’t clearly recognize their facial expres-
+very comfortable.                                                    sions (𝑀= 3.67,𝑆𝐷= 0.89). They also felt they might misunder-
+                                                                 stand their facial expressions (𝑀= 3.42,𝑆𝐷= 1.16) and hoped to
+4.1.5  Summary. Our facial recognition method is reliable (C1)                                                                   quickly distinguish the facial expressions covered by facemasks
+in our test cases if users are willing to train a personal classifier    (𝑀= 3.92,𝑆𝐷= 0.90). They also agreed that they felt their kind ex-
+themselves. This is shown by the consistently high accuracy of                                                                       pressions (such as smiles) were hard to be recognized by people dur-
+personalized classifiers, despite the limited subject size (8 users).                                                                  ing face-to-face communication (𝑀= 3.75,𝑆𝐷= 0.75). They also
+The personalized linear SVM classifier achieved a mean accuracy                                                                                          felt that wearing facemasks makes people become less enthusiastic
+of around 90% with only 6 data points per expression, and is light-                                                                 than before, and social distance has increased (𝑀= 3.75,𝑆𝐷= 0.75).
+weight enough to be used on a micro-controller for real-time predic-                                                                    Last but not least, participants agreed that real-time feedback on
+tion. As the number of data points used for training increases, the                                                                             their facial expressions can improve their communication effective-
+mean accuracy of the system rises to approximately 95%, suggesting                                                                 ness (𝑀= 4.25,𝑆𝐷= 0.62) and would like to give it a try when
+that it can become more accurate with further training.                                                                      there is a solution (𝑀= 4.12,𝑆𝐷= 0.58).
+  The average accuracy of cross-user classifiers was roughly 70%,
+with significant differences between users, making it difficult to         User Experience Questionnaire - Short Version. In the UEQ-S que-
+determine if a trained model can accurately identify the facial ex-      sionnaire, participants rate each item on a 7-point Likert scale. The
+pressions of new users. Previous research [66] has suggested that      answers are scaled from -3 (fully agree with the negative term) to
+this may be due to individual preferences in performing facial ex-     +3 (fully agree with the positive term). Results of 12 participants’
+pressions, as well as factors such as gender, region, and obesity     UEQ-S and the terms of each item are listed in Figure 13a. The
+that affect face dimensions [37, 69]. However, this hypothesis needs       participants found this product clear (𝑀= 2.1), inventive (𝑀= 2.2),
+further investigation.                                         and interesting (𝑀= 2.4). Figure 13b shows the scale means of
+                                                              each participant. The mean values of these participants’ UEQ-S
+4.2  Study 2: LiveEmoji                               on the pragmatic quality scale (𝑀= 1.250), hedonic quality scale
+                                           (𝑀= 2.000), and overall are positive (𝑀= 1.625).Remote interviews were conducted to gain insight into people’s
+opinions on design of the two LiveEmoji applications.
+
+4.2.1  Methods.
+
+   Participants. 12 participants (6 males and 6 females), ranging in
+age from 23 to 31 years old (𝑀= 25.75, 𝑆𝐷= 2.99) were recruited
+in the study. Everyone has experienced wearing facemasks during
+the last few years. Every participant has consented to the study
+procedures and the data collection protocols which were also ap-
+proved by the local Ethical Review Board and have complied with
+the national and regional pandemic policy.
+
+   Procedures. The interview is conducted remotely using Microsoft
+Teams with both the researcher’s and every participant’s webcam
+open. The participants were first asked to fill in a pre-questionnaire,
+which collected their previous experiences of wearing a facemask
+during interpersonal conversations. Then, the researcher intro-
+duced the TexonMask system, how to use the system, and the two                                                            Figure 13: Results of UEQ-S: (a) Overview; (b) Scale means
+LiveEmoji applications to the users. Then, the participants were                                                           per participant.
+asked to fill in a short version of the user experience questionnaire
+(UEQ-S) [58], which provides a brief yet meaningful measure of the
+user’s perception on a product’s pragmatic and hedonic qualities.                                                                               Interview. Regarding the LiveEmoji for online conversation, P1
+It consists of 8 items and each item consists of a pair of terms with       stated that “I think this system will be very useful for the people who
+opposite meanings, and participants rated each item on a 7-point                                                                  need to have an online meeting in a public place like a lab and have to
+Likert scale. Then, we conducted a semi-structured interview with                                                             wear facemasks”. Participants like this intuitive way of expressing
+the participants to know what they liked or disliked about the       their facial expression, for example, “The thing I like is the expression
+LiveEmoji applications, their reasons, and suggestions.                      is very direct (P2),” “I like it, and it can show the direct expression
+                                                            on the screen about feelings (P6).” P3 and P10 stated that it could4.2.2   Results.
+                                                                           also make the atmosphere of online meetings more relaxed and fun.
+   Pre-questionnaire. The results show that the participants gener-      Nonetheless, P7 stated it might be more suitable for casual chatting,
+ally agreed on communication problems when they wore facemasks.     and P11 also mentioned that “What I dislike is, if this is a very formal
+Participants agreed that facial expressions have great effects on their      meeting, maybe it is not appropriate to use it”, which resonates with
+communication (𝑀= 4.33,𝑆𝐷= 0.49). The facial occlusion affected      P11’s neutral rating on the pragmatic quality. P6 mentioned that
+their recognition of others’ facial expressions (𝑀= 4.08,𝑆𝐷= 0.51)     he likes the switch set on the interface for users to decide whether
+
+[page 12]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                             Zengrong Guo and Rong-Hao Liang
+
+or not to use the emoji during the meeting. Participants further      feature can be straightforwardly implemented by showing the top
+suggested the future version to develop the displayed elements for    K recalls of the classification results, but presenting the results in
+more formal situations (P7), set the emoji in the position of the      a social context is more challenging than showing an emoji. An-
+facemask (P8), express her own face pictures instead of the emoji      other potential direction for further research is to continuously
+(P2), add a function to only show positive emotions (P10), and detect      reconstruct facial expressions and present the results in a similar
+more subtle expressions (P11).                                manner to Apple Memojis, which could provide more expressive
+  Regarding the LiveEmoji for face-to-face conversation, the par-      affective information than static emojis. This could be achieved
+ticipants liked the clear feedback and the form of decoration, for     by obtaining rich and reliable ground truth data for training the
+example, “I like this design because it shows our emotions directly and     machine learning model, such as using a camera to capture facial
+increases the interaction of people’s communication (P5),” “I like that      landmarks [51] during data collection. The facial landmark features
+small emoji matrix is very cute as a necklace (P2).” P11 mentioned      could enable the model to accurately reconstruct facial expressions
+it could be helpful for the special group who have problems with       in real-time.
+emotion recognition or expression. Nonetheless, some participants
+                                                               Machine Learning vs. Deep Learning. The signal processing and
+worried about the potential misinterpretation issue (P8), and it may
+                                                          machine learning methods used in TexonMask are effective, but
+amplify the expression of moods (P12) or distract the counterparts’
+                                                                 not the most advanced. Our intention was to show the usefulness
+attention (P1). P2 disliked the expression feedback is always in red,
+                                                          and effectiveness of the sensors in the context of wearable and
+and that’s why P2 rated neutral on the pragmatic quality scale of
+                                                             edge computing [56] rather than relying on complex and costly
+UEQ-S. Participants also mentioned the design of the feedback part
+                                                                 techniques that would have required more data and computing
+using the LED matrix is not aesthetic enough (P3, P6, P12). Partic-
+                                                               power. The TexonMask system is kept simple and lightweight so
+ipants also suggested the future version combine the color with
+                                                                                                   it can be used with limited computing resources, such as micro-
+the emotions for feedback (P2, P3, P5, P6), develop a non-obvious
+                                                                        controllers and microprocessors, to make it easier to deploy and
+feedback method (P1, P6), and further design the feedback part into
+                                                                    optimize in the future. On the other hand, we did evaluate our data
+miniature and fancy ornaments (P2, P4, P7) or as a sticker to patch
+                                                                         collection with a convolutional neural network (CNN) classifier
+on users’ clothes (P9).
+                                                               based on MobileNet [21], which is lightweight and efficient for
+   In addition to these two applications, the users also wanted to
+                                                                 mobile applications, but it did take a much longer time for training.
+use the systems for online or offline presentations (P12), parties
+                                            We also evaluated our datasets collected from user study 1 with
+(P12), real-time feedback for lectures (P1), game playing (P5), vir-
+                                                                   personalized MobileNet V1 classifiers (30 epochs) and found the
+tual reality (P7), controlling IoT devices (P8), and healthcare (P12).
+                                                    mean accuracy (𝑀= 89.39%,𝑆𝐷= 8.31%) lower than the SVM
+Overall, the participants perceived the system to be valuable and
+                                                                                     classifier, even after a few iterations of multi-hour training and
+beneficial in everyday situations.
+                                                              hyperparameter tuning, which took a few days in total. We still
+                                                                         believe that a CNN can better handle spatial features in the capaci-
+5  DISCUSSION                                                     tive image than traditional learning algorithms [32], and we have
+In this session, we discuss more potential applications of TexonMask      open-sourced our experiment data set to support further research
+as well as the current limitations and future work.                 on deep learning techniques.
+
+  More Applications and Implications for Embedded Interaction. Tex-         Personalized Training vs. Cross-User Model. Since a facemask is
+onMask is a wearable device that reliably captures facial expres-     a personal device, we believe and argue a one-time personalized
+sions, which can be used as an accessory for controlling mobile       training, such as the FaceID for unlocking a smartphone, is not
+devices (e.g., phone, head-mount display) in a hands-free manner.     a serious bottleneck if the model provides promising reliability
+For instance, in instant messaging, a TexonMask user can type an     and stability. Personalized training is also necessary for individuals
+emoji with their face so that they can stay on their current key-     with facial disorders, such as Bell’s palsy, which can cause unusual
+board and keep typing; meanwhile, they can control their music       facial expressions that cannot be accurately classified by a general
+playlist by bulging their cheeks without sending a wrong emoji.      model. Our study results indicate that it is feasible to train a reliable
+Nonetheless, the way we trained and used the system only ensures     model using a short training session. The results also suggest that
+a TexonMask reliably recognizes the explicit, intended actions (e.g.,     unusual and imbalanced facial expressions, such as left bulging
+a user intended to send an emoji) rather than the implicit emotions     and right bulging, can be reliably recognized. The model can be
+represented by a facial expression that a user posed unintentionally       easily personalized with minimal training, allowing it to classify a
+or a system never seen before. In future work, allowing the end      broader range of facial expressions. Still, our present workflow of
+users to customize multiple ways to express an emoji (i.e., over-     model training and deployment depends on an external computer,
+provisioning [28]) may increase the fluency and richness of ex-     which can impede its access to persistently train the model to adjust
+pression. Recognizing human emotion behind these unintentional      to emerging situations or facial expressions. MCUNet [36], which
+facial movements can provide useful context for an environment      supports on-device training on microcontrollers, could be a viable
+deployed ambient intelligence, such as moderating the room light      option for further developing our results while eliminating the
+according to the user’s mood.                                   dependency on an external computer.
+                                                                       Training a cross-user model for recognizing the facial recognition
+  Beyond Discrete Facial Expressions. Multiple emotions are ex-      of unseen users is still desirable because it neither requires an
+pressed at once through a face when one has mixed feelings. This     end user to train their system. However, it is still challenging for
+
+[page 13]
+TexonMask: Facial Expression Recognition Using Textile Electrodes on Commodity Facemasks                         CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+our low-resolution textile electrode array. Let alone the individual      the market. Some of them apply an origami pattern that may com-
+preference of performing different facial expressions, the individual       plicate the textile electrode deployment. A more universal additive
+differences in the user’s gender, region, and obesity significantly      manufacturing approach, such as attaching a thin mesh of fiber
+affect their face dimensions [37, 69] are still significant. Involve       electrodes, could be investigated in future work without compro-
+a diverse set of users in the training process may also enable the      mising the breathability of facemasks, as opposed to sewing the
+training of a more inclusive classifier that further improves the      electrodes onto the fabrics.
+robustness of a cross-user classifier.                              The physical form for facial recognition also does not limit to
+                                                               a facemask. The textile electrodes can also be embedded in other
+   Conditions that Influence Sensing. Although capacitive sensing      head wears that consist of textile elements such as a headphone, a
+has low hysteresis [2] and is stable over time as shown in pilot      knitted beanie, or a woven neck cover as long as the form design
+study 2, the user’s skin and the environmental condition may not      allows the skin movement related to these facial expressions can
+be. Even for the same user, the signal quality may also vary across      be captured. Making textile electrodes aesthetically appealing like
+different skin conditions (e.g., sweating), body grounding condi-     WovenSkin [61] that can be attached directly to the skin as a tem-
+tions (e.g., leaning on a metal plate), climate conditions (e.g., air      poral epidermal device [26] (e.g., tattoo sticker) can detect more
+humidity), and so on. These conditions were not featured in our       subtle facial expressions such as blinking with higher sensitivity.
+studies but they are common in real life. We suggest that future
+work should implement a manual training button on the data aggre-    6  CONCLUSION
+gation module to facilitate the adaptation of the current classifier      People are recommended to wear facemasks in public places to
+to new circumstances using transfer learning.                          protect each other from aerosol transmissions during social in-
+  The influence of breathing on facial expression recognition was       teractions, but the facemask occlusion also negatively affects the
+considered in our user study. The results suggest that featuring      wearers’ emotional communication. This study proposes a subtle
+the facial expression over a full breathing cycle (i.e., s=50) can im-     facemask augmentation for supporting online and offline emotional
+prove recognition accuracy. However, intensive body movements      communications between wearers of commodity facemasks. With
+or breathing can affect the stability of the recognition system, par-      design considerations formulated based on embedded interaction
+ticularly when the user is wearing a tight mask. Our experimental      design guidelines, we carefully design the facemask to keep Tex-
+data was collected while the subjects were in a sedentary state     onMask’s original functions, looks, and feels that warrant their
+(i.e., sitting). Future work could include data from subjects in differ-      short-term and long-term life cycles of on-demand uses. With a ma-
+ent body postures and movements to ensure that the recognition        trix of textile electrodes seamlessly embedded on the surface of the
+system remains stable during daily activities.                     commodity facemask, the edge computing system recognizes the
+                                                                     wearer’s emotion-related facial expressions and a few additional ex-
+   Fabrication of TaxonMask. Providing rapid prototyping tools also       pressions, which can be further exploited for controlling a device in
+enable end-users to create their applications for the embedded inter-     a hands-free manner. Users also reported positive feedback on the
+actions [28]. The gridded textile electrodes were sewn on a curved      usefulness of its applications in a semi-structured interview. With
+mask in our study because the main purpose of making them was to      the design implications and future research directions discussed by
+quickly customize the mask for individuals for evaluation. Sewing      the end of this paper, we sincerely hope this work will support fu-
+is a low-threshold prototyping method useful for researchers who       ture expeditions on both supporting emotional communications of
+want to replicate our results.                                          the facemask wearers and the goals of embedding human-computer
+  For greater scalability and repeatability, we recommend that       interactions seamlessly into people’s everyday life.
+future work integrate textile electrodes by weaving the conductive
+yarn into the mask fabric during the fabricating process. This would   ACKNOWLEDGMENTS
+keep the fabric layers intact while enabling the use of textile elec-                                              We would like to express our gratitude to the Associate Chairs and
+trodes. Another plausible method for speeding up the fabrication is                                                         anonymous reviewers for their valuable input. Special thanks go to
+to do machine sewing on the inner layer first and then apply the                                                    Anna Merl for her assistance during the technical evaluation and
+electrode-embedded inner layer to the outer layer, which is conve-                                                                         to the staff and students in the Crafting Wearable Senses squad for
+nient when making a TexonMask from raw material rather than                                                                            their feedback throughout the project.
+modifying an existing facemask. For a larger-scale study, indus-
+trial weaving is a more scalable fabrication method that supports   REFERENCES
+mass production, as demonstrated in Project Jacquard [48] and Ze-         [1] Roland Aigner, Andreas Pointner, Thomas Preindl, Rainer Danner, and Michael
+braSense [68]. Still, interfacing the sewn or woven textile electrodes              Haller. 2021.  TexYZ: Embroidering Enameled Wires for Three Degree-of-
+to the signal processing units requires either extensive manual labor           Freedom Mutual Capacitive Sensing. In Proceedings of the 2021 CHI Conference
+                                                                                  on Human Factors in Computing Systems (Yokohama, Japan) (CHI ’21). Asso-
+(e.g., soldering, clamping) or bulky mechanisms (e.g., cloth buttons,              ciation for Computing Machinery, New York, NY, USA, Article 499, 12 pages.
+flexible PCB connectors). Therefore, an electrical connection that is              https://doi.org/10.1145/3411764.3445479
+user-friendly and does not affect the appearance or tactile sensation          [2] Ozgur Atalay. 2018.  Textile-based, interdigital, capacitive, soft-strain sensor
+                                                                                                    for wearable applications. Materials 11, 5 (2018), 768.  https://doi.org/10.3390/
+of a facemask is still required.                                                 ma11050768
+                                                                                                  [3] James R Averill. 1999. Individual differences in emotional creativity: Structure
+                                                                                and correlates. Journal of personality 67, 2 (1999), 331–371.
+  More Types of Facemasks and Forms. Our approach is not yet          [4] S Baron-Cohen, T Jolliffe, C Mortimore, and M Robertson. 1997. Another advanced
+universal because there are many types of facemasks available on               test of theory of mind: Evidence from very high functioning adults with autism
+
+[page 14]
+CHI ’23, April 23–28, 2023, Hamburg, Germany                                                                             Zengrong Guo and Rong-Hao Liang
+
+     or Asperger Syndrome. Child Psychology & Psychiatry & Allied Disciplines, 38            on Automatic Face and Gesture Recognition (Cat. No. PR00580). IEEE, 46–53. https:
+       (7), 813–822.                                                                            //doi.org/10.1109/AFGR.2000.840611
+ [5] John N Bassili. 1979. Emotion recognition: the role of facial movement and the        [26] Dae-Hyeong Kim, Nanshu Lu, Rui Ma, Yun-Soung Kim, Rak-Hwan Kim, Shuodao
+      relative importance of upper and lower areas of the face. Journal of personality           Wang, Jian Wu, Sang Min Won, Hu Tao, Ahmad Islam, et al. 2011. Epidermal
+    and social psychology 37, 11 (1979), 2049.                                                       electronics. science 333, 6044 (2011), 838–843.
+ [6] Dario Bombari, Petra C Schmid, Marianne Schmid Mast, Sandra Birri, Fred W        [27] Marion Koelle, Swamy Ananthanarayan, and Susanne Boll. 2020. Social Accept-
+     Mast, and Janek S Lobmaier. 2013. Emotion recognition: The role of featural and               ability in HCI: A Survey of Methods, Measures, and Design Strategies. Association
+     configural face information. Quarterly Journal of Experimental Psychology 66, 12              for Computing Machinery, New York, NY, USA, 1–19.  https://doi.org/10.1145/
+      (2013), 2426–2442.                                                                    3313831.3376162
+ [7] Leah Buechley and Michael Eisenberg. 2009. Fabric PCBs, Electronic Sequins,        [28] Matthias Kranz, Paul Holleis, and Albrecht Schmidt. 2010. Embedded Interaction:
+    and Socket Buttons: Techniques for e-Textile Craft. Personal Ubiquitous Comput.              Interacting with the Internet of Things. IEEE Internet Computing 14, 2 (mar 2010),
+      13, 2 (feb 2009), 133–150.  https://doi.org/10.1007/s00779-007-0181-0                       46–53.  https://doi.org/10.1109/MIC.2009.141
+ [8] Claus-Christian Carbon. 2020. Wearing face masks strongly confuses counter-        [29] Mariska E Kret and Beatrice De Gelder. 2012. A review on sex differences in
+     parts in reading emotions. Frontiers in psychology 11 (2020), 566886.                        processing emotional signals. Neuropsychologia 50, 7 (2012), 1211–1221.
+ [9] Chih-Chung Chang and Chih-Jen Lin. 2011. LIBSVM: A Library for Support        [30] Ryoga Kumazaki and Akifumi Inoue. 2019. Development and Evaluation of
+     Vector Machines. ACM Trans. Intell. Syst. Technol. 2, 3, Article 27 (may 2011),            a Mask-type Display Transforming the Wearer’s Impression. In Proceedings of
+     27 pages.  https://doi.org/10.1145/1961189.1961199                                          the 31st Australian Conference on Human-Computer-Interaction. 568–571.  https:
+[10] Tuochao Chen, Yaxuan Li, Songyun Tao, Hyunchul Lim, Mose Sakashita, Ruidong             //doi.org/10.1145/3369457.3369533
+     Zhang, Francois Guimbretiere, and Cheng Zhang. 2021. NeckFace: Continuously        [31] Takahiro Kusabuka and Takuya Indo. 2020. IBUKI: Gesture Input Method Based
+     Tracking Full Facial Expressions on Neck-Mounted Wearables. Proc. ACM Interact.           on Breathing. In Adjunct Publication of the 33rd Annual ACM Symposium on User
+     Mob. Wearable Ubiquitous Technol. 5, 2, Article 58 (jun 2021), 31 pages.  https:              Interface Software and Technology. 102–104.  https://doi.org/10.1145/3379350.
+     //doi.org/10.1145/3463511                                                           3416134
+[11] Tuochao Chen, Benjamin Steeper, Kinan Alsheikh, Songyun Tao, François Guim-        [32] Yann LeCun, Yoshua Bengio, et al. 1995. Convolutional networks for images,
+      bretière, and Cheng Zhang. 2020.  C-Face: Continuously Reconstructing Fa-             speech, and time series. The handbook of brain theory and neural networks 3361,
+      cial Expressions by Deep Learning Contours of the Face with Ear-Mounted            10 (1995), 1995.
+     Miniature Cameras. In Proceedings of the 33rd Annual ACM Symposium on        [33] Hyein Lee, Yoonji Kim, and Andrea Bianchi. 2020. MAScreen: Augmenting
+     User Interface Software and Technology (Virtual Event, USA) (UIST ’20). As-           Speech with Visual Cues of Lip Motions, Facial Expressions, and Text Using a
+     sociation for Computing Machinery, New York, NY, USA, 112–125.   https:            Wearable Display. In SIGGRAPH Asia 2020 Emerging Technologies (Virtual Event,
+     //doi.org/10.1145/3379337.3415879                                                     Republic of Korea) (SA ’20). Association for Computing Machinery, New York,
+[12] Dong Yoon Choi and Byung Cheol Song. 2020. Facial Micro-Expression Recog-           NY, USA, Article 2, 2 pages.  https://doi.org/10.1145/3415255.3422886
+     nition Using Two-Dimensional Landmark Feature Maps. IEEE Access 8 (2020),        [34] Hao Li, Laura Trutoiu, Kyle Olszewski, Lingyu Wei, Tristan Trutna, Pei-Lun
+     121549–121563. https://doi.org/10.1109/ACCESS.2020.3006958                            Hsieh, Aaron Nicholls, and Chongyang Ma. 2015. Facial Performance Sensing
+[13] Jadisha Yarif Ramìrez Cornejo and Helio Pedrini. 2018. Emotion recognition           Head-Mounted Display. ACM Trans. Graph. 34, 4, Article 47 (jul 2015), 9 pages.
+    from occluded facial expressions using weber local descriptor. In 2018 25Th              https://doi.org/10.1145/2766939
+      international conference on systems, signals and image processing (IWSSIP). IEEE,        [35] Shan Li and Weihong Deng. 2020. Deep facial expression recognition: A survey.
+     1–5.                                                                              IEEE Transactions on Affective Computing (2020).
+[14] Alexander Curtiss, Blaine Rothrock, Abu Bakar, Nivedita Arora, Jason Huang,        [36]  Ji Lin, Wei-Ming Chen, John Cohn, Chuang Gan, and Song Han. 2020. MCUNet:
+    Zachary Englhardt, Aaron-Patrick Empedrado, Chixiang Wang, Saad Ahmed,            Tiny Deep Learning on IoT Devices. In Annual Conference on Neural Information
+    Yang Zhang, Nabil Alshurafa, and Josiah Hester. 2022. FaceBit: Smart Face Masks              Processing Systems (NeurIPS).
+     Platform. Proc. ACM Interact. Mob. Wearable Ubiquitous Technol. 5, 4, Article 151        [37] DU LL, Li-Min Wang, and Ziqing Zhuang. 2008. Measurement and analysis of hu-
+     (dec 2022), 44 pages. https://doi.org/10.1145/3494991                            man head-face dimensions. Chinese journal of industrial hygiene and occupational
+[15] Paul Dietz and Darren Leigh. 2001. DiamondTouch: a multi-user touch technology.              diseases 26, 5 (2008), 266–270.
+     In Proceedings of the 14th annual ACM symposium on User interface software and        [38]  Yijia Lu, Han Tian, Jia Cheng, Fei Zhu, Bin Liu, Shanshan Wei, Linhong Ji, and
+     technology. 219–226. https://doi.org/10.1145/502348.502389                         Zhong Lin Wang. 2022. Decoding lip language using triboelectric sensors with
+[16] Paul Ekman. 1972. Expressions of Emotion. In Nebraska Symposium on Motivation,           deep learning. Nature communications 13, 1 (2022), 1–12.
+      Vol. 19. University of Nebraska Press, 207.                                             [39] Marco Marini, Alessandro Ansani, Fabio Paglieri, Fausto Caruana, and Marco
+[17] Agneta H Fischer, Marleen Gillebaart, Mark Rotteveel, Daniela Becker, and              Viola. 2021. The impact of facemasks on emotion recognition, trust attribution
+     Michael Vliek. 2012. Veiled emotions: the effect of covered faces on emotion           and re-identification. Scientific Reports 11, 1 (2021), 1–14.
+     perception and attitudes. Social Psychological and Personality Science 3, 3 (2012),        [40] Denys   J.  C.  Matthies,  Bernhard  A.  Strecker, and Bodo  Urban.  2017.
+     266–273.                                                                               <i>EarFieldSensing</i>: A Novel In-Ear Electric Field Sensing to Enrich Wear-
+[18] Çağlar Genç, Ashley Colley, Markus Löchtefeld, and Jonna Häkkilä. 2020. Face             able Gesture Input through Facial Expressions. In Proceedings of the 2017 CHI
+    mask design to mitigate facial expression occlusion. In Proceedings of the 2020             Conference on Human Factors in Computing Systems (Denver, Colorado, USA)
+      International Symposium on Wearable Computers. 40–44.  https://doi.org/10.1145/            (CHI ’17). Association for Computing Machinery, New York, NY, USA, 1911–1922.
+     3410531.3414303                                                                           https://doi.org/10.1145/3025453.3025692
+[19] Anna Gruebler and Kenji Suzuki. 2010. Measurement of distal EMG signals using        [41] Hye Yeon Nam, Iyleah Hernandez, and Brendan Harmon. 2020. Unmasked. In
+     a wearable device for reading facial expressions. In 2010 Annual International             Adjunct Publication of the 33rd Annual ACM Symposium on User Interface Software
+     Conference of the IEEE Engineering in Medicine and Biology. 4594–4597.  https:           and Technology. 111–113. https://doi.org/10.1145/3379350.3416137
+     //doi.org/10.1109/IEMBS.2010.5626504                                                 [42] Duy Duong Nguyen, Patricia McCabe, Donna Thomas, Alison Purcell, Maree
+[20] Jason Hong. 2013. Considering Privacy Issues in the Context of Google Glass.             Doble, Daniel Novakovic, Antonia Chacon, and Catherine Madill. 2021. Acoustic
+    Commun. ACM 56, 11 (nov 2013), 10–11. https://doi.org/10.1145/2524713.2524717             voice characteristics with and without wearing a facemask. Scientific reports 11,
+[21] Andrew G Howard, Menglong Zhu, Bo Chen, Dmitry Kalenichenko, Weijun            1 (2021), 1–11.
+    Wang, Tobias Weyand, Marco Andreetto, and Hartwig Adam. 2017. Mobilenets:        [43] Aditya Shekhar Nittala, Arshad Khan, Klaus Kruttwig, Tobias Kraus, and Jürgen
+      Efficient convolutional neural networks for mobile vision applications. arXiv              Steimle. 2020. PhysioSkin: Rapid Fabrication of Skin-Conformal Physiological
+      preprint arXiv:1704.04861 (2017).                                                                  Interfaces. In Proceedings of the 2020 CHI Conference on Human Factors in Comput-
+[22] Jeremy Howard, Austin Huang, Zhiyuan Li, Zeynep Tufekci, Vladimir Zdimal,             ing Systems (Honolulu, HI, USA) (CHI ’20). Association for Computing Machinery,
+     Helene-Mari van der Westhuizen, Arne von Delft, Amy Price, Lex Fridman, Lei-         New York, NY, USA, 1–10.  https://doi.org/10.1145/3313831.3376366
+    Han Tang, et al. 2021. An evidence review of face masks against COVID-19.        [44] World Health Organization et al. 2020. Mask use in the context of COVID-19:
+     Proceedings of the National Academy of Sciences 118, 4 (2021), e2014564118.                   interim guidance, 1 December 2020. Technical Report. World Health Organization.
+[23] Yasha Iravantchi, Yang Zhang, Evi Bernitsas, Mayank Goel, and Chris Harrison.        [45] Farid Pazhoohi, Leilani Forby, and Alan Kingstone. 2021. Facial masks affect
+     2019.  Interferi: Gesture Sensing Using On-Body Acoustic Interferometry. In            emotion recognition in the general population and individuals with autistic traits.
+     Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems              Plos One 16, 9 (2021), e0257740.
+     (Glasgow, Scotland Uk) (CHI ’19). Association for Computing Machinery, New        [46]  Eli N Perencevich, Daniel J Diekema, and Michael B Edmond. 2020. Moving
+     York, NY, USA, 1–13.  https://doi.org/10.1145/3290605.3300506                             personal protective equipment into the community: face shields and containment
+[24] Christian J Kähler and Rainer Hain. 2020. Fundamental protective mechanisms              of COVID-19. Jama 323, 22 (2020), 2252–2253.
+     of face masks against droplet infections. Journal of aerosol science 148 (2020),        [47] Brenda T Poon and Lorienne M Jenstad. 2022. Communication with face masks
+     105617.                                                                              during the COVID-19 pandemic for adults with hearing loss. Cognitive Research:
+[25] Takeo Kanade, Jeffrey F Cohn, and Yingli Tian. 2000. Comprehensive database               Principles and Implications 7, 1 (2022), 1–18.
+      for facial expression analysis. In Proceedings Fourth IEEE International Conference
+
+[page 15]
+TexonMask: Facial Expression Recognition Using Textile Electrodes on Commodity Facemasks                         CHI ’23, April 23–28, 2023, Hamburg, Germany
+
+[48] Ivan Poupyrev, Nan-Wei Gong, Shiho Fukuhara, Mustafa Emre Karagozler,        [60] Peter Strevens. 1960. Spectra of fricative noise in human speech. Language and
+     Carsten Schwesig, and Karen E. Robinson. 2016.  Project Jacquard: Interac-             speech 3, 1 (1960), 32–49.
+      tive Digital Textiles at Scale. In Proceedings of the 2016 CHI Conference on Hu-        [61] Ruojia Sun, Ryosuke Onose, Margaret Dunne, Andrea Ling, Amanda Denham,
+    man Factors in Computing Systems (San Jose, California, USA) (CHI ’16). As-           and Hsin-Liu (Cindy) Kao. 2020. Weaving a Second Skin: Exploring Opportunities
+     sociation for Computing Machinery, New York, NY, USA, 4216–4227.  https:               for Crafting On-Skin Interfaces Through Weaving. Association for Computing Ma-
+     //doi.org/10.1145/2858036.2858176                                                           chinery, New York, NY, USA, 365–377.  https://doi.org/10.1145/3357236.3395548
+[49] Narjes Pourjafarian, Anusha Withana, Joseph A Paradiso, and Jürgen Steimle.        [62] Yutaro Suzuki, Kodai Sekimori, Yuki Yamato, Yusuke Yamasaki, Buntarou Shizuki,
+     2019. Multi-Touch Kit: A do-it-yourself technique for capacitive multi-touch           and Shin Takahashi. 2020. A Mouth Gesture Interface Featuring a Mutual-
+     sensing using a commodity microcontroller. In Proceedings of the 32nd Annual             Capacitance Sensor Embedded in a Surgical Mask. In International Conference on
+   ACM Symposium on User Interface Software and Technology. 1071–1083.  https:           Human-Computer Interaction. Springer, 154–165.  https://doi.org/10.1007/978-3-
+     //doi.org/10.1145/3332165.3347895                                                    030-49062-1_10
+[50] Vijayachandra Ramachandra and Hannah Longacre. 2022. Unmasking the psy-        [63] Marc Teyssier, Gilles Bailly, Catherine Pelachaud, Eric Lecolinet, Andrew Conn,
+     chology of recognizing emotions of people wearing masks: The role of empathiz-           and Anne Roudaut. 2019. Skin-On Interfaces: A Bio-Driven Approach for Artifi-
+      ing, systemizing, and autistic traits. Personality and Individual Differences 185                cial Skin Design to Cover Interactive Devices (UIST ’19). Association for Comput-
+      (2022), 111249.                                                                         ing Machinery, New York, NY, USA, 307–322.  https://doi.org/10.1145/3332165.
+[51] Rajeev Ranjan, Vishal M Patel, and Rama Chellappa. 2017. Hyperface: A deep            3347943
+     multi-task learning framework for face detection, landmark localization, pose        [64] Asad Ullah, Jing Wang, M Shahid Anwar, Arshad Ahmad, Shah Nazir, Habib Ullah
+     estimation, and gender recognition. IEEE transactions on pattern analysis and            Khan, and Zesong Fei. 2021. Fusion of machine learning and privacy preserving
+     machine intelligence 41, 1 (2017), 121–135.                                                     for secure facial expression recognition. Security and Communication Networks
+[52] Ville Rantanen, Pekka-Henrik Niemenlehto, Jarmo Verho, and Jukka Lekkala.            2021 (2021).
+     2010. Capacitive facial movement detection for human–computer interaction        [65] Akino Umezawa, Yoshinari Takegawa, and Keiji Hirtata. 2017. e2-mask: Design
+     to click by frowning and lifting eyebrows. Medical & biological engineering &           and implementation of a mask-type display to support face-to-face communica-
+     computing 48, 1 (2010), 39–47.                                                                    tion. In International Conference on Entertainment Computing. Springer, 88–93.
+[53]  Ville Rantanen, Hanna Venesvirta, Oleg Spakov, Jarmo Verho, Akos Vetek, Veikko             https://doi.org/10.1007/978-3-319-66715-7_10
+     Surakka, and Jukka Lekkala. 2013. Capacitive measurement of facial activity        [66] Dhruv Verma, Sejal Bhalla, Dhruv Sahnan, Jainendra Shukla, and Aman Parnami.
+      intensity. IEEE Sensors journal 13, 11 (2013), 4329–4338.  https://doi.org/10.1109/             2021. ExpressEar: Sensing Fine-Grained Facial Expressions with Earables. Proc.
+     JSEN.2013.2269864                                           ACM Interact. Mob. Wearable Ubiquitous Technol. 5, 3, Article 129 (sep 2021),
+[54] Soha Rostaminia, Alexander Lamson, Subhransu Maji, Tauhidur Rahman, and            28 pages. https://doi.org/10.1145/3478085
+    Deepak Ganesan. 2019. W!NCE: Unobtrusive Sensing of Upper Facial Action        [67] Ignazio Maria Viola, Brian Peterson, Gabriele Pisetta, Geethanjali Pavar, Hibbah
+     Units with EOG-Based Eyewear. Proc. ACM Interact. Mob. Wearable Ubiquitous             Akhtar, Filippo Menoloascina, Enzo Mangano, Katherine E Dunn, Roman Gabl,
+      Technol. 3, 1, Article 23 (mar 2019), 26 pages. https://doi.org/10.1145/3314410              Alex Nila, et al. 2021. Face coverings, aerosol dispersion and mitigation of virus
+[55] Sigrid Rotzler, Christine Kallmayer, Christian Dils, Malte von Krshiwoblozki,            transmission risk. IEEE Open Journal of Engineering in Medicine and Biology 2
+     Ulrich Bauer, and Martin Schneider-Ramelow. 2020. Improving the washability               (2021), 26–35.
+      of smart textiles: Influence of different washing conditions on textile integrated        [68] Tony Wu, Shiho Fukuhara, Nicholas Gillian, Kishore Sundara-Rajan, and Ivan
+     conductor tracks. The Journal of The Textile Institute 111, 12 (2020), 1766–1777.             Poupyrev. 2020. ZebraSense: A Double-Sided Textile Touch Sensor for Smart
+[56] Mahadev Satyanarayanan. 2017. The Emergence of Edge Computing. Computer             Clothing. In Proceedings of the 33rd Annual ACM Symposium on User Interface
+      50, 1 (2017), 30–39. https://doi.org/10.1109/MC.2017.9                                      Software and Technology (Virtual Event, USA) (UIST ’20). Association for Comput-
+[57] Jocelyn Scheirer, Raul Fernandez, and Rosalind W. Picard. 1999. Expression             ing Machinery, New York, NY, USA, 662–674.  https://doi.org/10.1145/3379337.
+      Glasses: A Wearable Device for Facial Expression Recognition. In CHI ’99 Extended            3415886
+     Abstracts on Human Factors in Computing Systems (Pittsburgh, Pennsylvania)        [69] Georgios V Zacharopoulos, Andreas Manios, Chung H Kau, George Velagrakis,
+     (CHI EA ’99). Association for Computing Machinery, New York, NY, USA, 262–263.           George N Tzanakakis, and Eelco de Bree. 2016. Anthropometric analysis of the
+     https://doi.org/10.1145/632716.632878                                                             face. Journal of Craniofacial Surgery 27, 1 (2016), e71–e75.
+[58] Martin Schrepp, Andreas Hinderks, and Jörg Thomaschewski. 2017. Design        [70] Qingkai Zhen, Di Huang, Yunhong Wang, and Liming Chen. 2016. Muscular
+    and evaluation of a short version of the user experience questionnaire (UEQ-S).          movement model-based automatic 3D/4D facial expression recognition. IEEE
+      International Journal of Interactive Multimedia and Artificial Intelligence, 4 (6),             Transactions on Multimedia 18, 7 (2016), 1438–1450.  https://doi.org/10.1109/
+      103-108. (2017).                                                                 TMM.2016.2557063
+[59] Muhammad Hameed Siddiqi, Rahman Ali, Abdul Sattar, Adil Mehmood Khan,        [71] Rui Zhou, Jasmine Hentschel, and Neha Kumar. 2017. Goodbye Text, Hello Emoji:
+    and Sungyoung Lee. 2014. Depth camera-based facial expression recognition            Mobile Communication on WeChat in China. In Proceedings of the 2017 CHI
+     system using multilayer scheme. IETE Technical Review 31, 4 (2014), 277–286.              Conference on Human Factors in Computing Systems (Denver, Colorado, USA)
+                                                                                     (CHI ’17). Association for Computing Machinery, New York, NY, USA, 748–759.
+                                                                                                https://doi.org/10.1145/3025453.3025800

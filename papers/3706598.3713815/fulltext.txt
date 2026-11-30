@@ -1,0 +1,1061 @@
+[page 1]
+ExoKit: A Toolkit for Rapid Prototyping of Interactions for
+                Arm-based Exoskeletons
+
+        Marie Muehlhaus           Alexander Liggesmeyer             Jürgen Steimle
+       Saarland University, Saarland          Saarland University, Saarland          Saarland University, Saarland
+           Informatics Campus                   Informatics Campus                   Informatics Campus
+          Saarbrücken, Germany                Saarbrücken, Germany                Saarbrücken, Germany
+      muehlhaus@cs.uni-saarland.de        liggesmeyer@cs.uni-saarland.de          steimle@cs.uni-saarland.de
+
+Figure 1: ExoKit enables rapid prototyping of low-fidelity exoskeletons using 3D-printed and off-the-shelf components (a). Its
+modular design allows easy customization of functionality and size (b). To ease customization of the exoskeleton’s interactive
+behavior, functional abstractions of basic functionalities and higher-level augmentation strategies are readily accessible through
+programming interfaces (c). The designed interaction can be tested in real-time (d).
+
+Abstract                                CCS Concepts
+Exoskeletons open up a unique interaction space that seamlessly       • Human-centered computing → Interactive systems and
+integrates users’ body movements with robotic actuation. Despite       tools.
+its potential, human-exoskeleton interaction remains an underex-
+plored area in HCI, largely due to the lack of accessible prototyping    Keywords
+tools that enable designers to easily develop exoskeleton designs                                                                   Exoskeleton; interactions; toolkit; rapid prototyping; fabrication;
+and customized interactive behaviors. We present ExoKit, a do-it-                                                                DIY; augmented human.
+yourself toolkit for rapid prototyping of low-fidelity, functional
+exoskeletons targeted at novice roboticists. ExoKit includes modu­    ACM Reference Format:
+lar hardware components for sensing and actuating shoulder and      Marie Muehlhaus, Alexander Liggesmeyer, and Jürgen Steimle. 2025. ExoKit:
+                                                 A Toolkit for Rapid Prototyping of Interactions for Arm-based Exoskeletons.
+elbow joints, which are easy to fabricate and (re)configure for cus­
+                                                                               In CHI Conference on Human Factors in Computing Systems (CHI ’25), April
+tomized functionality and wearability. To simplify the programming
+                                                             26–May 01, 2025, Yokohama, Japan. ACM, New York, NY, USA, 17 pages.
+of interactive behaviors, we propose functional abstractions that       https://doi.org/10.1145/3706598.3713815
+encapsulate high-level human-exoskeleton interactions. These can
+be readily accessed either through ExoKit’s command-line or graph­
+                                               1  Introduction
+ical user interface, a Processing library, or microcontroller firmware,
+each targeted at different experience levels. Findings from imple­     Exoskeletons create unique opportunities for novel interactions
+mented application cases and two usage studies demonstrate the     which assist, modify or constrain physical body movement. For
+versatility and accessibility of ExoKit for early-stage interaction       instance, recent work in the HCI community has leveraged hand-
+design.                                                          based or elbow-based exoskeletons for diverse applications includ­
+                                                                  ing motion capture [22], haptic feedback in VR [22, 64], or as a
+                                                        means for skill transfer between people [45].
+This work is licensed under a Creative Commons Attribution-NonCommercial 4.0         Despite the great potential of exoskeletons, and despite decades
+International License.                                                       of research in other communities, human-exoskeleton interaction
+CHI ’25, Yokohama, Japan                                                                  is still a largely underinvestigated field in HCI. A key challenge con­
+© 2025 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-1394-1/25/04                                              tributing to this gap is the lack of affordable exoskeleton technolo­
+https://doi.org/10.1145/3706598.3713815                                          gies and the lack of easily customizable and easily programmable
+
+[page 2]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                       Muehlhaus et al.
+
+commercial exoskeletons. The degree of expertise currently re­      abstractions into more complex and meaningful interactions. We
+quired for engineering an exoskeleton and for controlling its mo­     make the hardware design and software libraries openly available2 .
+tion presents high barriers of entry for novices. This is further       To confirm the versatility of the toolkit for rapid prototyping,
+aggravated by a certain disciplinary gap in goals between HCI and    we demonstrate application cases that have been successfully re­
+robotics: while exoskeletons from robotics tend to address specific       alized with the framework, discuss their iterative design process
+applications with sophisticated high-end technology [10, 25, 31],     and lessons learned. Second, we present results from two usage
+interaction designers need support for creatively exploring design       studies. In our first study, we collect feedback of ExoKit in use, and
+opportunities in the early design phases. This requires low-fidelity,      discuss user’s opinions on the provided functional abstractions,
+easily customizable and easy-to-iterate-on prototypes [52].             programmability, and wearability. With our second user study, we
+  We address this gap with ExoKit, an open-source toolkit for      provide insights into how users approached ExoKit to create their
+rapid prototyping of low-fidelity yet functional exoskele­    own applications, their workflows and encountered challenges.
+ton prototypes. ExoKit is targeted at researchers, hobbyists, and    We conclude by discussing implications for the design of human-
+makers with basic electronics and programming skills (e.g., gained      exoskeleton interactions, limitations, and future directions.
+through Arduino-based projects). Expertise with robotics, includ­        In summary, the main contribution of this paper is ExoKit, a
+ing their design and control, is not required1 . ExoKit aims to sup­      toolkit for rapid prototyping of human-exoskeleton interaction,
+port them in creatively designing and exploring novel human-      targeted at novice roboticists in the early phases of interaction
+exoskeleton interactions in the early design phases. ExoKit is in­      design. We
+formed by a set of considerations that we derived from the literature         • conceptually identify functional abstractions that encapsu­
+on HCI toolkit research, wearables and exoskeletons. The key ben­              late relevant augmentation strategies, implemented in an
+efits of ExoKit are: (a) ease of development for novice roboticists,           Arduino firmware library. A designer can readily access these
+achieved with a DIY approach that uses 3D printed components,           through a command-line interface, GUI, Processing library,
+off-the-shelf servo motors, and a dedicated Arduino firmware li­            or further customize the implemented strategies directly
+brary, and (b) customizability in design and behavior for rapid pro­           through the firmware.
+totyping, achieved through modularization of the hardware and         • modularize the exoskeleton into hardware components that
+software required for prototyping human-exoskeleton interactions.           can be easily exchanged or combined into new functionali­
+The resulting building blocks can be easily exchanged or combined                 ties, adjusted in size, and used to implement physical safety
+into new functionalities, promoting the exploratory and iterative           mechanisms. The resulting prototype can support the user
+character of interaction design for a wide range of applications.             with up to 3 DoF per arm.
+   ExoKit’s hardware components realize a low-fidelity exoskele­         • demonstrate ExoKit’s versatility and utility through applica­
+ton prototype that can actuate one or two arms, with up to two             tion examples and two usage studies.
+active degrees-of-freedom (DoF) at the shoulder and one active DoF
+                                               We hope that this work will inspire and empower HCI researchers,
+at the elbow. Arms hold promise for novel interactions in versatile
+                                                                          designers, and makers alike to start engaging with the exciting area
+application areas, such as physical motion guidance or strength
+                                                                       of human-exoskeleton interaction and exploring its potential for
+augmentation; however, they present challenges in the mechanical
+                                                                    innovative applications.
+design [65]. To tailor the prototype to the needs of diverse applica­
+tions, the toolkit offers modular hardware components, which allow
+                                               2  Related Work
+for hands-on reconfigurability of the exoskeleton’s functionality,
+enable adjusting the size to accommodate various body sizes, and      This work is informed by prior work on exoskeletons, robot pro­
+deploy important safety mechanisms.                             gramming, and toolkit research in HCI.
+   ExoKit’s software library provides functional abstractions which
+free the novice roboticist from detailed low-level motion control.     2.1  Exoskeletons
+We first identified frequently used augmentation strategies from      Robots worn on the human body are gaining increasing attention
+state-of-the-art exoskeleton literature [14, 53] and organized them       in the HCI community [28, 42, 56]. Important types include wear-
+in a two-dimensional conceptual space. For each identified aug­      able robotic limbs [59, 68], prosthetic limbs [26, 50], robots that
+mentation strategy, ExoKit provides pre-implemented functions     roam on the user’s body [17, 30, 60], and exoskeletons [22, 39, 44].
+that the developer can use off-the-shelf for rapid experimentation      Actuating the user’s body, exoskeletons integrate particularly close
+and ideation. Amongst others, these comprise functions that in­     with the human body. The resulting embodied partnership opens
+teractively amplify or resist user motion, modulate the style of a     up a unique potential for designing novel, embodied human-robot
+motion, transfer motion from one exoskeleton to another, or guide      interactions [39]. However, to date, research on exoskeletons in
+the user’s motion through real-time haptic feedback. For the ease     HCI is rare and how to design for intertwined human–computer
+of development, ExoKit provides simplified access to these func­      integrations is not well understood [43]. One of the few works on
+tions through a command-line interface, a GUI, a Processing library,      exoskeletons within the HCI community is Dexmo, an inexpensive
+or directly through the Arduino firmware. The firmware library     and lightweight hand-based exoskeleton, used for motion captur-
+enables the novice roboticist to compose the offered functional      ing and force feedback in VR [22]. DigituSync, another prominent
+                                                                example, employs a dual hand-based exoskeleton to share hand
+
+1We refer to this target group as novice roboticists for the remainder of the paper.           2https://github.com/HCI-Lab-Saarland/ExoKit
+
+[page 3]
+ExoKit                                                                                       CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 2: Degrees of freedom supported by ExoKit and the joints’ ranges of motion (RoM) according to [46]. The colored areas
+indicate the RoMs supported by ExoKit.
+
+movements between two people for skill learning through intercon­      exoskeletons. Key properties that are particularly relevant are the
+nected links, showcasing the potential of exoskeletons for novel and       joints’ degrees of freedom (DoFs), range of motion (RoM), and
+creative applications in HCI [45]. Beyond hand-based exoskeletons,      torque settings. The shoulder joint possesses three DoFs, enabling
+only little research investigated the elbow [27, 64]. For instance,      abduction-adduction (Figure 2a), flexion-extension (Figure 2b), and
+Homola et al. explored exoskeletons to aid game-based rehabilita­      medial-lateral rotation. The elbow has two DoFs, allowing for
+tion, leveraging a low-fidelity elbow-based exoskeleton built from      flexion-extension (Figure 2c) and supination-pronation, which is
+Lego [27].                                                         the rotation of the forearm. The RoM defines the maximum arc
+   Exoskeletons have been extensively studied in the robotics com­     through which the joint can move. Figure 2 provides an overview
+munity, but contrary to the HCI community, their primary focus       of the DoFs and RoMs supported by ExoKit, which lay within the
+lies on sophisticated mechanical designs whose objectives are sta­      typical RoMs of an adult’s joints [46]. Another critical factor in
+bility, force, the support of complex joint types, and the prevention      the exoskeleton design and selection of suitable actuators is the
+of misalignments with the human body, along dedicated control      torque required for the application, as different applications may
+strategies [25]. Such exoskeletons are often developed for specific      require different torques; for example, rehabilitation exoskeletons
+applications [25], such as industry [10], military [54], rehabilita­    may require less torque than industrial exoskeletons designed to
+tion [53], and daily life assistance [29, 31], rather than as a generic      support heavy loads. Furthermore, a user’s torque perception is also
+design that allows for a broader exploration of interactions and      influenced by various other factors such as movement direction
+rapid prototypability.                                               or speed [34]. Therefore, the required torque settings need to be
+  Contrasting the two communities, it is apparent that HCI’s re­      carefully determined for the specific use case.
+quirements for exoskeleton hardware inherently differ from those in
+robotics research. While the former focuses on user-centered design
+objectives, requiring rather low-fidelity prototypes that facilitate     2.2  Robot Programming
+the exploration of novel human-exoskeleton interactions, the latter      End-user robot programming focuses on enabling non-experts to
+primarily excels in the development of sophisticated mechanical       control robot operations, broadening their deployment in real-world
+and control aspects. Attempting the needs of educators and tinker­      applications. To simplify robot programming, various approaches
+ers, EduExo3 provides a valuable platform to teach fundamentals of        exist, such as API-based manual programming [3, 18], visual block-
+exoskeleton principles to novices [2, 6]. However, it intentionally      based programming [67], or programming by demonstration [1].
+engages users with low-level motion control and provides limited     One interesting API-based approach is the Robotics API [3], an
+actuated DoFs, and thereof still leaves a barrier to novices inter­      object-oriented framework for developing complex robotic applica­
+ested in human-exoskeleton interaction design from a higher-level       tions. It abstracts key robotic actions and sensors as object proxies,
+perspective. Hence, there is a need for a toolkit that provides a low-     which users can sequentialize and parallelize in an event-driven
+fidelity exoskeleton prototype which empowers users to easily and       architecture. Such a “Trigger-Action Programming” approach has
+rapidly customize the exoskeleton’s design and interactive behavior     been widely used in HCI, too, enabling non-experts to program
+to their needs, without having to handle the details of mechanical      devices like smart homes [66] and humanoid robots [37] with rel­
+design and low-level motion control. We deliberately focused our       ative ease. One crucial consideration in programming robots in
+toolkit on the shoulder and elbow to complement prior work in       this way is to identify essential functional abstractions which can
+HCI which has primarily focused on hand-based and, to a lesser      be combined according to the tasks the robot should perform [16].
+extent, on elbow-based exoskeletons [22, 39, 45, 64].                     Striking a balance between exposing low-level functions for flexibil­
+                                                                                ity and providing high-level abstractions for ease of use is critical.
+  Biomechanics of the upper limbs. Considering the biomechanics
+                                                           While prior work has investigated this in domains like industrial
+of the human upper limbs is crucial for the design of arm-based
+                                                                  or social robotics [3, 37], no such abstractions have been estab­
+3EduExo Kit: https://www.eduexo.com/eduexo-kit/, last accessed July 3, 2024             lished for exoskeletons to the best of our knowledge. We argue that
+
+[page 4]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                       Muehlhaus et al.
+
+identifying a suitable level of functional abstractions for novice       motion direction, position, or speed. This allows designers to
+roboticists is one crucial aspect to facilitate rapid prototyping of       employ these as conditional triggers for specific exoskeleton
+human-exoskeleton interactions, empowering them to focus on         actuation, creating complex interactive behaviors.
+high-level augmentation strategies rather than low-level motion     • should provide an infrastructure that allows to experience the
+control.                                                         implemented interactions with the prototype in real-time, thus
+                                                                    enabling designers to iteratively improve the design – a key
+2.3  Robotics Toolkit Research in HCI                       principle in interaction design [52].
+
+Toolkit research plays an important role in HCI by making new                                                                   Fabrication. In line with design principles discussed in other
+technologies accessible to broader audiences, reducing complexity,                                                                      physical toolkit papers in HCI, ExoKit should
+encouraging creative exploration, and integrating with existing
+                                                           • use accessible materials and fabrication processes. To empower newpractices [35]. HCI toolkits typically achieve these goals by en­
+                                                                      audiences and integrate with existing practices [35], we intend tocapsulating low-level domain knowledge, lowering the barrier to
+                                                                    use technologies widely used in HCI, design and making (e.g., 3Dentry for non-experts (e.g., [4, 36, 38]). However, despite being es­
+                                                                              printing, Arduino) for building and implementing the prototype.tablished in HCI, toolkits specifically addressing robot prototyping
+                                                                   This allows the community to use, extend and tailor the toolkitremain limited [62]. A few notable examples include Blossom [62],
+                                                                          to their needs.Phybots [32], and WRLKit [56]. Suguitan et al. identify three key re­
+                                                           • consist of modular components that facilitate easy assembly ofquirements for their robotics toolkit, two of which are particularly
+                                                                        the prototype and rapid exchange of functional components afterrelevant to ExoKit: accessibility for rapid prototyping and flexibility
+                                                                             fabrication. This aligns with the iterative nature of interactionto customize both the robot’s design and behavior [62]. Similarly,
+                                                                     design and prior approaches of robot toolkits in HCI [12, 13].Phybots is a toolkit targeted at researchers and interaction design­
+                                                           • be customizable to individual body characteristics, an essentialers to rapidly prototype with locomotive robots through hardware
+                                                                         consideration in wearable robotic toolkits [56]. As different bodyand a software API [32]. WRLKit enables designers to prototype per­
+                                                                               characteristics can affect an exoskeleton’s fit, function and wear-sonalized wearable robotic limbs tailored to specific tasks and body
+                                                                                         ability, ExoKit must offer mechanisms to easily adjust the proto­locations through a computational design tool, thereby lowering the
+                                                                    type dimensions to different arm lengths and circumferences.entry barrier to wearable robotics for the HCI community [56]. In­
+spired by these approaches, we address the gap in wearable robotics
+                                                                        Safety. ExoKit must involve safety measures, which are essen­
+toolkits in HCI with ExoKit, a do-it-yourself toolkit which lowers
+                                                                                           tial for physical HRI [16, 56]. Actuating the human body, we must
+the entry barrier for prototyping human-exoskeleton interactions.
+                                                                    provide mechanisms that ensure that the applied forces and ranges
+                                                                         of motions are safe and comfortable [61], even in case of inexperi­
+3  Design Considerations                                enced developers. This also involves, for instance, to accommodate
+With ExoKit, we set out to develop an exoskeleton specifically for     motors with different maximum torques to let designers decide
+the arms with up to 3 active degrees of freedom (DoF) on each arm.     what is a safe range required for their application.
+We extend beyond existing HCI exoskeleton prototypes, which have
+largely focused on the hands and elbows to date (e.g., [22, 27, 45, 64]).
+By targeting the arms including the shoulder joint, we aim to open
+                                                                                             Augmentation                        Application Layer
+up a wider range of applications that involve larger body move­               Complexity
+ments, such as motion guidance in sports, physical rehabilitation,
+and experiences in VR. ExoKit’s objective is to facilitate the proto­                                                 Motion Guidance
+                                                                                                               Real-time                  constrainTo(), guideTowards(), guideAway()typing of human-exoskeleton interactions for novice roboticists in
+                                                                                                            Modifications
+the early design stages. Its design considerations are guided by the                                Motion Effort                          Motion Transfer
+                                                                                                                                          amplify(), resist()      Motion Style             mirror()
+five goals of HCI toolkit research [35] and informed by literature                                                              filterVelocity()
+on wearables [20, 56] and exoskeletons [58, 61]:                                         Pre-defined                                  addJerks()         Scripted Motion
+                                                                                                 Sequences                                                     gesture(), vibrate()
+  Ease of development. Programming the interactive behavior of
+                                                                                                                     Sensing only                         Move     Lockrobots is a challenging task for novices [1]. To ease development                  FunctionsBasic
+and empower designers to focus early on on the prototyping of
+novel interactions, ExoKit should                                                                      User Control                            Exoskeleton Control
+• provide powerful functional abstractions that offer relevant func­
+                                                            Figure 3: ExoKit’s key functionalities comprise basic func­   tionalities for programming versatile interactive behaviors in
+                                                                  tions and five augmentation strategies. They are conceptually  few lines of code. In line with principles of end-user robot pro­
+                                                           organized in a two-dimensional space: Control determines  gramming (e.g., [16]), these should abstract away the details of
+                                                        whether the user is in full control of movement, is guided or  low-level motion control and instead allow the developer to focus
+                                                                 constrained, or fully controlled by the exoskeleton. Augmen­  on higher-level augmentation strategies,
+                                                                tation complexity captures the degree of abstraction, from• enable interactive reactions from sensing to actuation. As a body-
+                                                                basic functions up to real-time modification of user move­  centred technology, it is essential to provide functionalities that
+                                                        ment.  sense and interpret body motions in real-time, such as a limb’s
+
+[page 5]
+ExoKit                                                                                       CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+                     a               b                    c               d
+
+Figure 4: Basic functions offered by ExoKit: Moving a joint  𝑗𝑖 to an angle 𝜃𝑖 expressed as (a) absolute w.r.t.  𝑗𝑖 ’s calibrated
+zero-degree angle, or (b) relative to the joint’s current angle; (c) locking joint 𝑗𝑖 in place, or (d) collecting real-time sensor data
+of selected joints.
+
+4  ExoKit’s Interaction Concepts                                (lock()). This is achieved by activating the torque of the motor. In­
+ExoKit’s objective is to facilitate the design of interactions for arm-       ternally, the motor then maintains the position by continuously
+based exoskeletons. For this purpose, it provides functional abstrac­     applying counterforces to the user’s motion, thereby providing a
+tions, which designers can combine into meaningful interactions.      locking experience for the user (Figure 4c). For ease of program­
+Beyond basic sensing and actuation, we identified five essential      ming, all functions are provided for controlling an individual joint
+clusters of motion augmentation strategies that are recurrently       only, a set of joints, or the entire arm at once.
+used in the state-of-the-art exoskeleton literature [7, 14, 15, 25, 53].
+                                                                   Sensing. ExoKit provides real-time sensor data about the ex­
+We have organised them in a conceptual space, which is defined by
+                                                                     oskeleton’s physical angle configuration, motion velocity, accel­
+two key dimensions of motion augmentation (see Figure 3): control
+                                                                           eration, and applied torques (Figure 4d). ExoKit can continuously
+and augmentation complexity. Control captures the extent of con­
+                                                               stream this sensor data from selected or all joints through a se­
+trol the user vs. the exoskeleton have over the movement. At one
+                                                                                      rial port connection, making the data easily accessible to external
+end of the spectrum, the user is in full control and therefore can
+                                                                          applications. Secondly, ExoKit allows to use sensor data as condi­
+move freely to any target position. As we move along this axis, the
+                                                                          tional triggers in the firmware library: Developers can configure
+user’s freedom is progressively reduced while the exoskeleton is
+                                                                       basic threshold- and range-based conditions about the exoskele­
+taking over more control, up to a point where the exoskeleton fully
+                                                                           ton’s physical configuration (speed, acceleration, angle and torque).
+controls the user’s motion. Augmentation complexity starts from
+                                                                 For instance, these help to detecting when the user moves outside
+basic functions, like sensing and moving, to pre-defined sequences
+                                                                 a specified range of motion or exceeds a certain speed. Further, de­
+of basic functions, up to augmentation strategies that modify a
+                                                                       signers can access more complex movement states, which provide
+user’s motion in real-time through a feedback loop.
+                                                                          insights into each joint’s motion direction and help to assess if the
+   In the following, we start with presenting the basic functions,
+                                                                          user’s arm is at a desired angle configuration (or pose).
+followed by the higher-level motion augmentation strategies:
+
+                                                         4.2  Scripted Motions
+4.1  Basic Functions
+                                                                     Building on the basic functions, designers can create and playback
+Exoskeletons built with ExoKit are composed of either one or two                                                                       scripted sequences of motion, which are defined as a time series
+arms. Each arm consists of up to three joints 𝑗𝑖 , 𝑖 ∈ {1, 2, 3}, which                                                                       of basic move commands. Scripted body motions can be helpful
+each can be either passive, sensing, or actuated. As a prerequisite for                                                                       to realize a specific repetitive motion with fixed parameters, or
+the following actuation functionalities, the designer must register                                                                       to play back motion sequences that serve as gestures (e.g., wav­
+the exoskeleton’s configuration and calibrate the absolute zero-                                                                           ing) and kinesthetic notifications [11]. For illustrative purposes, we
+degree position in software for each actuated or sensing joint  𝑗𝑖                                                                    provide functions for executing a waving gesture with the arm (ges­
+once at system startup.                                                                                 ture()) (see Figure 5a), and for generating a vibrating sensation
+  Actuation. An actuated joint 𝑗𝑖 can be moved to a certain po­     through rapid back-and-forth movements of adjustable amplitude
+                                                           and frequency (vibrate()). The latter serves as a haptic notificationsition. As body-centered technology, exoskeleton motions can be
+defined through angles 𝜃𝑖 in the user’s joint angle space. Here, we       for the user which can be delivered either to a single joint, a set of
+                                                                             joints or the full arm.
+distinguish between angles that are absolute with respect to the
+calibrated zero-degree angle of joint 𝑗𝑖 , and relative angles which
+describe an angle relative to the user’s current position (cf., Fig­     4.3  Motion Transfer
+ure 4a, b). ExoKit enables designers to move a joint 𝑗𝑖 (moveTo()) by     The concept of motion transfer involves transferring human mo­
+specifying an absolute or relative target angle 𝜃𝑖 , the range 𝜖 around      tion in real-time from one joint to another joint, from one arm to
+𝜃𝑖 (useful for approaching an area centered at 𝜃𝑖 ) and the velocity      another arm, or even from one user to another person. This of­
+𝜐. To fully prevent any user motion, a joint 𝑗𝑖 can also be locked       fers flexible means for applications: These involve guiding another
+
+[page 6]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                       Muehlhaus et al.
+
+Figure 5: ExoKit provides functional abstractions for five relevant classes of augmentation strategies which enable to (a) replay
+a scripted motion on demand, (b) continuously transfer one user’s motions onto another one, (c) augment a user’s motion effort
+by amplifying or resisting her ongoing motions, (d) alter the user’s motion style, or (e) guide the user towards or away from an
+area.
+
+user’s motion, such as for motion teaching and skill transfer [41, 45]      modulation from the literature include exoskeletons that suppress
+but also for creating shared kinesthetic experiences between users,     tremor [40], or exoskeletons that add perturbations to a user’s
+or for programmatically remapping body input to output, such as     movement, challenging their motion control [14]. ExoKit provides
+mirroring an arm’s movement to the other arm [51] or leveraging     two pre-implemented functions to facilitate exploring modulations
+unemployed degrees of freedom for bodily control. ExoKit offers      of motion style: (1) The exoskeleton tries to keep a user’s motion
+functions that facilitate motion transfer between two joints or ex­     speed within a pre-defined range (filterVelocity()), by applying as­
+oskeleton instances, where in every time interval, the state of the       sistive torques 𝜏 if they are too slow or resisting ones if they are
+sensing joints is read and the mapped actuated joints are moved     moving too fast. Designers can fine-tune these effects by setting
+accordingly. Designers can mirror the input signal from a sensing      the velocity range and the forces applied to maintain it. (2) As an
+joint onto an actuated counterpart (mirror()) (see Figure 5b) and      example of an artistic style modulation, the exoskeleton can intro­
+optionally scale the motion up or down by a user-defined factor 𝑓 ,     duce jerks (addJerks()) to augment a user’s motion path for a more
+while the system internally ensures that the scaled motion does not       technical or robot-like motion style (see Figure 5d). A jerk consists
+exceed the user’s calibrated limits of their range of motion.             of a short randomized movement that creates a distortion in the
+                                                                           user’s movement. Designers can adjust this effect by specifying the
+4.4  Modulating the Motion Effort                  minimum and maximum angular displacements, the time intervals
+Modulating the motion effort comprises interaction strategies in     between jerks, and the number of jerks.
+which the exoskeleton applies torques 𝜏 in or opposite to a user’s in­
+herent motion, while preserving the user’s ability to freely navigate     4.6  Motion Guidance
+in space. The resulting feeling of physical assistance or resistance      Haptic guidance comprises strategies in which the exoskeleton
+can be leveraged by designers to modulate how users perceive their      applies forces with the goal of guiding a user towards a certain
+own motion, with stronger torques 𝜏 resulting in a stronger ef­      point or area. These strategies are situated in-between full user
+fect. Examples where effort modulation can prove beneficial are      control and full exoskeleton, where both effectively collaborate
+rehabilitation, where assistance eases a patient’s movements while      toward a shared goal. Depending on how parameters are adjusted,
+resistance enhances the muscle strengthening [14, 53], or virtual      the designer can trade-off user control vs. exoskeleton control:
+reality, where the immersiveness can be enhanced by adjusting      exoskeleton control increases as guiding forces increase and as the
+the level of effort to better match the virtual environment [64].     range of motion becomes more constrained. Examples of haptic
+ExoKit provides two pre-implemented functions which designers      guidance include tunneling approaches in rehabilitation, where the
+can use to increase (resist()) or decrease (amplify()) the motion ef­      patient’s movement is locked within a predefined path or tunnel,
+fort, respectively, selectively for individual joints or applying to     and force fields that guide them back toward the center of it [14, 24,
+the entire exoskeleton. These functions include parameters that       53]. Beyond rehabilitation, they also hold promise in other areas,
+allow designers to adjust the assistive or resistive torque 𝜏 and to      such as gaming and VR. ExoKit provides three complementary
+specify whether the strategy should be continuously active or only      functions (see Figure 6): (1) The exoskeleton can constrain the
+triggered when the user moves in a certain direction (see Figure 5c).      range of motion of a joint 𝑗𝑖 to an area around an absolute angle 𝜃𝑖
+                                                               with range 𝜖 (constrainTo()). As soon as the user attempts to move
+4.5  Modulating the Motion Style                     beyond this range, the exoskeleton tries to move the user back to
+Modulating the motion style refers to interaction strategies that      the boundary with maximum torque, thereby keeping the joint
+modify the observable characteristics of a user’s movement, such      within the specified limits. (2) The exoskeleton can guide the user
+as speed or path, while keeping the user in control of the overall      towards an area centered around 𝜃𝑖 with range 𝜖 (guideTowards()).
+motion. These style modifications can range from subtle adjust­      Here, the exoskeleton applies assistive torques 𝜏 to 𝑗𝑖 when moving
+ments to more pronounced changes. Examples of motion style      towards the desired area and resists otherwise (see Figure. (3) Lastly,
+
+[page 7]
+ExoKit                                                                                       CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+  a                 b                      c
+
+                                                                                 Command-line interface      Processing library           Arduino firmware
+                                                                        & GUI                                                      For experienced                                                                                                                              For novices
+                                                                                                 For first-time use                                         developers
+                                                                                                                                     Sequentialize                                                                               One augmentation at                                         Sequentialize,
+                                                                                         a time                        multiple function calls         parallelise, nest, ...
+                                                                            No access to             No access to                 Access to
+                                                                                                       conditional triggers           conditional triggers           conditional triggers
+
+                                                              Figure 7: ExoKit provides a command-line interface and GUI,
+                                                         a Processing library, and an Arduino firmware library to
+                                                     program human-exoskeleton interactions.Figure 6: ExoKit’s software features three functions for mo­
+tion guidance: (a) constraining a user’s motion to an area
+centered around 𝜃𝑖 with range 𝜖, (b) guiding a user towards
+                                                            While modularity, hands-on reconfigurability, and prototypability
+this area, (c) or guiding the user away from it.
+                                                                       are well-established principles in HCI robotic toolkits (e.g., [12, 13]),
+                                                                     these considerations are less prevalent in exoskeleton research so
+                                                                                         far. Traditionally, research on exoskeletons prioritizes functional
+the exoskeleton can keep a joint  𝑗𝑖 away from the area around      requirements for high-fidelity solutions for specific applications,
+𝜃𝑖 (guideAway()), applying resistance with torque 𝜏 if the user is      driven by the unique demands of each use case (e.g., [58]). We there­
+approaching the area and assistive torques otherwise. In addition       fore note a disciplinary gap between the iterative and exploratory
+to defining angle 𝜃𝑖 and range 𝜖 , designers can also specify the      prototyping approach required in HCI and the function-focused
+magnitude of the amplifying and resisting forces.                  demands of professional, specialised exoskeletons.
+                                                                        Building on the design considerations from Section 3, the design
+4.7  Programming Interfaces                                of ExoKit ’s hardware components is centered on three aspects
+ExoKit provides different interfaces to program the interactions,      that integrate exoskeleton-specific requirements [58, 61] with HCI
+illustrated in Figure 7. Each interface is targeted at different experi­       principles: (1) Modular components that facilitate hands-on recon­
+ence levels, a recommended practice for end-user robot program­       figurability of the exoskeleton’s functionality, involving their DoFs,
+ming [1]. First, for novices in the early exploration stages, a simple      sensing and actuation capabilities, (2) alignment strategies that fa­
+command-line interface (CLI) can be used for executing the basic        cilitate adjusting the exoskeleton’s fitting for wearability and rapid
+functions and higher-level augmentation strategies. It abstracts      prototyping, and (3) safety mechanisms suited for inexperienced
+away complex programming concepts such as conditions or loops.      developers.
+We also offer a graphical user interface (GUI) programmed with         All components offered by ExoKit can be fabricated using com­
+Processing, which can be used in place of the CLI. The GUI allows      mercially available 3D printers and ABS filament, addressing the
+novices to execute basic functions at the touch of a button, and tune      trade-offbetween stability and accessible fabrication. The toolkit
+parameters with sliders. Second, users can leverage a Processing      further relies on widely-used off-the-shelf components, notably
+library to define sequences of functions and strategies, enabling the      Arduino and Dynamixel motors. The current ExoKit prototype sup­
+programming of slightly more complex interactive behaviors. Third,      ports all motors of the Dynamixel XM series, providing forces up to
+more experienced users can program complex behavior within the      10 𝑁𝑚 with the strongest motor, and a maximum speed of 77 RPM
+Arduino firmware. The firmware builds on trigger-action program­     with the fastest. The motors can be powered from 12 Volts using the
+ming, realized through an object-oriented event-driven architecture,      supplied Dynamixel power supply or a wearable power bank. For
+in which users can combine basic functions and higher-level aug­      torque sensing, the toolkit achieves rates of 80 𝐻𝑧. ExoKit allows
+mentation strategies into their own customized interactions. Similar       to configure exoskeletons with up to 6 active degrees of freedom –
+to other works on end-user robot programming (e.g., [3, 23, 66]),      3 per arm. The supported ranges of motion are 0 to 115 degrees for
+users can define elements of parallelization, sequences, nested func­     elbow flexion-extension, −20 to 115 degrees for shoulder flexion-
+tions, or leverage incoming sensor data as conditional triggers. For      extension, and 0 to 90 degrees for shoulder abduction-adduction,
+more implementation details, see Appendix A and the supplemental      comparable to existing exoskeleton designs (cf., [9, 33, 55]). More
+material.                                                        implementation details can be found in Appendix B.
+                                                                        In the following, we detail on the individual hardware compo­
+5  ExoKit Hardware Components                        nents offered in ExoKit and their roles in enabling reconfigurable,
+                                                                          size-adjustable and safe exoskeletons:
+A key challenge in designing hardware components for an exoskele­
+ton toolkit lies in balancing functional requirements, such as re­
+                                                         5.1  Modular Components To (Re)Configure the
+quired degrees of freedom, stability, and safety, with designer’s
+needs for rapid prototyping. Particularly in the early stages of         Exoskeleton’s Functionality
+interaction design, an important key characteristic for design is      In early stages of prototyping, designers might not yet have a clear
+iteration [52], in which a designer usually explores a wide range      idea of the exoskeleton’s final functional requirements. Thus, it
+of possibilities before converging on the most promising solutions.       is essential to create exoskeletons in HCI that support iterative
+
+[page 8]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                       Muehlhaus et al.
+
+Figure 8: ExoKit’s modular components allow to freely configure the degrees-of-freedom (DoF). Some example configurations
+include: (a) 6 DoFs at both arms, (b) 3 DoFs at one arm, (c) 1 DoF at one elbow.
+
+development by empowering designers to add, remove, and modify      motors of the Dynamixel XM series. These motors inherently offer
+components as requirements and the understanding of the problem      sensing capabilities (position, velocity). If desired, developers can
+space evolve. To address this, we propose a principled, modular ar­     modify the design of the joint base to include other motors with
+chitecture that is based on three key considerations: (1) In-line with       different dimensions. (2) Sensing-only joints measure the exoskele­
+modular exoskeleton designs [61], the exoskeleton should allow      ton angle configuration, through which further motion properties,
+designers to adjust the DoFs to suit different application scenarios.      including velocity and acceleration, can be inferred. (3) Passive
+(2) As exoskeletons serve a range of purposes—from motion cap­       joints simply follow the user’s motions, realizing a passive DoF. To
+ture [22] to delivering haptic feedback [64], or applying stronger       realize sensing-only and passive joints, ExoKit provides a module
+actuation forces [19]—designers must be able to swap between sens­      that can be mounted on top of the joint base instead of a motor (Fig­
+ing and actuating modules of varying strengths to match specific      ure 9c). This module offers a space for an optional position encoder,
+task requirements. (3) Inspired by exoskeletons where sensors ex­     hence can be repurposed as a sensing-only joint when the position
+tend beyond position sensing in joints (e.g., load cells [25]), the      encoder is attached (Figure 9d).
+architecture must be able to accommodate additional sensing ele­
+                                                      Modular links. Exoskeleton links are structural components
+ments, ensuring that the exoskeleton can be adapted to changing
+                                                                       that connect and transmit forces between joints. In ExoKit, we
+requirements. We now discuss each consideration:
+                                                                    provide two types of 3D-printable passive links. The first is a simple
+                                                                           rigid rod, used to stably connect the shoulder and elbow joints.
+  Customizable degrees-of-freedom. Different applications re­
+                                                       The second is a flexible link made of 3d printed chain segments
+quire varying DoFs in exoskeletons. The challenge for an exoskele­
+                                                              informed by the mechanism presented by Tiseni et al. [65]. The
+ton toolkit with customizable DoFs lies in providing the necessary
+                                                                advantage of this approach is that the mechanism remains rigid in
+flexibility by freely configuring the DoFs after fabrication, with­
+                                                                    the direction where torque is applied while complying with user’s
+out adding mechanical complexity, more components or reducing
+                                                             complex body movements in other directions. In ExoKit, we employ
+user comfort. Moreover, the provided components, even for more
+                                                                              this mechanism as a flexible link between the two shoulder joints,
+complex joints such as the shoulders, should be fabricable using
+                                                            which helps to better comply with the shoulder’s additional degrees
+accessible fabrication methods while providing a sufficient degree
+                                                                       of freedom, and as a link that connects the elbow joint with the
+of stability. The toolkit extends beyond current exoskeleton ap­
+                                                              lower arm cuff. If desired, both the rigid and chain links can be
+proaches in HCI by offering support for the elbow and the more
+                                                             equipped with an additional load cell that captures the torques
+complex shoulder joints. It supports shoulder flexion/extension and
+                                                                    applied to the joints. As this is a commonly used control input in
+abduction/adduction through two DoFs which can be actuated and
+                                                                     exoskeletons [25], this empowers designers to quickly integrate the
+a passive DoF that enables the exoskeleton to adapt to complex
+                                                                      load cell into their design without having to manually redesign the
+movements of the shoulder joint. In addition, the elbow is sup­
+                                                                  hardware. The Arduino firmware provides complementary support,
+ported with one DoF in flexion-extension. The designer can easily
+                                                                    allowing users to register the load cell as an exoskeleton component,
+adjust the hardware prototype by detaching joints to remove DoFs
+                                                                use the sensing function to stream load cell measures to external
+not needed for a specific application. For instance, designers can
+                                                                         applications and deploy them as runtime triggers in the event-based
+construct exoskeletons that support both arms, only one arm or
+                                                                           architecture. The link modules are depicted in Figure 10a and 10b.
+the elbow (see Figure 8).
+
+                                                         5.2  Modular Components to Support
+  Modular joints. As exoskeletons can be either actuated, act as
+a sensing device, or be passive, it is crucial for designers to have          Size-Adjustability
+the flexibility to choose the functionality for their application them­      Adjusting the exoskeleton to the user’s body size is essential to pre­
+selves. To enable hands-on reconfigurability, ExoKit offers three      vent misalignments that could cause discomfort or hinder proper
+types of interchangeable joint modules: (1) Actuated joints comprise       functionality through undesired torques [25]. There are two promis­
+an actuator. A joint base, depicted in Figure 9a, serves for mounting      ing approaches to achieve better joint alignments: fabricating a per­
+a motor (Figure 9b). The base is designed to be compatible with all      sonalized exoskeleton or integrating size-adjustable mechanisms
+
+[page 9]
+ExoKit                                                                                       CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 9: ExoKit features interchangeable joints based on a versatile joint base (a). This base can be fitted with (b) a motor
+for actuated joints, (c) a passive module to replace the motor, or (d) a passive module with an integrated position encoder
+for sensing-only joints. (e) Designers can insert mechanical restrictions to the base joint to further limit the offered range of
+motion by 15, 30 or 45° on each side.
+
+Figure 10: (a) Rigid and (b) flexible links without and with      Figure 11: (a) The rigid joint can be adjusted in length through
+integrated load cells, respectively.                            a rail system which allows to move the 3d printed rods fur­
+                                                             ther in and out. (b) The flexible link can be easily adjusted
+                                                               in size by adding or removing chain segments.
+
+post-fabrication [58]. ExoKit follows the latter, enabling hands-on
+customization which avoid the need to reprint new parts for every      exceeding the defined range of motion. They are offered in 3 dif­
+user, thereby facilitating rapid prototyping in collaborative settings.      ferent sizes (restricting by 15, 30 or 45° on both sides) and can be
+All of ExoKit’s links are designed for size adjustability. In line with      added, removed, or exchanged after fabrication as needed.
+strategies presented in exoskeleton literature [5, 70], the rigid links       The second layer realizes safety mechanisms in software, an­
+on the upper arm and back use adjustable rail mechanisms to accom­      other essential building block of user safety in exoskeletons [61].
+modate a range of body sizes within the 95th percentile [21] (see      ExoKit implements a routine continuously monitoring whether the
+Figure 11a). The chain link introduced in Subsection 5.1 can be ad­      user’s configured range of motion is exceeded and if so terminates
+justed to different shoulder circumferences and lower arm lengths     and shuts down the system.
+by simply attaching or detaching chain segments (see Figure 11b).       The third layer comprises user-initiated safety measures, to em­
+Finally, the arm cuffs which connect the links to the human arm     power the user to actively stop the exoskeleton if required. Ex-
+come in two different sizes, and can be stacked together to provide      oKit incorporates a panic button, a common feature in human-robot
+a larger area that holds the exoskeleton in place.                        interaction [69], which the user can either hold in the hands or
+                                                                     attach somewhere on their body. Analogously to the prior layer,
+5.3  Physical Safety                                                              if triggered, the system immediately terminates the program and
+Safety is an important concern in exoskeletons, particularly if large      shuts down. This can be a particularly helpful measure to ensure
+forces are involved. Based on considerations in robotics litera­      safety during initial development or debugging of some new func­
+ture (e.g., [61, 69]), ExoKit comprises three layers of safety, which       tionality.
+cover mechanical, software, and user-centered safety measures,
+specifically targeted at novice developers:                    6  Validation
+  The first layer presents mechanical safety measures to maintain a    We follow Ledo et al.’s strategies for evaluating HCI toolkits [35]:
+safe range of motion, an important safety goal in exoskeletons [61].       (1) With implemented functional example applications, we demon­
+Designers can add 3d printed mechanical restrictions to the base       strate how ExoKit enables designers to easily customize exoskele­
+joints (see Figure 9e). Through a simple plug-and-play mechanism,      ton’s design and interactive behavior. (2) With our first usage study,
+these mechanical restrictions physically prevent the motor from     which combines elements of walkthrough demonstrations and free
+
+[page 10]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                       Muehlhaus et al.
+
+Figure 12: ExoKit can be used for versatile applications, such as for (a) physical motion guidance for strength exercises, (b)
+haptic feedback in VR, (c) collaborative body-actuated plays, and (d) artistic modulation of motion in real-time.
+
+exploration, we gather insights in ExoKit’s utility. (3) Finally, with        Kinesthetic feedback for avatar embodiment in VR. An im­
+a second usage study, in which participants built their own appli­      portant research area in VR is providing haptic feedback [22, 64]. We
+cation with ExoKit, we gained insights into users’ workflows and     implemented a VR environment that uses ExoKit to create immer­
+encountered challenges.                                                  sive kinesthetic feedback for embodying the motion of an avatar. In
+                                                                our application, a flying game, the user can control the motion of an
+                                                                         avatar’s wings, by moving one’s arms, and feel the corresponding6.1  Example Applications
+                                                                          kinesthetic real-time feedback (see Figure 12b). For instance, when
+We illustrate the broad applicability of ExoKit with four imple­     embodying a dragon, characterized by heavy, powerful movements,
+mented application examples. These are illustrated in Figure 12.     a designer can adjust the exoskeleton’s 6 actuated DoFs with the
+The examples have been selected to cover different application ar­        resist function to increase resistance, simulating large, forceful wing
+eas, exoskeleton configurations, and augmentation strategies. All       beats. Conversely, for a sparrow, with its fast and light motions, the
+have been implemented with the Arduino firmware. We report on      designer can reduce resistance or even employ the amplify feature
+the first one in more detail to demonstrate the workflow.                to emphasize the sparrow’s agility. Through iterative testing and ad­
+                                                                   justment of the resist and amplify parameters, we can fine-tune the
+   Designing motion guidance for strength exercises. A promis­      kinesthetic feedback, creating avatar-specific haptic experiences.
+ing area of exoskeletons is rehabilitation and home therapy. We
+used ExoKit to assist in the correct execution of an upper arm        Collaborative body-actuated play. Body-actuated play [47]
+exercise aimed at strengthening muscles, inspired by an example      leverages body-actuating technologies for novel kinds of creative,
+provided in Physio@Home [63]. In this exercise, the user stretches      shared bodily experiences. Using ExoKit, we developed a collabora­
+their arm out sideways and moves it up and down repetitively,       tive game that demonstrates how designers can craft interactions
+ensuring the arms don’t leave the body plane. At the same time,     between multiple players each wearing an exoskeleton. In this
+the elbow must remain fully extended throughout the exercise. The     game, one player (P1) controls the body movements of another
+exoskeleton’s role is to help the user maintain proper form during      player (P2). The goal is to solve a physical color sorting game by
+execution (Figure 12a). We began by addressing how to keep the     making P2 sort as many rings correctly as time permits. P1 is wear­
+user’s shoulder movement aligned within the body’s side plane. To      ing a 3-DoF exoskeleton arm with sensing capabilities that captures
+do this, we built an exoskeleton with an actuated joint at the shoul­      her movements. P2 wears a fully actuated 3-DoF exoskeleton that
+der (on the side) to modify sideway shoulder motions, along with a      mirrors P1’s motion in real time (see Figure 12c). This behavior
+passive joint at the back. Initially, we used the constrainTo function     was rapidly implemented with the toolkit’s mirror function, which
+to lock the user’s movement within a narrow area inside the de­      supports customizable body remapping strategies in few lines of
+sired body plane. However, we noticed that this reduces the user’s      code. To make the game more demanding for advanced players, we
+agency substantially. To give the user more control, we switched to      developed a second level that adjusted how the transferred motions
+the guideTowards function, which guides the user back toward the      are scaled by changing one parameter in the software. Finally, we
+desired plane. Since the shoulder can exert significant forces during      implemented a third level, that goes beyond a direct 1:1 mapping of
+this motion, we leveraged a stronger Dynamixel motor (XM540­     body parts and instead maps P1’s sideways shoulder motions onto
+W270-T). This motor provides enough power to apply both assisting      P2’s elbow motions, and P1’s elbow motions onto P2’s shoulder
+and resisting forces at the shoulder and we fine-tuned the torques       joint to challenge coordination.
+to be effective yet gentle. Once satisfied with the shoulder motion,
+we integrated an actuated joint for the elbow, using the weakest       Enhanced artistic performances. Exoskeletons also offer in­
+Dynamixel motor (XM430-W210-T) and added a lock function to       teresting applications for artistic performances. Using ExoKit, we
+ensure that the elbow does not drift from the desired position as      developed an arm exoskeleton that artistically modifies a dancer’s
+the user moves.                                             movements in real time. The dancer defines and executes the overall
+
+[page 11]
+ExoKit                                                                                       CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+motion of the arms, while the exoskeleton enhances the style of       6.2.2   Results. We collected findings based on our observations
+the motion to be more jerky and robot-like (see Figure 12d). By      of participants’ behaviors and statements. We group these results
+leveraging the pre-implemented jerk function, the designer can in­      along key design considerations of ExoKit:
+troduce variability in the dancer’s movements, making them more
+abrupt. Designers can easily adjust jerk parameters, such as ampli­        Explorative, creative and iterative design. Most importantly,
+tude, frequency, and velocity, to suit the performance, from subtle      in both workshops, the toolkit fostered a playful exploration of
+modifications to exaggerated effects. Moreover, the toolkit allows      human-exoskeleton interactions, especially enabling rapid itera-
+designers to easily implement specific body gestures that serve as      tions on design parameters for various functionalities. Notably,
+triggers for starting and stopping the motion augmentation. We      the hardware group engaged deeply with extreme parameter set-
+implemented an “arm stretched out” gesture (elbow is at 0 degree      tings to test the toolkit’s limits, and quickly adopted a creative
+angle) for triggering the motion style modulation, ensuring the      designer’s perspective. For instance, they spontaneously crafted
+augmentation aligns with the dancer’s intent and preferences.          challenges for each other by leveraging motion transfer functions,
+                                                           where unconventional body remappings (such as mapping a shoul-
+                                                                  der movement onto the elbow) complicated the fulfillment of the
+6.2  Usage Study 1: Experiencing ExoKit                 challenge (Figure 13d). HF2 later highlighted how this could bear po-
+The objective of the first study was to gain insights into ExoKit’s       tential to design fun collaborative and creativity-based interactions
+utility, understand how it aligns with the key design requirements,     between users. Similarly, in the interaction group, the exploration
+and identify opportunities for improvement.                           of resistance and amplification, and how these affected the body
+                                                           movements, immediately sparked ideas for possible applications,
+6.2.1  Method. To address this objective, we conducted a usage      including a simulated weight-lifting in VR or leveraging them for
+study with six participants in two workshop sessions. The work-      avatar embodiment.
+shop setting has been proven useful to evaluate toolkits in prior         In a follow-up brainstorming session, participants proposed more
+work (e.g., [36, 49, 57]). Each workshop combined walkthrough      ideas across various domains: Ideas in healthcare included provid-
+demonstrations (cf., [35]), where participants are presented with      ing adaptive support for weak arms (ID2) and mirroring motions
+ExoKit’s functionalities, with phases of free exploration and discus-     between therapists and patients to aid rehabilitation (HF2). ID3
+sion.                                                              envisioned teleoperation scenarios, such as controlling a fatigued
+                                                      arm with the opposite limb during physically demanding tasks
+   Participants. The first workshop was conducted with three par-       like wall painting. ID2 and ID3 also discussed about social applica-
+ticipants experienced in interaction design, representing our target       tions, like providing hugs over a distance, enhanced with thermal
+group of novice roboticists: a postdoctoral researcher experienced      feedback. Ideas for leisure and gaming featured interactive game
+in interaction design for VR/AR (ID1, 28, male) and two graduate       interfaces and leveraging the exoskeleton to teach dancing or other
+students (ID2 & ID3, both 23, female and male) with research expe-      sports (HF2). Finally, participants also highlighted ExoKit’s prospec-
+rience in interaction design for wearables and first hands-on experi-       tive applications for STEM education (ID2, ID3).
+ence with exoskeletons, respectively. The second session comprised
+                                                            Programmability and functional abstractions. Participants
+three participants experienced in hardware and fabrication, serving
+                                                               found the provided functional abstractions generally easy to under-
+as technical experts to provide feedback on the design and potential
+                                                                   stand and quickly grasped the concepts. They further appreciated
+improvements: a postdoctoral researcher working on robotics and
+                                                                     the offered parameters which allow to rapidly modify the strategies’
+haptics (HF1, 32, male), a PhD student primarily experienced in
+                                                                                    effects, such as tuning the motion style with different jerk parame-
+fabrication (HF2, 24, female), and an undergraduate student with
+                                                                                      ters, or experimenting with varying torques applied for the motion
+more than ten years of hardware tinkering experience (HF3, 31,
+                                                                                 effort strategies. This underlines the toolkit’s potential to empower
+male).
+                                                                                          its users to leverage complex exoskeleton functionalities encapsu-
+                                                                           lated by the identified functional abstractions. Further, participants
+  Procedure. After providing informed consent, we introduced
+                                                            acknowledged that the provided functional abstractions provide a
+the workshop participants to ExoKit, presenting its conceptual
+                                                               broad and generic support for various applications. HF3 indicated
+space (Figure 3) and physical hardware components (Section 5). Par-
+                                                                       that for more specialized purposes, it would be advantageous if
+ticipants received an exoskeleton consisting of one fully actuated
+                                                                     the designer can define their own augmentation strategies building
+and one sensing arm, as well as a printed manual for all provided
+                                                         upon the provided functionalities. This resonates with the different
+interface functions. In the first half of each workshop, they famil-
+                                                         ways of programming offered by ExoKit (cf. Figure 7), which facili-
+iarized themselves with the functions offered by ExoKit while the
+                                                                            tate the customization of new interactive behaviors. Finally, both
+exoskeleton was still attached to a mannequin (Figure 13a). In the
+                                                              groups suggested that for an initial interactive exploration of the
+second half, each participant was prompted to wear the prototype
+                                                                provided augmentation strategies, a graphical user interface that
+and encouraged to adjust its components to fit their body (Fig-
+                                                                            visualizes predefined input parameter ranges for different functions
+ure 13b,c). Taking turns, the other group members then used the
+                                                          would be a promising extension4 .
+command-line interface to trigger desired functions (Figure 13d,e).
+The workshop was interleaved with rounds of discussion and short
+brainstorming sessions. Sessions were audio- and video-recorded       4Of note, the GUI presented in subsection 4.7 was implemented in response to this
+for later analysis. Each session took 3 hours.                                  feedback.
+
+[page 12]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                       Muehlhaus et al.
+
+Figure 13: Workshop participants first familiarized themselves with the provided prototype (a), put it on and collaboratively
+adjusted the link sizes (b, c), and experienced the provided functions on their bodies (d, e).
+
+  Wearability. Both groups successfully adapted the exoskele­      male), and a PhD student in HCI interested in sports and accessibil-
+ton’s size by adjusting the link lengths to their body sizes, demon­       ity without any prior robotics experience but basic electronics and
+strating how the modular components can enhance ergonomics.     good programming skills (P3, 26, male).
+The interaction group expressed themselves particularly positive
+                                                                   Procedure. Participants worked in a quiet space equipped with
+about the wearing comfort and lightweight design. Especially ID2,
+                                                                ExoKit (software, tools, user manual) and pre-fabricated hardware
+who was familiar with other open-source exoskeleton prototypes,
+                                                           modules (Figure 14a). In response to the feedback from usage
+acknowledged that the prototype built with ExoKit enhanced com­
+                                                                   study 1, we additionally introduced a GUI to facilitate first-time ex-
+fort. Finally, the hardware group offered suggestions to further
+                                                                            ploration, replacing the command-line interface (cf., subsection 4.7).
+improve wearability, as they criticized that attaching and detaching
+                                                                          Participants were tasked with creating a functional human-exoskeleton
+the prototype currently requires a second person. For instance, they
+                                                                       interaction for an application of their choice, with no time con-
+suggested using more easily attachable backpack straps instead of
+                                                                                   straints. The only requirement was to present a live demonstration
+the postural corrector, and sewing the joint elements directly onto
+                                                                              at the end. After a brief introduction, we taught participants how to
+some fabric to further enhance stability.
+                                                                       get the basic setup (comprising an Arduino, a connected motor and
+                                                                 a programming interface) running. Next, participants familiarized  Customizability of hardware. To further customize ExoKit to
+the versatile needs of HCI researchers, both groups emphasized      themselves with the offered functions with the help of the GUI be-
+the importance of being able to integrate additional sensing and       fore starting to develop their own applications. To gather in-depth
+                                                                          qualitative insights, we conducted observations, took notes, andactuation mechanisms, such as thermal feedback or vibration. This
+                                                           engaged in short conversations with the participants from timerequirement is already supported by ExoKit’s current infrastruc­
+                                                                       to time to assess their progress. The study concluded with semi-ture which is intentionally built on Arduino and thereof naturally
+                                                                       structured interviews, which were audio-recorded and transcribedcompatible with a wide set of commonly used, relevant electronics.
+                                                                           for analysis.Additionally, HF3, who has a strong background in hobby tinkering,
+requested support for low-cost joint modules as the currently sup­       6.3.2   Results. We thematically analyzed our notes and interview
+ported Dynamixel motors are comparatively expensive for private       transcripts and generated the following themes:
+use beyond research.
+                                                          Implemented applications. P1 created a sound synthesizer
+6.3  Usage Study 2: Prototyping with ExoKit          where the position of the elbow joint is transformed into a sound in
+                                                                        real-time (Figure 14b). Similar to a theremin, the farther the lower
+The goal of the second study was to gain rich qualitative insights                                                        arm moves towards flexion, the higher the pitch becomes. The idea
+into how users approach the toolkit to build an application, their                                                        was inspired by the user manual which provides application ideas
+workflows, the components they would use and encountered chal-                                                                        to inspire novel users, and resonated with P1’s interests as he has
+lenges.                                                               “some colleagues [who] built an application to use novel input devices
+                                                                             to create sounds”  . P1 used the Arduino library to continuously
+6.3.1  Method. Inspired by Lei et al. [36], we conducted a usage
+                                                               stream motion data to an external application. He implemented
+study in which users engaged with ExoKit over a longer period of
+                                                               a small Processing application to parse and sonify the incoming
+time.                                                                                                                                      5                                                                   sensor data using Processing’s sound library  .
+                                                             P2 designed a device that teaches him to do an underhand   Participants. We recruited three participants from the target
+                                                                            toss, as he was “not particularly athletic and I thought that an exosuitgroup, all with an interest in learning about human-exoskeleton in-
+                                                                      could teach me to kind of perform this underhand toss” (Figure 14c).teractions: an undergraduate student with some theoretical knowl-
+                                                             Using two motors, P2 actuated the right shoulder and elbow toedge of human-exoskeleton interaction who self-reported basic
+                                                                  support flexion-extension. With the help of the Processing library,electronics and programming skills (P1, 22, male), a graduate stu-
+dent with some background in design and fabrication of actuated        5Processing’s sound library: https://processing.org/reference/libraries/sound/index.
+systems, good electronics and basic programming skills (P2, 28,        html, last accessed December 3, 2024
+
+[page 13]
+ExoKit                                                                                       CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+Figure 14: Participants used ExoKit’s software and hardware components (a) to implement an application of their choice: P1
+created a sound synthesizer (b), P2 an exoskeleton that teaches how to do an underhand toss (c), and P3 a rowing application (d).
+
+  ID   Application      Programming Interface & Functions         Hardware Components
+
+   P1   Sound synthesizer   Arduino library and Processing application; contin­  1 active elbow joint module, links, cuffs   (20 min)
+                            uously streaming joint angle data            (2.5 h)
+
+   P2   Teacher for learn­  Processing library; a sequence of joint and arm-wise  2 active (elbow & shoulder side) and 1 passive shoul­
+         ing a toss           moveTo() & lock() functions                   (3.5 h)   der back joint module, links, cuffs, back rail & pos­
+                                                                                   ture corrector                                  (1.5 h)
+
+   P3   Rowing trainer      Arduino library; a sequence of resist() functions  2 active elbow & 4 passive shoulder joint modules,
+                           with variable torques, executed in parallel on both   links, cuffs, back rail & posture corrector     (3 h)
+                                 joints                                    (40 min)
+Table 1: An overview of the applications built in the second usage study, including the software and hardware components that
+the participants decided to use. Within the indicated time, participants familiarized themselves with the library functions,
+implemented the software, and learned to assemble the exoskeleton prototype.
+
+P2 implemented the required motion sequence: both actuated joints      designing the complete hardware, considering “how large should the
+first move to a neutral position, then the exoskeleton performs a       exoskeleton be, which joints should it involve, should it actually have
+throwing motion by moving the joints towards the targeted angles,        all the joints and if yes should they be passive or not be passive”, before
+followed by a brief lock to keep this position.                      programming the interaction in one go using the Arduino library.
+  P3 created a training device for rowing, using an exoskeleton      Contrary, P1 prioritized getting the programming logic right before
+with two actuated elbow joints to provide resistance during arm      assembling any hardware. Working only with a minimal hardware
+movements. P3 implemented a personalised training plan, in which      setup (a motor attached to the Arduino), he explained “‘because
+the provided resistance increased in 5-second intervals to a user-      while the exo is not fully assembled, I found it easier to actually test
+defined maximum before gradually decreasing again. For a more      the [functionalities] I wanted to use. Especially since I was not that
+realistic feeling, the resistance was only provided during elbow      familiar with ExoKit yet, I really enjoyed it was not assembled yet”.
+flexion. P1 synchronized his rowing movements with an online       P2, being less experienced in interaction design and programming,
+first-person rowing video for demonstration (Figure 14d).            began by studying tutorials and his own body motions to identify
+   Table 1 provides an overview of the software and hardware      the desired sequence, first drafting it on paper “to translate this into
+components that the participants used and the time they took to       sort of like a programmatic approach” and building the correspond­
+build the application.                                               ing hardware. Afterwards, he deployed an iterative programming
+   Participants reflected on the learning curve, which could be      approach, gradually increasing the complexity and refining param­
+expected given the multitude of modular software and hardware       eters. These distinct approaches highlight how ExoKit’s modularity
+components with which the participants had to become familiar      provides flexibility to accommodate users with different levels of
+first. For instance, P3 stated: “I would have a huge advantage if I do      experience and preferences.
+it again because I mean at the end it is all very clear and I understand
+the modularity [. . . ] but it was just a lot to learn”. Of note, in the end,       The libraries’ perceived ease of use depends on user’s prior
+all participants were able to design, build and implement their own      experience. All participants highlighted that the GUI is “most ideal
+exoskeleton interaction.                                                     for exploration” (P1) as it requires minimal input: “you just have to
+                                                                                       click, you don’t have to enter numbers” (P3). Moreover, the partici­
+   Different approaches to developing an application with Ex-      pants emphasized that their first application ideas were inspired
+oKit. Interestingly, the three participants demonstrated three dis­     during the initial exploration with the GUI, thereby demonstrat­
+tinct approaches to building applications with ExoKit: P3 started by      ing its effectiveness in supporting novice users. In contrast, we
+
+[page 14]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                       Muehlhaus et al.
+
+noted that the perceived ease of the Arduino library varied with       helpful for rapid iterations. We also noted that the screws required
+participants’ prior programming experiences, underscoring the im­      for assembly slowed down prototyping. While other toolkits such
+portance of providing different programming interfaces. P3, with      as MiuraKit [13] deploy plug-and-play mechanisms which allow for
+the most programming experience, found the Arduino library “easy      rapid reconfigurability of the robotic structure, they must be care­
+enough” for his needs. P1, a less experienced student, mentioned       fully designed in case of ExoKit to withstand the mechanical stresses
+that it was challenging in the beginning, but he eventually gained     on the exoskeleton, a point for future refinement. Furthermore, Ex-
+“enough knowledge to work and play with it”. For P2, we provided sup­      oKit opened up new possibilities for exploring human-exoskeleton
+port after observing that he got stuck trying to learn the Arduino       interactions, beyond the initially anticipated use cases. Both the
+API, and pointed out the possibility of starting with a simpler pro­     study participants and the authors came up with novel ideas for
+gramming interface first. P2 concluded that the Processing library      interaction designs, such as unconventional body remapping via
+aligned better with his skill level: “If the [GUI] is for people who have     motion transfer functions. This underlines ExoKit’s potential as a
+no programming experience and if using the Arduino library is for      platform for creative exploration for the HCI community.
+people who have lots of development experience, then I should stick to
+                                                                Ease of programming interactive behavior. Our usage studiesmy strengths which is being in the middle”.
+                                                         showed that all users could rapidly grasp and modify the behavior
+   Helping users to help themselves. Our study showed that Ex-      of the augmentation strategies through the command-line interface
+oKit supports users to adopt their own workflows, but also revealed     and GUI. Our example applications further demonstrate more com­
+opportunities to improve support when they struggle. First, simi­      plex use cases which were implemented with the Arduino firmware.
+lar to the workshop studies, the participants quickly grasped the     While the provided functional abstractions present a first essential
+provided functional abstractions and explored parameters indepen­      step to making complex exoskeleton behaviors accessible to novice
+dently with the GUI, demonstrating the suitability of the abstraction       roboticists, we identified the following functionality to be desirable
+levels and the provided support through the manual. Second, to pro­      in future extensions: first, the possibility to control exoskeleton
+gram the interactions, P1 and P3 successfully built on code snippets     motion in 3D world coordinates, rather than only in joint angle
+provided in the manual and tailored them to their needs. P1 and P2       space; second, adding more sophisticated force profiles for motion
+aspired even more examples and detailed code explanations in the      guidance [14, 53], and third, a record-and-replay mechanism for
+manual as this would further ease the learning process. Third, P1     asynchronous motion transfer that captures motions and replays
+and P2, who independently assembled the hardware, emphasized     them at a later point [14, 53]. We further found that the perceived
+that “the instruction manual made it pretty straightforward to figure      ease of use of the provided programming interfaces depends on to
+out how it is to be assembled” (P2), though P1 noted occasional con­      the user’s programming experiences. Drawing on these insights, an
+fusion due to similar-looking parts. We observed similar moments      additional worthwhile direction to further ease programmability
+of confusion for all participants, such as inserting the rigid link into     and make the toolkit accessible for even broader audiences is to
+the arm rail first in the wrong orientation. We see potential to re­     extend beyond text-based programming to novice-friendly visual
+duce such mistakes by integrating more affordances and constraints     programming, such as block-based approaches that could be used
+into the 3D-printed components, mechanically preventing incor­      instead of the Arduino library. Finally, a simulation tool could pro­
+rect orientations or connections. Finally, participants recommended      vide further support to the designer, for simulating and testing
+to further enhance the assembly instructions through videos (P3),      interactions before deploying them on an exoskeleton. Yet, it is an
+more visuals (P2), or schematic drawings (P1).                     open question how to most effectively simulate and communicate
+                                                                    the effects of body-augmenting systems on the human body.
+6.4  Discussion, Limitations & Future Work                                                              Extending support to other body parts. ExoKit currently sup­
+We now discuss lessons learnt from the implementation of the      ports up to three active DoFs for each arm, opening up new oppor­
+application cases along with insights from the usage studies. We       tunities for interaction design in the HCI community. However, we
+also discuss limitations of our current implementation and derive      are far from supporting the whole body. Extending support to other
+implications for future work on exoskeleton toolkits in HCI.          body parts could unlock new interaction opportunities. For instance,
+                                                                       future iterations could add more DoF at the arms, by including in­
+   Exploring human-exoskeleton interactions. Our example ap­                                                                           ternal rotation. Another promising avenues is to extend support to
+plications and usage studies demonstrate how ExoKit facilitates                                                                   the lower limbs, including the hip and knees. We expect that our
+exoskeleton prototyping and design iteration for non-experts, and                                                                fundamental design decisions (modular components, exchangeable
+hence lowers the entry barrier for engaging with exoskeletons.                                                                               joint types, etc.) will generalize to the lower limbs. However, these
+While prototyping the application cases, we intensely leveraged the                                                               pose additional safety challenges, as stronger actuation forces are
+modular design of the exoskeleton, which allowed us to easily recon­                                                                   required and if not done right, these could negatively affect the
+figure prototypes by swapping electronics and functional parts. As                                                                            user’s balance. In consequence, future work should also expand the
+demonstrated in the usage studies, the command-line interface and                                                                  conceptual space to address new augmentation strategies for the
+the GUI enabled rapidly exploring functions and iterating on their                                                                lower body, such as gait assistance for leg exoskeletons [8].
+parameters. It became apparent that the developers needed to fine-
+tune the parameters of real-time modifications, which modify ongo­        Fabrication & Cost. The cost of realizing an exoskeleton with
+ing user motions, such that the combined motion of both user and      ExoKit centrally depends on the cost of the motors (between 270
+exoskeleton felt smooth. Here, too, the provided interfaces proved      to 430 USD). In comparison, the cost of the fabrication materials
+
+[page 15]
+ExoKit                                                                                       CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+is negligible. Relying on 3d printing filament is one factor that          [7] Angelo Basteris, Sharon M Nijenhuis, Arno HA Stienen, Jaap H Buurke, Ger-
+makes this technology accessible to a larger audience. While the            dienke B Prange, and Farshid Amirabdollahian. 2014. Training Modalities in
+                                                                                        Robot-mediated Upper Limb Rehabilitation in Stroke: A Framework for Classifica­
+resulting prototype is sufficient for practical use in early iterations,              tion Based on a Systematic Review. Journal of neuroengineering and rehabilitation
+of note, it also inevitably involves compromises when compared            11 (2014), 1–15.
+to professional exoskeletons, which are often made from metal          [8] Romain Baud, Ali Reza Manzoori, Auke Ijspeert, and Mohamed Bouri. 2021.
+                                                                                  Review of Control Strategies for Lower-limb Exoskeletons to Assist Gait. Journal
+structures suited for bearing heavy loads. Finally, while the overall               of NeuroEngineering and Rehabilitation 18 (2021), 1–34.
+cost is only a fraction of the price tag of a professional exoskeleton,          [9] Pietro Bilancia and Giovanni Berselli. 2021. Conceptual Design and Virtual
+                                                                                         Prototyping of a Wearable Upper Limb Exoskeleton for Assisted Operations.
+this may be still too expensive for private users. It is a worthwhile              International Journal on Interactive Design and Manufacturing (IJIDeM) 15 (10
+direction to investigate how lower-end, lower-cost motors can be              2021). https://doi.org/10.1007/s12008-021-00779-9
+integrated with ExoKit. We invite the community to contribute to        [10] Robert Bogue. 2018. Exoskeletons–A Review of Industrial Applications. Industrial
+                                                                                                  Robot: An International Journal 45, 5 (2018), 585–590.
+the advancement of ExoKit, adapting existing modules and sharing        [11] Adrian-Vasile Catană and Radu-Daniel Vatavu. 2023. Fingerhints: Understanding
+new ones.                                                                                    Users’ Perceptions of and Preferences for On-Finger Kinesthetic Notifications. In
+                                                                                               Proceedings of the 2023 CHI Conference on Human Factors in Computing Systems
+                                                                                    (Hamburg, Germany) (CHI ’23). Association for Computing Machinery, New York,
+7  Conclusion                                                            NY, USA, Article 518, 17 pages.  https://doi.org/10.1145/3544548.3581022
+                                                                                            [12] Zhitong Cui, Shuhong Wang, Violet Yinuo Han, Tucker Rae-Grant, Willa Yunqi
+This paper presented ExoKit, a do-it-yourself toolkit that empowers             Yang, Alan Zhu, Scott E Hudson, and Alexandra Ion. 2024. Robotic Metamaterials:
+novice roboticists with basic electronics and programming skills        A Modular System for Hands-On Configuration of Ad-Hoc Dynamic Applications.
+                                                                                              In Proceedings of the CHI Conference on Human Factors in Computing Systems
+to rapidly prototype interactions for functional lo-fiexoskeletons             (Honolulu, HI, USA) (CHI ’24). Association for Computing Machinery, New York,
+targeted at the arms. ExoKit features modular hardware compo­           NY, USA, Article 326, 15 pages.  https://doi.org/10.1145/3613904.3642891
+nents that allow to easily reconfigure its active degrees of freedom,        [13] Zhitong Cui, Shuhong Wang, Junxian Li, Shijian Luo, and Alexandra Ion. 2023.
+                                                                                              MiuraKit: A Modular Hands-On Construction Kit For Pneumatic Shape-Changing
+adjust component’s dimensions to accommodate various body sizes,         And Robotic Interfaces. In Proceedings of the 2023 ACM Designing Interactive
+and safety mechanisms. We conceptually identified relevant high-            Systems Conference (Pittsburgh, PA, USA) (DIS ’23). Association for Computing
+level augmentation strategies and provide them as functional ab­            Machinery, New York, NY, USA, 2066–2078.  https://doi.org/10.1145/3563657.
+                                                                                      3596108
+stractions that simplify the programming of interactive behaviors.        [14] Stefano Dalla Gasperina, Loris Roveda, Alessandra Pedrocchi, Francesco Braghin,
+These functions are readily accessible and customizable through           and Marta Gandolla. 2021. Review on Patient-Cooperative Control Strategies for
+                                                                                Upper-Limb Rehabilitation Exoskeletons. Frontiers in Robotics and AI 8 (2021).
+a command-line interface, GUI, Processing library, and Arduino              https://doi.org/10.3389/frobt.2021.745018
+firmware. Through application cases and two usage studies, we        [15] Jesús de Miguel-Fernández, Joan Lobo-Prat, Erik Prinsen, Josep M Font-Llagunes,
+demonstrated ExoKit’s potential to ease the development of human-           and Laura Marchal-Crespo. 2023. Control strategies used in lower limb exoskele­
+                                                                                              tons for gait rehabilitation after brain injury: a systematic review and analysis of
+exoskeleton interactions and support creative exploration and rapid                clinical effectiveness. Journal of neuroengineering and rehabilitation 20, 1 (2023),
+iteration in early-stage interaction design. We hope that this work               23.
+will inspire HCI researchers to explore the emerging field of human-        [16] Agostino De Santis, Bruno Siciliano, Alessandro De Luca, and Antonio Bicchi.
+                                                                                               2008. An atlas of physical human–robot interaction. Mechanism and Machine
+exoskeleton interaction and unlock its potential for innovative ap­            Theory 43, 3 (2008), 253–270.  https://doi.org/10.1016/j.mechmachtheory.2007.03.
+plications.                                                                           003
+                                                                                            [17] Artem Dementyev, Hsin-Liu (Cindy) Kao, Inrak Choi, Deborah Ajilo, Maggie
+                                                                                    Xu, Joseph A. Paradiso, Chris Schmandt, and Sean Follmer. 2016.  Rovables:
+Acknowledgments                                                             Miniature On-Body Robots as Mobile Wearables. In Proceedings of the 29th Annual
+                                                                              Symposium on User Interface Software and Technology (Tokyo, Japan) (UIST ’16).
+We thank all participants of our usage studies and express our             Association for Computing Machinery, New York, NY, USA, 111–120.  https:
+particular gratitude to Ata Otaran for his feedback. We also thank             //doi.org/10.1145/2984511.2984531
+                                                                                            [18] James Diprose, Bruce MacDonald, John Hosking, and Beryl Plimmer. 2017. De­
+the reviewers for their valuable comments.                                        signing an API at an Appropriate Abstraction Level for Programming Social
+                                                                                  Robot Applications. Journal of Visual Languages & Computing 39 (2017), 22–
+References                                                                                     40.Modellinghttps://doi.org/10.1016/j.jvlc.2016.07.005Tools.                            Special Issue on Programming and
+ [1] Gopika Ajaykumar, Maureen Steele, and Chien-Ming Huang. 2021. A Survey        [19] Amir Ebrahimi. 2017. Stuttgart Exo-Jacket: An Exoskeleton for Industrial Up­
+    on End-User Robot Programming. Comput. Surveys 54, 8, Article 164 (oct 2021),            per Body Applications. In 2017 10th International Conference on Human System
+     36 pages.  https://doi.org/10.1145/3466819                                                     Interactions (HSI ’17). 258–263. https://doi.org/10.1109/HSI.2017.8005042
+ [2] Mohammed Al-Tashi, Bengt Lennartson, Max Ortiz-Catalan, and Fabian Just.        [20] Francine Gemperle, Chris Kasabach, John Stivoric, Malcolm Bauer, and Richard
+     2024. Classroom-ready Open-source Educational Exoskeleton for Biomedical             Martin. 1998. Design for Wearability. In Digest of Papers. Second International
+    and Control Engineering. at - Automatisierungstechnik 72, 5 (2024), 460–475.          Symposium on Wearable Computers (Cat. No.98EX215). IEEE, 116–122.  https:
+      https://doi.org/doi:10.1515/auto-2023-0208                                                //doi.org/10.1109/ISWC.1998.729537
+ [3] Andreas Angerer, Alwin Hoffmann, Andreas Schierl, Michael Vistein, and Wolf­        [21] Claire Gordon, Thomas Churchill, Charles Clauser, Bruce Bradtmiller, John Mc-
+     gang Reif. 2013. Robotics API: Object-oriented software development for indus­              Conville, Ilse Tebbetts, and Robert Walker. 1989. Anthropometric Survey of U.S.
+       trial robots. Journal of Software Engineering for Robotics 4, 1 (2013), 1–22.              Army Personnel: Summary Statistics, Interim Report for 1988. (01 1989).
+ [4] Abul Al Arabi, Jiahao Li, Xiang ’Anthony Chen, and Jeeeun Kim. 2022. Mobiot:        [22] Xiaochi Gu, Yifei Zhang, Weize Sun, Yuanzhe Bian, Dao Zhou, and Per Ola Kris-
+    Augmenting Everyday Objects into Moving IoT Devices Using 3D Printed Attach­             tensson. 2016. Dexmo: An Inexpensive and Lightweight Mechanical Exoskeleton
+     ments Generated by Demonstration. In Proceedings of the 2022 CHI Conference              for Motion Capture and Force Feedback in VR. In Proceedings of the 2016 CHI
+     on Human Factors in Computing Systems (New Orleans, LA, USA) (CHI ’22). As­            Conference on Human Factors in Computing Systems (CHI ’16). Association for
+      sociation for Computing Machinery, New York, NY, USA, Article 273, 14 pages.           Computing Machinery, 1991–1995. https://doi.org/10.1145/2858036.2858487
+     https://doi.org/10.1145/3491102.3517645                                               [23] Kelleher R. Guerin, Colin Lea, Chris Paxton, and Gregory D. Hager. 2015. A
+ [5] Volker Bartenbach, Marcel Gort, and Robert Riener. 2016. Concept and Design of           Framework for End-user Instruction of a Robot Assistant for Manufacturing.
+     a Modular Lower Limb Exoskeleton. In 2016 6th IEEE International Conference on             In 2015 IEEE International Conference on Robotics and Automation (ICRA ’15).
+     Biomedical Robotics and Biomechatronics (BioRob). 649–654.                               6167–6174. https://doi.org/10.1109/ICRA.2015.7140065
+ [6] Volker Bartenbach and Camila Shirota. 2020. Design and Impact of a Commercial        [24] Marco Guidali, Alexander Duschau-Wicke, Simon Broggi, Verena Klamroth-
+     Educational Robotic Exoskeleton. In Inclusive Robotics for a Better Society: Selected            Marganska, Tobias Nef, and Robert Riener. 2011. A Robotic System to Train
+     Papers from INBOTS Conference 2018, 16-18 October, 2018 (Pisa, Italy). Springer,              Activities of Daily Living in a Virtual Environment. Medical & biological engi­
+     136–140.                                                                                 neering & computing 49 (2011), 1213–1223.
+
+[page 16]
+CHI ’25, April 26–May 01, 2025, Yokohama, Japan                                                                                       Muehlhaus et al.
+
+[25] Muhammad Ahsan Gull, Shaoping Bai, and Thomas Bak. 2020. A Review on               of the 10th Augmented Human International Conference 2019 (AH ’19). Asso­
+     Design of Upper Limb Exoskeletons. Robotics 9, 1 (2020).  https://doi.org/10.              ciation for Computing Machinery, New York, NY, USA, Article 38, 8 pages.
+     3390/robotics9010016                                                                      https://doi.org/10.1145/3311823.3311849
+[26] Megan Hofmann, Jeffrey Harris, Scott E. Hudson, and Jennifer Mankoff. 2016.        [42] Marie Muehlhaus, Marion Koelle, Artin Saberpour, and Jürgen Steimle. 2023. I
+     Helping Hands: Requirements for a Prototyping Methodology for Upper-limb           Need a Third Arm! Eliciting Body-Based Interactions with a Wearable Robotic
+     Prosthetics Users. In Proceedings of the 2016 CHI Conference on Human Factors           Arm. In Proceedings of the 2023 CHI Conference on Human Factors in Computing
+     in Computing Systems (San Jose, California, USA) (CHI ’16). Association for            Systems (Hamburg, Germany) (CHI ’23). Association for Computing Machinery,
+    Computing Machinery, New York, NY, USA, 1769–1780.  https://doi.org/10.1145/         New York, NY, USA, Article 255, 15 pages.   https://doi.org/10.1145/3544548.
+     2858036.2858340                                                                   3581184
+[27] Barnabás Homola, Isabella Sheldon, Stela Ago, Milton Mariani, and John Paulin        [43] Florian ‘Floyd’ Mueller, Nathan Semertzidis, Josh Andres, Joe Marshall, Steve
+     Hansen. 2022.  Prototyping Exoskeleton Interaction for Game-Based Reha­             Benford, Xiang Li, Louise Matjeka, and Yash Mehta. 2023. Toward Understanding
+      bilitation. In Extended Abstracts of the 2022 CHI Conference on Human Fac­             the Design of Intertwined Human–Computer Integrations. ACM Transactions
+      tors in Computing Systems (New Orleans, LA, USA) (CHI EA ’22). Association           on Computer-Human Interactions 30, 5, Article 73 (sep 2023), 45 pages.  https:
+     for Computing Machinery, New York, NY, USA, Article 29, 6 pages.   https:             //doi.org/10.1145/3590766
+     //doi.org/10.1145/3491101.3503566                                                     [44] Jun Nishida, Soichiro Matsuda, Hiroshi Matsui, Shan-Yuan Teng, Ziwei Liu,
+[28] Masahiko Inami, Daisuke Uriu, Zendai Kashino, Shigeo Yoshida, Hiroto Saito,             Kenji Suzuki, and Pedro Lopes. 2020. HandMorph: A Passive Exoskeleton That
+    Azumi Maekawa, and Michiteru Kitazaki. 2022. Cyborgs, Human Augmenta­             Miniaturizes Grasp. In Proceedings of the 33rd Annual ACM Symposium on User
+      tion, Cybernetics, and JIZAI Body. In Proceedings of the Augmented Humans               Interface Software and Technology (Virtual Event, USA) (UIST ’20). Association for
+      International Conference 2022 (Kashiwa, Chiba, Japan) (AHs ’22). Association for           Computing Machinery, New York, NY, USA, 565–578.  https://doi.org/10.1145/
+    Computing Machinery, New York, NY, USA, 230–242.  https://doi.org/10.1145/            3379337.3415875
+     3519391.3519401                                                                      [45] Jun Nishida, Yudai Tanaka, Romain Nith, and Pedro Lopes. 2022. DigituSync: A
+[29] Merel M. Jung and Geke D. S. Ludden. 2018. Potential of Exoskeleton Technology            Dual-User Passive Exoskeleton Glove That Adaptively Shares Hand Gestures. In
+     to Assist Older Adults with Daily Living. In Extended Abstracts of the 2018 CHI             Proceedings of the 35th Annual ACM Symposium on User Interface Software and
+     Conference on Human Factors in Computing Systems (Montreal QC, Canada)            Technology (Bend, OR, USA) (UIST ’22). Association for Computing Machinery,
+     (CHI EA ’18). Association for Computing Machinery, New York, NY, USA, 1–6.         New York, NY, USA, Article 59, 12 pages. https://doi.org/10.1145/3526113.3545630
+     https://doi.org/10.1145/3170427.3188464                                               [46] C.C. Norkin and D.J. White. 2016. Measurement Of Joint Motion: A Guide To
+[30] Hsin-Liu (Cindy) Kao, Deborah Ajilo, Oksana Anilionyte, Artem Dementyev,            Goniometry. F.A. Davis.  https://books.google.de/books?id=TSluDQAAQBAJ
+     Inrak Choi, Sean Follmer, and Chris Schmandt. 2017. Exploring Interactions        [47] Rakesh Patibanda, Elise Van Den Hoven, and Florian ’Floyd Mueller. 2022. To-
+    and Perceptions of Kinetic Wearables. In Proceedings of the 2017 Conference on           wards Understanding the Design of Body-Actuated Play (CHI PLAY ’22). As­
+     Designing Interactive Systems (Edinburgh, United Kingdom) (DIS ’17). Association             sociation for Computing Machinery, New York, NY, USA, 388–391.   https:
+     for Computing Machinery, New York, NY, USA, 391–396.  https://doi.org/10.             //doi.org/10.1145/3505270.3558367
+     1145/3064663.3064686                                                                 [48] Benoît Pernet, Jacquelyn Kay Nagel, and Hao Zhang. 2022. Compressive Strength
+[31] Akim Kapsalyamov, Shahid Hussain, and Prashant K Jamwal. 2020. State-of-the-           Assessment of 3D Printing Infill Patterns. Procedia CIRP 105 (2022), 682–687.
+      art Assistive Powered Upper Limb Exoskeletons for Elderly. IEEE Access 8 (2020),              https://doi.org/10.1016/j.procir.2022.02.114 The 29th CIRP Conference on Life
+     178991–179001.                                                                     Cycle Engineering, April 4 – 6, 2022, Leuven, Belgium..
+[32] Jun Kato, Daisuke Sakamoto, and Takeo Igarashi. 2012.  Phybots: A Toolkit        [49] Max Pfeiffer, Tim Duente, and Michael Rohs. 2016.  Let Your Body Move:
+      for Making Robotic Things. In Proceedings of the Designing Interactive Systems        A Prototyping Toolkit for Wearable Force Feedback With Electrical Muscle
+     Conference (Newcastle Upon Tyne, United Kingdom) (DIS ’12). Association for             Stimulation. In Proceedings of the 18th International Conference on Human-
+    Computing Machinery, New York, NY, USA, 248–257.  https://doi.org/10.1145/           Computer Interaction with Mobile Devices and Services (Florence, Italy) (Mobile-
+     2317956.2317996                                                           HCI ’16). Association for Computing Machinery, New York, NY, USA, 418–427.
+[33] Kazuo Kiguchi, Mohammad Habibur Rahman, Makoto Sasaki, and Kenbu Ter-             https://doi.org/10.1145/2935334.2935348
+     amoto. 2008. Development of a 3DOF mobile exoskeleton robot for human        [50] Ivan Phelan, Madelynne Arden, Maria Matsangidou, Alicia Carrion-Plaza, and
+     upper-limb motion assist. Robotics and Autonomous Systems 56, 8 (2008), 678–691.              Shirley Lindley. 2021. Designing a Virtual Reality Myoelectric Prosthesis Training
+      https://doi.org/10.1016/j.robot.2007.11.007                                           System for Amputees. In Extended Abstracts of the 2021 CHI Conference on Human
+[34] Hubert Kim and Alan T Asbeck. 2021. Just Noticeable Differences for Elbow Joint              Factors in Computing Systems (Yokohama, Japan) (CHI EA ’21). Association for
+     Torque Feedback. Scientific Reports 11, 1 (2021), 23553.                               Computing Machinery, New York, NY, USA, Article 49, 7 pages.  https://doi.org/
+[35] David Ledo, Steven Houben, Jo Vermeulen, Nicolai Marquardt, Lora Oehlberg,             10.1145/3411763.3443454
+    and Saul Greenberg. 2018. Evaluation Strategies for HCI Toolkit Research. In        [51] L Pignolo, G Dolce, G Basta, LF Lucca, S Serra, and WG Sannita. 2012. Upper
+     Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems           Limb Rehabilitation After Stroke: ARAMIS “Robo-mechatronic”’ Innovative Ap­
+     (Montreal QC, Canada) (CHI ’18). Association for Computing Machinery, New            proach and Prototype. In 2012 4th IEEE RAS & EMBS International Conference on
+     York, NY, USA, 1–17.  https://doi.org/10.1145/3173574.3173610                            Biomedical Robotics and Biomechatronics (BioRob). IEEE, 1410–1414.
+[36] Yuxuan Lei, Qi Lu, and Yingqing Xu. 2022. O&O: A DIY Toolkit for Designing and        [52] Jennifer Preece, Helen Sharp, and Yvonne Rogers. 2015.  Interaction Design:
+     Rapid Prototyping Olfactory Interfaces. In Proceedings of the 2022 CHI Conference            Beyond Human-Computer Interaction. Wiley.  https://books.google.de/books?id=
+    on Human Factors in Computing Systems (New Orleans, LA, USA) (CHI ’22).         n0h9CAAAQBAJ
+     Association for Computing Machinery, New York, NY, USA, Article 637, 21 pages.        [53] Tommaso Proietti, Vincent Crocher, Agnès Roby-Brami, and Nathanaël Jarrassé.
+     https://doi.org/10.1145/3491102.3502033                                                   2016.  Upper-Limb Robotic Exoskeletons for Neurorehabilitation: A Review
+[37] Nicola Leonardi, Marco Manca, Fabio Paternò, and Carmen Santoro. 2019. Trigger-          on Control Strategies. IEEE Reviews in Biomedical Engineering 9 (2016), 4–14.
+     Action Programming for Personalising Humanoid Robot Behaviour. In Pro­             https://doi.org/10.1109/RBME.2016.2552201
+     ceedings of the 2019 CHI Conference on Human Factors in Computing Systems        [54] Jasmine Proud, Daniel Lai, Kurt Mudie, Greg Carstairs, Daniel Billing, Alessandro
+     (CHI ’19). Association for Computing Machinery, New York, NY, USA, 1–13.              Garofolini, and Rezaul Begg. 2022. Exoskeleton Application to Military Manual
+     https://doi.org/10.1145/3290605.3300675                                             Handling Tasks. Human Factors 64, 3 (2022), 527–554.  https://doi.org/10.1177/
+[38] Jiahao Li, Jeeeun Kim, and Xiang ’Anthony’ Chen. 2019. Robiot: A Design Tool            0018720820957467 arXiv:https://doi.org/10.1177/0018720820957467
+     for Actuating Everyday Objects with Automatically Generated 3D Printable        [55] M. H. Rahman, M. J. Rahman, O. L. Cristobal, M. Saad, J. P. Kenné, and P. S.
+     Mechanisms. In Proceedings of the 32nd Annual ACM Symposium on User Interface            Archambault. 2015. Development of a whole arm wearable robotic exoskeleton
+     Software and Technology (New Orleans, LA, USA) (UIST ’19). Association for              for rehabilitation and to assist upper limb movements. Robotica 33, 1 (2015),
+    Computing Machinery, New York, NY, USA, 673–685.  https://doi.org/10.1145/             19–39. https://doi.org/10.1017/S0263574714000034
+     3332165.3347894                                                                      [56] Artin Saberpour, Ata Otaran, Martin Schmitz, Marie Muehlhaus, Rishabh Dabral,
+[39] Zhuying Li, Tianze Huang, Rakesh Patibanda, and Florian Mueller. 2023. AI in           Diogo Luvizon, Azumi Maekawa, Masahiko Inami, Christian Theobalt, and Jür-
+     the Shell: Towards an Understanding of Integrated Embodiment. In Extended           gen Steimle. 2023. WRLKit: Computational Design of Personalized Wearable
+     Abstracts of the 2023 CHI Conference on Human Factors in Computing Systems             Robotic Limbs. In The 36th Annual ACM Symposium on User Interface Software and
+     (Hamburg, Germany) (CHI EA ’23). Association for Computing Machinery, New             Technology (San Francisco, CA, USA) (UIST ’23). Association for Computing Ma-
+     York, NY, USA, Article 28, 7 pages.  https://doi.org/10.1145/3544549.3585867                 chinery, New York, NY, USA, 13 pages.  https://doi.org/10.1145/3586183.3606748
+[40] Julio S Lora-Millan, Gabriel Delgado-Oleas, Julián Benito-León, and Eduardo        [57] Nihar Sabnis, Dennis Wittchen, Courtney N. Reed, Narjes Pourjafarian, Jürgen
+     Rocon. 2021. A Review on Wearable Technologies for Tremor Suppression.             Steimle, and Paul Strohmeier. 2023. Haptic Servos: Self-Contained Vibrotactile
+      Frontiers in Neurology 12 (2021), 700600.                                             Rendering System for Creating or Augmenting Material Experiences. In Pro­
+[41] Azumi Maekawa, Shota Takahashi, MHD Yamen Saraiji, Sohei Wakisaka, Hi-             ceedings of the 2023 CHI Conference on Human Factors in Computing Systems
+     royasu Iwata, and Masahiko Inami. 2019. Naviarm: Augmenting the Learning           (Hamburg, Germany) (CHI ’23). Association for Computing Machinery, New
+     of Motor Skills Using a Backpack-Type Robotic Arm System. In Proceedings             York, NY, USA, Article 522, 17 pages.  https://doi.org/10.1145/3544548.3580716
+
+[page 17]
+ExoKit                                                                                       CHI ’25, April 26–May 01, 2025, Yokohama, Japan
+
+[58] Mine Sarac, Massimiliano Solazzi, and Antonio Frisoli. 2019. Design Requirements      only joint. These configurations can be persisted in the Arduino’s
+      of Generic Hand Exoskeletons and Survey of Hand Exoskeletons for Rehabilita­    EEPROM for retrieval between microcontroller restarts.
+      tion, Assistive, or Haptic Use. IEEE Transactions on Haptics 12, 4 (2019), 400–413.
+     https://doi.org/10.1109/TOH.2019.2924881                                      In our event-based architecture, interactive behavior is modeled
+[59] MHD Yamen Saraiji, Tomoya Sasaki, Kai Kunze, Kouta Minamizawa, and      with Condition and Action classes. Conditions serve as runtime
+    Masahiko Inami. 2018.  MetaArms: Body Remapping Using Feet-Controlled       triggers that control the flow of actions, evaluating to true or false
+      Artificial Arms. In Proceedings of the 31st Annual ACM Symposium on User Inter­
+      face Software and Technology (UIST ’18). Association for Computing Machinery,      based on the exoskeleton’s current state. This evaluation is checked
+    New York, NY, USA, 65–74.  https://doi.org/10.1145/3242587.3242665              in a control loop that runs at a fixed frequency. Actions encapsu­
+[60] Anup Sathya, Jiasheng Li, Tauhidur Rahman, Ge Gao, and Huaishu Peng. 2022.
+      Calico: Relocatable On-cloth Wearables with Fast, Reliable, and Precise Loco­       late basic functions and augmentation strategies (cf., Section 4).
+     motion. Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous     They can be combined sequentially or in parallel either for indi­
+     Technologies 6, 3 (Sept. 2022), 1–32.  https://doi.org/10.1145/3550323              vidual joints, a set of joints, or the arm for complex control flows.
+[61] Rafael Sanchez Souza, Filippo Sanfilippo, José Reinaldo Silva, and Arturo Forner
+     Cordero. 2016. Modular Exoskeleton Design: Requirement Engineering with     These are managed using ActionBuilder, which abstracts the se-
+    KAOS. In 2016 6th IEEE International Conference on Biomedical Robotics and       quentializion and parallelization of actions through another builder
+     Biomechatronics (BioRob). 978–983.    https://doi.org/10.1109/BIOROB.2016.      pattern, and provides an intuitive programming interface to the     7523756
+[62] Michael Suguitan and Guy Hoffman. 2019. Blossom: A Handcrafted Open-Source       user. Additionally, custom commands can be registered to trigger
+     Robot. Journal of Human-Robot Interaction 8, 1, Article 2 (mar 2019), 27 pages.     augmentation strategies from the outside through a serial console.
+     https://doi.org/10.1145/3310356
+[63] Richard Tang, Xing-Dong Yang, Scott Bateman, Joaquim Jorge, and Anthony     The provided command-line interface, GUI, and Processing library
+     Tang. 2015. Physio@Home: Exploring Visual Guidance and Feedback Techniques      build on this capability.
+      for Physiotherapy Exercises. In Proceedings of the 33rd Annual ACM Conference       The algorithms for implementing the functional abstraction are
+     on Human Factors in Computing Systems (Seoul, Republic of Korea) (CHI ’15).
+     Association for Computing Machinery, New York, NY, USA, 4123–4132.  https:      provided in the supplemental material. For the full implementation,
+     //doi.org/10.1145/2702123.2702401                                        please refer to the project’s GitHub repository6
+[64] Shan-Yuan Teng, K. D. Wu, Jacqueline Chen, and Pedro Lopes. 2022. Prolonging
+    VR        Haptic               Experiences                       by                            Harvesting Kinetic                                          Energy                                                from                                                            the User.                                                                      In                                                                         Proceedings   B  Hardware Implementation      of the           35th              Annual ACM                        Symposium                                   on User                                                     Interface                                                        Software                                                       and                                                                  Technology
+     (UIST ’22). Association for Computing Machinery, Article 39, 18 pages.  https:    We designed the hardware components with Autodesk Fusion 360
+     //doi.org/10.1145/3526113.3545635
+[65] Luca Tiseni, Michele Xiloyannis, Domenico Chiaradia, Nicola Lotti, Massimiliano     and fabricated the 3D-printed parts with an Ultimaker S5 printer,
+      Solazzi, Herman van der Kooij, Antonio Frisoli, and Lorenzo Masia. 2019. On the      using ABS filament. We recommend 100% infill with an octet in­
+    Edge Between Soft and Rigid: An Assistive Shoulder Exoskeleton with Hyper-
+     redundant Kinematics. In 2019 IEEE 16th International Conference on Rehabilitation          fill pattern for enhanced stability [48] as well as a normal support
+      Robotics (ICORR ’19). 618–624. https://doi.org/10.1109/ICORR.2019.8779546          structure and 2 mm wall thickness. The modular 3D-printed compo­
+[66] Blase Ur, Elyse McManus, Melwyn Pak Yong Ho, and Michael L. Littman. 2014.      nents are assembled with screws, nuts, and bearings, enabling easy
+      Practical Trigger-action Programming in the Smart Home. In Proceedings of the
+    SIGCHI Conference on Human Factors in Computing Systems (Toronto, Ontario,      adjustment. The exoskeleton is held in place through a 3D-printed
+     Canada) (CHI ’14). Association for Computing Machinery, New York, NY, USA,     back rod, which is sewn onto a posture corrector. Two additional
+     803–812.  https://doi.org/10.1145/2556288.2557420                        aluminium rods at the back further stabilize the system.[67] David Weintrop, Afsoon Afzal, Jean Salac, Patrick Francis, Boyang Li, David C.
+     Shepherd, and Diana Franklin. 2018. Evaluating CoBlox: A Comparative Study        ExoKit contains only commercially available electronics. It sup­
+     of Robotics Programming Environments for Adult Novices. In Proceedings of      ports the four motors of the Dynamixel XM series that we chose
+      the 2018 CHI Conference on Human Factors in Computing Systems (Montreal QC,
+     Canada) (CHI ’18). Association for Computing Machinery, New York, NY, USA,      because of their balance between power and cost-efficiency. For
+     1–12.  https://doi.org/10.1145/3173574.3173940                               sensing, we use Adafruit-based sensors, including load cells with
+[68] Nahoko Yamamura, Daisuke Uriu, Mitsuru Muramatsu, Yusuke Kamiyama,     HX711 ADC chips and a panel mount 10K potentiometer for an­
+     Zendai Kashino, Shin Sakamoto, Naoki Tanaka, Toma Tanigawa, Akiyoshi On-
+       ishi, Shigeo Yoshida, Shunji Yamanaka, and Masahiko Inami. 2023. Social Digital       gle tracking. The motors interface with the Dynamixel Shield for
+     Cyborgs: The Collaborative Design Process of JIZAI ARMS. In Proceedings of      Arduino, while an Arduino Mega manages the communication
+     the 2023 CHI Conference on Human Factors in Computing Systems (Hamburg,     with both the motors and sensors. A Sparkfun serial basic break­
+    Germany) (CHI ’23). Association for Computing Machinery, New York, NY, USA,
+      Article 369, 19 pages.  https://doi.org/10.1145/3544548.3581169                  out (CH340C) facilitates serial communication with the shield. The
+[69] Angeliki Zacharaki, Ioannis Kostavelis, Antonios Gasteratos, and Ioannis Dokas.     motors can be powered with 12 Volt using the Dynamixel power
+     2020. Safety Bounds in Human Robot Interaction: A Survey. Safety Science 127
+      (2020), 104667.  https://doi.org/10.1016/j.ssci.2020.104667                        supplies or a portable power bank. For the portable power bank, we
+[70] Yang Zhang, Mathieu Bressel, Sander De Groof, Francois Domine, Luc Labey,      leveraged a Zeee Lipo Battery (3300mAh, 14.8V 50C) in a 4S1P con­
+    and Laurent Peyrodie. 2023. Design and Control of a Size-adjustable Pediatric       figuration (348 grams, 131×43.5×29 mm. We connected the power
+     Lower-limb Exoskeleton Based on Weight Shift. Ieee Access 11 (2023), 6372–6384.
+                                                               supply to three voltage converters (12V, 5A, 60 grams) to power
+                                                                     the Dynamixel shield and two SMPS2Dynamixel modules inserted
+                                                                       into the daisy-chained motors to supply all 6 motors with power.
+A  Software Implementation
+                                                             Another voltage converter (5V, 3A, 50 grams) is used to power the
+The Arduino firmware was developed with C++ in platformIO. The      Arduino. We put the converters into a box attached to the back of
+firmware communicates with the hardware via USB using a serial      the posture corrector. This resulting setup is completely mobile (see
+breakout board and manages the low-level motion control, while      minute 1:30 of the supplemental video).
+the Dynamixel motors internally handle the hardware-level mo­
+tor control. In a first step, users configure the exoskeleton in the
+firmware with the ExoskeletonBuilder, which follows a builder
+pattern to add configured joints and define related hardware com­
+ponents and joint ranges, followed by a calibration step which
+determines the absolute zero-position for each actuated or sensing        6https://github.com/HCI-Lab-Saarland/ExoKit

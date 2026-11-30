@@ -1,0 +1,818 @@
+[page 1]
+Kinergy: Creating 3D Printable Motion using Embedded Kinetic
+                        Energy
+
+            Liang He                       Xia Su                   Huaishu Peng
+     Paul G. Allen School of Computer      Paul G. Allen School of Computer      Computer Science, University of
+   Science & Engineering, University of   Science & Engineering, University of              Maryland
+             Washington                       Washington                    huaishu@cs.umd.edu
+       lianghe@cs.washington.edu            xiasu@cs.washington.edu
+
+                         Jefrey I. Lipton                Jon E. Froehlich
+                     Mechanical Engineering, University     Paul G. Allen School of Computer
+                                   of Washington              Science & Engineering, University of
+                              jilipton@uw.edu                     Washington
+                                                                 jonf@cs.uw.edu
+
+Figure 1: We introduce Kinergy, an interactive design tool to rapidly create 3D printable energy-powered motion. Above, we
+show a 3D-printed pull-back car created with Kinergy: the static car model is converted into a motion-enabled model with an
+auto-generated and embedded spring, a spring lock, and a set of gears (left). All the parts in the converted 3D car model are
+printed in place with a commercial 3D printer and the printed car is ready to move without post-print part assembly (right).
+
+ABSTRACT                                                           instant rotation, continuous translation—and four periodic motions—
+We present Kinergy—an interactive design tool for creating self-      continuous rotation, reciprocation, oscillation, intermittent rotation.
+propelled motion by harnessing the energy stored in 3D printable      Kinergy allows the user to create motion-enabled 3D models by em­
+springs. To produce controllable output motions, we introduce 3D      bedding kinetic units, customize output motion characteristics by
+printable kinetic units, a set of parameterizable designs that en­      parameterizing embedded springs and kinematic elements, control
+capsulate 3D printable springs, compliant locks, and transmission      energy by operating the specialized lock, and preview the result­
+mechanisms for three non-periodic motions—instant translation,      ing motion in an interactive environment. We demonstrate the
+                                                                        potential of our techniques via example applications from spring-
+                                                                   loaded cars to kinetic sculptures and close with a discussion of key
+                                                                     challenges such as geometric constraints.
+
+This work is licensed under a Creative Commons Attribution International
+4.0 License.
+
+UIST ’22, October 29–November 02, 2022, Bend, OR, USA                CCS CONCEPTS
+©  2022       Copyright                 held by the owner/author(s).
+                                                                                    • Human-centered computing → Human computer interactionACM     ISBN           978-1-4503-9320-1/22/10.
+https://doi.org/10.1145/3526113.3545636                                        (HCI); Interactive systems and tools.
+
+[page 2]
+UIST ’22, October 29–November 02, 2022, Bend, OR, USA                                                                                             Liang He et al.
+
+KEYWORDS                                                      Kinergy, such as a self-opening umbrella (Figure 11), a custom pull­
+Digital fabrication, 3D printing, kinetic objects, spring, gear,     back car (Figure 14), and a self-lifting trash bin (Figure 13).
+computer-aided design, mechanical lock, parametric design               In summary, this paper contributes: (i) custom kinetic units for
+                                                                   the parametric design and control of seven self-propelled motion
+ACM Reference Format:                                                                    behaviors with 3D printable springs, locks, and transmission mech­
+Liang He, Xia Su, Huaishu Peng, Jefrey I. Lipton, and Jon E. Froehlich. 2022.
+                                                                     anisms; (ii) an interactive design tool called Kinergy that lowers the
+Kinergy: Creating 3D Printable Motion using Embedded Kinetic Energy. In
+                                                                         barrier to creating highly custom motion-enabled models for 3D
+The 35th Annual ACM Symposium on User Interface Software and Technology
+                                                                           printing; and (iii) a variety of applications that show the potential(UIST ’22), October 29–November 02, 2022, Bend, OR, USA. ACM, New York,
+NY, USA, 15 pages. https://doi.org/10.1145/3526113.3545636                   of Kinergy to create motion-enabled devices.
+
+                                               2  RELATED WORK1  INTRODUCTION
+                                                        Our work builds upon prior work in 3D printable motion, including3D printable kinematics opens new exciting opportunities for 3D
+                                                  3D printable kinematic components, fabrication techniques, andprinting: designers can create and control printable movement en­
+                                                                   design tools.abling a wide variety of applications from 3D printable rotational
+solar system models1 to robotic quadrupeds2. Despite substantial re­
+                                                         2.1  Motion Types for 3D Printingcent work on 3D printable kinematic elements [2, 5, 45, 47] and actu­
+ation methods [3, 19], designing fully-functional, 3D printable kine­      Traditional mechanical assemblies that interconnect kinematic ele­
+matic objects with controllable movements remains challenging.     ments includes toothed racks, gears, cams, and levers—all which
+Expert skills, time, and labor are needed to design kinematic models      support specialized movement such as translation, rotation, re­
+[9, 38], assemble multiple 3D-printed parts, and interface compo­      ciprocation, and oscillation [21, 29]. Amongst these motion types,
+nents with external power sources for actuation [12, 35, 41]. To       translation describes motion along a fxed path, such as a sliding
+address these challenges, we introduce Kinergy—an open-sourced3      door; rotational motion is circular movement around an axis like a
+interactive design tool to create, control, and print 3D objects with     wheel on an axle; reciprocating motion describes an object repeat­
+self-propelled motions.                                             edly moves back and forth like a piston; and oscillation combines
+   Central to Kinergy’s approach is a suite of custom, 3D printable       rotational and reciprocating motion like a pendulum.
+mechanical structures called kinetic units, which encapsulate com­        In the 3D printing literature, past work has explored creating
+plex kinematic and parametric mechanisms as "black box" units,      kinematic objects with 3D printable motion behaviors including
+abstracting the design and control of complex 3D motions into a      translation [8, 35], rotation [38, 45], reciprocation [15, 37], and
+direct manipulation interface. Kinetic units integrate 3D-printed       oscillation [35, 47]. However, these approaches support only one
+helical or spiral springs as self-contained energy sources, convert      or a few motion types. In contrast, our work explores three non-
+spring deformations into controllable motion behaviors via mu­      periodic 3D printable motions by producing a one-time, ephemeral
+tually engaged kinematic transmission mechanisms (e.g., gears,     movement following a line (instant and continuous translation)
+rack-and-pinions), and provide triggable motion via embeddable     and an arc path (instant rotation). Additionally, we support four
+compliant lock mechanisms. Kinetic units ofer three key bene­      repeated motion types by making the 3D-printed object rotate
+fts: (i) the embedded components are parameterizable—allowing      around an axis (continuous rotation), move back and forth following
+end-users to control the embedded energy and motion characteris­      a linear trajectory (reciprocation), and move along an arc repeatedly
+tics such as movement speed [8, 35] based on their design needs;      (intermittent rotation and oscillation).
+(ii) kinematic mechanisms are auto-generated—end-users do not
+require advanced mechanical design knowledge; and (iii) all embed­     2.2  Fabrication Techniques for Making 3D
+ded parts are 3D printed in place—reducing the need for manual          Printable Kinematic Objects
+assembly [8, 11].                                                        To create self-activated kinematic 3D-printed objects, an energy
+   Kinergy is aimed at lowering the barrier for novice and expert                                                                 source and a method to translate that energy to motion are both
+3D modelers to create 3D models with desired motions. To create a                                                                 needed. Towards the former, researchers have explored interfac­
+kinematic 3D-printable model in Kinergy, the user selects a target                                                                  ing 3D-printed parts with external electric motors [12, 16, 27, 41]
+motion from seven supported motion types, customizes the motion                                                          and creating composites that reacts to environmental stimuli like
+characteristics (e.g., motion direction, energy, movement) through                                                                  heat [13, 31, 40] and pressure [22, 32]. While these methods re­
+a set of graphical user controls, adds a lock mechanism for motion                                                                       quire additional programing and specialized environmental control
+actuation control, previews the action of the 3D model, and prepares                                                                       to trigger 3D objects to move, our work presents a coherent tool-
+the converted model for 3D printing on desktop 3D printers. For                                                                 supported workfow that solely use 3D-printed parts as the key to
+example, Figure 1 shows a screenshot of Kinergy and the resulting                                                            powering the motion of 3D-printed objects. Similarly, while prior
+3D-printed model of a pull-back car that uses a continuous rotation                                                        work has explored embedding 3D printable kinematic components
+kinetic unit for self-propelled motion. We demonstrate the potential                                                             such as joints [2, 5, 38, 44], hinges [9, 25], linkages [3, 24], tele­
+of our approach with a series of kinematic applications created with                                                                 scoping structures [43], and structured metamaterials [10, 26, 34],
+                                                 we use 3D printable springs as self-contained energy sources to
+1https://www.thingiverse.com/thing:3928677
+2https://www.thingiverse.com/thing:38159                                        activate motion output because springs can store and transmit en­
+3The open-sourced GitHub repository: https://github.com/makeabilitylab/Kinergy       ergy [8, 11, 20, 46]. For example, a solid cone is converted into a
+
+[page 3]
+Kinergy: Creating 3D Printable Motion using Embedded Kinetic Energy                                      UIST ’22, October 29–November 02, 2022, Bend, OR, USA
+
+springy rocket launcher that compresses and extends to fy the 3D­
+printed rocket [8]. In our work, we explored two primary spring
+types—helical and spiral springs—as the energy source to trigger
+movements.
+   For translating power to specifc motion output, researchers have
+also combined 3D printable kinematic elements with transmission
+mechanisms such as gears [18, 36, 45, 47] and compliant structures
+                                                            Figure 2: Spring energy source and related parameters: (a)[24, 42]. For example, Zhu et al. created animated mechanical toys
+                                                                     helical spring and (b) spiral spring. Material-related parame­with computationally generated mechanical parts that perform
+                                                                      ters are used for calculating the potential energy in springs:linear and circular motion using gears, cams, crank-sliders in a
+                                                          Shear modulus G for helical springs and Young’s modulus Ebox beneath the toy characters [47]. Similarly, our work leverages
+                                                                 for spiral springs.various transmission mechanisms, including geartrains, rack-and­
+pinions, Scotch yokes, Geneva drives, and crank and slotted levers,
+to achieve both non-periodic like continuous translating and pe­
+riodic such as reciprocating motions. Most relevant to our work,    3  KINERGY
+Song et al. combined a set of 3D-printed elemental mechanisms     To enable the design and control of motion behaviors in 3D models
+such as cams and followers and of-the-shelf steel spring motors in      with self-contained energy sources, we create Kinergy—an interac­
+wind-up toys of arbitrary shapes for expressive part motions such       tive design tool that allows end-users to create self-propelled motion
+as translation and oscillation [35]. In contrast, our work embeds      behaviors. Kinergy builds upon the notion of kinetic units, a set of
+all springs and transmission mechanisms in the 3D models and all     custom mechanical structures that harness the energy stored in
+kinematic parts are 3D printed in place, reducing post-print manual     3D printable springs, contain custom locks/triggers, and translate
+assembly.                                                     energy into motion behaviors. Below, we frst describe the seven
+                                                                         kinetic unit designs that enable controllable motion. We then in­
+                                                                    troduce how these kinetic units can be integrated into Kinergy, the
+2.3  Design Tools for Creating Kinematic 3D
+                                                                   design tool’s user interface.
+    Models
+Custom interactive computer-aided design (CAD) tools are designed     3.1  Kinetic Units
+to support end-users to create and render movable 3D parts that                                                                      Kinetic units support seven controllable output motions that are
+enable kinematic behaviors and meet user-defned requirements                                                    3D printable: instant translation, instant rotation, continuous trans­
+[6, 10, 16, 28]. The challenge in these tools is that generating the en­                                                                                lation, continuous rotation, reciprocation, intermittent oscillation,
+abling 3D structures requires substantial domain knowledge from                                                            and intermittent rotation. The instant and continuous kinetic units
+mechanical engineering [24] and robotics [23]. To lower the barrier                                                                       are categorized by how quickly the output motion lasts rather than
+to designing such enabling structures, our work employs a simi­                                                  how fast the energy is released from the spring. For the instant ki­
+lar approach to [35, 45, 47] by embedding predefned 3D printable                                                                           netic units, the motion is executed immediately. For the continuous
+kinematic mechanisms in custom shapes for desired motion be­                                                                         kinetic units, energy is dissipated over time, leading to a lasting
+haviors. For example, Zhang et al. developed a tool for novices to                                                                 output motion. Each kinetic unit consists of an embedded energy
+retarget and place predefned mechanical templates in arbitrary 3D                                                                 source—either a helical or spiral spring, a compliant lock mecha­
+shapes and adjust each element for desired motions [45]. Similarly,                                                                    nism, and a transmission mechanism. Table 1 shows primary kinetic
+Song et al. also predefnes elemental structures for a set of target                                                                       unit compositions in rendered 3D models and cutaways for target
+motion that can be parameterizable and integrated into wind-up                                                                 output motion types.
+toys in arbitrary forms to produce expressive motion patterns [35].
+While other approaches are possible, such as remixing mechanical       3.1.1  Energy Sources. To enable self-propelled and controllable
+elements from existing 3D creations [30] and converting 3D bodies     motion output, we use 3D printable and embeddable mechanical
+into movable parts with structured cell units [10], our approach       springs. As described by He et al. [8], springs are attractive yet
+allows users to parameterize the embedded kinematic designs in      often overlooked energy sources for 3D printing. Inborn spring
+place for characterizing motion behaviors. In addition, we expand      parameters such as coil diameter and number of coils can be used
+prior work by allowing the customization of motion power via      to control the energy stored in deformed springs (Figure 2). The
+spring parameters and the control of motion power with a cus­      springs themselves can be 3D printed within an object, eliminating
+tom compliant lock mechanism. Like those tools that provide a      the need for other external actuators. As in prior work [8, 35, 45], we
+preview of the generated behaviors [14, 15, 17, 23, 33], we use a      use embedded helical and spiral springs, which can be customized
+similar graph-based approach to [25] and simulate how the driving      based on spring parameters (Figure 2). To store the potential energy
+force produced by the motion power transforms into output motion      in a spring, the user needs to either manually press on a helical
+through a series of kinematic elements. This approach has been      spring or wind up a spiral spring. We demonstrate the capability
+used for parsing part movement and the interactions between parts       of supporting these two energy-charging methods in two example
+in a conjunction [35, 47]. In our work, we apply this approach to       applications: a pull-back car is activated by a winding spiral spring
+the spring motor and transmission mechanism for an animated      (Figure 14) and a handheld fashlight lights up by hand pressing
+motion sequence from the initial confguration to the result state.       (Figure 15).
+
+[page 4]
+UIST ’22, October 29–November 02, 2022, Bend, OR, USA                                                                                             Liang He et al.
+
+                                                            Figure 4: For non-instant motion types, kinetic units com­
+Figure 3: Compliant lock mechanisms used in kinetic units:     bine geartrains (pairs of bull and spur gears) and kinematic
+(a) guided bars and the compliant latch for the locking control     transmission mechanisms: (a) rack-and-pinions, (b) axels
+of the helical spring in instant kinetic units, (b) the central     or revolute joints, (c) Scotch yokes, (d) crank-and-slotted­
+rack and the compliant latch for the locking control of the      levers, and (e) Geneva drives. Helical springs engage with
+helical spring in non-instant kinetic units, and (c) ratchet      gears through (f) rack-and-pinions and (g) spiral springs are
+gear and compliant latch design for the locking control of      co-axial with gears for driving the geartrain.
+the spiral spring.
+
+3.1.2  Lock Mechanisms. To store the potential energy in a spring,     energy release is hard to control [7], the output motion speed can
+kinetic units include unique in-place compliant structures as locks      be controlled through geartrain parameters such as gear ratios (e.g.,
+(Figure 3). The locks difer depending on the spring type. These       to control how fast a pull-back car travels).
+locks were designed iteratively through brainstorming and experi­       To engage the spring with the geartrain, we use two approaches.
+mentation to arrive at robust, consistent solutions that have rela­     For a helical spring, we attach a central rack to the helical spring
+tively small footprints.                                        and engage the rack with the frst gear in the geartrain, which
+   For a helical spring energy source, there are two diferent designs     commits a rack-and-pinion mechanism (Figure 4f and Table 13-7)
+in kinetic units. For the kinetic unit that supports instant motion,      For a spiral spring, the frst gear in the geartrain and the spiral
+two protruded guiding bars with notches are attached to the moving      spring are coaxial, and the gear rotates when the spring is turned
+end of the spring, which snaps to two latch hooks situated in the      (Figure 4g and Table 18).
+stationary part when the spring is compressed (Figure 3a). The latch       By combining the geartrain with diferent kinematic mecha­
+hooks are controlled via a compliant two-bar mechanism—pressing      nisms, the end-efector can achieve desired output motions (Figure
+the button makes the two hooks move apart, releasing the two bars      4a-e and Table 1): a rack that connects to the end-efector engages
+and unleashing the stored spring energy. For the kinetic units that      with the last gear in the geartrain to commit a rack-and-pinion
+enables non-instant motion, the helical spring has a central rack       for the output translation; a revolute joint or an axel rotates to­
+that acts as a moving hook and contacts and locks with a sliding      gether with the last gear in the geartrain to drive the connected
+latch when the spring is at its maximum compression (Figure 3b).      end-efector to rotate; the end-efector equipped with a Scotch yoke
+  For a spiral spring, the spring can be locked at a rotation angle     moves back and forth on a linear path; a crank and slotted lever
+with a ratchet mechanism, which consists of a gear with asymmet­      design can transfer the rotary movement of the last gear in the
+rical teeth, in parallel with the spring. A sliding compliant latch—      geartrain into repeatedly oscillating movement, where the end-
+working as the "pawl"—is mounted on the stationary part (Figure      efector moves along an arc path; and fnally, inserting a Geneva
+3c). The latch uses an identical compliant two-bar design—two­      drive between the last gear in the geartrain and the end-efector
+sided hooks retract and move under button pressing and pulling      leads to intermittent rotary movements of the end-efector.
+and stop the sliding lock at positions when engaging grooves in
+                                                                                    3.1.4   Kinetic Unit Types. The energy sources, locks, and transmis­
+the guided wall. Spring rotation is prevented by engaging one gear
+                                                                    sion mechanisms described above are combined to create seven
+tooth with the inserted latch. By pulling the latch and freeing the
+                                                                         kinetic units (Table 1). The non-instant kinetic units can be con­
+ratchet gear, the spiral spring turns and releases the stored potential
+                                                                            trolled by pressing a helical spring or by turning a spiral spring.
+energy.
+                                                            Each kinetic unit allows customization by parameterizing both the
+3.1.3  Transmission Mechanisms. To transform the driving force      spring energy source and the transmission mechanism. Below, we
+created from a spring into an output motion, we combine the spring     enumerate the kinetic unit compositions and how they support
+energy source with specialized transmission mechanisms made of       distinct motion types.
+kinematic pairs. These pairs are joints between two contacting        Instant Translation. To enable an object to extend its body,
+rigid mechanical components under relative motion [1], including      the kinetic unit auto-replaces a portion of a selected 3D shape
+geartrains, rack-and-pinions, Scotch yoke, crank and slotted levers,     with a helical spring. The spring connects to an end-efector and a
+and Geneva drives (Figure 4a-e). The specifc mechanism is based on       stationary segment of the body (Table 1-1). The converted spring is
+the desired motion enabled and spring type used by the kinetic unit.      controlled by a compliant lock shown in Figure 3a. For example, a
+For those non-instant motion types, a geartrain that is constructed      self-popping Halloween pumpkin décor has one instant translation
+with a series of two paralleled gears (a bigger bull gear and a smaller       kinetic unit embedded and the sectional view is shown in Table 1-1.
+spur gear) is the crucial component to transmit the motion from      Because the body directly executes the motion with a spring, no
+the spring energy source to the end-efector. While the speed of      transmission mechanism is needed in this kinetic unit.
+
+[page 5]
+Kinergy: Creating 3D Printable Motion using Embedded Kinetic Energy                                      UIST ’22, October 29–November 02, 2022, Bend, OR, USA
+
+                   Table 1: Motion types and Kinergy kinetic unit examples (3D models and cutaways).
+
+  1. Instant Translation                                                2. Instant Rotation
+
+  3. Continuous Translation (Press Control)                        4. Continuous Rotation (Press Control)
+
+  5. Reciprocation (Press Control)                                    6. Intermittent Oscillation (Press Control)
+
+  7. Intermittent Rotation (Press Control)                           8. Intermittent Rotation (Turn Control)
+
+  Instant Rotation. To enable an object to rotate, the kinetic      a shaft, which drives the end-efector to rotate. If multiple end-
+unit auto-embeds a spiral spring in a selected object body, which      efectors residing on the opposite sides of the 3D body, the last gear
+then separates into two parts: an end-efector and a stationary      shaft extends and drills through the body as an axel to connect
+segment (Table 1-2). The spring center connects to the end-efector      end-efectors; otherwise, the shaft only extends on one direction
+via a central shaft and the spring coil end connects to the stationary     and the other end connects to the body via a revolute joint (Table
+segment of the body via a solid rod. The central shaft extends toward       1-4).
+the stationary part and connects via a revolute joint consisting        Reciprocation. To create a reciprocating motion, a Scotch yoke
+of a bearing socket and a circular disc, which avoids extraneous        (a.k.a., slotted link mechanism) is used to connect the last gear in
+shaft movement caused by turning. The converted spiral spring      the geartrain and the end-efector (Table 1-5). The Scotch yoke
+is controlled by a compliant lock shown in Figure 3c. Similar to        is composed of a circular disk, a roller, a yoke, and a connecting
+instant translation, no transmission mechanism is needed.               rod. The circular disk resides coaxially with the last gear and the
+  Continuous Translation. To prolong the output translation      connecting rod connects to the end-efector. The linear motion
+motion, the kinetic unituses a geartrain that joins with the spring      guides are fxed to the 3D body. When the circular disk rotates
+energy source for motion transmission. A rack that connects to      along with the gear, the roller slides inside the yoke, making the
+the end-efector mated with the last gear in the geartrain is used      connecting rod and end-efector move repeatedly.
+to perform as a rack-and-pinion for the output translation (Table        Intermittent Oscillation. To enable an intermittent oscillation,
+1-3). This kinetic unit works with both helical and spiral spring      a crank and slotted lever (one type of quick-return mechanism) is
+energy sources. For helical spring control, the compliant lock uses      driven by the last gear in the geartrain to actuate the end-efector
+the central rack as the guided bar rather than the original two-bar      to oscillate along an arc path (Table 1-6). The crank and slotted
+design in Figure 3b. For the spiral spring control, the frst gear shaft       lever consists of a pivot that is fxed inside the 3D body, a bull gear
+extends and drills through the 3D body to provide a handler for      that resides coaxially with the last gear in the geartrain, a crank
+spiral winding. The other end of the shaft is connected to the body       pin, and a slotted bar that connects to the end-efector. When the
+via a revolute joint so that the shaft rotates in place. The placements       bull gear turns, the crank pin slides back and forth in the slotted
+of spring energy source and lock mechanism are reused in other      bar and swings the end-efector around the pivot for intermittent
+non-instant kinetic units.                                                  oscillating motion.
+  Continuous Rotation. To support a continuous rotation output,        Intermittent Rotation. To create an intermittent rotation, a
+the last gear in the geartrain and the end-efector are coaxial on     Geneva drive, which translates a continuous rotational motion into
+                                                          an intermittent rotational motion, resides coaxially with the last
+
+[page 6]
+UIST ’22, October 29–November 02, 2022, Bend, OR, USA                                                                                             Liang He et al.
+
+                                   Figure 5: The user interface of Kinergy design tool.
+
+gear in the gear train (Table 1-7 and Table 1-8). The Geneva drive      a lock to the spring for motion control and preview the generated
+consists of two parts: a driving wheel and a driven wheel [39].     motion behavior via a simulated animation in a separate window.
+When the driving wheel rotates, the protruded roller on the driving         Currently, Kinergy captures four operation failures: a kinetic unit
+wheel goes in and out the slot on the driven wheel repeatedly,        is not ftting in the model body, unexpected objects are selected, a
+resulting in an intermittent rotational motion of the driven wheel.     wrong order of operations occurs, and a new kinetic unit is unpur-
+The end-efector also rotates intermittently since it shares the same      posedly selected. For the frst three error types, the tool shows an
+shaft with the driven wheel.                                             error message. The user can then go back to edit the 3D model. For
+                                                                   the last, the tool clears all the results and renders the latest result
+                                                                        in red (i.e., unbaked results produced by Grasshopper). Below, we
+                                                                     describe the workfow of the design tool through a pull-back car,
+                                                         which uses a continuous rotation kinetic unit. We also describe
+3.2  Kinergy Design Tool
+                                                                       three key parts of the tool: the auto-generation of kinetic units, the
+Kinetic units provide the foundation to lower design barriers for                                                                     parameterization of kinetic unit mechanisms, and motion previews.
+complex mechanical motions. However, to integrate these motions
+into 3D models, kinetic units need to be customizable with a front-       3.2.1  Design Walkthrough: Creating a 3D Printable Pull-Back Car.
+end interactive design tool, Kinergy. Kinergy is an open-source      In this section, we provide an example design walkthrough of using
+plugin for Rhino 6 (Figure 5), with the front-end user interface built      Kinergy to create a 3D-printable pull-back car. For this, the user
+with Grasshopper4 and Human UI5, and the backend written in C#      needs to embed a continuous rotation kinetic unit into a 3D car
+using the RhinoCommon API6.                                      model. See our video, which complements the following description.
+   Kinergy consists of three parts (Figure 5): a Kinetic Unit Selection           (1) In the Rhino 3D editing environment, the user frst creates a
+panel, Kinetic Unit Control panel, and Lock Control and Motion    3D pull-back car model that includes a car body and four wheels
+Preview panel. The Kinetic Unit Selection panel (Figure 5) provides      (Figure 6a). The four wheels are positioned in parallel with the car
+seven buttons, each of which indicates the supported motion type      body. The user aligns the facing direction of the car body with the
+and kinetic unit. The Kinetic Control panel (Figure 5) displays a      X-axis in the 3D environment.
+series of steps to complete the embedding of the selected kinetic
+unit as well as to parameterize motion behaviors, such as energy
+                                                                                    4Grasshopper: https://www.rhino3d.com/6/new/grasshopper
+strength and motion displacement adjustment. Finally, the Lock      5Human UI: https://www.food4rhino.com/app/human-ui
+Control and Motion Preview (Figure 5) panel allow the user to add      6RhinoCommon API. https://developer.rhino3d.com/api/
+
+[page 7]
+Kinergy: Creating 3D Printable Motion using Embedded Kinetic Energy                                      UIST ’22, October 29–November 02, 2022, Bend, OR, USA
+
+                             Figure 6: The workfow of making a pull-back car with Kinergy.
+
+   (2) To make the car move with a continuous rotation kinetic unit,      user changes on the speed and revolution sliders in real time in the
+the user clicks on the Continuous Rotation Kinetic Unit button form     3D editing environment.
+the Kinetic Unit Selection panel. The Kinetic Unit Control panel then          (8) Optionally, the user can add a spring lock by checking the
+displays the instructional user controls (see the buttons and sliders     Add a lock checkbox on the interface (Figure 6e). Once the checkbox
+in Figure 6a).                                                                        is checked, a ratchet gear and the compliant lock mechanism are
+   (3) Then, the user selects the target car body in the Rhino 3D      auto-generated in place.
+editing environment and confrms the selection by clicking on the           (9) Finally, the user examines how the pull-back model moves and
+Select the target body for embedding the unit button (Figure 6b).         the wheels rotate through an animation of the motion in a separately
+   (4) The user selects the motion control method—turn (supported     popped window after clicking on the Preview button (Figure 6f).
+by a spiral spring energy source).                                      In this window, the user views the converted pull-back car model
+   (5) After the control method is confrmed, the user clicks on      in a set of interactive ways: rotating, panning, and zooming. To
+the Select the segment and motion control position button. Three       trigger the motion preview, the user frst clicks on the Load Motion
+colored axes appear for the user to select the car’s body orientation,      button to charge the energy in the spring. Then, the user releases
+which is the X-axis (Figure 6b). Upon the selection of the body      the energy by clicking on the Release button and the simulated
+orientation, two adjustable paralleled planes in perpendicular to      animation begins. All the generated 3D parts can be exported for
+the body orientation show up. The user can select the target body     3D printing by hitting Finish button (Figure 6g).
+region for embedding the kinetic unit by dragging these two planes
+separately and the planes move along the X-axis (Figure 6b). Once
+the portion is confrmed, the 3D body is split into three parts: two     3.3  Implementation
+end parts and the middle body that contains the embedded kinetic
+                                                                                   3.3.1  Generating Kinetic Units. Section 3.1 detailed all the kinetic
+unit. The user needs to select one end part to indicate which side
+                                                                         unit designs. Here, we document the implementation of these units
+the spring of the kinetic unit will be placed on (Figure 6b).
+                                                                       as part of the Kinergy design tool. Generating kinetic units requires
+   (6) Then, the user selects the two wheels next to the other end
+                                                                    three processing steps: determining the position and orientation
+part (not the spring side) as the end-efectors after clicking on the
+                                                                       of the embedded kinetic unit, generating the kinetic unit compo­
+Select the position of the end-efector button (Figure 6c). Upon the
+                                                                 nents (spring energy source, transmission mechanism, and lock),
+selection of the end-efector, the continuous rotation kinetic unit
+                                                          and interfacing the kinetic unit with the 3D body. Below, we de­
+including the spring energy source, the geartrain, and the revolute
+                                                                           scribe these steps by starting with a set of terms that we use in our
+joint is generated automatically inside the 3D body.                                                                  implementation: ���� denotes the pose direction of the embedded
+   (7) After the kinetic unit is generated, the user can adjust the                                                                           kinetic unit, ��������� denotes the axis that a part translates along,
+needed energy, speed, and rotating revolutions by dragging the      ������� denotes the axis that a part rotates around, ������ denotes
+sliders on the user interface (Figure 6d). The spring design changes                                                                   the stationary part that connects to the kinetic unit, and ������
+based on the energy adjustments and the geartrain updates with
+                                                                   denotes the end-efector that connects to the kinetic unit (Figure 7).
+
+[page 8]
+UIST ’22, October 29–November 02, 2022, Bend, OR, USA                                                                                             Liang He et al.
+
+                                                                   the spiral spring to the ������ in the kinetic units. To prevent the
+                                                             movable gears from sliding on the shafts, a pair of spacers are auto-
+                                                                 generated on both sides of the gear. For non-instant kinetic units,
+                                                                    the tool creates handler button to operate the springs (Figure 5).
+
+                                                                                     3.3.2  Parameterizing Embedded Energy and Motion Properties. Kin­
+Figure 7: The unit orientation, translation axis, and rotation
+                                                                   ergy allows the user to control stored energy in 3D models by ad­
+axis in each kinetic unit. The end-efectors are highlighted
+                                                                         justing the spring parameters and to characterize desired motions
+in light orange and the stationary parts are marked in grey.
+                                                          by changing the parameters of the geartrains and the specialized
+                                                                   kinematic elements. Table 2 shows all the parameters that are used
+  The tool frst decides the position and orientation of the em­      for energy control and motion characterization in the design tool.
+bedded kinetic unit based on the user selection of the ������ and        Based on spring theory (p. 156 and p. 537 in [4]), the potential
+user input directions. All the kinetic units are embedded in a user      energy stored in the deformed springs are impacted by spring pa­
+selected segment of the 3D body (see Design Walkthrough step 4).     rameters and the amount of spring deformation. For the helical
+For kinetic units that have no geartrains, the selected body portion       spring, the potential energy that the spring can achieve is propor­
+is converted with an embedded spring and the ���� of the kinetic       tional to the fourth power of coil thickness d and the square of
+unit is aligned with either the helical spring’s translation axis or      the compression/extension displacement X, while inversely pro­
+the spiral spring’s rotation axis (Figure 7a-b). Once the ���� is de­      portional to the third power of spring diameter D and the number
+termined, the kinetic unit is generated in place regardless of which      of coils N (Eq. 1). For the spiral spring, the potential energy that
+direction the unit is oriented in. For kinetic units that use geartrains      the spiral spring can achieve is proportional to the spring width b,
+and transmission mechanisms, ���� is aligned with the propagat­      the third power of the thickness t, and the square of rotary angle � ,
+ing direction of the gears in the geartrain (Figure 7 c-g). For those      while inversely proportional to the number of coils N (Eq. 2). These
+non-instant kinetic units, the unit orientation also depends on the      parameters inform the energy customization for 3D models created
+rotary angle along the ���� , which is input by the user in the tool.     with Kinergy.
+   After the position and orientation of the embedded kinetic unit         Besides energy control, Kinergy also allows the user to customize
+are determined, Kinergy computes and generates the spring, the      motion characteristics (Figure 5). For instant translation kinetic unit,
+transmission mechanism, and the lock. For instant kinetic units, the      spring compression displacement can be directly specifed through
+spring resides close to the center of the selected segment. Then, by      a slider. Similarly, the rotating revolutions of the spiral spring is
+computing the user input energy and motion attributes (e.g., transla­      proportional to the rotary angle � (Eq. 3) in an instant rotation
+tion displacement, rotation angle), the tool uses the RhinoCommon       kinetic unit. For non-instant motions, the design tool enables the
+spiral function to create a spiral curve and the sweep function to      user to control the motion speed, which relates to gear ratio of the
+create a solid spring. Upon selecting the lock positions by the user,      geartrain. As the speed slider in the user interface moves, the tool
+Kinergy auto-generates the lock structures in place.                     recalculates and updates the gears in the geartrain, including the
+   For those non-instant kinetic units, Kinergy also generates trans­      bull gear radius R, spur gear radius r, and the number of bull and
+mission mechanisms in addition to springs and locks. To generate      spur gear sets N in the geartrain (Eq. 4). In addition to speed control,
+the geartrain, the tool frst determines the number of gear sets      the design tool also supports specialized motion characterizations
+and gear positions based on the body segment volume and ���� .      for those non-instant kinetic units via sliders. For the continuous
+All the bull and spur gears in the geartrains share the same gear       translation and rotation, the translating distance and rotation revo­
+module, which is the unit of size that indicates how big and small       lutions are proportional to the spring deformation amount and the
+a gear is, in our implementation. Then, Kinergy generates all the      gear ratio of the geartrain (Eq. 5-6). For reciprocation and oscilla­
+gear models using gear parameters such as gear diameter and the       tion, the reciprocating distance and oscillating amplitude are also
+number of teeth, which are determined by the input motion speed,      proportional to the crank length in their Scotch yoke and crank­
+and the approach of calculating an involute spur gear7. All the       and-slotted-lever designs (Eq. 8-9). Finally, for intermittent rotation,
+gears automatically self-rotate to engage with each other. Once the      the rotary angle at each rotation step is inversely proportional to
+gears are generated, Kinergy generats the springs based on user      the number of opening slots in the driven wheel of the Geneva
+selected input method and engages the spring with the frst gear of      drive (Eq. 10).
+the geartrain. Finally, to engage the geartrain with the end-efector,                                                                                   3.3.3  Previewing Generated Motion. Kinergy provides the motion
+Kinergy generates the parametric 3D models of specialized mech­                                                              preview by encoding all the part types and interactions between
+anisms (e.g., Scotch Yoke). The ������ connected to a specialized                                                                      parts in a graph, which is similar to [25, 47]. In the graph, each
+mechanism moves strictly following either a translation axis or a                                                          node stores the part type (e.g., spring, gear, rack-and-pinion, non-
+rotary axis (Figure 7c-g).                                                                  kinematic connectors), part parameters (e.g., spring wire diameter,
+   Finally, Kinergy also generates extra structures to secure the                                                         number of coils), and its motion attributes (e.g., rotation axis). Each
+kinetic unit in the 3D model. For example, the gear shafts in the                                                             edge encodes one of the three interaction types between two me­
+geartrains are auto-extended to connect both ends to the solid                                                                    chanical parts: fxation (e.g., a gear shaft is fxed to the solid 3D
+������ . A solid pole is auto-generated to fxate the outer end of                                                                       body), engagement (e.g., two gears mate with each other), and lock­
+7Calculation of involute gears: https://www.tec-science.com/mechanical-power­      ing (e.g., a compliant latch stays in the lock groove). The kinetic
+transmission/involute-gear/calculation-of-involute-gears/                           unit created with our tool is represented using a graph, for example,
+
+[page 9]
+Kinergy: Creating 3D Printable Motion using Embedded Kinetic Energy                                      UIST ’22, October 29–November 02, 2022, Bend, OR, USA
+
+                 Table 2: Parameters for energy control and motion characterization in the kinetic units.
+
+ Kinetic Unit Type      Adjustable Parameters                 Controllable Output            Relationship
+  Instant translation       Spring diameter D, coil thickness d, the      Helical spring energy �� , spring    �� ∝ ���43 �2 (1)
+                      number of coils N, compression/extension   displacement X
+                          displacement X
+  Instant rotation          Spring width b, thickness t, rotary angle � ,   Spiral spring energy �� , rotating   � � ∝ ����3  2 (2)
+                           the number of coils N                       revolutions ���                  ��� ∝ � (3)
+ Continuous translation   Gear ratio of the geartrain ������ (bull      Spring energy �� , motion speed �,  � ∝ � ����� = ( ��� )   (4)
+                          gear radius R, spur gear radius r, number    translating distance ���              � × � �����
+                                                                         ���∝{              (5)                            of bull and spur gear sets N ), spring                                                 � × ������
+                         parameters (see above)
+                                                                            � × �     � Continuous rotation     Gear ratio of the geartrain ������ , spring    Spring energy �� , motion speed �,  �� ∝{      ����(6)                                                                                                           � × ������
+                         parameters                                  rotating revolution ��
+                                                                            � × � ���� �
+ Reciprocation           Gear ratio of the geartrain ������ , spring    Spring energy �� , motion speed �,  ��� ∝{              (7)                                                                                                           � × ������
+                          parameters, Scotch yoke crank length r      stroke ���, reciprocating distance                                                                                                             ������ ∝ � (8)
+                                                                        ������
+ Intermittent Oscillation   Gear ratio of the geartrain ������ , spring    Spring energy �� , motion speed �,  ��� ∝ � (9)
+                          parameters, quick-return crank length r     stroke ���, oscillating amplitude
+                                               ���
+ Intermittent Rotation    Gear ratio of the geartrain ������ , spring    Spring energy �� , motion speed �,   ���� ∝ �1 (10)
+                          parameters, number of opening slots on     stroke ���, interval angle ����
+                           the driven wheel n
+
+                                                          and speed stored in each node are updated based on its part type
+                                                           and interaction with a neighbor node, as well as position changes
+                                                           from the neighbor. The transmissions terminate when either the
+                                                                   spring returns to its equilibrium or a new locking is applied, i.e.,
+                                                                    the user clicks on the Load Motion button and the spring is locked
+                                                                        again.
+
+                                               4  FABRICATION
+Figure 8: The pull-back car 3D model is represented by a      Kinergy aims to add self-propelled motion behaviors that can be
+graph for motion preview.                              3D printed without post-print manual assembly. To achieve this
+                                                                             goal, we provided calibrated tolerances for the printability of kinetic
+                                                                         units as well as guidance for slicing. The calibration data is based on
+Figure 8 shows a graph representation of a pull-back car with a      a dual-extruder Ultimaker 3D printer, which uses polylactic (PLA)
+continuous rotation kinetic unit embedded.                            as the printing material and polyvinyl alcohol (PVA) as the support
+  With the graph-based representations, Kinergy creates an ani­      material. First, we identifed three types of mechanical gaps in a
+mation preview that shows the idealized predicted motion behavior       kinetic unit design that may be problematic for consumer-grade 3D
+enabled by the embedded kinetic unit, rather than a realistic physics-      printing (Figure 9a-c): the gap between two engaged gears (Type
+based simulation. This preview is created under three assumptions:        1), between a gear and its nearby spacer on the shaft (Type 2),
+(i) the driving force solely originates from the spring deformations;     and between a gear and its residing shaft (Type 3). To ensure that
+(ii) external forces such as frictions and object weight are negligible      robust and functional gears and spacers are printed on the shafts
+in the simulated animation; and (iii) the springs deform in a realistic       in one shot, we took a trial-and-error approach and found that the
+and strict manner, e.g., helical springs only compress/extend along       printing orientation, as shown in Figure 9d, is superior to the other
+a linear path and spiral springs only rotate around their central       directions due to anisotropic 3D printing. With a printer that uses
+axes. The created animation is rendered at 20 FPS frame rate and      a 0.4mm-sized printing nozzle and 0.15mm printing layer height,
+displayed in a separate window. In each frame, the tool begins    we found that a 0.3mm Type 1 gap makes sufcient room for the
+with the spring node by calculating the spring movement using      gear backslash, which is the distance between the involutes of the
+Hooke’s Law—capturing the amount of spring deformation, which     mating gear teeth, and a 0.25mm Type 2 gap and a 0.35mm Type
+derives motion acceleration and speed. Then, spring deformation      3 gap appropriate as minimal distances. Further, the 3D model is
+changes are propagated to all the graph nodes through edges using       sliced with an Exclusive slicing tolerance and a minimal negative
+depth-frst searching (DFS). During the search, the part position     0.04mm horizontal expansion in a slicer software (e.g., Cura) to
+
+[page 10]
+UIST ’22, October 29–November 02, 2022, Bend, OR, USA                                                                                             Liang He et al.
+
+                                      Table 3: Overview of Kinergy applications.
+
+  Application  Umbrella  Game           Trash Can     Pull-Back Cars   Flashlight     Maneki       Cutter     Zoetrope
+                              Controller                                           Neko
+     Applied   Instant     Instant         Continuous   Continuous     Continuous     Reciprocation  Oscillation  Intermittent
+  Kinetic Unit   Transla-    Rotation         Translation    Rotation (turn)   Rota-                                    Rotation
+       Type   tion                                                                tion(press)
+
+Figure 9: Three types of tolerance identifed as problematic
+for one-shot printing: (a) the gap between two mating gears,
+                                                              Figure 11: An auto-opening umbrella prototype created with
+(b) the gap between a gear and its nearby spacer, and (c) the
+                                                              the instant translation kinetic unit: (a) the rendered 3D model
+gap between a gear and its residing shaft. The 3D model is
+                                                              of the umbrella, (b) the printed and assembled umbrella in
+sliced in (d) an optimized orientation and the slicing settings
+                                                              the locked stat, and (c) the opened umbrella after the runner
+are curated to create clean part contours for intermating
+                                                                               is unlocked.
+elements.
+
+                                                                       multi-material 3D printing technologies with appropriate printing
+                                                                          tolerances.
+
+                                               5  APPLICATIONS
+                                                          To demonstrate the potential of Kinergy, we created eight functional
+                                                             models with Kinergy and showcased how each kinetic unit is used
+                                                                        to support a specialized motion in these applications (Table 3). All
+Figure 10: The pull-back cars created with Kinergy are      the models are printed in one shot, and the dissolvable PVA support
+printed with various 3D printers and printing technologies:        is fully removed before demonstration. Please see the video in our
+(a) industrial-level FDM 3D printing, (b) PolyJet 3D printing,     supplementary materials for full demonstrations.
+and (c) SLA 3D printing.
+                                                         5.1  Auto-Opening Umbrella
+                                          A spring-loaded umbrella or parasol includes a folding canopy
+                                                                supported by jointed ribs mounted to a pole, which automatically
+avoid over-fused gaps and to create a clean profle contour for the
+                                                              opens at the press of a button. To create an auto-opening umbrella
+inter-engaged parts such as gears(Figure 9d).
+                                                                  prototype with Kinergy, we can use the instant translation kinetic  To examine if our approach is applicable to other 3D printers
+                                                                               unit. The prototype consists of a spring-loaded runner and a slider
+and printing methods, we also printed pull-back car models created
+                                                                         that moves along the pole and connects to the jointed ribs (Figure
+with Kinergy on 3D printers that ofer diferent printing capabilities
+                                                                               11a). The runner and the slider with jointed ribs were printed sepa-
+(Figure 10): an industrial FDM 3D printer (Stratasys F170; printing
+                                                                                  rately, and the runner was mounted on the pole beneath the slider.
+material: ABS; support material: water-soluble QSR), an industrial
+                                                         With Kinergy, we created the runner by converting a cylinder into
+PolyJet 3D printer (Stratasys J750; printing material: ABS; support
+                                                                a compressible helical spring with an embedded lock. The springmaterial: SUP705), and a desktop stereolithography (SLA)-based
+                                                                                         is locked at its maximum compression and the slider stays on top
+3D printer (Form 3; printing and support material: Resin). As a
+                                                                       of the spring when the umbrella is closed (Figure 11b). The userresult, the printed cars are functional except for the one printed
+                                                                      presses the built-in lock button to open the umbrella, and immedi-
+with the single material-based approach (Figure 10c), which has
+                                                                                  ately, the spring in the runner extends, pushing the slider forward
+support residuals in the car body and with some imperfect printing
+                                                            and unfolding the umbrella ribs (Figure 11c). A canopy cloth could
+fnishes. We also found that printing tolerance varies across all these
+                                                              be added but is not included to avoid occlusion.
+methods. For example, the same set of Type1-3 tolerances works
+perfectly on the PolyJet-based print (Figure 10b), while the gears
+and joints are wiggly in the car printed with the industrial FDM     5.2  Angle Adjustable Game Controller
+3D printer (Figure 10a). Based on these preliminary explorations,    We created a catapult-like launcher for an Angry Birds game to
+we anecdotally conclude that our approach is feasible with various      demonstrate the instant rotation kinetic unit and the ability to use
+
+[page 11]
+Kinergy: Creating 3D Printable Motion using Embedded Kinetic Energy                                      UIST ’22, October 29–November 02, 2022, Bend, OR, USA
+
+Figure 12: A catapult-like game controller is made to virtually
+projectile birds in an Angry Birds game: (a) the rendered 3D
+model of the game controller, (b) the printed game controller
+with external sensor and circuitry embedded, (c) fying the
+bird at a small angle, and (d) fying the bird at a bigger angle.
+
+                                                              Figure 14: Four 3D-printed pull-back cars with diferent em­
+                                                        bedded energy, speed, and traveling distance, which the user
+                                                                  interface abstracts details to make it easy for the user to set
+                                                                 via sliders: (a) the rendered car models and the printed cars
+                                                                 (the numbers of blue blocks in the bars correspond to the
+                                                                      slider values for speed, revolution, and energy), (b) the com­
+                                                            parison of cars with diferent energy, (c) the comparison of
+Figure 13: A continuous translation kinetic unit embedded      cars with diferent motion speed, and (d) the comparison of
+switch is attached to a cardboard trash can: (a) the rendered      cars with diferent traveling distance.
+3D model of the switch and the trash can, (b) the printed
+switch, (c) the closed trash can with the switch attached and
+                                                 how Kinergy allows for energy customization, we measured how
+locked, and (d) opening the can’s lid by unlocking the switch.
+                                                                               far a papercup can be moved after it is hit by two diferent energy-
+                                                                 loaded cars. In this case, we compared the baseline with a green
+Kinergy to design custom game controllers quickly. First, we em­      printed car, which has double loaded energy as the baseline. As a
+bedded a spiral spring in the launcher body to create a stationary       result, the green car hit the papercup nearly double farther than
+base and a twistable shooting arm (Figure 12a). The arm can be      the baseline model (Figure 14b). For the speed comparison, we built
+rotated and locked at diferent positions for desired shooting angle.     another car in blue with a higher speed and the blue car traveled
+We mounted an accelerometer on the controller’s arm to calculate       faster than the baseline model after both cars were released at
+the shooting angle, which was used to simulate the bird fying tra­      the same time (Figure 14c). Finally, we also created an orange car,
+jectory in a game built with Processing (Figure 12b-d). To play the     which was designed to achieve more than three times the number
+game, the player frst turns the shooter’s arm to a certain angle      of rotary revolutions as the baseline model, to show how rotary
+based on how far the shooter is from the target and then locks      revolutions can be varied with Kinergy (Figure 14d). As predicted,
+the arm at the angle, waiting for a bird to fy into the launching      the orange car travels a longer distance than the baseline model.
+area (Figure 12d). When a bird is in the launching area, the player     These pull-back car examples validate that Kinergy allows the user
+releases the locked arm and projectiles the virtual bird toward the      to parameterize embedded energy and motion characteristics for
+target.                                              3D printing.
+
+5.3  Self-Actuated Trash Can                          5.5  Human-Operated Handheld Flashlight
+For the last non-periodic motion—continuous translation, we built      Unlike the pull-back cars that are driven by winding springs, we cre­
+a self-actuated cardboard trash can by attaching a continuous trans­      ated a human-operated handheld fashlight to demonstrate pressing
+lation kinetic unit-embedded switch on one side (Figure 13). The      as the energy charging method with a continuous rotation kinetic
+switch has a helical spring-based button and the rear end of the      unit (Figure 15). In this example, we used a helical spring motor
+switch is connected to the lid of the trash can (Figure 13 a-b). To      that stores potential energy under compression. An electromotor
+close the can, the user presses the switch button and locks the      wired to a LED was mounted and fxed in the fashlight head and
+switch by inserting the built-in latch (Figure 13c). When the user      the motor’s axel was inserted into a socket that was driven by
+pulls the latch, the compressed switch button extends immediately      the gears in the kinetic unit (Figure 15b). When the user presses
+to drive the link arm to translate upward, lifting the can’s lid and      the spring button, the motor rotates its axle, generating current to
+opening the trash can (Figure 13d).                                 charge and light up the LED light (Figure 15c). Without a built-in
+                                                                   lock mechanism, the user can keep the LED light always on by
+5.4  Motion Parameterizable Pull-Back Cars           pressing the button repeatedly and charging the fashlight.
+To demonstrate how to control energy and motion with Kinergy,
+we created four diferent pull-back cars by varying the embedded     5.6  Battery-Free Maneki Neko Sculpture
+energy, motion speed, and travel distance in separate continuous     To demonstrate the oscillating movement in a 3D printable device,
+rotation kinetic units (Figure 14). The yellow car, as the baseline,    we created a waving arm actuated by an embedded oscillation ki­
+embeds a continuous rotation kinetic unit with the lowest energy,      netic unit in a Maneki Neko sculpture (Figure 16). The embedded
+lowest speed, and few rotary revolutions (Figure 14a). First, to show       kinetic unit was designed with a maximum oscillation amplitude
+
+[page 12]
+UIST ’22, October 29–November 02, 2022, Bend, OR, USA                                                                                             Liang He et al.
+
+Figure 15: A human-operated handheld fashlight created     Figure 18: A 3D-printed zoetrope installation that is driven
+with Kinergy and external electronics: (a) the rendered model     by an intermittent rotation kinetic unit embedded base box
+of the handheld fashlight, (b) the fashlight head and body,     and animates a 3D walking cat: (a) the rendered model of the
+and (c) the functioning fashlight with the embedded kinetic      zoetrope, (b) the printed zoetrope, (c) the physical setup with
+unit.                                                  programmable LED fashlights, and (d) the rotating zoetrope
+                                                               in motion.
+
+                                                                used a Geneva drive with six opening slots to drive the scafolding
+Figure 16: A battery-free Maneki Neko sculpture with an
+                                                                       that also has six cat models on the circumference (Figure 18a-b).
+embedded oscillation kinetic unit: (a) the rendered model of
+                                                                Then, we mounted the zoetrope model on a helping hand soldering
+the cat sculpture, (b) the printed kinetic unit-embedded arm,
+                                                                             station, where four bright LED lights were attached around the
+and (c) the waving arm in action.
+                                                               model. These four lights were programmed and controlled by an
+                                                              Arduino board to provide interval fashlight as the zoetrope spined
+                                                                      (Figure 18c). Before the spinning, we loaded the energy in the
+                                                                  base box by winding the spiral spring and started the LED control
+                                                                program. After the lock was released, the zoetrope model spinned
+                                                           and create the illusion of a walking cat (Figure 18d).
+
+Figure 17: The user holds a 3D-printed cutter that uses an
+embedded reciprocation kinetic unit to move the blade back    6  DISCUSSION AND FUTURE WORK
+and forth repeatedly and cut the bread: (a) the rendered model
+of the cutter, (b) the printed cutter, and (c) the functioning     6.1  Geometry Complexity
+cutter.                                                          Kinergy enables the customization of 3D printable motions by
+                                                          embedding springs and kinematic mechanical components in 3D­
+                                                                    printed objects. However, the size of an object is limited to the
+and as many as possible strokes to provide large arm waving move­                                                    minimum spring size and the minimal room for hosting printable
+ments. After the arm is inserted into the cat body, the user winds                                                                 kinematic parts in the transmission mechanism. This problem re­
+the spiral spring using the side handler to load the energy. Without                                                                            sults in two limitations with our current tool: geometries with
+a lock, the arm begins to swing as the user releases the winded                                                                    smaller sizes are not converted, and large gear ratios are hard to
+spring and stops swinging when the loaded energy dissipates.                                                                  achieve (currently, the gear ratio range is 1/5-5). As we have vali­
+                                                                   dated the feasibility of Kinergy with other multi-material 3D print­
+5.7  Semi-Automated Cutter
+                                                                  ing technologies such as PolyJet 3D printers, we plan to explore
+We created an assistive cutter that uses an embedded reciprocation      higher resolution printers as alternatives to mitigate both concerns.
+kinetic unit to relieve people from the fatigue of the repeated back­     For example, smaller gears with fner gear teeth are possible to
+and-forth cutting actions (Figure 17). The cutter embeds the kinetic       create with metal 3D printing to ft in an object with smaller body
+unit into an organic, easy-to-hold cutter body which has a blade      volume.
+attached to the head (Figure 17a-b). The user frst loads energy        Another limitation of our approach is that the component en­
+by turing the unit’s spiral spring and then releases the lock at the      gagements in the embedded kinetic unit require a compatible object
+top to execute the cutting job—the blade moves back and forth      topology. For example, in the continuous rotation kinetic unit with
+repetively (Figure 17c-d). Like the other applications, since the sole      pressing as the energy-charging method, the rack-and-pinion mech­
+power source is the embedded spring, the user needs to re-charge      anism that couples the helical spring and the geartrain must follow
+the energy in the spring for repetitive cutting tasks.                  a strict moving path, which leads to an unchangeable spatial con­
+                                                                      fguration. This problem could be further addressed by introducing
+5.8  3D-Printed Zoetrope                                       alternative, yet complex transmission mechanisms. For example,
+Finally, we embeded an intermittent rotation kinetic unit in a box    we can use bevel gears, which have conically shaped tooth-bearing
+that connects and spins a circular scafording of six 3D-printed cat      faces and rotate around non-paralleled axes, in the geartrain to
+models to present a pyshical zoetrope installation—an animiation of      provide more arrangement options for engaging gears in a compact
+a walking cat (Figure 18). To create the physical animation, we frst      shape.
+
+[page 13]
+Kinergy: Creating 3D Printable Motion using Embedded Kinetic Energy                                      UIST ’22, October 29–November 02, 2022, Bend, OR, USA
+
+6.2  Printibility and Robustness of Mechanical        pressing from the user and passes the translation to a tourbillon­
+     Parts                                                    based timer, which extends a crank to rotate a concatenating door
+                                                               hinge with an embedded instant rotation kinetic unit after a few
+Kinergy benefts from the in-place printing and the predictable
+                                                                     seconds.
+movements of kinematic components (e.g., springs, gears, axles,
+joints); however, compared to industrial manufacturing methods
+such as casting and forging, 3D-printed mechanical kinematic parts     6.4  Design Tool Improvements
+are limited to the anisotropy and resolution of 3D printing. For      In the future, we plan to improve the design tool in the following
+example, 3D-printed springs are more robust and less brittle when       aspects. First, to help the user avoid misoperations, we will add more
+they are printed perpendicular to the 3D printer’s Z-direction [8].      instructional guidance to the tool, such as onboarding tutorials and
+The amount of stored energy may also be infuenced by how the      easy-to-understand representations in the user interface, e.g., using
+spring is manufactured (e.g., 3D-printed v.s. metal springs). While      the graphics of weight with labels to indicate the energy strength.
+3D-printed springs are limited in size and durability compared to      Second, as Kinergy is applicable to other 3D printing approaches, we
+of-the-shelf steel springs, we can still create springs with Kin­      plan to incorporate the compatible tolerances and printing-related
+ergy and print them with advanced 3D printers, such as Stratasys      metadata such as material types and infll density for a diverse range
+J8 Series or Desktop Metal, for more robust and fexible energy      of priners and approaches in the tool. Third, the motion preview
+control. With the current setup, a printable gear has a minimum      can be greatly improved by incorporating the efect of self-weight
+1 module and a minimal 0.3mm backslash. From our fabrication     and friction between kinematic components into a fully interactive
+exploration, we fnd that gap tolerances may vary to apply Kienrgy      simulation environment, which also provides information about
+to diferent 3D printers and materials. Additionally, we also fnd      the simulated motion and even reports errors. Fourth, while the
+that objects printed with higher infll density (e.g., 60% or above)      current tool provides seven kinetic units, we will develop a library
+are less brittle and more reliable. One solution is to use alternative      of parameterizable mechanical part models for users to combine
+material and printing processes that produce parts with high ten­      to create new kinetic unit templates. To use those newly added
+sile and endurance strength against loads but less impacted by the       templates, the user needs to confgure the relationship between the
+anisotropicity of 3D printing. For example, 3D printing metal, a     model parameters with the output motion characteristics. Finally,
+rising 3D printing industry, could be used to create more durable    we will conduct a formal user evaluation with both novice and
+and sophisticated kinematic parts.                                   expert 3D modelers to identify the usability issues of the design
+  The main goal of Kinergy is to convert the potential energy stored       tool for future improvements.
+in the embedded spring into the output motion. However, energy
+reduces due to the friction caused by the relative motion between    7  CONCLUSION
+mating kinematic parts. To minimize friction, we use kinematic
+                                                                     In this paper, we present Kinergy, an interactive design tool thatcomponents that have point or curve contacts between moving
+                                                                  allows the user to create self-propelled motions for 3D printingparts and thus cause less friction [1] in the kinetic units. Addition­
+                                                                with a set of parameterizable kinematic designs. To enable the cus­ally, we also diminished friction by adding lubricant such as grease
+                                                                   tomization of 3D printable non-periodic and periodic motions, weor oil to the engaging points in the kinematic parts.
+                                                                  introduced 3D printable kinetic units, which consist of embedded
+                                                              energy sources (either a helical or spiral spring), compliant locks,
+6.3  Energy-Releasing Triggers                         and transmission mechanisms. The user embeds a kinetic unit into
+The current lock mechanism in a kinetic unit allows for only one      a 3D model to create custom motion-enabled objects. By parame­
+way to release the stored energy in the spring. This prevents the       terizing embedded kinetic units, the user controls the energy and
+customization of the interaction with the energy source, which      motion characteristics. We detailed the user interface of the design
+may result in onerous human operations to trigger the action. For       tool and the parameterization of energy and motion through cus­
+example, to launch the pull-back car, the user needs to pull the     tom user controls. Finally, we showcased how Kinergy supported
+latch, which may interfere with the car movement. Additional so­      the design and fabrication of 3D printable motions via a series of
+phisticated mechanical structures could ofer a design space for the      examples and discussed the improvements to our approach.
+customization of human-operated energy-releasing triggers. For
+example, a bistable button that is pressable may be more practical   ACKNOWLEDGMENTS
+in the pull-back car example.
+                                                                This work was supported in part by an NSF CAREER Award
+   Besides human-operated triggers for releasing energy, custom
+                                                                  #1834629. We acknowledge Yuebing Liang and Yawen Zheng for
+triggers can also be devised to connect multiple kinetic units and
+                                                                           their assistance with the experimentations and prototyping of ki­
+thus execute a series of motions in a controllable sequenc, increasing
+                                                                           netic units, and Alexander Lefort for his help with 3D printing. We
+the expressiveness of the output motion behaivor. In the future,
+                                                                         also thank reviewers for their valuable feedback.
+we plan to investigate feasible mechanical designs that allow the
+user to control when and how the energy can be passed from one
+kinetic unit to the next unit. One promising solution is to use the   REFERENCES
+tourbillion mechanism as a mechanical timer to bridge two kinetic          [1] Ashok G. Ambekar. 2007. Mechanism and Machine Theory.
+                                                                                                  [2] Moritz Bächer, Bernd Bickel, Doug L. James, and Hanspeter Pfster. 2012. Fab­
+units. For example, to create an automated door opener, a button              ricating Articulated Characters from Skinned Meshes. ACM Transactions on
+with an embedded continuous translation kinetic unit receives the            Graphics 31, 4: 1–9. https://doi.org/10.1145/2185520.2185543
+
+[page 14]
+UIST ’22, October 29–November 02, 2022, Bend, OR, USA                                                                                             Liang He et al.
+
+ [3] Moritz Bächer, Stelian Coros, and Bernhard Thomaszewski. 2015. LinkEdit: In­           and Liquids. In Proceedings of the 2016 IEEE International Conference on Robotics
+      teractive Linkage Editing using Symbolic Kinematics. ACM Transactions on           and Automation: 3878–3885. https://doi.org/10.1109/ICRA.2016.7487576
+     Graphics 34, 4: 1–8. https://doi.org/10.1145/2766985                                    [23] Vittorio Megaro, Bernhard Thomaszewski, Maurizio Nitti, Otmar Hilliges, Markus
+ [4] Richard G. Budynas and J. Keith Nisbett. 2008. Shigley’s Mechanical Engineering             Gross, and Stelian Coros. 2015. Interactive Design of 3D-Printable Robotic Crea­
+     Design, 8th Edition.                                                                                tures. ACM Transactions on Graphics 34, 6: 1–9. https://doi.org/10.1145/2816795.
+ [5] Jacques Calì, Dan A. Calian, Cristina Amati, Rebecca Kleinberger, Anthony            2818137
+     Steed, Jan Kautz, and Tim Weyrich. 2012. 3D-Printing of Non-Assembly, Articu­        [24] Vittorio Megaro, Eth Zurich, Disney Research, Jonas Zehnder, Moritz Bächer,
+      lated Models. ACM Transactions on Graphics 31, 6: 1–8. https://doi.org/10.1145/              Stelian Coros, Markus Gross, and Bernhard Thomaszewski. 2017. A Computa­
+     2366145.2366149                                                                               tional Design Tool for Compliant Mechanisms. ACM Transactions on Graphics
+ [6] Xiang “Anthony” Chen, Ye Tao, Guanyun Wang, Runchang Kang, Tovi Grossman,              36, 4: 82:1-82:12. https://doi.org/10.1145/3072959.3073636
+      Stelian Coros, and Scott E. Hudson. 2018. Forte: User-Driven Generative Design.        [25] Niloy J. Mitra, Yong Liang Yang, Dong Ming Yan, Wilmot Li, and Maneesh
+     In Proceedings of the 2018 CHI Conference on Human Factors in Computing            Agrawala. 2010. Illustrating How Mechanical Assemblies Work. ACM SIGGRAPH
+     Systems (CHI ’18): 1–12. https://doi.org/10.1145/3173574.3174070                         2010 Papers, SIGGRAPH 2010 3. https://doi.org/10.1145/1778765.1778795
+ [7] Sathvik Divi, Xiaotian Ma, Mark Ilton, Ryan St. Pierre, Babak Eslami, S. N. Patek,        [26]  Jifei Ou, Zhao Ma, Jannik Peters, Sen Dai, Nikolaos Vlavianos, and Hiroshi
+    and Sarah Bergbreiter. 2020. Latch-Based Control of Energy Output in Spring                 Ishii. 2018. KinetiX-Designing Auxetic-Inspired Deformable Material Structures.
+     Actuated Systems. Journal of The Royal Society Interface 17, 168: 20200070.           Computers and Graphics (Pergamon) 75: 72–81. https://doi.org/10.1016/j.cag.
+      https://doi.org/10.1098/rsif.2020.0070                                                      2018.06.003
+ [8] Liang He, Huaishu Peng, Michelle Lin, Ravikanth Konjeti, François Guimbretière,        [27] Huaishu Peng, François Guimbretière, James McCann, and Scott E. Hudson. 2016.
+    and Jon E. Froehlich. 2019. Ondulé: Designing and Controlling 3D Printable        A 3D Printer for Interactive Electromagnetic Devices. In Proceedings of the
+     Springs. In Proceedings of the 32nd Annual ACM Symposium on User Interface             29th Annual Symposium on User Interface Software and Technology (UIST ’16):
+     Software and Technology (UIST ’19): 739–750. https://doi.org/10.1145/3332165.            553–562. https://doi.org/10.1145/2984511.2984523
+     3347951                                                                               [28] Raf Ramakers, Fraser Anderson, Tovi Grossman, and George Fitzmaurice. 2016.
+ [9] Jean Hergel and Sylvain Lefebvre. 2015. 3D Fabrication of 2D Mechanisms. Com­            RetroFab: A Design Tool for Retroftting Physical Interfaces Using Actuators,
+     puter Graphics Forum 34, 2: 229–238. https://doi.org/10.1111/cgf.12555                    Sensors and 3D Printing. In Proceedings of the 2016 CHI Conference on Hu­
+[10] Alexandra Ion, Johannes Frohnhofen, Ludwig Wall, Robert Kovacs, Mirela Al­         man Factors in Computing Systems (CHI ’16): 409–419. https://doi.org/10.1145/
+       istar, Jack Lindsay, Pedro Lopes, Hsiang Ting Chen, and Patrick Baudisch.            2858036.2858485
+     2016. Metamaterial Mechanisms. In Proceedings of the 29th Annual Sympo­        [29] Franz Reuleaux and Alexander Blackie William Kennedy. 1876. The Kinematics
+    sium on User Interface Software and Technology (UIST ’16): 529–539. https:              of Machinery. Macmillan.
+     //doi.org/10.1145/2984511.2984540                                                     [30] Thijs Jan Roumen, Willi Mueller, and Patrick Baudisch. 2018. Grafter: Remixing
+[11] Alexandra Ion, Ludwig Wall, Robert Kovacs, and Patrick Baudisch. 2017. Digital             3D-Printed Machines. In Proceedings of the 2018 Conference on Human Factors
+     Mechanical Metamaterials. In Proceedings of the 2017 CHI Conference on Hu­              in Computing Systems (CHI ’18): 1–12. https://doi.org/10.1145/3173574.3173637
+    man Factors in Computing Systems (CHI ’17): 977–988. https://doi.org/10.1145/        [31] Andrew O. Sageman-Furnas, Nobuyuki Umetani, and Ryan Schmidt. 2015. Melta­
+     3025453.3025624                                                                                      bles: Fabrication of Complex 3D Curves by Melting. SIGGRAPH Asia 2015 Tech­
+[12] Miyu Iwafune, Taisuke Ohshima, and Yoichi Ochiai. 2018. Coded skeleton: Shape              nical Briefs, SA 2015: 1–4. https://doi.org/10.1145/2820903.2820915
+    Changing User Interface with Mechanical Metamaterial. SIGGRAPH Asia 2018        [32] Harpreet Sareen, Udayan Umapathi, Patrick Shin, Yasuaki Kakehi, Jifei Ou, Hi­
+     Technical Briefs, SA 2018: 4–7. https://doi.org/10.1145/3283254.3283255                     roshi Ishii, and Pattie Maes. 2017. Printfatables: Printing Human-Scale, Func­
+[13] Hiroki Kaimoto, Junichi Yamaoka, Satoshi Nakamaru, Yoshihiro Kawahara, and              tional and Dynamic Infatable Objects. In Proceedings of the 2017 Confer­
+     Yasuaki Kakehi. 2020. ExpandFab: Fabricating Objects Expanding and Changing            ence on Human Factors in Computing Systems (CHI ’17): 3669–3680. https:
+    Shape with Heat. In Proceedings of the Fourteenth International Conference             //doi.org/10.1145/3025453.3025898
+    on Tangible, Embedded, and Embodied Interaction (TEI ’18): 153–164. https:        [33] Adriana Schulz, Cynthia Sung, Andrew Spielberg, Wei Zhao, Robin Cheng, Eitan
+     //doi.org/10.1145/3374920.3374949                                                     Grinspun, Daniela Rus, and Wojciech Matusik. 2017. Interactive Robogami: An
+[14] Robert Kovacs, Alexandra Ion, Pedro Lopes, Tim Oesterreich, Johannes Filter,            End-to-End System for Design of Robots with Ground Locomotion. The Interna­
+      Philip Otto, Tobias Arndt, Nico Ring, Melvin Witte, Anton Synytsia, and Patrick              tional Journal of Robotics Research 36, 10: 1131–1147. https://doi.org/10.1177/
+     Baudisch. 2018. TrussFormer: 3D Printing Large Kinetic Structures. In Proceed­            0278364917723465
+     ings of the 31st Annual ACM Symposium on User Interface Software and Tech­        [34] Christian Schumacher,  Steve  Marschner, Markus  Gross, and Bernhard
+     nology (UIST ’18): 113–125. https://doi.org/10.1145/3242587.3242607                     Thomaszewski. 2018. Mechanical Characterization of Structured Sheet Mate­
+[15] Robert Kovacs, Lukas Rambold, Lukas Fritzsche, Dominik Meier, Jotaro                 rials. ACM Transactions on Graphics 37, 4: 1–15. https://doi.org/10.1145/3197517.
+     Shigeyama, Shohei Katakura, Ran Zhang, and Patrick Baudisch. 2021. Trusscilla­            3201278
+      tor: A System for Fabricating Human-Scale Human-Powered Oscillating Devices.        [35] Peng Song, Xiaofei Wang, Xiao Tang, Chi-Wing Fu, Hongfei Xu, Ligang Liu, and
+     In Proceedings of the 34th Annual ACM Symposium on User Interface Software             Niloy J. Mitra. 2017. Computational Design of Wind-Up Toys. ACM Transactions
+    and Technology (UIST ’21): 1074–1088. https://doi.org/10.1145/3472749.3474807           on Graphics 36, 6: 1–13. https://doi.org/10.1145/3130800.3130808
+[16] Jiahao Li, Meilin Cui, Jeeeun Kim, and Xiang Anthony Chen. 2020. Romeo:        [36] Hiroshi Sugihara. 2016. Ready to Crawl. Retrieved 2016: https://www.youfab.
+   A Design Tool for Embedding Transformable Parts in 3D Models to Roboti­             info/2016/winners/ready-to-crawl.
+      cally Augment Default Functionality. In Proceedings of the 33rd Annual ACM        [37] Md. Farhan Tasnim Oshim, Julian Killingback, Dave Follette, Huaishu Peng, and
+    Symposium on User Interface Software and Technology (UIST ’20): 897–911.            Tauhidur Rahman. 2020. MechanoBeat: Monitoring Interactions with Everyday
+     https://doi.org/10.1145/3379337.3415826                                                 Objects Using 3D Printed Harmonic Oscillators and Ultra-Wideband Radar. In
+[17] Jiahao Li, Jeeeun Kim, and Xiang “Anthony” Chen. 2019. Robiot: A Design Tool            Proceedings of the 33rd Annual ACM Symposium on User Interface Software
+     for Actuating Everyday Objects with Automatically Generated 3D Printable           and Technology (UIST ’20): 430–444. https://doi.org/10.1145/3379337.3415902.
+    Mechanisms. In Proceedings of the 32nd Annual ACM Symposium on User        [38] Francisca Gil Ureta, Chelsea Tymms, and Denis Zorin. 2016. Interactive Modeling
+      Interface Software and Technology (UIST ’19): 673–685. https://doi.org/10.1145/              of Mechanical Objects. Eurographics Symposium on Geometry Processing 35, 5:
+     3332165.3347894                                                                      145–155. https://doi.org/10.1111/cgf.12971
+[18] Jiahao Li, Alexis Samoylov, Jeeeun Kim, and Xiang “Anthony” Chen. 2022. Roman:        [39] Ronald A. Walsh. 2009. Handbook of Machining and Metalworking Calculations.
+    Making Everyday Objects Robotically Manipulable with 3D-Printable Add-On            McGraw-Hill Professional.
+     Mechanisms. In Proceedings of the 2022 CHI Conference on Human Factors in        [40] Guanyun Wang, Ye Tao, Ozguc Bertug Capunaman, Humphrey Yang, and Lining
+    Computing Systems (CHI ’22): 1–17. https://doi.org/10.1145/3491102.3501818               Yao. 2019. A-line: 4D Printing Morphing Linear Composite Structures. In Pro­
+[19] Nianlong Li, Han Jong Kim, Luyao Shen, Feng Tian, Teng Han, Xing Dong Yang,             ceedings of the 2019 Conference on Human Factors in Computing Systems (CHI
+    and Tek Jin Nam. 2020. HapLinkage: Prototyping Haptic Proxies for Virtual                ’19): 1–12. https://doi.org/10.1145/3290605.3300656
+    Hand Tools using Linkage Mechanism. In Proceedings of the 33rd Annual ACM        [41] Hongyi Xu, Espen Knoop, Stelian Coros, and Moritz Bächer. 2018. Bend-it: Design
+    Symposium on User Interface Software and Technology (UIST ’20): 1261–1274.           and Fabrication of Kinetic Wire Characters. SIGGRAPH Asia 2018 Technical
+     https://doi.org/10.1145/3379337.3415812                                                   Papers, SIGGRAPH Asia 2018 37, 6. https://doi.org/10.1145/3272127.3275089
+[20] Hongnan Lin, Liang He, Fangli Song, Yifan Li, Tingyu Cheng, Clement Zheng,        [42] Humphrey Yang, Tate Johnson, Ke Zhong, Dinesh Patel, Gina Olson, Carmel
+    Wei Wang, and HyunJoo Oh. 2022. FlexHaptics: A Design Method for Passive              Majidi, Mohammad Islam, and Lining Yao. 2022. ReCompFig: Designing Dy­
+     Haptic Inputs Using Planar Compliant Structures. In Proceedings of the 2022             namically Reconfgurable Kinematic Devices Using Compliant Mechanisms and
+    CHI Conference on Human Factors in Computing Systems (CHI ’22): 1–13. https:            Tensioning Cables. In Proceedings of the 2022 CHI Conference on Human Factors
+     //doi.org/10.1145/3491102.3502113                                                           in Computing Systems (CHI ’22): 1–14. https://doi.org/10.1145/3491102.3502065
+[21] David Macaulay and Neil Ardley. 1998. The New Way Things Work. HMH Books        [43] Christopher Yu, Keenan Crane, and Stelian Coros. 2017. Computational Design
+      for Young Readers; Revised, Subsequent edition (October 26, 1998).                           of Telescoping Structures. ACM Transactions on Graphics 36, 4: 83:1–83:9. https:
+[22] Robert Maccurdy, Robert Katzschmann, Youbin Kim, and Daniela Rus. 2016.
+     Printable Hydraulics: A Method for Fabricating Robots by 3D Co-Printing Solids
+
+[page 15]
+Kinergy: Creating 3D Printable Motion using Embedded Kinetic Energy                                      UIST ’22, October 29–November 02, 2022, Bend, OR, USA
+
+     //doi.org/10.1145/3072959.3073673                                                     [46] Clement Zheng, Zhen Zhou Yong, Hongnan Lin, HyunJoo Oh, and Ching Chiuan
+[44] Ye Yuan, Changxi Zheng, and Stelian Coros. 2018. Computational design of             Yen. 2022. Shape-Haptics: Planar & Passive Force Feedback Mechanisms for
+     transformables. Computer Graphics Forum 37, 8: 103–113. https://doi.org/10.             Physical Interfaces. In Proceedings of the 2022 CHI Conference on Human Factors
+     1111/cgf.13516                                                                               in Computing Systems (CHI ’22): 1–15. https://doi.org/10.1145/3491102.3501829
+[45] Ran Zhang, Thomas Auzinger, Duygu Ceylan, Wilmot Li, and Bernd Bickel. 2017.        [47] Lifeng Zhu, Weiwei Xu, John Snyder, Yang Liu, Guoping Wang, and Baining Guo.
+     Functionality-Aware Retargeting of Mechanisms to 3D Shapes. ACM Transactions              2012. Motion-Guided Mechanical Toy Modeling. ACM Transactions on Graphics
+    on Graphics 36, 4: 1–13. https://doi.org/10.1145/3072959.3073710                              31, 6: 1–10. https://doi.org/10.1145/2366145.2366146

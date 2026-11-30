@@ -1,0 +1,905 @@
+[page 1]
+Compressables: A Haptic Prototyping Toolkit for Wearable
+               Compression-based Interfaces
+
+          Shreyosi Endow               Hedieh Moradi             Anvay Srivastava
+      shreyosi.endow@mavs.uta.edu         hedieh.moradi@mavs.uta.edu         anvay.srivastava@mavs.uta.edu
+   The University of Texas at Arlington   The University of Texas at Arlington   The University of Texas at Arlington
+          Arlington, Texas, USA                 Arlington, Texas, USA                 Arlington, Texas, USA
+
+                        Esau G Noya                  Cesar Torres
+                          esau.noya@mavs.uta.edu                  cearto@uta.edu
+                  The University of Texas at Arlington   The University of Texas at Arlington
+                              Arlington, Texas, USA                 Arlington, Texas, USA
+
+Figure 1: Compressables. A: An air bladder fused inside a fingerless glove inflates to provide stress-ball like interaction; B: An
+air bladder is fused with elastic straps to wrap around the elbow joint to track reps during exercise; C: An air bladder fused
+with lace and studded with tacks is wrapped around the thigh to provide an immersive gaming experience.
+
+ABSTRACT                              CCS CONCEPTS
+Compression-based haptic feedback has been used in wearables        • Human-centered computing  User interface toolkits;
+to issue notifications, provide therapeutic effects, and create im-    Haptic devices.
+mersive storytelling environments. Such worn devices are well
+studied on the wrists, arms, and head, however, many unconven-   KEYWORDS
+tional yet context-rich areas of the body remain underexplored.      wearables, compression, toolkits, haptics
+Current haptic prototyping techniques have large instrumentation
+                                           ACM Reference Format:
+costs, requiring the design of bespoke embedded devices that do not                                                                             Shreyosi Endow, Hedieh Moradi, Anvay Srivastava, Esau G Noya, and Cesar
+have the flexibility to be applied to other body sites. In this work,       Torres. 2021. Compressables: A Haptic Prototyping Toolkit for Wearable
+we introduce an open-source prototyping toolkit for designing, fab-      Compression-based Interfaces. In Designing Interactive Systems Conference
+ricating, and programming wearable compression-based interfaces,       2021 (DIS ’21), June 28-July 2, 2021, Virtual Event, USA. ACM, New York, NY,
+or compressables. Our approach uses a lost-PVA technique for mak-     USA, 14 pages. https://doi.org/10.1145/3461778.3462057
+ing custom inflatable silicone bladders, an off-the-shelf pneumatics
+controller, and a mobile app to explore and tune haptic interactions    1  INTRODUCTION
+through sketch gestures. We validate the toolkit’s open-endedness      Designers of on-body wearables are turning towards incorporating
+through a user study and heuristic evaluation. We use exemplar     forms of haptic feedback to enable rich, embodied interactions.
+artifacts to annotate the design space of compressables and discuss     Complementing traditional visual or auditory feedback, haptics
+opportunities to further expand haptic expression on the body.        allow designers to develop immersive experiences in augmented
+                                                           and virtual reality [37], to offset cognitive load and attention [27],
+                                                          and to engage more of a learner’s body in sensemaking [4]. Such
+                                                                feedback mechanisms have expanded to include vibrotactile [13],
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                       compression [25], thermal [17], and pain sensations [35]. Despite
+                                                                   the value of haptic feedback in interaction design, understanding
+DIS ’21, June 28-July 2, 2021, Virtual Event, USA                                 the relationship between stimulus, perception, and interpretation
+© 2021 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-8476-6/21/06.                                            of haptic expressions is heavily dependent on the site of the body
+https://doi.org/10.1145/3461778.3462057                                         in which it occurs. A gentle buzz on the wrist can be a blaring
+
+                                                     1101
+
+[page 2]
+DIS ’21, June 28-July 2, 2021, Virtual Event, USA                                                                                    Endow et al.
+
+Figure 2: A comparison of sites of compression-based haptic wearables created using existing toolkits and the Compressables
+Prototyping Toolkit.
+
+signal on the forehead. While some studies aim to characterize the     2.1  Haptics Prototyping Toolkits
+different psychophysics of the body [5], we aim to complement      Haptics prototyping toolkits help HCI researchers develop novel
+this endeavor and enable designers to design, implement, tune, and      haptic interactions and minimize instrumentation costs. Some pro-
+study haptic feedback across all sites of the body to explore the      totyping toolkits incorporate off-the-shelf components to reduce
+unconventional, unexpected, curious, and taboo.                    hardware implementation. The Let Your Body Move toolkit sim-
+  We introduce our Compressables Prototyping Toolkit (CPT), an       plified prototyping of wearable and mobile EMS devices by using
+open-ended haptic prototyping toolkit for designing, fabricating,       off-the-shelf Electrical Muscle Stimulation (EMS) devices [24]. Hap-
+and programming compression-based haptic interactions1. Our        tic Collar used off-the-shelf vibrotactile actuators on a neck worn
+toolkit uses an off-the-shelf pneumatics controller2 to wirelessly     band for eyes-free navigation [28]. However, combining these com-
+control bespoke and inflatable silicone bladders configured for dif-     ponents into an interactive system remains a challenge, especially
+ferent regions of the body. The bladder fabrication process is highly     when considering how these devices intercommunicate with each
+versatile and builds on our Siloseam [18] work; we demonstrate       other. Our toolkit uses an off-the-shelf pneumatic controller to pro-
+how this process can be used to create various form factors to      vide compression feedback and a communication framework that
+explore compression-based interaction on targeted regions of the        is extendable to most WiFi-enabled devices.
+hand, limbs, and joints (Figure 1). Using three exemplars design, we     A graphical user interface often supports a designer in rapid
+demonstrate our toolkit’s flexibility in exploring different haptic      prototyping and sensemaking activities, but challenges remain in
+sensations across a wide range of scenarios. We conduct a user study      portraying non-visual qualities like haptics. Pohl et al. [26] designed
+with 6 participants to demonstrate usability and open-endness, com-      a touch toolkit where interactive tactile surfaces changed their tac-
+plemented with a heuristic evaluation using Olsen’s [20], guidelines        tile properties based on direct manipulation. The SoD Toolkit [29]
+for toolkit evaluation and comparison.                               provided a visualizer for monitoring entities within their environ-
+   In this paper, we first position our prototyping toolkit against      ment, prototyping, and calibration. Our toolkit provides a real-time
+existing wearable and haptic toolkits and walkthrough the process      visual sensor stream and supports control of haptic expression
+of designing a compressable. We then motivate our system design      through gestural interactions.
+choices and describe our open-source implementation. We then      Many toolkits make it possible for simplified interaction de-
+discuss the CPT toolkit’s evaluation results against haptic design      sign by abstracting hardware and software technicalities. Ledo et
+principles and tie our findings to the larger research initiatives for         al.’s [15] HapticTouch toolkit simplified the development of haptic-
+expanding haptic expression on the body.                            enabled applications for surface-based interfaces through an appli-
+                                                                      cation programming interface (API). WoodenHaptics [6] encapsu-
+2  RELATED WORK                                             lated mechanical and electrical technical details to allow designers
+                                                                       to design a fully working spatial haptic interface. The PneuduinoRecent advancements in hardware and wearables prototyping are
+                                                                           toolkit simplified complex behavior programming by providingexpanding the sites where we encounter haptic feedback. We review
+                                                          an Arduino library to support rapid interaction design of inflat-interactive devices, systems, and toolkits for generating haptic sen-
+                                                                       ables [41]. Similarly, our toolkit provides a mobile application tosations or supporting haptic design, as well as compression-specific
+                                                                                  live program pneumatic control and experientially explore differentwearable devices. We annotate the sites of worn compression-based
+                                                                      haptic sensations.haptic devices in Figure 2.
+                                                            Open-ended haptic design is favored by architectures that al-
+                                                          low relevant sensors and devices to be seamlessly integrated into
+                                                                   the system. Pfeiffer et al. [24] used wireless communication over
+1The sensation of compression-based haptics is similar to an inflatable blood pressure      Bluetooth Low Energy to enable easy connection to different mo-
+measuring cuff                                                                   bile and wearable devices to aid in rapid interaction design. Seyed
+2Programmable-Air https://www.programmableair.com/
+
+                                                     1102
+
+[page 3]
+Compressables Prototyping Toolkit                                                                            DIS ’21, June 28-July 2, 2021, Virtual Event, USA
+
+et al.’s [29] toolkit provided a client-server architecture to easily       A                    WEBSOCKET CLOUD SERVER
+integrate devices using websockets and provide multi-platform,
+                                                                                    COMPRESSABLE
+web-based support to help researchers design applications and in-                              Bracelet
+teractions in ubiquitous spatially-aware environments. Our toolkit
+also uses Websocket communication to overcome the limitation of
+a single control device and allow multiple mobile phones to control
+                                                                                                             GESTURE
+the device or view live data streams simultaneously to support                                         RECOGNITION
+                                                                                                                          Squeeze – Stasiscollaborative haptic prototyping. The architecture uses an event
+                                                                                              OFF-THE-SHELF
+listener model to program interactions, supporting integration with            PNEUMATIC CONTROLLER
+existing interaction design programming practices.                               Programmable Air + Adafruit                       HAPTIC DESIGNER                                                                                                                    Feather                                    Standalone Webapp
+
+2.2  Compression-Based Haptic Wearables                                                    BEHAVIORStores and loadSTORAGEcommands
+                                                                B
+Wearable haptic tools create opportunities to study haptic feedback                                              HANDED MODES
+on the body and develop novel applications of haptic sensations.                                                       Changes UI layout for one-handed control
+Researchers have found that haptic feedback can be used to mimic                                                     HAPTIC BEHAVIOR - SLOW PULSE
+                                                                                                                                       (48% +/- 15% cycling at 0.6Hz)human touch [30] and used this property to develop tools to assist
+                                                                                                                              GESTURE CANVAS
+                                                                                                                                                                    0   time (sec)  5in therapy and meditation [35]. Haptic wearables create a sense
+                                                                                                                                                                                                    Occlusion Offset                           100%
+of connectedness with the environment which is why it has been                                                       Pump
+extensively used to create immersive virtual reality applications [5,                                                                                                                PWM
+                                                                                                                                             Vacuum
+9], amplify creative experiences [37], and aid in learning [33, 38, 40].                                                         100%
+Haptic wearables have also been used to convey spatial patterns                       INSTANTANEOUS                                  TEMPORAL
+                                                                                                                               sends commands instantaneously                                  Sends commands over time.
+and gradual progression of activities [8].
+  While compression-based haptics has been used to provide hap-                                        BOUND CHECK
+                                                                                                                                                                                       Sets the power range.
+tic sensation to the body, several hardware and software challenges
+remain. Delazio et al. [5] used pneumatically actuated airbags in                                                                 Sets the pumpFAILSAFESto a safe power setting or
+Force Jacket which provided directed force and high frequency                                                                        shuts down the system.
+vibration on the upper body for virtual reality applications, but
+the system became very bulky due to the large number of solenoid      Figure 3: Compressables Prototyping Toolkit. A: An off-the-
+valves needed. PneuHaptic [12] consisted of pneumatically actu-      shelf pneumatic controller is attached to a compressable
+ated silicone air chambers attached to two air compressors, three      bracelet using an air tube; all components intercommuni-
+solenoid valves and power supplies on a wristband. The mecha-      cate using a websocket-based IoT server; B: A haptic de-
+nism limited the number of air chambers that could be placed on      sign tool allows users to sketch compression-based behav-
+the wrist, lowering the spatial resolution desired by He et al. [12].      iors and control the worn compressable.
+The complexity, bulkiness, and instrumentation costs of pneumatic
+mechanisms limit the areas of the body where compression feed-
+back can be provided [25]. In many cases, the circuitry required is
+                                                                                 (rigid material) and TangoPlus (elastic material). Yao et al. [41] sand-
+integrated into the wearable and does not translate to a different
+                                                             wiched crease paper between two layers of silicone, one of which is
+form factor without additional costs [12, 37].
+                                                         embedded with an airbag and connected to a pneumatic controller,
+  Shape-Memory Alloys (SMAs) has also been used for their light-
+                                                                         to achieve controlled bending and curling of the inflatable. Moradi
+weight, flexible and silent properties [2, 8, 10, 30]. However, SMAs
+                                                                               et al. [18] described a lost-PVA technique for creating silicone blad-
+require significant power to drive these components and additional
+                                                                   ders using 3D-printed molds. We leverage this technique in our
+components for heat insulation, increasing design cost. Our toolkit
+                                                                                 toolkit, but are able to create form factors that are larger than the
+uses pneumatics to curb some of the drawbacks of SMA mechanisms
+                                                                     printbed size of 3D printers. Different strategies have been proposed
+and allows fabrication of wearables that are standalone, connected
+                                                                          for integrating pneumatic-based control with these airtight struc-
+to an external pneumatic controller with quick-release airtube con-
+                                                                         tures to expand the type of interactions that can be achieved. Yang
+nectors, eliminating the need to redesign the controller for different
+                                                                              et al. [39] incorporated silicone airtight structures with custom 3D
+form factors. Decoupled and distanced from the controller, the worn
+                                                                    printed Lego bricks to create a snap-fit mechanism to connect to
+artifact does not inhibit motion or require significant integration
+                                                           an external control system. Ghosal et al. [7] daisy-chained several
+efforts.
+                                                              pneumatic control boards to operate multiple balloons at the same
+                                                                       time. Tejada et al. [32] used holes in a tangible air-filled object to
+2.3  Fabrication Approaches                              observe the changes in pressure inside the model when the holes
+Pneumatic-based compression feedback often uses airtight struc-      are touched. In wearables, hiding the compression mechanism be-
+tures, fabricated using a variety of techniques, to selectively inflate      hind a clothing article such as a vest provides the user privacy and
+and deflate. Lu et al. used a CNC-controlled heater to fuse thin-films      allows for development of sensitive interactions [21, 22, 35]. Other
+together at scales suitable for wearable application[16]. Vazquez et      wearables that lack privacy may be more useful in studies and work-
+al. [36] 3D printed pneumatic control structures using VeroClear      shops rather than day-to-day activities [37]. Our toolkit provides
+
+                                                     1103
+
+[page 4]
+DIS ’21, June 28-July 2, 2021, Virtual Event, USA                                                                                    Endow et al.
+
+fixturing methods inspired from traditional clothing and jewelry      1) Tweak power to achieve a device-unique steady state.
+for open-ended exploration of form factors and interactions.
+                                                             INSTANTANEOUS MODE  Our related works suggest that despite the progress in com-
+pression feedback mechanisms, there lacks a toolkit that supports
+experiential design of haptic behaviors across multiple form factors.                       Increase to 48%
+In the following section, we describe our design principles and
+motivate the design rationale behind our toolkit.
+                                                                   2) Sketch and test haptic behaviors.
+                                                  Slow Pulse       Shock       Knock Knock
+
+3  TOOLKIT DESIGN
+We use the term compressables to describe a class of wearables
+that either generates a compressive force or senses compressive
+forces from external stimuli. Compressables developed with our                  TEMPORAL MODE
+toolkit consist of an inflatable bladder that has been integrated       3) Store haptic behaviors.
+onto a wearable form factor which holds and constrains the bladder
+against the skin. This bladder is then controlled by a pneumatics
+controller to provide a user with both input capabilities and feedback
+(Figure 3A). This compression feedback can range from feeling
+                                                                                                               4) Call behaviorscomfortable to feeling immobile depending on where the feedback
+                                                                                                           through Compressables API.
+is applied [25].
+   Designing a compressable has significant instrumentation costs,                        Google
+however these barriers are lowering with off-the-shelf pneumatic                        Collaboratory
+controllers and rapid prototyping techniques for creating custom
+airtight structures [7, 16, 18, 32, 36, 39, 41]. Integrating these two
+                                                             Figure 4: Haptic Design Walkthrough. 1: A user can alter
+components into a wearable form factor faces challenges from tra-
+                                                            the power supplied to the pneumatic pump or vacuum in-
+ditional upload-and-compile hardware prototyping workflows that
+                                                            stantaneously through a drag-and-release gesture; 2: using
+limit iterative haptic interaction design. This is especially crucial
+                                                          a sketching gesture, a user can specify power supplied over
+to the experiential and exploratory nature of haptics design, the
+                                                         time to create different haptic expressions; 3 and 4: Sketched
+range of haptic sensitivity and perception of different sites of the
+                                                            behaviors can be stored and recalled within the app or called
+body, and the context-specific interpretations of haptic stimuli.
+                                                                    directly by applications connected to the Compressables
+  Based on principles in haptic toolkits [6, 15, 24, 28, 29], wearable
+                                                        websocket server.
+frameworks [5, 12, 25], and personal experience with designing
+wearable devices, we reflect on the affordances and resistances
+in haptic and wearables design to determine the limitations of
+existing systems and present the following design principles for    4 WALKTHROUGH
+compression-based feedback prototyping:                       To operationalize and ground how a compressable is made using
+    • Body versatility - Haptic sensitivity on the body changes      our prototyping toolkit, we describe the creation of a compressable
+      both in terms of context and concentration of haptic recep-      glove (Figure 5). Prescilla is an interaction designer who wants to
+        tors. A stroking sensation on the wrist feels different from a      design a therapeutic intervention for a client.
+       stroking sensation on the forehead. The toolkit should sup-       Form Factor Exploration Prescilla downloads a set of form factor
+      port designs across all body parts and promote open-ended      design files to create silicone bladders (circular-form, ring-form, and
+       exploration of haptic sensations.                                strap-form) to explore different haptic sensations on the body. She
+    • Wearability The toolkit should promote the wearability by,      holds them against different parts of her hand with a repositionable
+       at minimum, ensuring that the wearable follows the natu-      velcro strap and inflates the bladders with a hand bulb. She discovers
+       ral shape of the body part in which it is worn, minimizing       that the wrist (a prime location for a wearable) has underwhelming
+      weight, maintaining freedom of movement unless immobil-      haptic sensitivity; in contrast, placing the modular bladder on the
+        ity is the intention of the interaction, promoting comfort and       distal palmar region, or the area between the fingers and the palm,
+       ease-of-wear, and easily adapting to the shape and size of      creates a curious and unique haptic sensation. She modifies the
+       the user’s body [23]. It is important that the pneumatics con-      design files to create a bladder to target this specific region.
+        troller reduce tethering, minimize adding significant weight,       Form Factor Refinement Prescilla looks through the toolkit’s an-
+      or otherwise limit the mobility of the body.                    notated set of fixturing methods, or techniques for combining
+    • Opportunistic and on-the-fly interaction design - The toolkit       silicone with other materials more amenable to creating wearable
+      should allow quick reprogramming for iterative prototyping     form factors. She sees that fabric fusion, or using uncured silicone
+      and adjust for context-of-use.                                   to fuse with woven fabric, can be used to connect the bladder to
+
+                                                     1104
+
+[page 5]
+Compressables Prototyping Toolkit                                                                            DIS ’21, June 28-July 2, 2021, Virtual Event, USA
+
+ 1  HEM                        PVA Separator                      C                      DISSOLVE PVA          x2
+                                                                                                                                         with Water
+              HEM
+    SEAM                            B                           Sealing Layer
+
+ PATTERN  GLOVE            A    Base Layer     CUREfor 5@min57ºC     PLACE PVA                        CUREfor 15@ min57ºC
+       HEM
+ 2    SEW PANELS       3
+
+                                FUSE BLADDER
+
+Figure 5: The Making of a Stress Glove. 1: A glove pattern is designed and laser-cut from fabric; 2: The laser-cut pieces are
+sewn together to form a fingerless glove; A, B and C: Silicone bladder fabrication (Section 5.1); 3: The bladder is fused to the
+glove using silicone as glue; Bottom right shows the final compressable.
+
+cloth. Using her textile forming skills, she creates a fingerless glove     5.1  Design and Fabrication of Compressables
+form factor and fuses the silicone bladder on the part of the glove     Our process uses inflatable silicone bladders that are held against
+that makes contact with her hand’s distal palmar region as shown      the body using jewelry- and clothing-inspired fixturing methods to
+in Figure 5. She connects the glove to an airtube and the toolkit’s      administer a compression-based force.
+pnemautic controller.                                                  Air Bladder Fabrication We fabricate bladders, or airtight struc-
+   Haptic Interaction Design Depicted in Figure 4, Prescilla then       tures, using a soft, flexible, and skin-safe silicone rubber (EcoFlex
+uses the toolkit’s haptic design tool to first set a steady state      00-50, 980% elongation at break). The bladders are fabricated us-
+by tweaking the inflation rates. She sets limits to prevent the      ing a lost-PVA casting method developed by Moradi et al. [18],
+bladder from rupturing, deflating, or becoming uncomfortable. She      but modified to scale to larger form factors. The process involves
+switches to a temporal mode that allows her to experientially     sandwiching a dissolvable material such as 3D-printable PVA, or
+sketch different haptic behaviors on a gesture canvas by drawing       separator, between two layers of silicone. Using a 3D-printed mold,
+different waveforms that are interpreted as pump and vaccuum       this fabrication process can be carried out in about 15 minutes
+power commands. Using a computational notebook, she binds      resulting in a testable bladder within 30 minutes (Figure 5B). A
+these haptic behaviors to activate whenever a squeeze gesture is       high-level overview of the process is given below:
+detected.                                                                            (1) Using an SVG editor, we design a separator with an airtube
+  Through iteration, Prescilla observes that the slow pulse behavior           geometry (inlet) and 3D print it in PVA. For larger geometries
+feels comfortable and mimics a breathing pattern. Her final design              that do not fit the printbed, the separator design is 3D printed
+emulates a stress ball which she achieves by toggling a slow pulse              in pieces which are then fused together with water. The SVG
+behavior to a squeeze event.                                              design is also used to generate a block mold. Molds are 3D
+                                                                             printed or separated in lasercut layers which are then fused.
+5  TOOLKIT IMPLEMENTATION                                   Slicing and fusing molds with glue increase fabrication errors,
+                                                                         thus lasercutting is preferred for larger forms.The Compressables Prototyping Toolkit3 consists of two core com-
+                                                                                       (2) A silicone mixture is then degassed in a vacuum chamberponents: a) a physical design and fabrication framework that de-
+                                                                                (optional) and poured into the mold to form a base layer.scribes techniques for designing a compression mechanism into a
+                                                 We speed cure the mixture using a heatpad/incubator at 57wearable form factor, and b) a haptic interaction design tool that
+                                                  C (135 F) for 5 minutes.uses a wireless communication infrastructure for iterative proto-
+                                                                                       (3) Once cured, we then place the separator on top of the firsttyping.
+                                                                                layer and pour a sealing layer of silicone and cure as before.
+                                                                                       (4) Lastly, we dissolve the separator by injecting water through
+                                                                           the inlet using a syringe. After a few minutes, the dissolved
+3All relevant source code, hardware and model files, and a step-by-step tutorial         PVA can be squeezed out through the inlet and the bladder
+are provided as supplemental materials: https://github.com/The-Hybrid-Atelier/
+Compressables-Prototyping-Toolkit.                                           can be inflated with air.
+
+                                                     1105
+
+[page 6]
+DIS ’21, June 28-July 2, 2021, Virtual Event, USA                                                                                    Endow et al.
+
+    Figure 6: Five different fixturing techniques provided by Compressables Prototyping Toolkit to improve wearability.
+
+   Integrating and Fixturing Air Bladders The majority of form factor            sensations are possible, especially since the haptic profile
+techniques used in compressables mirror those found in a blood             of bladders is constrained to the hardness of the material.
+pressure cuff– a fabric strap is used to press the bladder against the           Embedding tacks diversifies silicone from simply being a soft
+skin, and a velcro strap is used to adjust size and fit. We present five             material, with opportunities to create more metamaterials
+fixturing methods inspired from clothing and jewelry formgiving           with a wider range of haptic expressions.
+techniques (Figure 6); while these techniques are readily used in         • Texturing Many of these techniques utilize silicone’s prop-
+different practices, we unify these techniques under this toolkit to             erty of fusing with itself. Similarly, a texture can be added to
+better support creating personalizable, comfortable, aesthetically            a bladder by placing the bladder over a layer of uncured sili-
+pleasing, and form-fitting compressables that fit unique use cases.           cone in a texture mold. Texture molds are 3D printed molds
+The fixturing methods include:                                            containing tactile geometries. We include a set of texture
+    • Fabric Fusion While few materials stick to silicone, woven           molds in our toolkit for adding stripe, dot-grid, and wave-
+       fabrics can fuse to silicone. This technique requires uncured              like textures; tactile directionality can also be controlled by
+       silicone to be applied, like glue, to the silicone bladder and             reorienting the bladder within these molds. These textures
+       piece of fabric. The uncured silicone seeps through the warp              pull the skin when bladders are inflating, creating subtle but
+     and weft and cures into a fused state. Fabric fusion thus             noticeable dragging sensation.
+      allows silicone to enter into the range of textile formgiving      Figures 5, 7, and 9 show examples of these fixturing methods in
+      techniques. We fuse straps of elastic fabric (to preserve the       fully formed compressables.
+       stretchable properties of the silicone) and affix velcro to the
+      ends of the straps. When fused to the lining of a garment,     5.2  Haptic Interaction Design Tool
+       this technique allows for the bladder to be inconspicuously                                                         Once a bladder has been fabricated and integrated with a wearable
+      attached to target regions of a garment.                                                           form factor, the compressable is connected to a pneumatic con-
+    • Grommeting Metal grommets, traditionally used to rein-                                                                                   troller with an air tube with barbed and quick-connect fittings. CPT
+       force textiles, can be used to interface with strand-like ma-                                                                     provides an interaction design tool that allows rapid, opportunistic
+        terials. The technique involves punching out a hole in the                                                          and open-ended haptic interaction design for the compressables.
+       bladder’s seam and crimping a metal grommet into place.                                                       The tool allows a user to quickly and wirelessly explore different
+      Materials like chains, leather straps, and shoe laces can be                                                                      haptic behaviors of the compressable in real time. The full system
+      used to fasten the compressable to the body, while tapping                                                                                        is depicted in Figure 3A. The utility of the design tool is based on
+       into the cultural and fashion association of these materials.                                                               a simple IoT communication infrastructure that allows seamless
+    • Sewing The seams of the compressables can be used for non-                                                                      wireless communication between a pneumatics controller, a ges-
+       structural sewing techniques. A saddlestitch can be used to                                                                           ture recognizer, and one or many phones that run a haptic designer
+     hand sew bladders onto fabrics, leathers, and other substrates.                                                                   standalone web app that can allow a user to draw and send haptic
+    We use this technique to sew a delicate lace onto the edges                                                                    behaviors to the compressables, trigger pneumatic actions, or bind
+       of a bladder on a thigh to evoke the visual language of a                                                                     gesture events to actions.
+       garter. This is also a viable method for affixing beads, sewable
+       electronics, or for integrating bladders onto 3D substrates.         5.2.1  Sketching Interactions. The haptic designer tool exposes sketch-
+    • Sowing Sowing refers to our technique for implanting solid      based interaction for sending commands to the haptic controller
+      elements, or tacks, onto the surface of a bladder using an       (Figure 3B). In instantaneous mode, the designer instantly changes
+      uncured layer of silicone. The tacks must fulfill the require-      the pump and vacuum power through a drag-and-release gesture to
+     ment of having a wide brim — this is to allow silicone to      help a user achieve a comfortable steady state for a given compress-
+      encapsulate a large surface area of the tack; otherwise the       able. In temporal mode, the designer offers a gesture canvas that
+      tack can be easily dislodged. We use this technique with      allows a user to sketch haptic behaviours and trigger pneumatic
+       conical tacks (4 mm   x 4 mm H). When coupled with an     commands to achieve the behaviors. This canvas abstracts individ-
+       inflating bladder, these tacks can be made to “dig into” the      ual valve and motor control to a single waveform gesture – points
+       skin, creating a blunt clawing sensation. More subtle haptic     above the midline trigger the blow configuration and control the
+                                                          pump’s power; conversely, points below the midline trigger the
+
+                                                     1106
+
+[page 7]
+Compressables Prototyping Toolkit                                                                            DIS ’21, June 28-July 2, 2021, Virtual Event, USA
+
+Figure 7: Elbow brace. A: An air bladder is fused with velcro-lined elastic straps and worn on the inside of the elbow joint; B:
+The inflated bladder tracks bicep curls and deflates upon completion of a set.
+
+vacuum configuration. Haptic behaviors are stored as sketches and      connected to the server except the original sender. The web appli-
+can be retrieved at any time from a storage toolbar. The tool allows      cation was built as a standalone web app using Ruby on Rails and
+the stored haptic behaviors to be bound to gesture events using       paperscript, while the squeeze gesture recognizer was implemented
+an if-this-then-that (IFTTT) interaction pattern in a Collaboratory      in Python. We used an off-the-shelf and open-source pneumatic
+Notebook. The interface also allows a user to switch between right-      controller (Programmable Air4). This controller consists of an air
+and left-handed mode to facilitate single-handed operation. Lastly,     pump, a vacuum, three pneumatic valves for air flow control, and
+for safety as well as comfort, the interface allows the user to set      a pressure sensor - together, this device allows for the pneumatic
+upper and lower power limits to prevent the compressable from       control of one bladder. Like most pneumatics controllers, it requires
+over-inflating or to limit haptic compression.                             significant power to drive its motors and solenoids (24W), tethering
+                                                                                                      it to a non-wearable power supply. The Programmable Air is retro-
+5.2.2  Squeeze Gesture Recognition. User input on a compressable       fitted with a WiFi-enabled microcontroller (Adafruit Feather MO
+can be recognized using a pressure sensor. Our squeeze gesture     ATWINC1500) using the Air’s serial interface. The WiFI microcon-
+recognition process follows traditional activity recognition work-       troller is programmed to act as a Websocket client, connect to the
+flows: (1) pressure sensor readings are collected into windows (8kHz      websocket server, and expose Programmable Air API points. This al-
+sampling rate, 500 ms window size), (2) the window is processed      lows us to bypass traditional upload-compile hardware prototyping
+and cleaned (low pass filter), and (3) the resulting window is clas-      routines and instead program these devices on-the-fly.
+sified based on the features of the gesture to determine its state
+(passed through a Sobel kernel ([−2, 0, 2] and compared to a local    6  EVALUATION BY DEMONSTRATION
+running average). Inspired by Buxton’s three-state model [1] (DOWN-
+                                                                  Evaluation by demonstration has been used to provide an indica-
+HOVER-UP), the recognition routine identifies four possible states
+                                                                         tion of a toolkit’s feasibility, extensibility, and expressiveness [14],
+of a compressable (Figure 8): (1) STASIS, or when the bladder’s
+                                                                           especially as a way of annotating emerging design spaces. The goal
+air pressure is stable, (2) SQUEEZE_HOLD, or when the bladder is
+                                                                          of this demonstration is to operationalize how the different compo-
+under a load, and (3/4)SQUEEZE_START and SQUEEZE_END, marking
+                                                                   nents of the toolkit can be used together to engender compression-
+a change between exiting and entering stasis.
+                                                               based haptic input and feedback and to demonstrate the paths of
+   Implementation Details A cloud-based websocket server (Ruby
+                                                                                least resistance enabled by the toolkit. We construct three exem-
+EventMachine) is used to coordinate messages between a set of
+                                                                        plar compressables that sample across different size, placement
+client devices. The communication protocol is straightforward: the
+                                                          and forces, and privacy in order to describe the bounds of what
+server only accepts messages formatted as a JavaScript Object No-
+                                                                   the toolkit can support. We additionally annotate each exemplar
+tation (JSON) string and will broadcast this message to all clients
+                                                                with their respective programmatic costs of integrating these com-
+                                                                     pressables into more complex interactive systems. The resulting
+                                                                exemplars are used to facilitate a discussion with participants in a
+ A                   B                                       formal user study.
+
+                                                         6.1  Stress Glove
+                                                                     In our walkthrough interaction (Section 4), we described the de-
+                                                            velopment of a stress-ball glove interaction (Figure 5) where a
+                                                              four-chamber bladder was fused to a fingerless glove above the
+                                                                                distal palmar region of the hand. When worn, the bladder inflates
+
+Figure 8: Compressables State Machine for Squeeze Gesture.       4https://www.programmableair.com/
+
+                                                     1107
+
+[page 8]
+DIS ’21, June 28-July 2, 2021, Virtual Event, USA                                                                                    Endow et al.
+
+Figure 9: Garter. A: An air bladder sowed with tactile tacks is held around the thigh using a gold chain; B: The bladder inflates
+on loss of life in a Pacman game and deflates on game over; C: The bladder pulses in ghost mode.
+
+to provide the wearer with a dynamic stress ball. In contrast to com-      A        Pressure and Vacuum Gauge        B
+mon sites for haptic interactions like the wrist or fingers, we found              Programmable Air
+that the distal palmar region is well suited for compression-based
+haptics, causing a curious and unique haptic sensation caused by                                    Compression Region
+the bladder non-uniformly pulling this non-planar skin region. The
+toolkit supported this discovery by allowing us to quickly test pneu-               Pressure Sensor     On/Off Valve
+matic behaviors on different parts of the body. The fabric fusion                   -502SMPP-03to 50 kPA
+method enabled the user to wear the compression mechanism like a                                       Area (cm 2 )   ∂P/∂t (kPa/s)   Inflation (s)   Deflation (s)                                                      C
+regular clothing article while maintaining privacy, highlighting the                  Glove               11.6      54.2       2.5        2.6
+wearability of the toolkit. The interaction was live programmed and
+uses a SQUEEZE_START event to trigger the bladder to inflate to a            Elbow Brace              165.3       0.8        7.1        7.4
+higher pressure; the inflated bladder is dismissed with a subsequent
+SQUEEZE_START event (change to base program: 5 lines of code).                      Garter              171.2       0.5       13.7      33.3
+
+                                                             Figure 10: Compressables Pressure Characterization. A:
+6.2  Elbow Brace                                                              Characterization Setup; B: Inflation Times at 100% pressure;
+While compressables are often used as feedback mechanisms, we      C: Bladder Properties and Pneumatic Characteristics.
+explore how a compressable can be a more active force on the
+body. We found that a compressable that sits on a joint can be
+used to immobilize the joint or provide resistance. The elbow brace     6.3  Garter
+compressable is inspired from joint braces used to treat or prevent    We explore the use of complementing compressive forces with
+repetitive stress injuries and explore how disabling movement can      stronger haptic sensations. By sowing rigid tacks on a compress-
+aid actions such as exercise or physical therapy (Figure 7). The blad-       able, we were able to generate a blunt clawing sensation. When
+der is composed of two large chambers that fold along the common      placed along the thigh, this garter was used to create an immersive
+edge. It sits across the upper arm and lower arm with its midsection     gaming experience (Figure 9). The clawing can be used to highlight
+sitting directly on top of the elbow joint. We use the fabric fusion      the loss of a life or a limb in a game and the thigh provides a large,
+method to attach velcro-lined elastic straps to the compressable.      unexplored, muscular surface area where the sensation feels promi-
+When a wearer curls their bicep, the pressure in the bladder reliably      nent without being overwhelming. The garter is affixed around the
+mirrors a regular squeeze interaction. We leverage this property to      thigh using grommets and a gold chain, and lace is fused on the
+sense curling actions in an exercise tracking interaction: we emit a      outside trim. We sowed 21 tacks (4 mm   x 4 mm H) in diagonal
+REP event for each time a SQUEEZE_START event is logged; we keep     columns (10 mm row pitch, 30 mm column pitch) onto the surface
+a count of the number of reps and emit a SET event (change to base       in contact with the skin. Using the haptic design tool, we explored
+program: 6 lines of code). A meter view on the user’s phone updates       different haptic sensations that could be used to enhance gameplay.
+on each REP event, tracking the wearer’s progress in the exercise    We modified an open-source implementation of the popular arcade
+routine; however, a short pulse haptic behavior marks the end of a     game Pac-Man5 by emitting websocket messages in select areas of
+set reducing the need to lend visual attention to screens. The CPT      the game, such as when a player DIEs, EATs tokens, or WINs (diff: 10
+toolkit allowed us to visualize how bladders respond to different       lines of code + 1.5kb uncompressed library). Our interaction logic a)
+action through the live sensor feed and develop an activity tracker.      binds an INFLATE action to a DIE event – when a player loses a life
+While designed for the elbow, this compressable sits well on knee       in the game, the garter inflates intensifying the clawing sensation;
+joints to track squats and lunges and with a slight modification can
+also operate on shoulder joints.                                                 5https://github.com/luciopanepinto/pacman
+
+                                                     1108
+
+[page 9]
+Compressables Prototyping Toolkit                                                                            DIS ’21, June 28-July 2, 2021, Virtual Event, USA
+
+b) when lives counter reaches zero, the garter deflates completely         Fabrication Walkthrough. Due to the limited study duration, we
+and the clawing sensation abates; c) during GHOST_MODE, a special     were not able conduct a workshop for fabricating a compressable;
+mode where the player avatar is granted a time-constrained ability    we did conduct a fabrication walkthrough to demystify the process.
+(e.g., enemy-eating capabilities), we bind to a PULSE interaction,      Using the stress glove as an example, we showed design and model
+intensifying the excitement and risk of gameplay.                           files and a video of the 3D printing and lost-PVA casting process.
+                                            We then mimed the procedure in our silicone workstation, the
+6.4  Technical Characterization                            pattern fabrication and sewing, and lastly the fixturing process. We
+Due to the difference in the size, placement, and compression mech-     then asked participants to describe processes or techniques that
+anism of each compressable, we conducted a systematic experiment      remained blackboxed.
+to characterize their respective pneumatic characteristics. We first                                                                  Arcade Game Haptic Design. Participants were introduced to
+calibrated the Programmable Air 2SMPP-03 pressure sensor against                                                               our haptic designer and briefly walked through the different input
+a standard pressure and vacuum gauge (Figure 10A). We then logged     modes, fail-safe switches, and behavior saving functionality. We
+sensor readings, sampled at 8Hz, and used non-destructive testing                                                               then tasked participants to design haptic interactions for the Pac-
+to determine the maximum pressure, inflation, and deflation times                                                 Man arcade game for 10 minutes (Figure 11). Participants could elect
+of all three exemplars. When determining the maximum pressure a                                                                         to use a textured or tacked 50 mm spherical compressable attached
+bladder could withstand, the bladders were filled at the highest pos-     with velcro to their non-dominant hand. A Google Collaboratory
+sible rate (100% Power), and the maximum pressure was recorded at                                                              notebook allowed the participant to specify which behaviors from
+the visual bursting point. The reported deflation times correspond                                                                             their exploration (A-D) would be triggered when the game entered
+to the time for a bladder to return from this fully inflated state with      GHOST_MODE, or when a DEATH event occured (conditioned on re-
+no active vacuum.                                                              maining lives). Participants could play the game at any point during
+   Figure 10B demonstrates the variance in inflation behaviors -                                                                   the design session. We administered the creativity support index
+when inflated at 100% pump power, each exemplar compressable                                                                               (CSI), a psychometric survey grounded in creativity support tools
+exhibits a range of inflation rates. The sharp peaks in the graph                                                                              literature which measures how well a tool "assists a user engaged
+correspond to opening and closing the valve, showing the redistri-                                                                         in creative work" [3].
+bution of air across the pipes. The garter was succeptible to curling,
+making it difficult to deflate afterwards. Large volume compress-        Brainstorming Activity. Participants were asked to wear and ex-
+ables inflated more consistently, whereas much faster compression      plore different haptic expressions using our haptic designer. We
+could be achieved with low volume bladders(Figure 10C).             then conducted a brainstorming session with the participant for
+                                                                 compressables interaction ideas. Participants were presented with
+7  USER STUDY EVALUATION                          a series of cards depicting 20 different regions of the body. We
+                                                               asked a series of semantically-anchored 5-point Likert statements
+Due to the limited vocabulary around haptic design [31], we con-
+                                                                         relating to design potential of compressables and asked the par-
+ducted a formal user study with novice interaction designers to
+                                                                           ticipant to cluster the cards according to their rating. Participants
+assess the Compressables Haptic Toolkit’s ability to support creative
+                                                                       created Wizard-of-Oz interactions with our example compressables
+ideation and exploration of compression-based haptic behaviors.
+The study also provides user descriptions of the range of haptic
+sensations experienced by users when wearing our exemplars.
+
+7.1  Recruitment and Participant Selection
+We submitted messages through local listservs within the Art, De-
+sign, and Engineering departments at our local university. Due to
+COVID-19 pandemic precautions, only participants 18-65 years
+old were eligible for study. Participants were selected from a pre-
+screening survey consisting of 5-point Likert statements assessing
+familiarity with wearables and interaction design. Only participants
+with self-reported ratings below 3 were asked to participate. Our fi-
+nal study group consisted of six participants (3 female, 3 male) who
+all reported exposure to wearables, largely from activity trackers.
+
+7.2  Study Design
+For each session, participants were asked to individually meet with
+                                                             Figure 11: User Study Setup. A: Users tested behaviors usingus in our design studio. Participants were paid $10 USD for a one-
+                                                            the designer app and a tacked velcro-bound spherical com-hour session consisting of a fabrication walkthrough, a haptic be-
+                                                                  pressable; B: Users integrated their behaviors to our API us-havior design task, and a compressables brainstorming session.
+                                                             ing Google Collaboratory; C: Users played Pacman to testParticipants were asked to engage in a think aloud throughout
+                                                                   their behaviors; D: Users brainstormed design potential andthe study, specifically describing their design intentions, haptic
+                                                                 interaction ideas for different body partsperceptions, and any reactions to the usability of the toolkit.
+
+                                                     1109
+
+[page 10]
+DIS ’21, June 28-July 2, 2021, Virtual Event, USA                                                                                    Endow et al.
+
+to assess the feasibility of their ideas. The cards were also used to     worth effort score (8.3/10). The experience demonstrated the design
+probe reflections of the overall design process.                          potential of the toolkit and inspired users to think outside the box.
+
+                                                        C36 I was thinking the only type of interaction you would be
+7.3  Results                                                            able to have with the compressables are like notifications, but
+7.3.1  Fabrication and design perceptions. While some users ex-       now I see that you could do so much more and so easily and it
+pressed familiarity with 3D printing and textile form-giving, all        makes me think of all the possibilities.
+users unanimously reported no experience with silicone-based fab-                                                                   Multiple users expressed interest in making the gestures time-
+rication. We were encouraged to find that despite the novelty, users                                                                           sensitive through the app. Although achievable programmatically,
+found comfort and direction in our step-by-step video tutorial. Five                                                                    users felt limited in their behavior design by not being able to
+out of six users perceived the fabrication as easy to replicate using                                                                       control the duration of the gestures.
+our tutorial, while one user anticipated requiring outside help.
+                                                                                     7.3.3  Assessing the repertoire of haptic expressions in exemplar com-  C36 I think the fabrication step is simple, there are not many
+                                                                              pressables. Users varied in their depictions of the haptic sensations   steps so I can do it if I see the tutorial.
+                                                                provided by the exemplar compressables. Users appreciated the
+Some users expressed hesitancy about operating a vacuum chamber.                                                                           discrete nature of the stress glove, citing the inconspicuousness of
+They were more confident once we demonstrated the workflow of                                                                     the therapeutic interaction. Users reported sensations in the range
+using the chamber and reiterated that the step is optional and does                                                                        of barely feeling any compression to feeling a strong compressive
+not drastically affect the structural integrity of the compressable.                                                                        force when the bladder is inflated based on the fit of glove.
+Users were wary about the lack of flexibility in remodeling a fully
+                                                        C36 The glove is kind of loose, so I only feel a pressure when
+fabricated compressable.
+                                                                   you inflate the bladder all the way up. It’s more apparent when
+  C48 What if I make a compressable but it doesn’t turn out to                                                                                                                     I close my fingers over it or when you slowly release the air.
+  be what I want, it seems that it increases fabrication cost by a
+                                                        C72 The glove fits like one I regularly wear. When you inflate
+    lot.
+                                                                          the bladder, it feels like someone is gripping that area. I can
+They were, however, excited to see the variety in our set of pre-          also differentiate between the circular air chambers which is
+fabricated molds. We were encouraged to see that some users started          pretty cool.
+to visualize mold designs for locations outside of our chosen set
+                                                                  Users agreed that the elbow brace provided similar sensations to asuch as for the neck and shoulders during the walkthrough.
+                                                                 blood pressure cuff, with the sensation becoming more prominent
+7.3.2  Haptic behavior design and the experience. Users quickly     upon curling the arm. Users found comfort in the compressables
+grasped the functionalities of the designer tool and felt agency       lightness (weight) and were motivated to wear it due to its aesthetic
+towards translating their design intentions onto the gesture can-       qualities.
+vas. After tentative experimenting with “safer” (simple sine wave       C72 I love how light it is and how nice it looks! When I think
+patterns) behaviors to test the limits of the compressables, users          of wearable technology, I always imagine it to consist of lots of
+became bolder with their patterns, trying to emulate physical phe-          circuitry and I don’t really want to wear motors and wires, but
+nomenon such as a heartbeat or to convey an emotion such as           this I would wear happily.
+chaos. The high enjoyment ratings (8.1/10) and expressiveness score
+                                              We simulated the garter sensation using a tacked circular compress-
+(7.5/10) in the CSI survey reflected user’s ability to find creative
+                                                                      able affixed against the palm with a velcro strap (Figure 11). We
+variation in a simple sketch gesture:
+                                                                                                  still showed the garter to gauge user’s opinions of the wearability
+  C72 I think the app is very user-friendly, I learned how to use         of the artifact. Some users were reluctant to wear the garter, cit-
+    it in a minute or so and can make the compressable exhibit all         ing discomfort in having to wear it under clothing that covers the
+   these different behaviors, and I’ve never worked with a system         thighs such as jeans or leggings, but were open to situations where
+    like this before.                                                   the garter was not restricted.
+  C96 I’m really glad you took into consideration whether a user         The tactile tacks sowed to the circular compressable were well-
+    is right-handed or left-handed. It makes a big difference for me         received. Rather than being intimidated by the possibility of pain,
+  when I’m drawing the behaviors.                                     users were inspired to find new ways to incorporate the structures
+                                                                       to their own design. Users reported the clawing sensation to beUsers were excited about the collaboration potential of the designer
+                                                              prominent and attention-grabbing but not discomforting.app, with their intentions ranging from assistive to playful.
+                                                        C72 They remind me of the tips of a back-scratcher. The pain  C72 I can see myself using this option to remotely send alerts to
+                                                                                         level increases when I inflate the bladder, but even when I inflate  someone wearing a compressable, for example to remind them
+                                                                                                            it all the way, it doesn’t feel uncomfortable.   to take their medication.
+
+  C96 It would be so fun to use this to send a friend a random           7.3.4  Locating compressables. Users found value in the body cards,
+   pulse when they are least expecting it and watch them freak          citing that the visualization made them consider locations they
+   out.                                                     would not typically think of. Although there was no consensus on
+Users were pleased by the ease with which they could integrate      a location for most or least design potential, multiple users found
+haptic behaviors into the Pac-Man game, as reflect in the CSI results      the shoulders to be a prime design location. Users envisioned a
+
+                                                     1110
+
+[page 11]
+Compressables Prototyping Toolkit                                                                            DIS ’21, June 28-July 2, 2021, Virtual Event, USA
+
+                    Factor Count Factor Score  Weighted Score      Through pilot studies of the tool, we increasingly found that ex-
+             Factor 15 pts total  out of 20 pts avg. count x score                                                                     ploration of haptic sensations was limited by short-term haptic
+         Exploration  1.33 (0.80)  17.50 (0.92)   24.50 (15.90)
+                                                           memory. We found that haptic design’s solution viscosity, or the         Enjoyment  3.00 (0.73)  16.33 (1.33)   46.67 (10.65)
+Results Worth Effort  1.67 (0.71)  16.67 (1.09)   29.33 (12.29)          effort to iterate on design solutions, is dependent on the ability to
+         Expressivity  2.83 (0.75)  15.17 (1.22)   47.17 (14.66)          fully attend to the perception of the stimulus and minimize the time
+        Immersion  2.50 (0.62)  16.50 (0.56)   41.67 (10.20)       and cognitive load between tests. By focusing our design on single-
+       Collaboration  3.67 (0.21)  17.50 (0.76)   64.17 (4.68)       hand operation, it allowed users to dedicate a hand towards active
+                                                                      perception. Furthermore, by converting power specification to an                         CSI Score (out of 100) 84.50 (3.88)
+                                                                     anchorless slider gesture, users were able to tune the base pressure
+                                                                          of the compressables without looking at a screen. Lastly, storing and
+Figure 12: Creativity Support Index rating averages and stan-
+                                                                     loading previous haptic gestures allowed users to quickly compare-
+dard error. A factor count represents a user’s preference for
+                                                                    and-contrast haptic behaviors.
+creativity support dimensions and is used to weigh a user’s
+factor score for each dimension. Factor scores are composed
+                                                         8.2  IoT interactions invite new designof two 10-pt Likert scale statements for each factor. The final
+score should be read like a letter grade (A-F scale).                 participants
+                                            We used an Internet of Things communication architecture for
+                                                              our haptic design toolkit. This design choice provided significant
+                                                                         flexibility over traditional wired and centralized architectures, asrange of interactions for the shoulders, from time-sensitive posture
+                                                            had been previously identified by the SoD-Toolkit [29] – the socketcorrection to weight simulation in virtual reality.
+                                                                       architecture supported low-friction integration, simplifying in-  We were encouraged to find a variety in the settings and tasks
+                                                             terconnection with Arduino, Jupyter and Google Collaboratoryin which users considered the toolkit useful.
+                                                                    notebooks, and Javascript clients. This configuration also supported
+  C36  I work at a glass blowing studio, and there are a lot of         multiple users on multiple phones to open our web application and
+   time-sensitive tasks. I was thinking of making the compressable         control the compressable artifact simultaneously to support collab-
+   deflate with time to silently indicate how much time I have left         orative haptic brainstorming. The flexibility of creating different
+   before I have to attend to a task.                                  compressable form factors also resulted in a diverse range of pneu-
+  C48 I can see myself wearing a tacked compressable in the car,        matic characteristics, as evidenced by our technical characterization
+     if I’m getting sleepy, it can inflate and the pain can wake me         of the exemplar bladders. While many systems require systematic
+   up.                                                                    calibration [12], the live programming capability our architecture
+                                                                  allowed users to move between different compressables and adjust
+The range in the user’s responses for design potential explains the
+                                                                  parameters without needing to recompile or flash code to hardware
+high exploration score on the CSI analysis (8.75/10) as the toolkit
+                                                             components. Together, this distributed environment reduced the
+provided users with the opportunity to think through and test
+                                                            need to have expertise in a programming language or electronics,
+different haptic behaviors.
+                                                         which lowers the barrier for the new design participants to be
+                                                                        able to create haptic interactions. This architecture further enables
+8  DISCUSSION                                                                       integration with other external sensors. For example, CPT can be
+Due to pandemic precautions, user studies were limited to a one-     used to fabricate a pair of dynamic earplugs that activate from
+hour socially distanced study session. While we designed ways of     sound levels from a connected microphone. The stress glove can
+scaling a compressables design task to the constrained study period,      also bind to electrodermal activity, often used as an indicator of
+we supplement the internal validity and extended use of the toolkit       stress, to create more context-specific interactions.
+using UI system guidelines proposed by Olsen [20]. These heuristics
+have been used as toolkit-centric design guidelines to assess a     8.3  Decoupling electronics improves
+toolkit’s strengths, weaknesses, and potential [14]. We discuss the         wearability
+technical characterization, evaluation by demonstration and user
+                                                              Compression-based haptic wearables are often weighed down by
+study results juxtaposed against Olsen’s heuristics (annotated in
+                                                                 bulky and cumbersome compression mechanisms [5, 12, 25]. Since
+boldface) to provide a more complete picture of the opportunities
+                                                              pneumatic control is self-contained (not on the worn artifact), the
+and limitations of compression-based haptics.
+                                                                            toolkit supported exploratory plug-and-play behaviors, readily al-
+                                                              lowing us to swap control between different prototypes without
+8.1  Haptic sketching requires a focus on active                                                                needing to reconfigure electronics. Because the compressable mech-
+     perception                                           anism is passive, it eliminates the need to reset or recharge the worn
+In the haptic design tool, we introduced a layer of abstraction     mechanisms and can continue to be used even when disconnected
+around pneumatic controls by converting an expressive sketch     from the pneumatic controller as a wearable artifact or clothing
+gesture into specifications for two valve states and two motor pow-       article such as the glove. This also allows the compressables to
+ers over a function of time. These waveforms are common ways      be machine-washable, while maintaining flexibility, softness, and
+to encode high-level haptic behaviors found in popular vibrotac-      comfort without damaging electronics. Interfacing with fabrics also
+tile controllers (DRV2605L) and other forms of actuation [11, 34].     improved the aesthetic qualities of the compressable; non-flexible
+
+                                                     1111
+
+[page 12]
+DIS ’21, June 28-July 2, 2021, Virtual Event, USA                                                                                    Endow et al.
+
+fabrics were used to constrain the bladder against the skin, aug-      almost like white noise in constant pressure interactions. However,
+menting the compressive sensation.                                   the continuous clicking of the solenoid valves in interactions such
+  We created compressables for different regions of the body in-      as pulsing can be distracting in scenarios where silence is impor-
+cluding the distal palmar region, elbow joint, and thigh, each form       tant. We see opportunities in using 2-way or 3-way solenoid valves
+factor presenting a set of unique challenges. These regions differed       for their quiet no-click operations for the controller in the future.
+in size, haptic sensitivity, aesthetic traditions, and social percep-     Lower-power and wearable valves will further allow scaling the
+tions of privacy. The set of fixturing methods provided a means of      control more than one compressable on the body and remove the
+inductive combination, or building more complex designs from      need to fabricate large and expensive molds for large compressables.
+primitive design choices. These fixturing methods allowed access     There also remain challenges in scaling the number of devices on
+to the larger traditions and material aesthetics of textiles, affixing      the network, especially since sensor streaming can throttle system
+bladders to different textile materials to provide additional struc-      bandwidth. In the future, we see opportunities for compressables to
+ture (e.g., fusing velcro straps in the elbow brace), aesthetic (e.g.,     be filled with vinegar, baking soda, water, yeast, and sugar to create
+using a gold chain and grommets to evoke preciousness), or haptic      a single-use inflation mechanism; similarly, we see opportunities
+(e.g., sowing tacks on an air bladder to provide a clawing sensa-      in developing a hydraulic-based system that could enhance haptic
+tion) functions. Multiple prototypes of each compressable were also      sensations through water flow and temperature change.
+supported by reusing molds. We see additional opportunities to         Technical Limitations In order to satisfy inductive combina-
+borrow from textile formgiving practices to support adaptability      tion, a toolkit needs to be able to build complex designs by combin-
+of garments. The stress glove positioned a bladder on the palmar      ing a limited set of primitive design choices. Our haptic designer
+region, but this required additional calibration to rest in the right lo-     combines pump and motor control as a single sketch-based ges-
+cation for different hand sizes. Large bladders (e.g., a compressable      ture that enables a wide expression of temporal haptic behaviors.
+back-brace) remain a fabrication challenge - while we leveraged      However, there was a disconnect between the interpretation of the
+laser-cut molds to support larger compressables, the PVA seper-      sketch and the response of the system, largely due to the large
+ator still needs to be 3D printed. Multiple PVA separators can be       hysteresis and non-linear behaviors, or more concretely, (1) when
+water-welded, but this adds to fabrication errors. Laser cuttable      a large bladder is inflated, an increase in pump power will produce
+PVA sheets can be one way to support larger bladders or using      a less pronounced effect than on a small bladder, and (2) the more a
+alternative water-dissovable materials (e.g., rice paper).                bladder is inflated (increasing pressure), the quicker it will deflate.
+                                                       The shared visual languages of haptic sketches served well as a
+                                                           form of documentation and communication as users built their
+8.4  Limitations                                                respective mental models and refined their understanding of the
+One major design limitation of the toolkit is using a pneumatics      pneumatic system’s limitations. We view this as a design direction
+controller that is tethered to a 24W power supply and echoes the       closely aligned with the concept of material encounters [19] that
+challenges of other compression-based mechanisms such as shape-     allow users to develop craft-based knowledge. There remain op-
+memory alloy [2, 8, 10, 30]. While researchers have explored back-      portunities to adjust user-drawn sketch instructions to emulate the
+pack strategies, power still remains an issue for mobile use. Com-      system’s response. These could be synthesized into drawing rules
+pared to other compression-based haptic wearables with bulky and    — for example, accounting for hysteresis would involve limiting the
+cumbersome compression mechanisms [5, 12, 25], our decoupled      slope the of the line being drawn; to adjust for non-linear deflation
+design supports better wearability (soft, lightweight, standalone,      responses, lines drawn under the current state of the system could
+and comfortable to wear). By decoupling the controller from the      be plotted on an exponential scale.
+worn artifact, the tether on the user is not a electrical cord, but
+instead an air tube which affords a safer, cheaper, and more easily
+configurable connection.                               9  CONCLUSION
+  We view the space of compressables as viable in situations and en-      In this work, we present the Compressables Prototyping Toolkit to
+vironments where constrained mobility is acceptable such as work-     support the rapid prototyping of compression-based haptic feed-
+stations like a desk or workbench, or in physical therapy and medi-      back. Through a set of fixturing methods, we unified the available
+cal settings where professionals work in sedentary positions. Alter-       set of techniques for configuring inflatable silicone bladders to wear-
+natively, many workshop environments have a pressurized air in-      able form factors. We demonstrated the utility of these fixturing
+frastructure that can be used to support compression-based haptics.     methods through exemplar artifacts that showcase the contextually-
+CPT decouples active and passive mechanisms in a compressable      rich and underexplored regions of the body including the palm,
+allowing interactions where a user walks up and quick-connects to      elbow joint, and thigh. We expanded compression-based haptic de-
+a pneumatic-controllable airtube. While our off-the-shelf controller      sign capabilities through a haptic designer app that allows experien-
+is limited to a single air outlet, our IoT approach supports the ease        tial testing of haptic behaviours through sketching. By retrofitting
+to combine multiple haptic controllers distributed across a space.     an off-the-shelf pneumatic controller with wireless capabilities, we
+However, as is common with pneumatic controllers [41], the pump     removed tedious upload-compile physical computing workflows to
+and vacuum motors generate a continuous droning sound and a      instead support on-the-fly and distributed programming interac-
+clicking sound is associated with the opening and closing of the       tions using classic event handler and listener architecture. We vali-
+solenoid valves. Such noise may be expected and even appreciated      dated the effectiveness and open-endedness of our toolkit through
+in creative workshop settings where the droning of the motors acts      a user study and heuristic evaluation. We also designed exemplar
+
+                                                     1112
+
+[page 13]
+Compressables Prototyping Toolkit                                                                            DIS ’21, June 28-July 2, 2021, Virtual Event, USA
+
+compressables to annotate the design space of compressables and             Asia 2019 Emerging Technologies. 19–20.
+diversify the range of haptic forms and expressions on the body.          [18] Hedieh Moradi and César Torres. 2020. Siloseam: A Morphogenetic Workflow
+                                                                                                     for the Design and Fabrication of Inflatable Silicone Bladders. In Proceedings of
+                                                                                                    the 2020 ACM Designing Interactive Systems Conference (Eindhoven, Netherlands)
+ACKNOWLEDGMENTS                                                       (DIS ’20). Association for Computing Machinery, New York, NY, USA, 1995–2006.
+                                                                                                 https://doi.org/10.1145/3357236.3395473
+We thank the anonymous reviewers for their insightful feedback,        [19] Michael Nitsche and Anna Weisling. 2019. When is It Not Craft? Materiality and
+the users who participated in our study, and the peer support from            Mediation When Craft and Computing Meet. In Proceedings of the Thirteenth
+The Hybrid Atelier at UTA.                                                                  International Conference on Tangible, Embedded, and Embodied Interaction (Tempe,                                                                                           Arizona, USA) (TEI ’19). Association for Computing Machinery, New York, NY,
+                                                                              USA, 683–689.  https://doi.org/10.1145/3294109.3295651
+REFERENCES                                                                    [20] Dan R Olsen Jr. 2007. Evaluating user interface systems research. In Proceedings
+                                                                                                       of the 20th annual ACM symposium on User interface software and technology.
+ [1] William Buxton. 1990. A three-state model of graphical input. In Human-computer
+                                                                                          251–258.
+     interaction-INTERACT, Vol. 90. Citeseer, 449–456.
+                                                                                            [21]  Jifei Ou, Felix Heibeck, and Hiroshi Ishii. 2016. TEI 2016 Studio: Inflated Curiosity.
+ [2] George Chernyshov, Benjamin Tag, Cedric Caremel, Feier Cao, Gemma Liu, and
+                                                                                                  In Proceedings of the TEI’16: Tenth International Conference on Tangible, Embedded,
+     Kai Kunze. 2018. Shape memory alloy wire actuators for soft, wearable haptic
+                                                                                 and Embodied Interaction. 766–769.
+      devices. In Proceedings of the 2018 ACM International Symposium on Wearable
+                                                                                            [22]  Jifei Ou, Mélina Skouras, Nikolaos Vlavianos, Felix Heibeck, Chin-Yi Cheng,
+     Computers. 112–119.
+                                                                                           Jannik Peters, and Hiroshi Ishii. 2016. aeroMorph-heat-sealing inflatable shape-
+ [3] Erin Cherry and Celine Latulipe. 2014. Quantifying the creativity support of
+                                                                                    change materials for interaction design. In Proceedings of the 29th Annual Sympo-
+      digital tools through the creativity support index. ACM Transactions on Computer-
+                                                                                   sium on User Interface Software and Technology. 121–132.
+    Human Interaction (TOCHI) 21, 4 (2014), 1–25.
+                                                                                            [23] C. Pacchierotti, S. Sinclair, M. Solazzi, A. Frisoli, V. Hayward, and D. Prattichizzo.
+ [4] Richard Lee Davis, Melisa Orta Martinez, Oliver Schneider, Karon E MacLean,
+                                                                                               2017. Wearable Haptic Systems for the Fingertip and the Hand: Taxonomy,
+     Allison M Okamura, and Paulo Blikstein. 2017. The haptic bridge: towards a
+                                                                                         Review, and Perspectives. IEEE Transactions on Haptics 10, 4 (2017), 580–600.
+     theory for haptic-supported learning. In Proceedings of the 2017 Conference on
+                                                                                            [24] Max Pfeiffer, Tim Duente, and Michael Rohs. 2016.  Let your body move: a
+      Interaction Design and Children. 51–60.
+                                                                                             prototyping toolkit for wearable force feedback with electrical muscle stimulation.
+ [5] Alexandra Delazio, Ken Nakagaki, Roberta L. Klatzky, Scott E. Hudson, Jill Fain
+                                                                                                  In Proceedings of the 18th International Conference on Human-Computer Interaction
+    Lehman, and Alanson P. Sample. 2018. Force Jacket: Pneumatically-Actuated
+                                                                                          with Mobile Devices and Services. 418–427.
+      Jacket for Embodied Haptic Experiences. In Proceedings of the 2018 CHI Conference
+                                                                                            [25] Henning Pohl, Peter Brandes, Hung Ngo Quang, and Michael Rohs. 2017. Squeeze-
+     on Human Factors in Computing Systems (CHI ’18). Association for Computing
+                                                                                             back: Pneumatic Compression for Notifications. In Proceedings of the 2017 CHI
+     Machinery, Montreal QC, Canada, 1–12. https://doi.org/10.1145/3173574.3173894
+                                                                                              Conference on Human Factors in Computing Systems. ACM, Denver Colorado USA,
+ [6] Jonas Forsslund, Michael Yip, and Eva-Lotta Sallnäs. 2015. Woodenhaptics: A
+                                                                                         5318–5330.  https://doi.org/10.1145/3025453.3025526
+      starting kit for crafting force-reflecting spatial haptic devices. In Proceedings of the
+                                                                                            [26] Ingrid Maria Pohl and Lian Loke. 2014. Touch toolkit: a method to convey
+     Ninth International Conference on Tangible, Embedded, and Embodied Interaction.
+                                                                                         touch-based design knowledge and skills. In Proceedings of the 8th International
+     133–140.
+                                                                                            Conference on Tangible, Embedded and Embodied Interaction. 251–258.
+ [7] Radhika Ghosal, Bhavika Rana, Ishan Kapur, and Aman Parnami. 2019. Rapid
+                                                                                            [27] Cristina Ramírez-Fernández, Alberto L Morán, and Eloísa García-Canseco. 2015.
+     Prototyping of Pneumatically Actuated Inflatable Structures. In The Adjunct
+                                                                                          Haptic feedback in motor hand virtual therapy increases precision and generates
+      Publication of the 32nd Annual ACM Symposium on User Interface Software and
+                                                                                                              less mental workload. In 2015 9th International Conference on Pervasive Computing
+     Technology. 78–80.
+                                                                                                 Technologies for Healthcare (PervasiveHealth). IEEE, 280–286.
+ [8] Aakar Gupta, Antony Albert Raj Irudayaraj, and Ravin Balakrishnan. 2017. Hap-
+                                                                                            [28] Stefanie Schaack, George Chernyshov, Kirill Ragozin, Benjamin Tag, Roshan
+      ticClench: Investigating squeeze sensations using memory alloys. In Proceedings
+                                                                                                              Peiris, and Kai Kunze. 2019. Haptic Collar: Vibrotactile Feedback around the
+      of the 30th Annual ACM Symposium on User Interface Software and Technology.
+                                                                           Neck for Guidance Applications. In Proceedings of the 10th Augmented Human
+     109–117.
+                                                                                                     International Conference 2019. 1–4.
+ [9] Sebastian Günther, Dominik Schön, Florian Müller, Max Mühlhäuser, and Martin
+                                                                                            [29] Teddy Seyed, Alaa Azazi, Edwin Chan, Yuxi Wang, and Frank Maurer. 2015.
+     Schmitz. 2020. PneumoVolley: Pressure-based Haptic Feedback on the Head
+                                                                                                      Sod-toolkit: A toolkit for interactively prototyping and developing multi-sensor,
+     through Pneumatic Actuation. In Extended Abstracts of the 2020 CHI Conference
+                                                                                                multi-device environments. In Proceedings of the 2015 International Conference on
+     on Human Factors in Computing Systems (CHI EA ’20). Association for Computing
+                                                                                                          Interactive Tabletops & Surfaces. 171–180.
+     Machinery, Honolulu, HI, USA, 1–10.  https://doi.org/10.1145/3334480.3382916
+                                                                                            [30] Melanie F Simons, Alice C Haynes, Yan Gao, Yihua Zhu, and Jonathan Rossiter.
+[10] Nur Al-huda Hamdan, Adrian Wagner, Simon Voelker, Jürgen Steimle, and Jan
+                                                                                                2020. In Contact: Pinching, Squeezing and Twisting for Mediated Social Touch.
+     Borchers. 2019. Springlets: Expressive, flexible and silent on-skin tactile interfaces.
+                                                                                                  In Extended Abstracts of the 2020 CHI Conference on Human Factors in Computing
+      In Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems.
+                                                                                               Systems. 1–9.
+     1–14.
+                                                                                            [31] Vicky Teinaki, Bruce Montgomery, Nick Spencer, and Gilbert Cockton. 2012. An
+[11] Chris Harrison, John Horstman, Gary Hsieh, and Scott Hudson. 2012. Unlocking
+                                                                                                      aesthetics of touch: Investigating the language of design relating to form. (2012).
+     the Expressivity of Point Lights. In Proceedings of the SIGCHI Conference on
+                                                                                            [32] Carlos E Tejada, Raf Ramakers, Sebastian Boring, and Daniel Ashbrook. 2020.
+    Human Factors in Computing Systems (Austin, Texas, USA) (CHI ’12). Association
+                                                                                       AirTouch: 3D-printed Touch-Sensitive Objects Using Pneumatic Sensing. In
+      for Computing Machinery, New York, NY, USA, 1683–1692.  https://doi.org/10.
+                                                                                                Proceedings of the 2020 CHI Conference on Human Factors in Computing Systems.
+     1145/2207676.2208296
+                                                                                             1–10.
+[12] Liang He, Cheng Xu, Ding Xu, and Ryan Brill. 2015. PneuHaptic: delivering haptic
+                                                                                            [33] Rundong Tian, Vedant Saran, Mareike Kritzler, Florian Michahelles, and Eric
+     cues with a pneumatic armband. In Proceedings of the 2015 ACM International
+                                                                                                Paulos. 2019. Turn-by-wire: Computationally mediated physical fabrication. In
+    Symposium on Wearable Computers. 47–48.
+                                                                                               Proceedings of the 32nd Annual ACM Symposium on User Interface Software and
+[13] Jonggi Hong, Alisha Pradhan, Jon E Froehlich, and Leah Findlater. 2017. Evaluat-
+                                                                                              Technology. 713–725.
+     ing wrist-based haptic feedback for non-visual target finding and path tracing on
+                                                                                            [34] Cesar Torres, Molly Jane Nicholas, Sangyeon Lee, and Eric Paulos. 2019. A
+     a 2d surface. In Proceedings of the 19th International ACM SIGACCESS Conference
+                                                                                       Conversation with Actuators: An Exploratory Design Environment for Hybrid
+     on Computers and Accessibility. 210–219.
+                                                                                                  Materials. In Proceedings of the Thirteenth International Conference on Tangible,
+[14] David Ledo, Steven Houben, Jo Vermeulen, Nicolai Marquardt, Lora Oehlberg,
+                                                                                      Embedded, and Embodied Interaction (Tempe, Arizona, USA) (TEI ’19). Association
+    and Saul Greenberg. 2018. Evaluation strategies for HCI toolkit research. In
+                                                                                                    for Computing Machinery, New York, NY, USA, 657–667.  https://doi.org/10.
+     Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems.
+                                                                                          1145/3294109.3295643
+     1–17.
+                                                                                            [35] Cati Vaucelle, Leonardo Bonanni, and Hiroshi Ishii. 2009.  Design of haptic
+[15] David Ledo, Miguel A Nacenta, Nicolai Marquardt, Sebastian Boring, and Saul
+                                                                                                       interfaces for therapy. In Proceedings of the SIGCHI Conference on Human Factors
+     Greenberg. 2012. The HapticTouch toolkit: enabling exploration of haptic inter-
+                                                                                                     in Computing Systems (CHI ’09). Association for Computing Machinery, Boston,
+      actions. In Proceedings of the Sixth International Conference on Tangible, Embedded
+                                                                     MA, USA, 467–470.  https://doi.org/10.1145/1518701.1518776
+     and Embodied Interaction. 115–122.
+                                                                                            [36] Marynel Vázquez, Eric Brockmeyer, Ruta Desai, Chris Harrison, and Scott E
+[16] Qiuyu Lu, Jifei Ou, João Wilbert, André Haben, Haipeng Mi, and Hiroshi Ishii.
+                                                                                 Hudson. 2015. 3d printing pneumatic device controls with variable activation
+      2019. milliMorph–Fluid-Driven Thin Film Shape-Change Materials for Interaction
+                                                                                                 force capabilities. In Proceedings of the 33rd Annual ACM Conference on Human
+     Design. In Proceedings of the 32nd Annual ACM Symposium on User Interface
+                                                                                                     Factors in Computing Systems. 1295–1304.
+     Software and Technology. 663–672.
+                                                                                            [37] Rongrong Wang, Francis Quek, Deborah Tatar, Keng Soon Teh, and Adrian Cheok.
+[17] Tomosuke Maeda and Tetsuo Kurahashi. 2019. Haptiple: A Wearable, Modular
+                                                                                                2012. Keep in touch: channel, expectation and experience. In Proceedings of the
+     and Multiple Haptic Feedback System for Embodied Interaction. In SIGGRAPH
+                                                                                 SIGCHI Conference on Human Factors in Computing Systems. 139–148.
+
+                                                     1113
+
+[page 14]
+DIS ’21, June 28-July 2, 2021, Virtual Event, USA                                                                                    Endow et al.
+
+[38]  Gili Weinberg, Maggie Orth, and Peter Russo. 2000. The embroidered musical        [40] Nesra Yannier, Ali Israr, Jill Fain Lehman, and Roberta L Klatzky. 2015. FeelSleeve:
+      ball: a squeezable instrument for expressive performance. In CHI’00 extended             Haptic feedback to enhance early reading. In Proceedings of the 33rd Annual ACM
+      abstracts on Human factors in computing systems. 283–284.                                 Conference on Human Factors in Computing Systems. 1015–1024.
+[39] Xuefei Yang and Stefania Druga. 2019. Legoons: Inflatable Construction Kit for        [41] Lining Yao, Ryuma Niiyama, Jifei Ou, Sean Follmer, Clark Della Silva, and Hiroshi
+     Children. In Extended Abstracts of the Annual Symposium on Computer-Human                 Ishii. 2013. PneUI: pneumatically actuated soft composite materials for shape
+      Interaction in Play Companion Extended Abstracts. 139–146.                             changing interfaces. In Proceedings of the 26th annual ACM symposium on User
+                                                                                                         interface software and Technology. 13–22.
+
+                                                    1114

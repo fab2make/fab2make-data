@@ -1,0 +1,834 @@
+[page 1]
+p5.fab: Direct Control of Digital Fabrication Machines from a
+                Creative Coding Environment
+
+                   Blair Subbaraman                            Nadya Peek
+                     b1air@uw.edu                                   nadya@uw.edu
+                  University of Washington                                 University of Washington
+                     Seattle, Washington, USA                                       Seattle, Washington, USA
+
+Figure 1: Our system, p5.fab, controls digital fabrication machines from the creative coding environment p5.js. We programat­
+ically generate toolpaths using our library (left) which we can visualize in our user interface with a render command (center).
+We stream these commands to a desktop FFF 3D printer for fabrication; a photo of the resulting print is shown (right).
+
+ABSTRACT                              CCS CONCEPTS
+Machine settings and tuning are critical for digital fabrication out­       • Human-centered computing → Interactive systems and tools.
+comes. However, exploring these parameters is non-trivial. We seek
+to enable exploration of the full design space of digital fabrication.   KEYWORDS
+To identify where we might intervene, we studied how practition­                                                                        Calibration, Interactive Fabrication, Computational Design, p5.js,
+ers approach 3D printing. We found that beyond using CAD/CAM,                                                   3D Printing, Maintenance, Craft
+they create bespoke routines and workfows to explore interdepen­
+dent material and machine settings. We seek to provide a system    ACM Reference Format:
+that supports this workfow development. We identifed design        Blair Subbaraman and Nadya Peek. 2022. p5.fab: Direct Control of Digital
+goals around material exploration, fne-tuned control, and itera­       Fabrication Machines from a Creative Coding Environment. In Designing
+tion. Based on these, we present p5.fab, a system for controlling        Interactive Systems Conference (DIS ’22), June 13–17, 2022, Virtual Event,
+                                                                                   Australia. ACM, New York, NY, USA, 14 pages. https://doi.org/10.1145/digital fabrication machines from the creative coding environment
+                                                                          3532106.3533496
+p5.js. We demonstrate p5.fab with examples of 3D prints that can­
+not be made with traditional 3D printing software. We evaluate
+p5.fab in workshops and fnd that it encourages novel printing    1  INTRODUCTION
+workfows and artifacts. Finally, we discuss implications for future                                                                     In the late 1960s, artist Charles Csuri developed a new method
+digital fabrication systems.                                                                         for making sculpture with undulating, mathematically described
+                                                                      surfaces [3]. After visualizing a surface with the help of a main­
+                                                             frame computer, a program produced punched tape representing
+                                                                   the sculpture’s coordinate data in a format suitable for a 3-axis,
+                                                                continuous path, computer-numerically-controlled (CNC) milling
+                                                               machine. In the artist comments for Numeric Control (1968)—one
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                               of the frst artworks created using a CNC milling machine—Csuri
+                                                              wrote that “While the device was capable of making a smooth sur­
+DIS ’22, June 13–17, 2022, Virtual Event, Australia                                     face, I decided it was best to leave the tools marks for the paths”
+© 2022 Copyright held by the owner/author(s).
+ACM ISBN 978-1-4503-9358-4/22/06.                                                    [2]. Csuri used the ridged grain of the toolpath’s marks in his fnal
+https://doi.org/10.1145/3532106.3533496                                    work, retaining creative control not just through the overall form
+
+                                                     1148
+
+[page 2]
+DIS ’22, June 13–17, 2022, Virtual Event, Australia                                                                                                Blair Subbaraman and Nadya Peek
+
+Figure 2: FFF 3D prints made using p5.fab. These prints would not be possible with of-the-shelf slicer software. Clockwise
+from left: bridged flament is anchored with one-shot extruded dots. Bridged flament top view. A 2D spiral of dots. A 3D dot
+print. Foam prints with varying density in compression. Foam print side view. Foam print top view.
+
+of his piece, but also through details of the surface fnish that were       exactly; the condition of the machine, material, and environment
+defned by the fabrication method.                                     cannot. We consequently identify calbration and tuning of machine
+   Csuri’s technique for sculpture took the physical features of       settings and parameters as a critical part of digital fabrication prac­
+CNC milling toolpaths into account, using them creatively in a way        tice, mandating an intimate collaboration between human, machine,
+that often isn’t accounted for in contemporary digital fabrication     and material.
+workfows. Contemporary CAM software for digital fabrication      We therefore ask: How can we develop systems for digital fabrica­
+machines (such as CNC mills, laser cutters, and 3D printers) is       tion than enable iterative exploration of the full range of parameters,
+designed for users to optimize toolpaths such that they will create      from digital models to selected materials to machine tuning? In doing
+a physical part that is as faithful to the CAD model as possible.       so, we invest in the idea that “digital fabrication can be more than a
+For example, in fused flament fabrication (FFF, synonymous with       series of steps, that materials have agency alongside a user’s goals,
+FDM) 3D printing, standard CAM settings equate bumpier surface     and that opportunities for creative exploration are more important
+fnishes with lower quality parts and smoother ones with higher      than seamless control” [39].
+quality. While there have been considerable eforts in HCI to enable      We selected FFF 3D printers for our study due to their widespread
+alternative control of digital fabrication machines [e.g. 29, 42, 45],      adoption as digital fabrication machines. To better understand cur­
+this work runs counter to mainstream practice. We identify an       rent 3D printing practices, especially how practitioners tie printing
+opportunity to better enable the exploration of digital form together     outcomes to machine state and settings, we conducted a formative
+with the real-world materiality of digital fabrication.                    study. We use the fndings from 10 semi-structured interviews and
+  We believe that the steps of digital fabrication workfows are      92 survey responses from participants recruited from online 3D
+intertwined; we agree they do not follow “a canonical workfow       printer debugging and repair communities to conceptualize themes.
+that proceeds rigidly through several consecutive stages: a design      This inquiry sheds light on the ways in which practitioners develop
+intent, a digital representation, machine instructions, and a fnal       their own routines to understand the feedback loops in their digital
+product” [39]. Digital fabrication involves not only machines and       fabrication workfows. In our formative study, we found that prac­
+software, but also physical materials, tools, and the manner by       titioners developed their own ad-hoc tuning routines, negotiated
+which the practitioner stitches these components together. Chang­       digital and physical settings, and explored CAM tools creatively
+ing the choice of materials or physical tools (e.g., end mills, nozzles,      rather than as a way to optimize. Overall, we observed that practi­
+lenses) impacts outcomes as much as changing software settings.      tioners developed a craft sensibility for 3D printing but that they
+Moreover, the state of the equipment determines digital fabrica­     were often hampered by the software they used.
+tion outcomes. Software settings can be repeated consistently and
+
+                                                     1149
+
+[page 3]
+p5.fab                                                                                                 DIS ’22, June 13–17, 2022, Virtual Event, Australia
+
+  Using insights from our formative study, we determined the      our work also negotiate interactive fabrication and creative prac­
+following system design goals: (1) promoting practitioner agency        tice. LINC [24] is a sketch-based tool to control CNC routers which
+through open-ended workfow exploration, (2) facilitating iterative      allows artists to take advantage of direct control for asynchronous
+material interaction, and (3) integrating digital design intent with      or real-time authoring. LINC begins with manual sketching practice
+physical making through toolpath control.                              to generate toolpaths; p5.fab ofers programmatic control to cater
+  Using these design goals, we present p5.fab: a system which       to the precise nature of tuning work. Fossdal et al. [11] contribute
+enables direct control of machines from the popular creative cod­      software to control a custom digital fabrication machine alongside
+ing environment, p5.js. p5.fab includes of a library for program­     an evaluation with a professional artist. Similarly focused on en­
+matic control of machines within p5.js, a user interface to visualize      abling toolpath control, their system centers expert practitioners by
+toolpaths, and GUI elements for sending commands and receiving     augmenting their CAD working environment, thereby relying on
+positions. Compared to the roundabout control ofered by popular       their expertise in CAD. Our work difers in that p5.fab is focused
+CAD and CAM software, we ofer low-level control over machine     on interfaces to control existing machines by drawing connections
+toolpaths. These commands can be sent directly and immediately     between understudied sites of existing fabrication practice, namely,
+to the machine. We demonstrate our system through a series of      tuning & calibration, to other modes of digital practice, namely,
+example workfows which center material exploration.                  creative code.
+  We evaluate p5.fab in two workshops, frst with three profes­     CAM software for 3D printing takes the form of ‘slicers’ which
+sional artists who use code as an expressive medium, then with      generate machine readable G-code from geometric models. Related
+three makers experienced in 3D printing. We fnd that p5.fab of­     work has achieved functional and expressive results by manipulat­
+fers our participants a familiar entry-point into digital fabrication       ing, extending, and creating new slicer software: 3D Printed Fabric
+which takes advantage of their artistic and craft sensibilities. We       [33] and DefeXtiles [10] leverage gap defects in the printing process
+detail evaluation insights, examining how participants work with       to create woven structures, and Furbication [21] exploits the string­
+the system towards creative goals. We conclude with implications      ing of flament to produce hair-like structures. Expressive FDM [34]
+for future systems which incorporate direct machine control.           contributes quantitative models of common 3D printing errors and
+  Our contributions are:                                            appropriate this behaviour to achieve novel aesthetic results. Our
+                                                               system connects research into FFF printing parameters with direct    • Insights into 3D printing practice from our formative study
+                                                                     control to omit the slicer entirely. Unlike prior work, we do not    • The interactive printing environment p5.fab
+                                                                     contribute an end-to-end workfow for making a specifc type of    • An evaluation of our system through workshops.
+                                                                           object. Rather, we appeal to the craft nature of 3D printing to en­
+                                                                       able practitioners’ exploration of machine and material behaviour.
+2 BACKGROUND & RELATED WORK                  In this way, we draw similarities to artistic practice such as LIA’s
+Our research contributes to both HCI systems research in digital      Filament Sculptures [25].
+fabrication and HCI inquiry into situated machine practice. In this       Beyond slicing software, there are also approaches that involved
+section, we provide an overview of prior work detailing how we       direct G-Code editing and encapsulation. Koda and Tanaka [19]
+build upon and distinguish from other systems.                     have investigated direct G-Code manipulation to attain higher ma­
+                                                                 chine precision; in their 3D material "weaving", G-Code editing
+                                                                                        is a post-processing step preceded by conventional slicing. This
+2.1  Digital Fabrication Systems Research               follows functionality built-in to many CAM softwares to tweak G-
+CAD software has steep learning curves and built-in assumptions     Code using arbitrary scripts [31]. A more radical shift is proposed
+about expected use [16]. HCI researchers have made a signifcant     by FullControl GCode Designer, which permits carefully design­
+efort to decrease the barrier to entry, including through gesture      ing toolpath parameters in Microsoft Excel. [13]. Pezutti-Dyer and
+based 3D modeling [12, 40], programmatic 3D modeling [27, 43],     Buechley [30] also enact programmatic control from Python. Like
+and remixing of online models [15]. These projects generally target      p5.fab, these systems replace the slicer. With p5.fab, we have a
+newcomers to fabrication and assume a traditional divide between       particular focus on material exploration. To this end, we incorporate
+digital design and machine execution. Other research trajectories       direct control of the machine to interpret material output before
+have dissolved these boundaries. Hybrid craft has incorporated craft      designing an entire artifact. We enact machine control from within
+experts in digital fabrication [17, 44, 46] and alleviated the requisite      a general-purpose programming language to encourage generative
+manual skill through smart tools [37, 38, 45]. One of our goals is to       possibilities alongside custom UI elements. We believe this allows
+engage creative coders in 3D printing, who bring with them their       for quicker iteration and therefore more experimentation. Further­
+own craft programming expertise [26]. However, the design of our      more, our system supports commands beyond G-code, for example,
+system is driven by qualitative insights into 3D printing practice.         it can also be used with the commercial Axidraw pen plotter’s [9]
+Accordingly, our system is not solely concerned with engaging       interactive mode.
+newcomers but also reinvests in existing practitioners.
+  Grounding our contribution in digital fabrication practice, our
+work is aligned with interactive fabrication systems which make     2.2  3D Printing Practice & Maintenance
+machine interactions more like craft processes [18, 29, 42]. While     Moments of breakdown in our individual and collective interac­
+these works often involve real-time interactions, our system retains       tions with technology can serve as new analytical starting points
+the precision of asynchronous design. Two projects most similar to        [4, 28, 32]. Working from rich ethnographic traditions studying
+
+                                                     1150
+
+[page 4]
+DIS ’22, June 13–17, 2022, Virtual Event, Australia                                                                                                Blair Subbaraman and Nadya Peek
+
+maintenance and repair in HCI, our work privileges the experi­     were conducted using video conferencing software and lasted 45
+ences of 3D printing practitioners who share their experiences with      minutes on average.
+us. Maintenance involves a wide array of activities. The participants      We transcribed interviews and conducted analysis using a mod­
+in our formative study explain that the precise tuning of material      ifed grounded theory approach with inductive open coding to
+and machine parameters comprises an important part of keeping      develop a codebook and themes over six months. To further dilate
+printers in working condition. We believe the details of such cali­      these codes, we made use of a memoing process to produce text
+bration & tuning processes can help clarify relationships between       that worked across the code set [7]. To account for the breadth of
+materials, machines, and operators to inform systems design. In       practice, we subsequently distributed a survey through a number of
+the context of contemporary digital fabrication, we note that many      channels including Reddit, Discord, and Twitter. Survey questions
+machine users are now responsible for maintenance historically     were targeted to build upon themes generated from interviews and
+performed by expert technicians. We are interested in how direct     were cross-coded accordingly. We received 92 responses over two
+machine control can support gaining the tacit knowledge they need      weeks. In a fnal meeting, we synthesized the fndings from the
+to perform this work.                                            survey and interview data. From each theme, we derive a design
+  While our work engages with online 3D printer repair com­      goal for a system to support calibration & tuning work.
+munities, we focus on individual relationships with machines. In
+Producing Printability, Dew et al. [5] study 3D printing in practice     3.2  Themes
+to investigate what makes a design ‘printable’. They propose a new
+                                             We conceptualized three main themes that we believe characterize
+set of priorities for 3D printing design tools orthogonal to many
+                                                                    current calibration and tuning practices. Practitioners we spoke
+HCI systems contributions which focus on print efciency. Draw­
+                                                              with develop ad-hoc routines in response to recurring problems.
+ing on the concept of articulation work, or “the work of ftting
+                                                            These routines bring practioners into intimate arrangement with
+people and tasks into a broader process“, they argue for tools which
+                                                          machine and material. As the interlocutor between digital repre­
+support the messy realities of 3D printing practice rather than
+                                                                      sentation and physical object, CAM emerges as a contested site of
+ones which “smooth them over”. Related work by Landwehr Sydow
+                                                                             practice.
+et al. [20] contributes the concept of machine sensibility to describe
+practitioner’s ability to assess printability, tactfully intervene, and        3.2.1   Practitioners develop ad-hoc routines in response to recurring
+interpret the resultant print. Our study of 3D printing practice and      problems. While all participants encountered similar problems, we
+subsequent design goals respond to these fndings.                   found that exactly how they chose to remedy the problem difered
+                                                                         for each person. We reason that the divergent approaches we ob­
+                                                                   served partially stem from the complexity and interdependence of
+3  IDENTIFYING SYSTEM DESIGN GOALS                                                                   parameters. For example, all interview participants fag bed adhe­
+To contribute systems which enable interactive exploration of the      sion as a signifcant recurring issue, defned by P2 as a problem
+digital fabrication design space, we frst seek to identify concrete     wherein the “print fails because the prints don’t stick to the bed”.
+system design goals. Calibration and tuning work requires practi­      Participants describe how they could address bed adhesion issues
+tioners to continuously interpret material output. Therefore, we     from diferent angles, such as physical maintenance like cleaning
+believe understanding how practitioners approach this work will     and leveling the build plate, digital changes like remodeling the
+give us key insights into how diferent choices impact fabrication       object, editing CAM settings such as extrusion multipliers and
+outcomes. Our goal is not to engineer cure-all solutions. Building      speed attributes, or machine investigations into extrusion issues
+on previous work, we are cognizant of how automating printing     and mechanical checks. However, participants reported that while
+processes might unintentionally limit practitioners’ control over       similar problems can be addressed with very diferent approaches,
+fabrication outcomes [4, 5]. Automation requires nuanced under­     they relied on intuition they had built up from their own prior
+standing of low-level parameters. Our design goals suggest systems      experience.
+which build up this understanding. From our themes, we draw
+out process-level insights to see where interactive fabrication sys­       3.2.2  Calibration & Tuning Bring Practitioners into Intimate Ar­
+tems can productively intervene and expand current practice. In      rangement with Machine & Material. Further destabilizing the view
+this section, we elaborate on our formative study and the design       that calibration & tuning are a rote series of steps, practitioners we
+implications for our system.                                     spoke with emphasized the importance of embodied knowledge.
+                                                           Through regular use of the printer, practitioners attune their vision
+                                                                        to the subtle signals provided by the printing process. P4 explains
+3.1  Formative Study Methods                               that “you can usually tell when you’ve been doing it for a while... if
+We recruited interview participants from two active online com­      the layer’s going down right. If it’s squished just enough, if it’s not
+munities for troubleshooting 3D prints and printers. The subreddit      squished enough.” The qualitative notion of “squish” refers to how
+r/FixMyPrint and the PrintEverything Discord are communities of       tightly the nozzle is pressed against the bed as it extrudes flament.
+67k and 2k members respectively. We conducted 10 semi-structured         It is a function of many variables: the printer model, the type of
+interviews over the course of three months, with 7 participants (re­     flament, the curvature of the build plate, the temperature of the
+ferred to as P1-P7) recruited from r/FixMyPrint and 3 participants      bed, nozzle diameter and state, the room the printer is in, and more
+(P8-P10) from the PrintEverything Discord. All participants person­     might all be relevant. Practitioners are consequently drawn into
+ally owned and managed at least one FFF 3D printer. Interviews      intimate arrangement with the machine and material to monitor
+
+                                                     1151
+
+[page 5]
+p5.fab                                                                                                 DIS ’22, June 13–17, 2022, Virtual Event, Australia
+
+deposition. P2 will watch the frst layer of their print and manually      adhesion results in thermal expansion of the build plate which can
+“baby step” the adjustment knobs up & down accordingly. P9, as      void manual bed leveling. While G-code ofers control over these
+well as several survey respondents, will print a series of calibration      various parameters, it is cumbersome to customize. Exposing ma­
+fles and fne tune both physical knobs and CAM settings based      chine commands in a manner more legible to humans ofers one
+on the results. These routines enable practitioners to iteratively     method to consolidate disparate settings. This design goal suggests
+reconcile the digital with the physical world. The iteration is guided      a low-level intermediate representation which provides machine
+by material observation rather than achieving a design intent.          control outside the context of printing a model.
+
+3.2.3 CAM Tools Negotiate the Digital-Physical Divide. CAM soft­       3.3.2  Embed Opportunity for Tacit Knowledge Through Iterative
+ware is where digital representations are connected with important      Material Exploration. As opposed to traditional 3D print workfows
+physical variables like speed, acceleration, and temperature. Partic­     wherein design intent is expressed through CAD software, cali­
+ipants explain that an important site of practice is in tuning these      bration routines take place in the physical world. It is ultimately
+settings, also known as developing slicer “profles”. These profles      the material outcome which informs the practitioner how to pro­
+negotiate trade-ofs inherent to the printing process. For example,      ceed. This process challenges conventional notions of the printer
+P8 uses a slower print speed as they mostly make functional parts      as an output device; maintenance is fundamentally conversational.
+and appreciate the dimensional precision; P2 on the other hand runs      Rather than automate away these critical activities, we aim to help
+‘boundary tests’ to operate their machines at their limits. While       practitioners develop their embodied expertise. Therefore, our sys­
+print speed is just one example, slicers ofer control over many     tem design should permit commands to be sent to the machine to
+parameters. Participants explain that it is often difcult to discern       iteratively observe material outcomes. Low-level representations
+what efect changing these settings have. P1 had a clog that plagued     combined with direct control promotes turn-taking between opera­
+their print quality for half a year. They observed that their printer       tor and machine, encouraging small unit tests to explore material
+was under-extruding, meaning less flament was exiting the nozzle      behavior.
+than needed. However, they note that their printer never printed
+perfectly, and so the underlying issue went unnoticed for some       3.3.3  Integrate Digital Design & Physical Making through Tool-
+time. Instead, they would compensate by changing slicer settings.     path Control. While slicers ofer control over many parameters,
+While changing slicer parameters ofered a quick fx, quality quickly    we observe that they promote a monolithic approach to tuning
+deteriorated again. It was only when the pneumatic tube connec­      settings detached from material output. Since editing a model re­
+tor on the hot end popped out that they disassembled the hot end      quires reverting back to CAD software, slicers further overlook
+and found a clog. In the end, slicer settings obscured the problem.      the relationship between geometry and physical parameters. Slicer
+Because slicer settings are disconnected from machine execution,      toolpath calculations are sophisticated in their ability to optimize
+it can promote unhelpful troubleshooting estranged from physical       print time. However, they force practitioners to reason about static
+context.                                                                        digital models geometry rather than dynamic material behavior. It
+                                                                  should be straightforward to discern what efect changing the value
+3.3  Design Goals                                                 of a parameter has on a print. Our system should grant continuous
+                                                                       control over motion and material settings.Based on these themes, we developed three corresponding design
+goals for our system. While we consider automated solutions, a key
+insight from our formative study is that calibration & tuning re­
+quires in-depth understanding of interdependent parameters. This
+understanding is a prerequisite to automation. Consequently, our
+design goals seek facilitate exploration of low-level settings.
+
+3.3.1  Shif from Enumeration to Exploration. Participants’ stories
+demonstrate that calibration & tuning routines are workfows in
+and of themselves, developed to bring print quality into alignment
+with expectations. The varied nature of printer problems and prac­
+titioners’ solutions suggest against providing a cure-all end-to-end
+system. We reject the option to develop auto-calibration procedures
+which attempt to address contingent trade-ofs between digital mod­
+els and physical parameters, as these solutions neglect the highly
+interdependent nature of the problems. Instead, we seek to sup­
+port the work which practitioners are already engaged in to better
+facilitate exploration of interdependent settings.                    Figure 3: p5.fab interface. Toolpaths generated in code (left)
+  We observe that lightweight G-code fles are successful in scaf­     are visualized in the user interface (right) then streamed to
+folding some procedures such as moving the nozzle around the     the machine over serial.
+work envelope for manual bed leveling. Support tools can take
+a step further by recognizing that these settings are physically
+coupled [1]; for example, increasing bed temperature to promote
+
+                                                     1152
+
+[page 6]
+DIS ’22, June 13–17, 2022, Virtual Event, Australia                                                                                                Blair Subbaraman and Nadya Peek
+
+   /* Define Lissajous parameters
+     - A & B set the width & height
+     - a & b change the number of lobes
+     - delta rotates the curve
+     - step discretizes the curve
+     - z is the first layer height */
+   let A = 100;
+   let B = 100;
+   let a = 5;
+   let b = 4;
+   let delta = PI /2;
+   let step = TWO_PI /200;
+   let z = 0.2;
+
+   for (t = 0; t <= TWO_PI ; t += step ) {
+     x = A * sin (a * t + delta );
+     y = B * sin (b * t);
+     /* moveExtrude calculates default
+        velocity and extrusion amounts
+        if called without explicit
+        values . */
+     fab . moveExtrude ( fab . maxX / 2 + x,
+                      fab . maxY / 2 + y,
+                      z);
+   }
+
+Figure 4: We programmatically defne a toolpath using the equations for a Lissajous curve (left), where we quickly iterate
+using variables for geometry (e.g. size, number of lobes) and variables for material properties (e.g. speed, extrusion rate). A
+photograph of the printed result is shown on the right.
+
+4 PROGRAMMATIC DIRECT CONTROL OF         have never used before, we want to quickly test how long a bridge
+  3D PRINTERS                                  we can make by horizontally connecting two points without support
+                                                                        material. We program a series of test prints to make longer and
+In line with our three design goals, we develop a system which
+                                                                    longer bridges. The longest bridges droop in the middle. Therefore,
+encourages open-ended workfow exploration, privileges iterative
+                                                 we try higher speeds until we can reliably print our max bridge
+material interaction, and grants control over machine toolpaths.
+                                                                         length. We also experiment with thicker lines (made by extruding  We present p5.fab1, a system for programmatic direct control
+                                                         more flament over the same distance), which due to increased mass
+of digital fabrication machines from the creative coding environ­
+                                                            need to be printed at a higher speed. After fnding a suitable new
+ment p5.js. In doing so, p5.fab avoids jumping between diferent
+                                                                     speed, we place the lines of code creating these toolpaths in a for
+software and fle formats, instead prioritizing rapid creative explo­
+                                                                        loop, stacking them to assemble larger structures like in Figure 1.
+ration.
+                                                                   This workfow is not possible with of-the-shelf CAD/CAM systems.
+  We develop our system contribution as a library for p5.js, a
+                                                            To provide a better sense of what goes into a p5.fab code sketch,
+popular open-source JavaScript library for creative coding [36].
+                                                                   Figure 4 shows the code that goes into a simple print. In a few
+p5.js (or p5 for short) uses the metaphor of a sketchbook, attempting
+                                                                                   lines, we can specify the equation of a Lissajous curve. This curve
+to make drawing with code as intuitive as drawing with paper and
+                                                                                       is immediately previewed on the p5 canvas. We can change our
+pen. Previous research has argued for pairing art production with
+                                                            geometry by editing the parameters. From our curve, we generate
+tool production to foster broader participation in creative system
+                                                                  a set of coordinates for the extruder to pass through. We can either
+development [23]. p5 has over 1.5 million users, known also as
+                                                                  save this code or stream the toolpaths to the printer.
+creative coders [22]. Our tool is therefore well positioned to be used
+                                                                       In the code in Figure 4, the base fab object represents the ma­
+by this large, active, and creative community.
+                                                                          chine. A fab object is instantiated with machine data including work
+4.1  Using p5.fab                                          envelope dimensions, nozzle radius, and flament radius. We can
+                                                                        therefore easily center the print on the bed using the maxX and maxY
+Before providing p5.fab’s implementation details, we describe how                                                                         properties. When called without explicit values, the moveExtrude
+to use p5.fab to make the prints in Figures 1 and 2.                                                        method will move to the specifed coordinate at a default speed,
+  To make the bridged flament print shown in Figure 2, we take                                                            and calculate quantity of material deposition assuming single width
+the following steps: We connect our computer to a 3D printer using                                                                       extrusion. By expressing the physical object and the machine pa­
+a USB cable and open a text editor. As this is a type of flament we                                                                 rameters which made them as programmatic constructs, we hope
+1Our source code is available online at https://github.com/machineagency/p5.fab.
+
+                                                     1153
+
+[page 7]
+p5.fab                                                                                                 DIS ’22, June 13–17, 2022, Virtual Event, Australia
+
+to make the programs more easily readable across machines and      /* Define velocity painting parameters */
+setups.                                                       let speedA = 30;
+   Figure 5 presents code for a 3-dimensional object and the result-     let speedB = 20;
+                                                            let cubeLen = 20;
+ing print. We use an approach called “velocity painting” to add a
+                                                            let checkerLen = 5;
+checkered pattern to one face of a cube [41]. The technique cre-
+                                                            let layerHeight = 0.2;
+ates diferent surface fnishes by moving the printhead at diferent
+speeds. Velocity painting is normally achieved as a post-processing      /* Create a checkered surface finish by
+step: pixel data from a dithered image is applied to G-Code to          alternating
+modify print speeds. In p5.fab, we defne the pattern directly by       between slower and faster regions */
+manipulating toolpath speeds. Programmatic texture generation of-     for (z = 0; z <= cubeLen; z += layerHeight) {
+fers an exciting opportunity to explore new surface fnishes. These       region = (floor(z/checkerLen) %
+example prints demonstrate a range of use cases for p5.fab, as well        for (x = xStart; x <= xEnd; x += checkerLen) {
+as how a user might quickly iterate within a design space using a          speed = region ? speedA : speedB;
+                                                                 fab . moveExtrude (x , y, z , speed );
+parametric design.
+                                                              region = !region
+                                                                     }
+4.2  System Implementation                               /* Print other sides of the cube without
+Our system includes the p5.fab library and a user interface which           any velocity painting */
+includes a toolpath visualization and GUI elements for sending        fab . moveExtrude ( xStart + cubeLen , y+ cubeLen , z);
+commands and receiving positions. Figure 3 shows the interface.         fab . moveExtrude ( xStart , y + cubeLen , z);
+                                                               fab . moveExtrude (x , y , z);
+Direct Communication. We communicate with the printer from a      }
+computer using serial communication over a wired USB connection.
+We leverage WebSerial support which allows us to read and write
+serial data from the browser. As of writing, WebSerial is supported
+in Google Chrome and Microsoft Edge, restricting use to these
+browsers. In exchange, we need only launch a local web server with
+no supplementary applications. Commands are added to a queue
+which are streamed to the printer. To ensure reliable communica-
+tion, we await confrmation from the printer that the command has
+been added to the bufer before transmitting subsequent commands.
+While streaming, we can inject commands via the web console or
+custom user interface elements. These commands will be added to
+the top of the queue.
+  Diferent machines will expect diferent commands depending
+on the frmware used by the control board. We develop p5.fab
+for use with Marlin frmware. In our survey, 57% of respondents
+use Marlin. More respond that they are not sure and use the stock
+frmware installed on their printer. Almost half of respondents
+own a Creality Ender series which ships with Marlin by default.
+We therefore test our system on an unmodifed Creality Ender-3
+Pro. Our system requires no printer modifcations—it is therefore
+relevant for a large number of machines and practitioners. p5.fab
+has also been extended to control the popular AxiDraw plotter.
+
+Toolpath Visualization. The system ofers a simple visualization
+of the toolpaths. The system will parse the G-code generated by     Figure 5: The code on the left is varying the speed of extru-
+the operator and render to the screen using p5. The visualization      sion along diferent regions of the cube, which results in dif-
+is shown in reference to the machine’s work envelope, or the di-     ferent surface fnishes in the fnal piece. On the right you
+mensional boundaries of the machine’s operating area. We monitor     can see the cube has a checkerboard pattern as a result of
+system state such as current position and temperature in real-time      this “velocity painting” [41] . With p5.fab, we can program-
+as data is received from the printer. This data can be presented on      matically generate diferent textures.
+screen or used as a variable in code to afect the toolpath. By design-
+ing and visualizing toolpaths directly, our system avoids dancing
+between separate CAD and CAM software.
+                                                                         also be set to a position. Our system ofers control over these mo-
+Toolpath Manipulation. In popular FFF 3D printers, an extruder can      tion settings: for example, moving to position (x,y, z) at speed s
+move within the work envelope by specifying XYZ coordinates.     while moving the extrusion axis to position e: moveExtrude(x, y,
+The extruder axis, which extrudes flament through the nozzle, can       z, s, e); setting the max acceleration for each coordinate axis:
+
+                                                     1154
+
+[page 8]
+DIS ’22, June 13–17, 2022, Virtual Event, Australia                                                                                                Blair Subbaraman and Nadya Peek
+
+ fab . setStartingAcceleration ( max (ax , ay , az ));
+ fab . setMaxAcceleration (ax , ay , az);
+ for (x = xStart ; x <= xEnd ; x += xStep ) {
+   /* p5 's map function remaps the value
+      of the first argument from the range
+      represented by arguments 2 and 3 to
+      that of arguments 4 and 5. */
+   theta = map (x , xStart , xEnd , 0, TWO_PI );
+   z = A * cos ( theta + PI ) + A;
+   fab . moveExtrude (x, y , z);
+ }
+
+Figure 6: Tuning acceleration parameters. 3D printing without support structures can enable shorter fabrication times and
+diferent geometries. However, printing without support is prone to failure due to material collapse and needs to be fne-
+tuned for successful prints. To achieve the target form (top right), we test the efect of travel acceleration. The example code
+shown will move the printhead along a wave in the XZ plane. Acceleration for each axis can be controlled independently;
+output is shown for a = ax = ay = az. Bottom Left: The printhead obstructs the flament when accelerating slowly. Bottom
+right: The flament sags when accelerating quickly. Bottom center: closest approximation of the target form.
+
+setMaxAcceleration(ax, ay, az, ae); and setting jerk for each co­      reveals a range of material outcomes; at slower accelerations the
+ordinate axis: setJerk(jx, jy, jz, je). We also expose easy access      printhead obstructs the flament, while at faster accelerations the
+to a number of other convenient G-code commands (e.g. autoHome,     flament sags.
+setNozzleTemp). Beyond built-in methods, we can send any arbi­        Toolpath control also grants access to diferent methods for
+trary G-code to the machine. This level of toolpath control cannot      material deposition. Figure 7 presents the scenario described in
+be achieved in slicers which plan toolpaths based on geometric        4.1. We over-extrude flament at an (x,y) point while moving up
+models. We forgo sophisticated toolpath planning in exchange for      in the z direction to create ellipsoid dots in a single extrusion.
+programmatic direct control. Some host applications ofer a simple      This is accomplished by explicitly providing an extrusion quantity
+control panel to jog the printhead around the bed, send individual     and velocity. Again, this behaviour is not possible to achieve with
+commands to the printer, and scafold slightly more complicated       slicers which optimize toolpaths assuming traditional printing goals.
+behaviour such as pauses at specifed layers. However, these fea­   A similar approach could be used for experimental 3D printing
+tures are for one-of use cases; by comparison, our system helps      techniques such as z-pinning [6]. We illustrate a tuning process
+choreograph the large number of moves needed to print an entire      to connect these dots with a free hanging extrusion. At slower
+model, access and procedurally manipulate higher order motion      speeds the flament falls to the ground, while at higher speeds it
+attributes, and consolidate bespoke multi-step workfows.                  is stretched. These structures can be used as complex ‘layers’ to
+                                                                        create the prints in Figures 1 and 2.
+4.3  Example Workfows
+We provide example workfows to demonstrate a range of system
+                                                                  Experimental Prints. The fne-grain toolpath control which is re­functionality including parameter tuning to generate experimental
+                                                                   quired for tuning can be leveraged for expressive gain. We print aprints and a calibration routine to print on top of an existing object.
+                                                                             series of structures which explore toolpath geometry, motion, andWe present each workfow alongside brief refections with respect
+                                                                       extrusion. A collage of prints are shown in Figure 2. We reachedto our design goals.
+                                                               each of these designs through a process of material exploration of
+Parameter Tuning. Motivated by the tuning work described by par­      various machine parameters. Figure 1 and Figure 2 (left) show vases
+ticipants in our formative study, we demonstrate p5.fab in the con­      inspired by Filament Sculptures [25]. The structures tuned in Figure
+text of parameter tuning scenarios. The code in Figure 6 generates      7 become the building blocks of more complex assemblies.
+a sinusoidal toolpath in the XZ plane. In typical slicers designing          Similarly, the sinusoidal toolpath from Figure 6 is used to create
+the toolpath illustrated would be nontrivial; slicers are not meant to       prints with texture. Typical 3D printing will exhibit a ‘staircase
+extrude flament of of the XY plane. We tune acceleration param­      efect’ due to approximating slanted surfaces with parallel planes
+eters to achieve the target waveform. Fine-grain toolpath control        [8]. With curved toolpaths we can explore new surface fnishes.
+
+                                                     1155
+
+[page 9]
+p5.fab                                                                                                 DIS ’22, June 13–17, 2022, Virtual Event, Australia
+
+ /* Print two dots while explicitly providing
+   velocity and extrusion amount . */
+ fab . moveExtrude ( xStart , y , z + dotHeight ,
+                 slowSpeed , eAmount);
+ fab . moveRetract ( xEnd , y , z);
+ fab . moveExtrude ( xEnd , y , z + dotHeight ,
+                 slowSpeed , eAmount);
+
+ /* Print a bridge with a quicker velocity . */
+ fab . moveExtrude ( xStart , y , z + dotHeight , fastSpeed );
+
+Figure 7: Tuning moveExtrude parameters. Top right: We can over-extrude to create anchor dots connected by single line ex-
+trusion bridges. Bottom left: moving too slowly results in the flament falling. Bottom right: moving quickly stretches the
+flament. Bottom center: closest approximation of target form.
+
+Changing parameters produces structures which diferentially re­     might not be necessary. In traditional CAD/CAM software, printing
+spond to force. By tapping in to craft sensibilities fundamental to 3D     on top of an existing object would require sophisticated coordi­
+printer calibration & tuning practice, we encourage the practitioner      nation of measurements between the physical object, geometric
+to physically engage with the material and machine.                 model, and CAM settings. Iteration would prove difcult should
+                                                                      these measurements not perfectly line up. This becomes more com­
+Unconventional Calibration. Our formative study shows that man­
+                                                                          plicated still if the object in question is not also fat, parallel to the
+ual bed leveling is a common calibration procedure. Many experi­
+                                                                          printer bed. We use p5.fab to build an interactive controls system
+enced practitioners view it as a necessary nuisance, and newcom­
+                                                                       to calibrate the printer for such a task. As an example, we design
+ers struggle to develop the requisite embodied skills—a task made
+                                                           and print a handle onto a paper cup (Figure 8).
+harder when there is no process expert to support their learning.
+                                                         The operator aligns the nozzle to the desired position on the
+We synthesized these insights into a simple augmented bed leveling
+                                                             cup and uses the controls interface to incrementally lower the noz­
+guide to send G-code commands in real-time to the printer.
+                                                                             zle until it touches a piece of paper. In this example, the operator
+                                                                chooses two points on the cup which defne the handle endpoints.
+                                                       The precise geometry is generated on the fy, using the selected
+                                                                         positions from the real world to set handle’s length. Manually prob­
+                                                                  ing the endpoints accounts for the fact that handle’s base is not
+                                                                             fat; the side of the cup varies in the z-dimension. This also allows
+                                                                         for quick iteration of geometry shape and size without returning
+                                                                       to CAD software. If the print does not adhere well to the cup, it
+                                                                                        is straightforward to begin the calibration process again since no
+                                                                     coordinates are hard-coded. Unconventional calibration ofers low
+Figure 8: The p5.fab system makes it easy to print on top of      threshold opportunities for lo-f object repair, patching, and hybrid
+existing objects, including ones that aren’t fat. Shown here       aesthetics [44].
+is a decorative handle being printed on a slanted cup. Left: af­
+ter the operator aligns the nozzle to the desired points on the
+cup, the toolpath visualization shows the handle elevated
+from the print bed. Center: initial layer printing on the cup.
+Right: the resulting handle.
+                                               5  EVALUATING P5.FAB
+  The system can be used for more unique interfaces in support of     Our process-driven insights suggest a productive role for calibra­
+hybrid workfows. Take, for example, 3D printing directly onto an      tion and tuning in creative practice. To more rigorously evaluate
+existing object which is elevated from the print bed. State of the art       this connection, we conducted two workshops: the frst with three
+techniques involve novel machine augmentations involving 5-axis        artists working with code, and the second with three makers expe­
+printing, milling, and scanning [35]. For everyday use, such fdelity      rienced with 3D printing.
+
+                                                     1156
+
+[page 10]
+DIS ’22, June 13–17, 2022, Virtual Event, Australia                                                                                                Blair Subbaraman and Nadya Peek
+
+Figure 9: Process pictures from the artist workshop evaluation. Artists leveraged their creative coding skills to quickly begin
+printing (left). While printing a sinusoidal sculpture (center), A3 struggled with bed adhesion (right). To get the peaks and
+troughs to adhere, they negotiated their design geometry (wave period) with machine parameters (print speed).
+
+5.1  Workshop Methodology                             used a 3D printer. A major diference for the artists, however, was
+In the frst workshop, we recruited three professional artists (re­      the time it takes to actually 3D print an object. A1 explains that
+ferred to as A1-3) who regularly use p5 in their work. Two of the       in their usual creative coding workfow, they rapidly iterate. With
+participants had never used a 3D printer before, while the third      p5.fab, there were bursts of rapid iteration with pauses during
+had designed and printed various functional parts for art installa­     which they waited while something was being printed. As a result,
+tions. The workshop lasted fve hours. After an introduction to the      the artists were keen to fnd ways to iterate faster. A3 kept a second
+tool, participants worked through three exercises. In analogy to      ‘ofine’ window open which wasn’t connected over serial to the
+the 2D sketching canvas ofered by p5, participants created prints       printer. Here they would experiment with new forms using the
+of single layer height. Then, they used a custom controls inter­      toolpath visualization and move the code to their live session when
+face (introduced in 4.3) to perform a calibration routine to print       their print fnished. A2 scaled down their prints to get a sense of
+a handle on top of a paper cup. Finally, the participants had time       their visual outcome more quickly.
+to explore the tool independently. We ran a complementary work­       The makers, on the other hand, found that streaming prints
+shop with makers (referred to as M1-3) who reported advanced       directly to the machine was much faster than their usual workfows.
+profciency with FFF printing and beginner profciency with coding.      This was particularly true for small changes, where M3 explains that
+The workshop followed a similar structure, but the unconventional        “it’s faster and easier to make quick changes to the code than having
+calibration exercise was substituted with an introduction to p5       to remodel a section of the part, then slice, and print all over again”.
+and relevant programming concepts. Data collection consisted of     The ability to rapidly stop, start, and iterate on a design inspired
+participant observation, created artifacts, and written responses to    M3 to use the printer bed as an accumulating 2D drawing canvas,
+survey questions collected after the end of each workshop.            adding more features to a scene including a stick fgure and props.
+   This workshop evaluation strategy is limited in size and length.     While small tweaks to an existing model were easily accomplished,
+Given the limited time-frame we are focused on evaluating process    M1 noted that that their minimal programming experience made it
+and attitude rather than the quality of created artifacts. A longer-      difcult to create new ones from scratch. M1 modeled linear forms
+term study would provide a better sense of how p5.fab might     and extrusions quickly but found it difcult to use code to describe
+integrate with practice.                                           forms which involved curves. This is in contrast to the artists who
+                                                          were comfortable generating surfaces described by mathematical
+                                                                         functions.
+5.2  Workshop Results
+                                                         Though coding profciency determined the participants’ design
+Participants in both workshops were able to begin printing with                                                                          space, the system opened other novel opportunities at a low thresh­
+p5.fab in a matter of minutes. Throughout the workshops, partici­                                                                             old. M2 was excited to print objects composed of fully three di­
+pants explored the tool independently to create a range of artifacts                                                                mensional toolpaths: “I’ve never printed anything non planar before!
+and workfows. Here we recount strategies observed to iterate                                                                    This has been a limitation on my mind for a while and this tool is
+across digital and physical parameters.                                                           a great introduction to getting past that barrier”. Nonplanar here
+                                                       means that the toolpath is not constrained to the XY plane. M2
+5.2.1   Iterating on Digital Models. For the artists, iterating on code
+                                                             wrote parameterized models for cylindrical spirals to experiment
+generated models was a familiar activity. They voiced that learning
+                                                               with the relationship between layer height, speed, and radius.
+to use p5.fab felt intuitive and accessible, even without having
+
+                                                     1157
+
+[page 11]
+p5.fab                                                                                                 DIS ’22, June 13–17, 2022, Virtual Event, Australia
+
+Figure 10: Process pictures from the maker workshop evaluation. After designing a model in code (left and center), makers
+were keen to tweak physical parameters to explore material behavior. M1 tried extruding difering amounts of flament from
+various heights to produce repeatable coils (right).
+
+  Both artists and makers found that accounting for the material­     some auto-leveling printers and slicers, but this gave M1 a way to
+ity inherent to 3D printing required a carefulness in their coding      immediately account for their surroundings.
+process. Due to the time it takes to physically print an object, there        Coding in the context of 3D printing gave participants material
+was more at stake when modeling for fabrication. At one point, A3      feedback alongside standard debugging techniques. This was partic­
+incremented the z-dimension of their print before the y-dimension.      ularly the case for makers. M2 was trying to over-extrude flament
+This resulted in a failed print. Upon refection, they noted that they      but observed constant material deposition. After changing values
+had to pay particular attention to the order of their nested loops,       drastically, they discovered that they misordered the function’s ar­
+something they normally don’t think about when creating digital     guments and were in fact changing speed. To explore the flament’s
+works. M2 had to “think hard" about when to move while extruding      material properties, M1 printed a cube using diferent extrusion
+versus when to move while retracting to ensure no flament was      multipliers on each side to deposit more or less flament (Figure
+deposited along transit moves in their model.                              10). They began to hear a clicking noise from the printer which
+                                                                they recognized as the extrusion axis’ stepper motor skipping as
+5.2.2  Exploring Material-Machine Behaviour. Early in the work­
+                                                                                                   it unsuccessfully tried to keep pace. Finding these physical ‘error
+shop, A3—who had some prior 3D printing experience—ran into
+                                                                messages’ guided M1’s interaction with the system, who came to
+trouble with frst layer adhesion. While printing a structure with
+                                                                      see p5.fab not as just a CAD alternative but as “"a really immediate
+a base in the shape of a sine wave, the peaks and troughs refused
+                                                                  hands-on way to explore the weird edges of what the printer can do."
+to stick to the bed (Figure 9 right). In response, A3 began printing
+                                                          The ability to explore and discover these “weird edges” is what
+at a slower speed. When this did not completely resolve the issue,
+                                                                        excited our participants most across both workshops. In particular,
+they decided to change the geometry. They found that increasing
+                                                   A1 wrote that:
+the period of the wave resulted in less extreme curvature which
+adhered better. Here we see toolpath control negotiating machine           As someone who considers 3D printing to be a bit daunt­
+and model parameters simultaneously without reverting back to             ing (CAD software always seems like a huge barrier to
+modeling software.                                                                entry), it was so liberating to just get direct control of
+   Artists with no 3D printing experience quickly encountered             the machine. The layers of abstraction that CAD/slicer
+other common issues, like flament oozing from the nozzle. By             software add are really boring to me, so not having to
+tuning retraction settings they were able to minimize unwanted             deal with that is so fun... Just give me the primitives!
+flament deposition. A2 considered using stringing as part of their     Over the course of the workshop, A1 was increasingly drawn to
+design, reminiscent of prior HCI work [21]. Makers expected these      the material properties of flament. Interested in what might not be
+issues and were able to handle them smoothly using the system. M1       printable with traditional tools, they experimented with extruding
+made an interlaced single-layer structure similar to chain mail by       thick blobs of plastic because they appreciated the resulting organic
+overlapping extruded circles along a grid (Figure 10). This required      shapes. They then tried to build these blobs into increasingly com­
+excellent frst-layer adhesion to avoid curling, and they noted that      plex assemblies, including a 3 dimensional helix. They summarize
+they were seated next to an open window which introduced wind       their experience by saying that programmatic direct control “led
+and fuctuating temperatures that might afect adhesion. After a frst    me to investigate the expressive properties of the tool and material,
+failed print, they decreased their starting height in the z dimension      rather than focusing on abstract shape geometry.”, a success with
+instead of re-leveling the bed. Setting a z-ofset is available on      respect to our design goals.
+
+                                                     1158
+
+[page 12]
+DIS ’22, June 13–17, 2022, Virtual Event, Australia                                                                                                Blair Subbaraman and Nadya Peek
+
+6  DISCUSSION                                                    visualizations could update in real-time as code is adjusted, in anal­
+p5.fab ofers makers and creative coders a library to manipulate     ogy to live-coding practice. The system could also accommodate
+machine toolpaths. Below we discuss the results of our approach.      editing multiple versions of the current design without interrupting
+We examine the importance of designing tools which prioritize     an ongoing print. These features can help encourage even faster
+material practice, the productive interplay between creative code       digital iteration.
+and physical making, and possibilities for future systems.               Makers had specifc aspirations for 3D printing which they could
+                                                                not accomplish with their usual approaches. Participants came to
+6.1  Tools to Support Material Practice                  the workshop wanting to make toolpaths not constrained the the
+                                                XY plane and free-hanging extrusions. In large part, all participants
+In our workshops, participants found it useful that p5.fab pri­
+                                                           were successful in these pursuits. To fully explore the possibilities,
+oritized the physical world. Artists with little to no 3D printing
+                                            M3 refected that they “just need to work on getting better at con­
+experience were able to build up mental models with p5.fab. At
+                                                                                  trolling the process.” Without doubt, code comfortability played an
+frst, A1 was not sure what speed is slow or fast for the printer, or
+                                                                important role in what participants were able to create. However,
+how much flament is needed to under- or over-extrude. They were
+                                                 we recall from our formative study that CAD and CAM software
+able to rapidly test values to build this intuition. They were there­
+                                                                        also requires experience to achieve expertise. Tool building and
+fore able to intuit toolpath changes to manage common printing
+                                                                   sharing between coders and makers with complementary domain
+problems and aesthetic concerns.
+                                                                      expertise is an exciting possibility of open-source tools, and we
+  Even seasoned makers in our workshop expressed being “over­
+                                                                 plan on building such community around ours. By doing so, we
+whelmed” in the past by the amount of choices to make in a slicer.
+                                                                                   facilitate cross-pollination between makers and creative coders to
+Issuing commands straight to the printer helped them discern “the
+                                                                    explore a fuller range of relevant parameters, from digital models
+direct result of tweaking things like speed and extrusion”. Li et al.
+                                                               through physical material & machine attributes.
+[23] found that in digital art tools, automation often added tedious
+manual labor instead of reducing it because artists lacked control
+over outcomes. Our formative study and workshops indicate a sim­     6.3  Towards Machine Interoperability
+ilar concern over lack of control in the toolpath planning process.     Our design goals around material exploration, fne-grain control,
+Participants fnd it useful that p5.fab validates the manual tuning     and iterative practice suggest opportunities across more machines
+work intrinsic to digital fabrication practice. If desired, routines      than we’ve covered here. Exquisite Fabrication discusses how turn-
+to automatically tune parameters could be expressed as functions      taking between fabrication machines requires sensitizing oneself
+written as code. Critically, the implementation of these routines re­      to the particularities of each new hybrid workfow [14]. For ex­
+quires initial experimentation via low level control, which p5.fab      ample, work pieces need to be calibrated across work envelopes
+precisely provides. Time limitations of the workshop lead partici­     and operators must account for diferent machine tolerances. Our
+pants to focus on more dramatic attributes, like printhead velocity      approach is well-suited to handle these concerns. p5.fab currently
+and total material deposition. Other physical considerations such as       controls 3D printers running Marlin frmware and has been ported
+flament material and nozzle diameter, as well as higher order mo­      for use with the AxiDraw plotter. We plan on incorporating other
+tion attributes like acceleration and jerk, provide a deeper catalog     FFF machines using common 3D printing frmware. We have also
+of possibilities.                                               began to use p5.fab with the Potterbot clay printer. Ceramic 3D
+   Importantly, participants were able to apply knowledge gleaned      printing introduces a host of new concerns entirely diferent from
+from physical toolpath exploration towards new designs. In our      FFF printing. Unlike spools of FFF compatible flament, clay requires
+workshops, participants printed novel forms and surface fnishes.     manual preparation. Its material properties are not standardized
+Projects such as Expressive FDM have presented possibilities for     which makes makes material exploration a critical concern. Con­
+novel aesthetics with 3D printers [34]. Beyond identifying interest­      trolling other fabrication tools such as laser cutters and desktop
+ing behaviour, we fnd that it is critical to facilitate self-sufcient    CNC mills introduce immediate opportunity for hybrid workfows.
+exploration. p5.fab’s programmatic approach to toolpath explo­     Moving to large format CNC mills will require considering the de­
+ration ofers a distinct way of interacting with machines. As a      pendencies inherent in higher risk equipment. Ultimately, we hope
+result, it extends the space of what is possible to make with digital      p5.fab enables control not only in designing an individual artifact,
+fabrication tools.                                                   but of heterogeneous workfows between machines and materials.
+
+6.2  Bridging Creative Code and Physical          7  CONCLUSION
+    Making                                  We explored 3D printer calibration & tuning practices as a way to
+Our example workfows and evaluation indicate productive intersec­     inform the design of interfaces for digital fabrication machines. The
+tions between creative code and physical making. Despite limited      material practice of calibration and tuning is supported by our con­
+experience with 3D printing, the artists in our workshop picked       tribution p5.fab, a system to control machines from the creative
+up p5.fab smoothly. Artists learned from the ground up how the      coding environment p5.js. We use our system to explore 3D print­
+printer works. From their experiences, we are excited to bring the      ing in new ways, such as designing toolpaths with tuned motion
+tool to existing creative coding communities as an alternative entry-       attributes and printing onto existing surfaces for hybrid workfows.
+point into digital fabrication. There are more opportunities to draw      In our evaluation with creative code artists and experienced makers,
+from creative code workfows in the design of p5.fab. Toolpath      toolpath control helped participants negotiate common 3D printing
+
+                                                     1159
+
+[page 13]
+p5.fab                                                                                                 DIS ’22, June 13–17, 2022, Virtual Event, Australia
+
+problems with creative goals. Given the size of the creative code            Systems (CHI ’18). Association for Computing Machinery, New York, NY, USA,
+community and increasing availability of personal fabrication ma­            1–12.  https://doi.org/10.1145/3173574.3173875
+                                                                                            [16] Nathaniel Hudson, Celena Alcock, and Parmit K. Chilana. 2016. Understanding
+chines, we believe p5.fab enables novel workfows which extend          Newcomers to 3D Printing: Motivations, Workfows, and Barriers of Casual
+current opportunities in digital fabrication.                                       Makers. In Proceedings of the 2016 CHI Conference on Human Factors in Computing
+                                                                                        Systems (CHI ’16). Association for Computing Machinery, New York, NY, USA,
+                                                                                          384–396.  https://doi.org/10.1145/2858036.2858266
+ACKNOWLEDGMENTS                                                   [17] Jennifer Jacobs and Amit Zoran. 2015. Hybrid Practice in the Kalahari: Design
+                                                                                             Collaboration through Digital Tools and Hunter-Gatherer Craft. In Proceedings
+We would like to thank all of our interview and workshop par­              of the 33rd Annual ACM Conference on Human Factors in Computing Systems.
+ticipants for sharing their time and stories with us, including the             Association for Computing Machinery, New York, NY, USA, 619–628.  https:
+                                                                                               //doi.org/10.1145/2702123.2702362
+following who wish to be named: Connor LeClaire, Rahul Banerjee,        [18] Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ashbrook,
+Clinton MacKinnon, Jackson King, Kyle Johnson, Kellie Dunne,           and Tom Yeh. 2018. Compositional 3D Printing: Expanding & Supporting Work­
+Annie Liu, Alex Nagy, and Shelby Wilson. Many thanks to the p5.js           fows Towards Continuous Fabrication. In Proceedings of the 2nd ACM Symposium
+                                                                                  on Computational Fabrication (SCF ’18). Association for Computing Machinery,
+contributors and community. Thanks also to Jasper Tran O’Leary         New York, NY, USA, 1–10.  https://doi.org/10.1145/3213512.3213518
+for feedback on this work. This research is supported by the Alfred        [19]  S. Koda and H. Tanaka. 2017. Direct G-code manipulation for 3D material weaving.
+P. Sloan Foundation and the NSF through IIS Award 2007045.                    In Nanosensors, Biosensors, Info-Tech Sensors and 3D Systems 2017, Vol. 10167. SPIE,                                                                                          215–221. https://doi.org/10.1117/12.2261648
+                                                                                            [20] Sophie Landwehr Sydow, Martin Jonsson, and Jakob Tholander. 2020. Machine
+REFERENCES                                                                               Sensibility:In ProceedingsUnpackingof the 11ththe NordicEmbodiedConferenceand Situatedon Human-ComputerDimensions of 3DInteraction:Printing.
+ [1] Mukesh K. Agarwala, Vikram R. Jamalabad, Noshir A. Langrana, Ahmad Safari,            Shaping Experiences, Shaping Society (NordiCHI ’20). Association for Computing
+      Philip J. Whalen, and Stephen C. Danforth. 1996. Structural quality of parts            Machinery, New York, NY, USA, 1–13.  https://doi.org/10.1145/3419249.3420166
+     processed by fused deposition. Rapid Prototyping Journal 2, 4 (Jan. 1996), 4–19.        [21] Gierad Laput, Xiang ’Anthony’ Chen, and Chris Harrison. 2015. 3D Printed Hair:
+     https://doi.org/10.1108/13552549610732034 Publisher: MCB UP Ltd.                      Fused Deposition Modeling of Soft Strands, Fibers, and Bristles. In Proceedings
+ [2] Charles Csuri. 1968. Numeric Milling.  https://csuriproject.osu.edu/index.php/              of the 28th Annual ACM Symposium on User Interface Software & Technology
+      Detail/objects/769                                                                     (UIST ’15). Association for Computing Machinery, New York, NY, USA, 593–597.
+ [3] Charles Csuri. 1971. A Technique for Computer Sculpture. bit international 7              https://doi.org/10.1145/2807442.2807484
+      (1971), 111–119.                                                                       [22] Lauren Lee McCarthy. 2021. p5.js.  https://lauren-mccarthy.com/p5-js
+ [4] Laura Devendorf and Kimiko Ryokai. 2014. Being the Machine: Exploring New        [23] Jingyi Li, Sonia Hashim, and Jennifer Jacobs. 2021. What We Can Learn From
+    Modes of Making. In Proceedings of the 2014 Companion Publication on Designing             Visual Artists About Software Development. In Proceedings of the 2021 CHI
+      Interactive Systems (Vancouver, BC, Canada) (DIS Companion ’14). Association             Conference on Human Factors in Computing Systems (CHI ’21). Association for
+      for Computing Machinery, New York, NY, USA, 33–36.  https://doi.org/10.1145/           Computing Machinery, New York, NY, USA, 1–14.   https://doi.org/10.1145/
+     2598784.2602775                                                                     3411764.3445682
+ [5] Kristin N Dew, Sophie Landwehr-Sydow, Daniela K Rosner, Alex Thayer, and        [24] Jingyi Li, Jennifer Jacobs, Michelle Chang, and Björn Hartmann. 2017. Direct and
+     Martin Jonsson. 2019. Producing Printability: Articulation Work and Alignment            immediate drawing with CNC machines. In Proceedings of the 1st Annual ACM
+      in 3D Printing. Human–Computer Interaction 34, 5-6 (Sept. 2019), 433–469.  https:           Symposium on Computational Fabrication (SCF ’17). Association for Computing
+     //doi.org/10.1080/07370024.2019.1566001 Publisher: Taylor & Francis.                     Machinery, New York, NY, USA, 1–2.  https://doi.org/10.1145/3083157.3096344
+ [6] Chad Duty, Jordan Failla, Seokpum Kim, John Lindahl, Brian Post, Lonnie Love,        [25] LIA. 2021. Filament Sculptures – LIA.  https://www.liaworks.com/theprojects/
+     and Vlastimil Kunc. 2017. Reducing Mechanical Anisotropy in Extrusion-Based             flament-sculptures/
+     Printed Parts. Solid Freeform Fabrication 2017: Figure 1 (2017), 1602–1611.  https:        [26]  Jessica Lingel and Tim Regan. 2014. "it’s in your spinal cord, it’s in your fngertips":
+     //doi.org/10.1002/sim.1362                                                                   practices of tools and craft in building software. In Proceedings of the 17th ACM
+ [7] Robebrt M. Emerson, Rachel I. Fretz, and Linda L. Shaw. [n. d.]. Writing Ethno­             conference on Computer supported cooperative work & social computing (CSCW
+     graphic Fieldnotes, Second Edition. https://press.uchicago.edu/ucp/books/book/                 ’14). Association for Computing Machinery, New York, NY, USA, 295–304.  https:
+     chicago/W/bo12182616.html                                                              //doi.org/10.1145/2531602.2531614
+ [8] Jimmy Etienne, Nicolas Ray, Daniele Panozzo, Samuel Hornus, Charlie C. L. Wang,        [27] Maryam M. Maleki, Robert F. Woodbury, and Carman Neustaedter. 2014. Live­
+     Jonàs Martínez, Sara McMains, Marc Alexa, Brian Wyvill, and Sylvain Lefebvre.              ness, localization and lookahead: interaction elements for parametric design.
+      2019. CurviSlicer: slightly curved slicing for 3-axis printers. ACM Transactions on             In Proceedings of the 2014 conference on Designing interactive systems (DIS ’14).
+     Graphics 38, 4 (July 2019), 81:1–81:11.  https://doi.org/10.1145/3306346.3323022             Association for Computing Machinery, New York, NY, USA, 805–814.  https:
+ [9] Evil Mad Scientists. 2021. Introduction – AxiDraw Python API Reference.  https:             //doi.org/10.1145/2598510.2598554
+     //axidraw.com/doc/py_api/#introduction                                               [28] Julian E. Orr. 1996. Talking about Machines: An Ethnography of a Modern Job.
+[10] Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020.             Cornell University Press, Ithaca.  https://muse.jhu.edu/book/48912
+      DefeXtiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings        [29] Huaishu Peng, Jimmy Briggs, Cheng-Yao Wang, Kevin Guo, Joseph Kider, Stefanie
+      of the 33rd Annual ACM Symposium on User Interface Software and Technology              Mueller, Patrick Baudisch, and François Guimbretière. 2018. RoMA: Interactive
+     (UIST ’20). Association for Computing Machinery, New York, NY, USA, 1222–1233.             Fabrication with Augmented Reality and a Robotic 3D Printer. In Proceedings of
+     https://doi.org/10.1145/3379337.3415876                                                    the 2018 CHI Conference on Human Factors in Computing Systems. Association
+[11] Frikk Fossdal, Rogardt Heldal, and Nadya Peek. 2021. Interactive Digital Fabrica­              for Computing Machinery, New York, NY, USA, 1–12.  https://doi.org/10.1145/
+     tion Machine Control Directly Within a CAD Environment. In Symposium on             3173574.3174153
+     Computational Fabrication. Number 8. Association for Computing Machinery,        [30] Franklin Pezutti-Dyer and Leah Buechley. 2022. Extruder-Turtle: A Library for
+    New York, NY, USA, 1–15.  http://doi.org/10.1145/3485114.3485120                   3D Printing Delicate, Textured, and Flexible Objects. Association for Computing
+[12] Madeline Gannon, Tovi Grossman, and George Fitzmaurice. 2015. Tactum: A Skin-            Machinery, New York, NY, USA.  https://doi.org/10.1145/3490149.3501312
+     Centric Approach to Digital Design and Fabrication. In Proceedings of the 33rd        [31]  Slic3r. 2021. Slic3r Manual – Post-Processing Scripts.  https://manual.slic3r.org/
+     Annual ACM Conference on Human Factors in Computing Systems. Association             advanced/post-processing
+      for Computing Machinery, New York, NY, USA, 1779–1788.  https://doi.org/10.        [32] Lucy Suchman and Lucy A Suchman. 2007. Human-machine reconfgurations:
+     1145/2702123.2702581                                                                    Plans and situated actions. Cambridge university press.
+[13] Andrew Gleadall. 2021. FullControl GCode Designer: Open-source software for        [33] Haruki Takahashi and Jeeeun Kim. 2019. 3D Printed Fabric: Techniques for Design
+     unconstrained design in additive manufacturing. Additive Manufacturing 46 (Oct.           and 3D Weaving Programmable Textiles. In Proceedings of the 32nd Annual ACM
+      2021), 102109.  https://doi.org/10.1016/j.addma.2021.102109                          Symposium on User Interface Software and Technology (UIST ’19). Association
+[14] Bruna Goveia da Rocha, Johannes M. L. van der Kolk, and Kristina Andersen.              for Computing Machinery, New York, NY, USA, 43–51.  https://doi.org/10.1145/
+      2021. Exquisite Fabrication: Exploring Turn-taking between Designers and Digital             3332165.3347896
+      Fabrication Machines. In Proceedings of the 2021 CHI Conference on Human Factors        [34] Haruki Takahashi and Homei Miyashita. 2017. Expressive Fused Deposition
+      in Computing Systems (CHI ’21). Association for Computing Machinery, New            Modeling by Controlling Extruder Height and Extrusion Amount. In Proceedings
+     York, NY, USA, 1–9.  https://doi.org/10.1145/3411764.3445236                                  of the 2017 CHI Conference on Human Factors in Computing Systems. Association
+[15] Megan Hofmann, Gabriella Hann, Scott E. Hudson, and Jennifer Mankof. 2018.              for Computing Machinery, New York, NY, USA, 5065–5074.  https://doi.org/10.
+     Greater than the Sum of its PARTs: Expressing and Reusing Design Intent in 3D             1145/3025453.3025933
+     Models. In Proceedings of the 2018 CHI Conference on Human Factors in Computing
+
+                                                     1160
+
+[page 14]
+DIS ’22, June 13–17, 2022, Virtual Event, Australia                                                                                                Blair Subbaraman and Nadya Peek
+
+[35] Alexander Teibrich, Stefanie Mueller, François Guimbretière, Robert Kovacs, Ste-                ’14). Association for Computing Machinery, New York, NY, USA, 3855–3864.
+     fan Neubert, and Patrick Baudisch. 2015. Patching Physical Objects. In Proceed-             https://doi.org/10.1145/2556288.2557090
+      ings of the 28th Annual ACM Symposium on User Interface Software & Technology        [41] Mark Wheadon. 2022. Velocity Painting.  https://github.com/MarkWheadon/
+     (UIST ’15). Association for Computing Machinery, New York, NY, USA, 83–91.             velocity-painting original-date: 2017-02-06T16:36:38Z.
+     https://doi.org/10.1145/2807442.2807467                                               [42] Karl D.D. Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin, and Mark D. Gross. 2010.
+[36] the Processing Foundation. 2021. p5.js.  https://p5js.org/                                    Interactive fabrication: new interfaces for digital fabrication. In Proceedings of
+[37] Rundong Tian, Vedant Saran, Mareike Kritzler, Florian Michahelles, and Eric              the ffth international conference on Tangible, embedded, and embodied interaction
+     Paulos. 2019. Turn-by-Wire: Computationally Mediated Physical Fabrication.             (TEI ’11). Association for Computing Machinery, New York, NY, USA, 69–72.
+     In Proceedings of the 32nd Annual ACM Symposium on User Interface Software              https://doi.org/10.1145/1935701.1935716
+     and Technology (UIST ’19). Association for Computing Machinery, New York, NY,        [43] Tom Yeh and Jeeeun Kim. 2018. CraftML: 3D Modeling is Web Programming. In
+    USA, 713–725.  https://doi.org/10.1145/3332165.3347918                                    Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems.
+[38] Rundong Tian, Sarah Sterman, Ethan Chiou, Jeremy Warner, and Eric Paulos.            Association for Computing Machinery, New York, NY, USA, 1–12.  https://doi.
+     2018. MatchSticks: Woodworking through Improvisational Digital Fabrication.             org/10.1145/3173574.3174101
+     In Proceedings of the 2018 CHI Conference on Human Factors in Computing Systems.        [44] Amit Zoran and Leah Buechley. 2013. Hybrid Reassemblage: An Exploration of
+     Association for Computing Machinery, New York, NY, USA, 1–12.  https://doi.              Craft, Digital Fabrication and Artifact Uniqueness. Leonardo 46, 1 (Feb. 2013),
+     org/10.1145/3173574.3173723                                                            4–10.  https://doi.org/10.1162/LEON_a_00477
+[39] Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek. 2021. Tools, Tricks,        [45] Amit Zoran and Joseph A. Paradiso. 2013. FreeD: a freehand digital sculpting
+     and Hacks: Exploring Novel Digital Fabrication Workfows on #PlotterTwitter. In               tool. In Proceedings of the SIGCHI Conference on Human Factors in Computing
+     Proceedings of the 2021 CHI Conference on Human Factors in Computing Systems              Systems. Association for Computing Machinery, New York, NY, USA, 2613–2616.
+     (CHI ’21). Association for Computing Machinery, New York, NY, USA, 1–15.             https://doi.org/10.1145/2470654.2481361
+     https://doi.org/10.1145/3411764.3445653                                               [46] Amit Zoran, Roy Shilkrot, Suranga Nanyakkara, and Joseph Paradiso. 2014. The
+[40] Christian Weichel, Manfred Lau, David Kim, Nicolas Villar, and Hans W. Gellersen.           Hybrid Artisans: A Case Study in Smart Tools. ACM Transactions on Computer-
+     2014. MixFab: a mixed-reality environment for personal fabrication. In Proceed-         Human Interaction 21, 3 (June 2014), 15:1–15:29.  https://doi.org/10.1145/2617570
+     ings of the SIGCHI Conference on Human Factors in Computing Systems (CHI
+
+                                                    1161

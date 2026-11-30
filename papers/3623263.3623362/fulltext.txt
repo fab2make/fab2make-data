@@ -1,0 +1,536 @@
+[page 1]
+MAXL: Distributed Trajectories for Modular Motion
+
+         Jake Robert Read               Nadya Peek                   Neil Gershenfeld
+           jakeread@mit.edu                  nadya@uw.edu                 neil.gershenfeld@cba.mit.edu
+    MIT Center for Bits and Atoms           University of Washington        MIT Center for Bits and Atoms
+     Cambridge, Massachusetts, USA             Machine Agency              Cambridge, Massachusetts, USA
+                                                       Seattle, Washington, USA
+
+Figure 1: MAXL (for Modular Acceleration eXecution Library) is a distributed software system that allows multiple micro-
+controllers to work together to execute time-synchronized motion trajectories. MAXL exposes generalized APIs to high- and
+low-level software participants that allows integration of many different processes. Shown here is a long-exposure photograph
+of light-painting motion trajectory made with MAXL.
+
+ABSTRACT                                                             Finally, we discuss how MAXL can be extended for use in future
+Computational fabrication relies on time-synchronized operation of     machine applications.
+various machine components. Designing machines for novel work-
+flows is of interest to the computational fabrication community,   CCS CONCEPTS
+but designing control systems for these machines, especially with        • Computer systems organization →External interfaces for
+diverse actuators and sensors, remains challenging. We present      robotics; Reconfigurable computing; • Software and its engi-
+MAXL, a modular, extensible machine control architecture that     neering →Object oriented development; • Networks →Program-
+enables synchronous control of heterogeneous components. We    ming interfaces; • Human-centered computing →Systems
+contribute (1) a design pattern for a distributed trajectory object     and tools for interaction design.
+with one author and multiple readers, (2) high- and low-level APIs
+for interfacing this trajectory object to modular hardware and to   KEYWORDS
+digital fab applications (3) a simple time-synchronization algorithm
+                                                           Machine Control, Networked Systems, Modularity, Fabrication
+and queuing scheme for distributing the trajectory object, and (4)
+an extensible hardware implementation of MAXL. We demonstrate    ACM Reference Format:
+MAXL’s utility in developing new computational fabrication ap-      Jake Robert Read, Nadya Peek, and Neil Gershenfeld. 2023. MAXL: Dis-
+plications by integrating it into two motion control applications;       tributed Trajectories for Modular Motion. In Symposium on Computational
+one for time-synchronized data output (light-painting), and the       Fabrication (SCF ’23), October 08–10, 2023, New York City, NY, USA. ACM,
+other for time-synchronized data retrieval (from an accelerometer).    New York, NY, USA, 11 pages. https://doi.org/10.1145/3623263.3623362
+
+                                               1  INTRODUCTION
+                                                                Computational fabrication relies on time-coordinated actions. CNC
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                             milling relies on coordination between X, Y, and Z axes while
+                                                                       controlling the rotational speed of a spindle. Laser cutting relies
+SCF ’23, October 08–10, 2023, New York City, NY, USA                        on motion coordination while modulating laser power and firing
+© 2023 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-0319-5/23/10.                                                 rate. Extrusion-based 3D printing relies on motion coordination
+https://doi.org/10.1145/3623263.3623362                                    while heating a build plate and melting filament for extrusion.
+
+[page 2]
+SCF ’23, October 08–10, 2023, New York City, NY, USA                                                                                                   Read, et al.
+
+Figure 2: MAXL is a distributed application that is directly embedded into system authors’ code. At the high level, MAXL
+provides APIs for configuring machines and for interfacing with a distributed trajectory object that we discuss in Section
+3.1 (i.e. writing new motion segments into a queue). In low-level components (hardware modules), MAXL presents APIs for
+time-synchronized reading of trajectory information. The system is a pure software solution to motion control; rather than
+requiring that users acquire particular hardware components, it instead offers useful APIs that systems authors can use to
+integrate motion control into their own custom hardware, or to extend existing systems with new hardware.
+
+Each of these well-established processes are served by custom-         In this short paper, we present MAXL, a Modular Acceleration
+built hardware. However, computational fabrication researchers      eXecution Library, an extensible and modular motion control sys-
+are interested in developing new workflows that accommodate      tem. MAXL’s core design attribute is considering the trajectories
+experimental materials and machines, e.g., [Bhooshan et al. 2020;      of multiple devices as one distributed object, and providing clear
+Rivera et al. 2023; Vasquez et al. 2020; Wang et al. 2016]. Building      software APIs to interface with that object. A MAXL “author” can
+custom hardware controllers to explore this design space is chal-      create an object with trajectories for multiple MAXL “readers”. Here
+lenging. A common approach is to hack existing machines, adding     an example author might be computational fabrication software,
+functionality by overloading existing practice, e.g., by modifying      such as a 3D printing slicer, and example readers would be 3D
+off-the-shelf 3D printers [Rivera and Hudson 2019; Roumen et al.      printer components such as stepper motors, extruders, and heated
+2016]. However, this approach doesn’t generalize well and requires       beds. We illustrate where MAXL sits in a computational fabrication
+expertise—adding additional end effectors requires low-level access     workflow in Figure 2. MAXL creates a new type of connection be-
+for timing, configuration, and safety, which is difficult to achieve     tween digital fabrication applications (e.g., Computer-Aided Design
+[Landwehr Sydow et al. 2022].                                 (CAD) programs such as Fusion360 or Rhino3D or Computer-Aided
+  To address the challenges associated with designing custom      Manufacturing (CAM) programs such as 3D printing slicers or tool-
+machine controllers, we seek to contribute a modular motion and      path planning programs) and digital fabrication machines (e.g., 3D
+end-effector control system. A main design goal is for the system to       printers, CNC mills, and more experimental machines).
+be extensible by plugging in additional boards, rather than needing       The rest of this short paper is structured as follows. First, we
+to implement new hardware. Furthermore, the system should be      describe how MAXL relates to other research efforts in Section 2.
+straightforward to use by people who are prototyping workflows,    We then provide details of MAXL’s implementation, including its
+for example computational fabrication researchers developing new      time synchronization methods and segment buffering in Section
+machines and materials. Finally, it should be able to accommodate        3. We evaluate MAXL by showing key features of the system in
+many different types of processes with a single set of core features.      demonstrations in Section 4. Finally, we close with a discussion and
+                                                                       future work.
+
+[page 3]
+MAXL: Distributed Trajectories for Modular Motion                                                   SCF ’23, October 08–10, 2023, New York City, NY, USA
+
+2  RELATED WORK                             3  SYSTEM IMPLEMENTATION
+Our goal of supporting the development of experimental compu-    MAXL introduces a design pattern that allows modular computing
+tational fabrication machines is widely shared. In this section, we      devices to work together on the execution of a time-synchronized
+describe related research efforts and how our approach draws from       trajectory by re-casting the trajectory as a distributed object with
+and is distinct from this prior work.                             one author (written in a high level programming language) and
+                                                                       multiple readers (written in embedded C++ and deployed using the
+                                                            Arduino framework).
+                                                                          In a higher level view, MAXL is situated between path generators
+2.1  Exploratory Digital Fabrication                                                                                                      (i.e. 3D Printing slicers and CNC Milling CAM tools) and machine
+There is increasing interest from the computational fabrication     hardware (i.e. stepper motors, hotends, etc) as a distributed soft-
+community to create alternative methods for interfacing with digi-     ware object, as diagrammed in Figure 2. It is primarily concerned
+tal fabrication machines. This ranges from being able to control the      with orchestrating the execution of tool-paths (that are generated
+machine in real time, enabling interactive [Fossdal et al. 2021; Kim      in computer programs) in the real-world, on hardware that must
+et al. 2018; Tian et al. 2019, 2018; Willis et al. 2010] and exploratory      respect networking and physical constraints like acceleration limits.
+[Tran O’Leary et al. 2023, 2022] fabrication, to creating modes of     MAXL takes a software-first approach, allowing system devel-
+interaction that prioritize material exploration in a computational      opers to interface their trajectory with custom hardware using an
+fabrication process [Tokac et al. 2022], to allowing for style transfer     Arduino [Arduino LLC 2023] library, and with their path generation
+with different robotic toolpaths [Ma et al. 2020], to allowing the use      application using a JavaScript API. It is intended to be embedded
+of found objects such as tree branches in the fabrication process       directly within digital fab applications in around the same place as
+[Larsson et al. 2019]. This research is in addition to the development     most existing applications would export GCode, i.e., just after path
+of new material affordances based on computational fabrication      generation and before path execution.
+methods, such as programmed deformation [Forman et al. 2020;            1    // Configuring a MAXL Trajectory Author Object
+Ion et al. 2016; Tricard et al. 2020] and 4D printing [An et al. 2018;            2
+                                                                                                                    3    let maxl = createMAXL ({
+Wang et al. 2018]. We are inspired by this research and seek to            4
+advance it by developing a motion system that can support similar            56      //motionAxes:assigning ["x",names "y"],to positional DOF:
+lines of inquiry. MAXL makes real-time control of computational            78      // and defining event channels:
+fabrication systems straightforward by exposing each element of           109      eventChannels: ["powerOut"],
+a fabrication machine to the control software. This enables appli-           1112      //subscriptions:managing subscriptions:[{
+cations that require material tuning and iteration such as listed           13          device: "motorOne",  // the device to route the track to
+                                                                                                                   14          track: "x",           // the output to route
+above, and also supports applications that seek to move away from           15          reader: "stepper"     // the callback , within the device
+mesh-based toolpath planning methods [Keeter 2013; Nandi et al.           1617        },{device: "motorTwo",
+2018].                                                                                                          1819          track:reader: "y","stepper",
+                                                                                                                   20        },{
+                                                                                                                   21           // the laser module to event and velocity tracks ,
+                                                                                                                   22          device: "laserModule",
+                                                                                                                   23          track: "velocity",
+                                                                                                                   24          reader: "velocityReader",
+2.2  Digital Fabrication Machine Building                         2526        },{// we can route multiple tracks to the same device !
+Building custom machines for digital fabrication has also been ex-           2728          track:device: "powerOut","laserModule",
+plored through prior research. However, this has mainly focused on           2930        }, reader: "laserPower",
+the mechanical components of the machines such as the mechan-           31
+                                                                                                                   32       ]
+ical motion [Fossdal et al. 2020; Peek et al. 2017] or toolchangers           33    });
+[Vasquez et al. 2020]. MAXL complements this prior research by                                                                   Listing 1: This is an example of a MAXL configuration object
+focusing on motion- and end-effector control.                                                     from a laser cutter that has X and Y axes of motion, and that
+  Commercial and off-the-shelf solutions for machine control such                                                                routes one event track and the velocity track to a laser output
+as GRBL [GRBL 2023] or Replicape [Replicape 2023] are difficult                                                        module.
+to extend with additional controllers or modules. Especially users
+who wish to add time-sensitive control of additional components,            1    for(let p = 0; p < path.length; p ++){
+such as modulating the temperature of a hot-end based on its dwell            23      awaitendPosition:maxl.addSegmentToQueuemaxl.testPath[p],({
+time on styrofoam, will find extending GCode based solutions con-            4        maxVelocity: 250
+                                                                                                                    5      });
+straining. The most closely aligned approach is that of Klipper            6    }
+[Klipper3D 2023], 3D printer firmware which also prioritizes exten-
+                                                                Listing 2: We use JavaScript’s ‘async’ semantics to control
+sibility. However, Klipper is also challenging to configure, especially
+                                                     program flows.
+for tasks that are outside of its intended 3D printing applications,
+and uses a rigid trajectory representation that makes integrating        For example, suppose a machine builder constructed a pen plot-
+new firmwares within the system difficult. MAXL is designed for re-      ting machine and they wanted to build an application where user
+configurability and applications that go beyond 3D printing, thereby     pen strokes are transmitted to a machine in real-time. To do so,
+expanding the landscape of machine control options and enabling      they might start by building a sketching tool that ingests input
+new applications.                                          on a tablet as polylines. Using a MAXL machine, they could add
+
+[page 4]
+SCF ’23, October 08–10, 2023, New York City, NY, USA                                                                                                   Read, et al.
+
+Figure 3: A distributed trajectory object is key to MAXL’s operation. In this figure, we see the trajectory as a queue of segments
+that transition through four states: unplanned, planned, transmitted, and historical. Segments that have been transmitted
+are locked to prevent further editing by the author, but any others in the queue can be modified. MAXL contributes a design
+pattern for minimal buffering (Section 3.2) that defines the size of this window.
+
+Figure 4: MAXL trajectories can be further decomposed into tracks, each of which is a single time-series function. This figure
+shows an example of what two tracks - one velocity track and one event track - may look like in practice. Velocity tracks,
+generated as a result of MAXL’s motion optimization routine, encode constant acceleration with linked velocities at segment
+junctions. Event channels are simple time-stamped step functions, and provide the utility of turning remote devices on and off
+(or changing their levels) in time-synchronized manner. Typical uses may include setting laser power levels during engraving
+jobs, pulsing inkjet heads at precise intervals, or triggering sensor readings. In our light-painting demonstration from Section
+4.1, we use an event channel to write LED states at precise locations. Section 3.4 explains in more detail how event tracks are
+generated.
+
+these trajectory objects directly to the distributed queue (which we       trajectory object to the board’s hardware API, two examples of
+explain in Section 3.1) via an API like the one shown in Listing 2,     which are shown in Listings 3 and 4.
+while monitoring MAXL’s internal copy of the trajectory state to
+track, in real-time, the machine’s progress.                       3.1  The Distributed Trajectory
+  To build their machine, they could use MAXL as a library for                                                         The trajectory object, diagrammed in Figure 3, is made up of discrete
+motion control on a custom board, or simply deploy it on existing                                                             segments of motion. These segments each encode a linear move
+hardware of their choosing; in the latter case, they would only be                                                           between two points in the machines’ defined coordinate space.
+responsible for authoring the code that interfaces from MAXL’s                                                     MAXL’s basic task is to ingest these segments from a computational
+
+[page 5]
+MAXL: Distributed Trajectories for Modular Motion                                                   SCF ’23, October 08–10, 2023, New York City, NY, USA
+
+design application, apply acceleration constraints to them, and      transmitted segments. To do so, it deploys a queuing scheme where
+coordinate their execution across modular machine hardware.         a few criteria are maintained, which we list in Table 1.
+  Segments are ingested in an unplanned state (rendered in blue       The Minimal Buffer Time criteria can conflict with the Maximum
+in Figures 3 and 4), meaning they arrive without precise speed       Buffer Size criteria in cases where trajectories are composed of
+profiles. For example, a typical GCode instruction "G0 X90 F100"      very many small segments, each of which is traversed quickly.
+encodes only a maximum cruise velocity of 100𝑢𝑛𝑖𝑡𝑠/𝑠𝑒𝑐for the      Unsurprisingly, this means that faster underlying networks (smaller
+given move, but does not specify entry and exit velocities. Were     𝑅𝑇𝑇𝑠) will allow MAXL to handle more detailed trajectories. At the
+these requests to be executed verbatim, acceleration constraints     moment, this condition simply results in the reporting of an error
+would likely be violated, meaning that machines would be asked to      condition and a systems halt, but we mention other solutions to
+exert torques that their designs are incapable of. To prevent this,       this trouble in our discussion on future work (Section 5). It has not
+MAXL optimizes entry, exit and cruise speeds within each segment      yet posed a serious performance constraint.
+according to a junction-deviation-based lookahead scheme that is            1    // supposing we have a laser API that lets us write
+common amongst many motion controllers [GRBL 2023; Replicape            23    //voidpowerwriteLaserPower(floatvalues from  0 -100.0Fpwr){};
+2023; Smoothieware 2023]. An example of resulting speed profiles            4
+                                                                                                                    5    // we'll keep track of the currently requested relative -power:
+is drawn in Figure 4.                                                                                    6    float unscaledPower = 0.0F;
+  MAXL makes planned segments available to trajectory readers            78    // and we can update that with an event track ,
+throughout the system by maintaining remote queues of segments           109    //// athatlaserthe powertrajectorylevel: author can use to set
+across a collection of networked devices, and time synchronizing           1112    void onLaserOnOffEvents(float val){
+those devices such that they each know where, exactly, within the           1314    } unscaledPower = val;
+queue they are meant to be at any given time. The trajectory author           15
+                                                                                                                   16    MAXL_TrackEvent laserPowerTrack(
+also maintains access to planned, unplanned, current and historical           17     "laserPower",
+segments, as well as a real-time estimate of the trajectory’s current           1819    ); onLaserOnOffEvents
+state.                                                                                                           2021    // then we can additionally scale it by speed , since we need
+                                                                                                                   22    // to match power per mm, rather than power per second
+                                                                                                                   23    // using a second track listener , this time for velocity
+  1    // supposing we have a hardware API that lets us issue steps                               24
+  2    void stepperStep(boolean dir);                                                                     25    void onSpeedUpdate(float rate){
+  3                                                                                                                26      float scaledPower = unscaledPower * rate;
+  4    // and we can define the conversion between world -units                                     27      writeLaserPower(scaledPower);
+  5    // and stepper motion ,                                                                               28    }
+  6    float stepsPerUnit = 100.0F;                                                                        29
+  7    float unitsPerStep = 1.0F / stepsPerUnit;                                                       30    MAXL_TrackVelocity velocityTrack(
+  8    float stepModulo = 0.0F;                                                                             31     "velocityReader",
+  9                                                                                                                32      onSpeedUpdate
+ 10    // we can write a callback that receives position updates                                  33    );
+ 11    // as well as position deltas (since the last call)
+ 12    // from the track that this motor is subscribed to
+ 13                                                               Listing 4: This is an example from a laser power module,
+ 14    void onPositionUpdate(float position , float delta){
+ 15      // this simply checks if we have crossed a step threshold ,              where an event track sets laser power per millimeter of travel,
+         //            and issues                          a 16                          step if so                                and a speed track is used to continuously update the power        stepModulo                     +=                       delta; 17
+        if(stepModulo 18                          > unitsPerStep){                                  per second as speeds fluctuate. The point here is that MAXL          stepperStep(true); 19
+ 20          stepModulo  -= unitsPerStep;                                   does not interface with or include hardware implementations
+ 21       }
+ 22      if (stepModulo  < -unitsPerStep){                                         directly, rather it serves as a software-first interface between
+ 23        stepperStep(false);
+ 24        stepModulo += unitsPerStep;                               custom hardware and custom motion control applications,
+ 25       }
+ 26    }                                                        allowing systems developers the freedom to write their own
+ 27
+ 28    // we enable this track by declaring the object ,                        glue code..
+ 29    // passing along our callback:
+ 30
+ 31    MAXL_TrackPositionLinear stepperTrack(
+         "stepper",                              //                                 the                                    reader 's                                              name 32
+         onPositionUpdate   //                                 the                                    reader                                            's                                             callback                        3.3  Time Synchronization 33
+ 34    );                                                       Each trajectory segment is precisely time-stamped with a start and
+                                                          end time (in microseconds), and data within trajectory segmentsListing 3: This is a code snippet from our stepper motor
+                                                                     are all delineated on the basis of time; each segment is essentiallymodule, where a positional track is defined and the motor is
+                                                                              just some function that describes what the machine’s state shouldprogrammed to step when position deltas exceed the size of
+                                                             be at a given time, 𝑥= 𝑓(𝑡). By synchronizing trajectory readers’one step.
+                                                                     clocks with the trajectory author’s clock, we can guarantee that,
+                                                                            at any given microsecond, every participant in the system knows
+                                                         what they are responsible for doing.
+3.2  Minimal Buffering                                     However, MAXL does not specify network architectures. It uses
+Once a segment has been transmitted to readers, it becomes locked      abstracted networking links implemented in the Modular Things
+from further edits by user programs or by the speed optimization     framework [Read et al. 2023] in order to communicate with remote
+routine. Because locking portions of the trajectory is not often       devices. We think that this aspect is valuable, as it means that the
+desirable (it is best to be able to stop or adjust machine paths on      system will remain extensible even if machine builders choose to
+the fly, for example), and because trajectory readers have limited      deploy devices on network architectures that are unknown to us at
+buffer depths, MAXL makes an effort to minimize the number of      the moment. But, it means that we (MAXL’s authors) do not know
+
+[page 6]
+SCF ’23, October 08–10, 2023, New York City, NY, USA                                                                                                   Read, et al.
+
+Table 1: MAXL’s minimal buffering scheme tries to maintain a buffer size that minimizes the number of locked segments while
+maintaining that remote buffers are not starved.
+
+  Criteria                 Value    Comments
+
+ Minimal Buffer Size       2         Unless the trajectory is coming to an end, we maintain at least two segments in remote buffers: the
+                                      currently operating segment, plus one (for grace).
+ Minimal Buffer Time (𝑠)  2 ∗𝑅𝑇𝑇  MAXL measures the average packet round trip time (𝑅𝑇𝑇) to each reader when it starts up; we can
+                                    use this measurement to ensure that remote buffers are long enough such that when we transmit a
+                            new segment, it will arrive before the previous segments have completed.
+
+ Maximum Buffer Size     64        Trajectory readers, being typically deployed on micro-controllers with limited memory, have limited
+                                        buffer depths; we have set this limit at 64 although it is easily re-configurable.
+
+Figure 5: In order to synchronize trajectory readers’ clocks to the author’s clock, MAXL deploys a simplified type of network
+time protocol. MAXL starts up by measuring a number of round-trip-time (𝑅𝑇𝑇) samples from remote clocks and calculating
+the average half-round-trip time. It then formulates one time assignment message per device that sets the device’s clock to one
+half-round-trip time in the future, such that when the packet arrives at the remote device, the message is accurately stamped
+with the trajectory author’s current time. MAXL can then occasionally check remote clock time-stamps in order to monitor for
+drift. Average 𝑅𝑇𝑇times are additionally used to inform MAXL’s minimal buffering algorithm as discussed in Section 3.2
+
+exactly the timing properties of the networks that MAXL will be      they configure the system. Machine builders can also provide trans-
+deployed on.                                                form functions that map machine positions to actuator positions,
+   In order to synchronize clocks on unknown networks, we im-      for machine configurations like CoreXY [Moyer 2012]. In the cases
+plemented a simple network time protocol that is diagrammed in     where transforms are provided, actuator- and cartesian-space posi-
+Figure 5. At startup, MAXL makes a series of measurements using       tional tracks are both made available to trajectory readers. These
+a ping packet, estimating the average round-trip-time to each tra-      configurations are handed to MAXL when it is instantiated as a
+jectory reader. It uses that information to align trajectory reader      software object. In Figure 1 we show one example configuration.
+clocks with the trajectory author. One key difference between our        Event tracks are time-series step functions: they encode as a list
+network time protocol and the Network Time Protocol [Mills 1991]       of time stamps with a value at each stamp. An example of this type
+is that ours is asymmetric: the trajectory author is the sole clock      of track is figured alongside an example of the velocity track in
+source.                                                             Figure 4, and we show an example of how they are defined, using
+                                                                          evaluators, in Figure 5. They are calculated after a segment’s motion
+3.4  Tracks, APIs, Transforms and                           profile has been optimized, but before the segment is transmitted.
+                                                                Users provide a callback for the segment that, given the current
+     Configurations
+                                                          machine state, returns a desired value for the event track at that
+In order to organize trajectories, we further decompose them into      time. In many cases event tracks are likely to be very simple: for
+a series of tracks. For example, in a laser cutting machine, the     example just switching a device "on" or "off"—but others (like our
+machine’s trajectory is encoded into five tracks: x, y, and z positions,      light-painting example) are more complex.
+one velocity track, and one event track that encodes laser on/off         Listing 1 also shows a typical subscriptions data structure, which
+requests.                                                                             is the semantic that MAXL uses to denote which device will be
+   Positional and velocity tracks are generated by MAXL by default      responsible for carrying out each track in the trajectory. Each object
+and are available regardless of configuration. To name them, users       in the subscription data structure names a device (string identifiers
+can provide a list of positional track names (string identifiers) when
+
+[page 7]
+MAXL: Distributed Trajectories for Modular Motion                                                   SCF ’23, October 08–10, 2023, New York City, NY, USA
+
+are akin to network addresses in the Modular Things framework),     4.1  Light Painting
+a track that it should be subscribed to, and a callback function that     To demonstrate time-aligned output and the use of MAXL’s event
+it should use to read that track (the "reader").                          channels, we put together a light-painting demonstration whose
+  Embedded devices are pre-configured to read particular types of      output is the teaser figure of this paper, Figure 1. In this case we de-
+tracks. For example, our modular stepper motor contains a firmware      ployed a small strip of neopixels, which are individually addressable
+(a snippet of which is pictured in Listing 3, at left), that reads a      LEDs, on an end-effector. The firmware that runs the neopixels was
+positional track using a reader-callback labelled "stepper". However,     deployed as a MAXL device that reads an 8-bit wide event track
+it is only subscribed to a particular positional track (i.e. "x" or "y")     where bit values were mapped to LED states. We wrote bitmaps
+when it is configured by a trajectory author. Our laser module (code       for "HELLO" and "WORLD" in JavaScript, and used an event track
+snippets in the same figure, at right), defines two track readers:      evaluator that wrote LED states to the track that corresponded to
+one for an event track that defines laser power, and another that      the machines’ anticipated position within each word.
+reads the velocity track. It uses the combination of these two tracks      We think that this is a compelling demo because it shows clearly
+to appropriately write a laser power output (which needs to scale      the flexibility of MAXL’s event channels, and it maps cleanly onto
+along with speed).                                             motion control tasks that are typically difficult to orchestrate like
+  The embedded APIs may seem like a small detail in the system,      jet-based printing and laser engraving.
+but they are core to the design pattern. In combination with Modular
+Things’ abstracted networking layers, the generalized embedded     4.2  Time-Aligned Data Retrieval
+APIs allow us to deploy MAXL on just about any embedded platform
+                                                      Our second demonstration deploys an accelerometer (a BNO055available in the Arduino ecosystem, using small pieces of interface
+                                                                         chip) on our modular machine (Figure 6). We were curious to com-code to bring new devices into MAXL systems.
+                                                                  pare real-world accelerations (which are subject to vibrations and
+            maxl.addSegmentToQueue      await  1                                      ({                                        other machine realities like stretching belts and flexing compo-        endPosition:                      [210, 0],  2
+        maxVelocity:                      250,  3
+        eventChannels:                          [{                                                  nents) with MAXL’s planned trajectory. To do so, we were able to  4
+  5        name: "neopixelBitmap",                                          capture accelerometer data that was time-stamped at the source
+  6        evaluationPrecision: 10, // in milliseconds
+  7        evaluationFunction: (states) => {                                  using MAXL’s distributed clock, while also recording the accelera-
+  8          let xpos = states.unitX * states.dist + states.p1[0];
+  9          return evaluator(xpos , bitmapHello)                                   tion trace from segments as they were planned. We combined these
+ 10            }                                                            data to render the plot in Figure 7. 11      }]
+ 12    })                                                             This demo serves partially to demonstrate that MAXL is able
+                                                                       to actually execute motion on a distributed system, but also toListing 5: Event channel tracks can be authored using
+evaluator callbacks, showing code from our light-painting      showcase the simple utility of being able to generate time-aligned
+                                                                     data traces from modular sensors. This demo is perhaps most com-demo from Figure 1. These callbacks are evaluated at variable
+timing precisions: callbacks are given the trajectory’s full       pelling to machine builders who want to measure and characterize
+state at a given time, and return the desired value for the       their machines. For example, some researchers have developed 3D
+event channel, given those states. It is also possible for users      printer hardware that can measure nozzle pressure in real-time
+                                                          [Coogan and Kazmer 2019], but other motion controllers do notto simply state a fixed event channel value for the entirety
+of the segment.                                                    provide a framework for aligning these measurements with the rest
+                                                                       of the machines’ state at the time of measurement: the extruders’
+                                                                       flowrate and the machine’s speed and position. MAXL provides the
+4  DEMONSTRATIONS                                   double utility of a distributed clock to time-stamp measurements
+                                                             from modular sensors, and a copy of the as-optimized trajectory toAs an evaluation of our system, we provide demonstrations that
+                                                             machine applications, such that trajectories and sensor data can beshow key attributes of our implementation [Ledo et al. 2018]. Firstly,
+                                                               re-combined in data sets for offline analysis.both demonstrations were deployed on a machine where each mo-
+tor, as well as output and input devices, were controlled via a modu-
+lar circuit (some of which are photographed in Figure 6). This shows     4.3  Plotter
+that MAXL is capable of coordinating motion across modular hard-     Modular machine systems can be helpful in the context of machine
+ware. We think it is worth noting that this does not preclude MAXL      prototyping environments, novel systems, and experimental ma-
+from deployment on monolithic control boards like those used in      chine designs, but modularity tends to increase overall systems
+most off-the-shelf 3D printers, since one device can subscribe to       cost and complexity. As a result, many machines are likely to go to
+many tracks.                                                   market using monolithic controllers, or some mixture of monolithic
+  The light-painting demonstration showcases the flexibility of      main-boards with modular tool heads (for example).
+MAXL’s event channels to coordinate the action of output devices        Although we developed MAXL mostly for use in experimental
+and the use of abstract track types to interface with application-     and prototype machines, we wanted to show that it can be applied
+specific hardware. The second demo showcases the simple utility of     even in simple machines with monolithic controllers, and so we
+being able to readily distribute a synchronized clock across modular      assembled a prototype of a Blot pen-plotter [HackClub 2023] and
+input devices; we deployed an accelerometer on our machine and      quickly deployed it as an instance of MAXL. This involved about
+used time-synchronized readings to match planned accelerations      40 lines of new code in the firmware to glue the MAXL API to the
+with measured accelerations.                                               plotter’s existing hardware drivers, and some small changes to an
+
+[page 8]
+SCF ’23, October 08–10, 2023, New York City, NY, USA                                                                                                   Read, et al.
+
+Figure 6: In order to test MAXL, we built a small modular machine using stepper-motor drivers from the Modular Things
+system controlling X (left, actuated using one motor) and Y (at right, which we controlled with two motors) axes, and developed
+two new end effectors for data retrieval (an accelerometer, center-left, shown dismounted from the machine) and data output
+(our light-painting device, center-right).
+
+Figure 7: Here we show data traces from our time-aligned data retrieval demo that used hardware shown in Figure 6. MAXL
+makes post-optimization trajectories available to applications, and we used this feature to plot the reported acceleration trace
+(in blue). Using the distributed clock, we time-stamped accelerometer readings (in orange), and can render the two traces
+overlaid on one another. The point here is not to show alignment between feed-forward and sensed acceleration plots (we
+know that belt stretch and other vibrations contribute to error in this regard), but is meant to convey the utility of using a
+distributed clock to accurately time-stamp sensor readings, and compare them with as-optimized trajectories.
+
+existing machine interface code that we use to send SVGs to the        However, our ultimate goal is for members of the computational
+machine. In Figure 8, we show the machine plotting a test file.          fabrication research community to extend MAXL in ways that we
+                                                              have not anticipated, using the generalized structures that we have
+                                                               deployed here. In particular, we are motivated by the notion that
+5  DISCUSSION AND FUTURE WORK
+                                                 MAXL, or design patterns like it, could help computational fab-
+In this short paper, we have explained how MAXL uses a distributed                                                                         rication researchers collaborate more productively by providing
+trajectory to organize modular execution of motion trajectories. We                                                               a framework within which new motor controllers, sensors, and
+hope that the reader can see how the system could be extended to                                                                  other devices (like extruders, spindles, cameras, etc.) can be inte-
+build many other computational fabrication processes, from laser                                                                   grated into novel processes. At the moment, many such custom
+cutters to FDM 3D printers, CNC mills, pick-and-place machines,                                                               systems rely on outdated GCode-based interpreters that provide
+and combinations thereof.
+
+[page 9]
+MAXL: Distributed Trajectories for Modular Motion                                                   SCF ’23, October 08–10, 2023, New York City, NY, USA
+
+Figure 8: To demonstrate that MAXL can be deployed to modular or monolithic controllers, we configured an instance on this
+prototype Blot [HackClub 2023] machine.
+
+limited access to optimized motion paths and limited surface area       processes, we have yet to develop semantics for on-the-fly machine
+for modification—especially where new hardware is needed.          changes like those that arise from tool-changing CNC machines
+   Furthermore, we hope that MAXL’s treatment of motion control      [Vasquez et al. 2020]. For example, we would like to combine FDM
+as a software interface (rather than a serialized interface like GCode)      printing, CNC milling and laser-etching into one workflow, but
+may enable researchers to more rapidly develop feedback-based,     have not considered how MAXL will adapt to changing underlying
+interactive computational fabrication processes (e.g., [Fossdal et al.     hardware when tools are swapped out mid-process. We do hope that
+2021; Kim et al. 2017; Peng et al. 2018; Roumen et al. 2016; Willis      the software-based nature of the system will make experimentation
+et al. 2010]), or exploratory workflows ([Devendorf and Ryokai       in this regard straightforward.
+2015; Tran O’Leary et al. 2023]). MAXL’s minimal buffering routine,
+discussed in Section 3.2, is developed with near-real-time trajectory
+modification in mind, and our test system averaged 2 millisecond
+round-trip-time, meaning that practical minimal buffers only need
+to be a few milliseconds long.                            6  CONCLUSION
+  With that said, MAXL is clearly a first step in this direction and      This paper introduces MAXL (Modular Acceleration eXecution
+not a be-all end-all solution for motion control. In future work, we       Library): a modular and extensible motion control system for digi-
+anticipate following a few paths. First off, our underlying motion        tal fabrication applications. MAXL uses a time-synchronized dis-
+segments (simple linear moves) are limiting for high quality mo-      tributed trajectory object in order to coordinate modular devices
+tion. We are developing an improved set of segments including       that make up a machine. For example, a digital fabrication applica-
+arcs and bezier representations, as we think these will improve       tion such as a CAM program authors a distributed trajectory object,
+the overall quality of motion as well as help compress complex     and a machine’s hardware modules, such as a 3D printer’s stepper
+trajectories. For example, spiral and circular profiles that are cur-     motors and extruder, read their trajectories from the distributed
+rently segmented into hundreds of linear segments could be in-      object. MAXL provides a novel interface between digital fabrica-
+stead represented directly as arcs, greatly reducing the system’s       tion applications and machines, enabling low-level and interactive
+bandwidth requirement. Second, our speed optimizer is based on      control of each machine module. Authors and readers can rapidly
+constant acceleration, where it is well known that constant-jerk      update and read the distributed trajectory object, enabling respon-
+optimizations produce higher quality motion. We are exploring the       sive and interactive motion. We demonstrate the benefits of this
+integration of this style planner into MAXL, as well as exploring      approach in several example implementations. The examples show
+the use of complete state-space dynamics representations [Rowell      that MAXL enables high-quality time-synchronous coordination
+2002] of machine systems in order to further optimize trajectories.      across diverse hardware modules. Ultimately, we argue that MAXL
+We hope that this exploration will also enable us to plan for more        is a step towards making machine control design simpler and more
+kinematically complex systems that we know are of interest to the       extensible, enabling computational fabrication systems researchers
+computational fabrication community, like robot arms and delta      to more readily build and re-use modular motion components as
+printers. Third, while MAXL can be configured for many different      they develop novel systems and machines.
+
+[page 10]
+SCF ’23, October 08–10, 2023, New York City, NY, USA                                                                                                   Read, et al.
+
+REFERENCES                                                            Canada) (CHI ’18). Association for Computing Machinery, New York, NY, USA,
+Byoungkwon An, Ye Tao, Jianzhe Gu, Tingyu Cheng, Xiang ’Anthony’ Chen, Xiaoxiao           1–17.  https://doi.org/10.1145/3173574.3173610
+   Zhang, Wei Zhao, Youngwook Do, Shigeo Takahashi, Hsiang-Yun Wu, Teng Zhang,      Zhao Ma, Simon Duenser, Christian Schumacher, Romana Rust, Moritz Bächer, Fabio
+   and Lining Yao. 2018. Thermorph: Democratizing 4D Printing of Self-Folding          Gramazio, Matthias Kohler, and Stelian Coros. 2020. RobotSculptor: Artist-Directed
+   Materials and Interfaces. In Proceedings of the 2018 CHI Conference on Human Factors          Robotic Sculpting of Clay. In Proceedings of the 5th Annual ACM Symposium on
+   in Computing Systems (Montreal QC, Canada) (CHI ’18). Association for Computing          Computational Fabrication (Virtual Event, USA) (SCF ’20). Association for Comput-
+   Machinery, New York, NY, USA, 1–12.  https://doi.org/10.1145/3173574.3173834            ing Machinery, New York, NY, USA, Article 13, 12 pages.  https://doi.org/10.1145/
+Arduino LLC. 2023. Arduino Boards, Modules, Shields, and Kits. https://www.arduino.          3424630.3425415
+    cc/, accessed July 2023.                                                        David L Mills. 1991. Internet time synchronization: the network time protocol. IEEE
+Shajay Bhooshan, Tom Van Mele, and Philippe Block. 2020. Morph & Slerp: Shape           Transactions on communications 39, 10 (1991), 1482–1493.
+   Description for 3D Printing of Concrete. In Proceedings of the 5th Annual ACM         Ilan E Moyer. 2012. Core xy.
+   Symposium on Computational Fabrication (Virtual Event, USA) (SCF ’20). Association       Chandrakana Nandi, James R. Wilcox, Pavel Panchekha, Taylor Blau, Dan Grossman,
+   for Computing Machinery, New York, NY, USA, Article 1, 10 pages.  https://doi.         and Zachary Tatlock. 2018. Functional Programming for Compiling and Decom-
+   org/10.1145/3424630.3425413                                                                  piling Computer-Aided Design. Proc. ACM Program. Lang. 2, ICFP, Article 99 (jul
+Timothy J Coogan and David O Kazmer. 2019. In-line rheological monitoring of fused            2018), 31 pages. https://doi.org/10.1145/3236794
+   deposition modeling. Journal of Rheology 63, 1 (2019), 141–155.                    Nadya Peek, James Coleman, Ilan Moyer, and Neil Gershenfeld. 2017. Cardboard
+Laura Devendorf and Kimiko Ryokai. 2015.  Being the Machine: Reconfiguring         Machine Kit: Modules for the Rapid Prototyping of Rapid Prototyping Machines.
+   Agency and Control in Hybrid Fabrication. In Proceedings of the 33rd Annual ACM           In Proceedings of the 2017 CHI Conference on Human Factors in Computing Systems
+   Conference on Human Factors in Computing Systems (Seoul, Republic of Korea)           (Denver, Colorado, USA) (CHI ’17). Association for Computing Machinery, New
+   (CHI ’15). Association for Computing Machinery, New York, NY, USA, 2477–2486.           York, NY, USA, 3657–3668.  https://doi.org/10.1145/3025453.3025491
+   https://doi.org/10.1145/2702123.2702547                                        Huaishu Peng, Jimmy Briggs, Cheng-Yao Wang, Kevin Guo, Joseph Kider, Stefanie
+Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020. DefeX-           Mueller, Patrick Baudisch, and François Guimbretière. 2018. RoMA: Interactive
+    tiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings of the           Fabrication with Augmented Reality and a Robotic 3D Printer. In Proceedings of
+   33rd Annual ACM Symposium on User Interface Software and Technology (Virtual           the 2018 CHI Conference on Human Factors in Computing Systems (Montreal QC,
+   Event, USA) (UIST ’20). Association for Computing Machinery, New York, NY, USA,         Canada) (CHI ’18). Association for Computing Machinery, New York, NY, USA,
+   1222–1233.  https://doi.org/10.1145/3379337.3415876                                      1–12.  https://doi.org/10.1145/3173574.3174153
+Frikk Fossdal, Rogardt Heldal, and Nadya Peek. 2021. Interactive Digital Fabrication        Jake Robert Read, Leo Mcelroy, Quentin Bolsee, B Smith, and Neil Gershenfeld. 2023.
+   Machine Control Directly Within a CAD Environment. In Proceedings of the 6th          Modular-Things: Plug-and-Play with Virtualized Hardware. In Extended Abstracts
+   Annual ACM Symposium on Computational Fabrication (Virtual Event, USA) (SCF            of the 2023 CHI Conference on Human Factors in Computing Systems (Hamburg,
+    ’21). Association for Computing Machinery, New York, NY, USA, Article 8, 15 pages.         Germany) (CHI EA ’23). Association for Computing Machinery, New York, NY, USA,
+   https://doi.org/10.1145/3485114.3485120                                                      Article 210, 6 pages.  https://doi.org/10.1145/3544549.3585642
+Frikk H. Fossdal, Jens Dyvik, Jakob Anders Nilsson, Jon Nordby, Torbjørn Nordvik        Replicape. 2023.  Replicape - a smart, silent and user friendly electronics controller
+   Helgesen, Rogardt Heldal, and Nadya Peek. 2020. Fabricatable Machines: A Toolkit           board for 3D-printers and CNC machines. https://www.thing-printer.com/product/
+   for Building Digital Fabrication Machines. In Proceedings of the Fourteenth Interna-           replicape/
+   tional Conference on Tangible, Embedded, and Embodied Interaction (Sydney NSW,       Michael L. Rivera, S. Sandra Bae, and Scott E. Hudson. 2023. Designing a Sustainable
+   Australia) (TEI ’20). Association for Computing Machinery, New York, NY, USA,           Material for 3D Printing with Spent Coffee Grounds. In Proceedings of the 2023 ACM
+   411–422.  https://doi.org/10.1145/3374920.3374929                                        Designing Interactive Systems Conference (Pittsburgh, PA, USA) (DIS ’23). Association
+GRBL. 2023. An open source, embedded, high performance g-code-parser and CNC            for Computing Machinery, New York, NY, USA, 294–311.  https://doi.org/10.1145/
+   milling controller written in optimized C that will run on a straight Arduino.  https:          3563657.3595983
+   //github.com/grbl/grbl                                                           Michael L. Rivera and Scott E. Hudson. 2019. Desktop Electrospinning: A Single Ex-
+HackClub. 2023. Blog, the plotting bot from hack club. https://github.com/hackclub/           truder 3D Printer for Producing Rigid Plastic and Electrospun Textiles. In Proceed-
+    blot.                                                                                         ings of the 2019 CHI Conference on Human Factors in Computing Systems (Glasgow,
+Alexandra Ion, Johannes Frohnhofen, Ludwig Wall, Robert Kovacs, Mirela Alistar, Jack           Scotland Uk) (CHI ’19). Association for Computing Machinery, New York, NY, USA,
+   Lindsay, Pedro Lopes, Hsiang-Ting Chen, and Patrick Baudisch. 2016. Metamaterial           1–12.  https://doi.org/10.1145/3290605.3300434
+   Mechanisms. In Proceedings of the 29th Annual Symposium on User Interface Software        Thijs Roumen, Bastian Kruck, Tobias Dürschmid, Tobias Nack, and Patrick Baudisch.
+   and Technology (Tokyo, Japan) (UIST ’16). Association for Computing Machinery,           2016. Mobile Fabrication. In Proceedings of the 29th Annual Symposium on User Inter-
+  New York, NY, USA, 529–539.  https://doi.org/10.1145/2984511.2984540                       face Software and Technology (Tokyo, Japan) (UIST ’16). Association for Computing
+Matthew Keeter. 2013. Hierarchical Volumetric Object Representations for Digital          Machinery, New York, NY, USA, 3–14.  https://doi.org/10.1145/2984511.2984586
+   Fabrication Workflows. In ACM SIGGRAPH 2013 Posters (Anaheim, California)       Derek Rowell. 2002. State-space representation of LTI systems. URL: http://web. mit.
+  (SIGGRAPH ’13). Association for Computing Machinery, New York, NY, USA, Article           edu/2.14/www/Handouts/StateSpace. pdf (2002), 1–18.
+   84, 1 pages.  https://doi.org/10.1145/2503385.2503477                                Smoothieware. 2023. smoothieboard. http://smoothieware.org/smoothieboard
+Jeeeun Kim, Haruki Takahashi, Homei Miyashita, Michelle Annett, and Tom Yeh. 2017.      Rundong Tian, Vedant Saran, Mareike Kritzler, Florian Michahelles, and Eric Paulos.
+   Machines as Co-Designers: A Fiction on the Future of Human-Fabrication Machine            2019. Turn-by-wire: Computationally mediated physical fabrication. In Proceedings
+   Interaction. In Proceedings of the 2017 CHI Conference Extended Abstracts on Human            of the 32nd Annual ACM Symposium on User Interface Software and Technology.
+   Factors in Computing Systems (Denver, Colorado, USA) (CHI EA ’17). Association           713–725.
+   for Computing Machinery, New York, NY, USA, 790–805.  https://doi.org/10.1145/      Rundong Tian, Sarah Sterman, Ethan Chiou, Jeremy Warner, and Eric Paulos. 2018.
+   3027063.3052763                                                                          Matchsticks: Woodworking through improvisational digital fabrication. In Proceed-
+Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ashbrook, and            ings of the 2018 CHI Conference on Human Factors in Computing Systems. 1–12.
+  Tom Yeh. 2018. Compositional 3D Printing: Expanding & Supporting Workflows       Iremnur Tokac, Benay Gursoy, Herman Bruyninckx, and Andrew Vande Moere. 2022.
+   towards Continuous Fabrication. In Proceedings of the 2nd Annual ACM Symposium           Craft-Inspired Digital Fabrication: A Study of Interactive Robotic Clay Carving.
+   on Computational Fabrication (Cambridge, Massachusetts) (SCF ’18). Association           In Proceedings of the 7th Annual ACM Symposium on Computational Fabrication
+   for Computing Machinery, New York, NY, USA, Article 5, 10 pages.  https://doi.             (Seattle, WA, USA) (SCF ’22). Association for Computing Machinery, New York, NY,
+   org/10.1145/3213512.3213518                                                   USA, Article 2, 14 pages.  https://doi.org/10.1145/3559400.3562003
+Klipper3D. 2023. Klipper: 3d-Printer firmware. https://www.klipper3d.org/                  Jasper Tran O’Leary, Gabrielle Benabdallah, and Nadya Peek. 2023. Imprimer: Com-
+Sophie Landwehr Sydow, Martin Jonsson, and Jakob Tholander. 2022. Modding the           putational Notebooks for CNC Milling. In Proceedings of the 2023 CHI Conference
+   Pliable Machine: Unpacking the Creative and Social Practice of Upkeep at the          on Human Factors in Computing Systems (Hamburg, Germany) (CHI ’23). Asso-
+   Makerspace. In Proceedings of the 14th Conference on Creativity and Cognition            ciation for Computing Machinery, New York, NY, USA, Article 207, 15 pages.
+   (Venice, Italy) (C&C ’22). Association for Computing Machinery, New York, NY,           https://doi.org/10.1145/3544548.3581334
+   USA, 220–233.  https://doi.org/10.1145/3527927.3532804                                 Jasper Tran O’Leary, Eunice Jun, and Nadya Peek. 2022. Improving Programming for
+Maria Larsson, Hironori Yoshida, and Takeo Igarashi. 2019.  Human-in-the-Loop           Exploratory Digital Fabrication with Inline Machine Control and Styled Toolpath
+   Fabrication of 3D Surfaces with Natural Tree Branches. In Proceedings of the 3rd            Visualizations. In Proceedings of the 7th Annual ACM Symposium on Computational
+   Annual ACM Symposium on Computational Fabrication (Pittsburgh, Pennsylvania)           Fabrication (Seattle, WA, USA) (SCF ’22). Association for Computing Machinery,
+   (SCF ’19). Association for Computing Machinery, New York, NY, USA, Article 1,       New York, NY, USA, Article 8, 12 pages.  https://doi.org/10.1145/3559400.3561998
+   12 pages.  https://doi.org/10.1145/3328939.3329000                                     Thibault Tricard, Vincent Tavernier, Cédric Zanni, Jonàs Martínez, Pierre-Alexandre
+David Ledo, Steven Houben, Jo Vermeulen, Nicolai Marquardt, Lora Oehlberg, and Saul          Hugron, Fabrice Neyret, and Sylvain Lefebvre. 2020. Freely Orientable Microstruc-
+   Greenberg. 2018. Evaluation Strategies for HCI Toolkit Research. In Proceedings of           tures for Designing Deformable 3D Prints. ACM Trans. Graph. 39, 6, Article 211
+   the 2018 CHI Conference on Human Factors in Computing Systems (Montreal QC,          (nov 2020), 16 pages.  https://doi.org/10.1145/3414685.3417790
+
+[page 11]
+MAXL: Distributed Trajectories for Modular Motion                                                   SCF ’23, October 08–10, 2023, New York City, NY, USA
+
+Joshua Vasquez, Hannah Twigg-Smith, Jasper Tran O’Leary, and Nadya Peek. 2020.
+   Jubilee: An Extensible Machine for Multi-Tool Fabrication. In Proceedings of the
+   2020 CHI Conference on Human Factors in Computing Systems (Honolulu, HI, USA)
+   (CHI ’20). Association for Computing Machinery, New York, NY, USA, 1–13.  https:
+   //doi.org/10.1145/3313831.3376425
+Guanyun Wang, Humphrey Yang, Zeyu Yan, Nurcan Gecer Ulu, Ye Tao, Jianzhe Gu,
+   Levent Burak Kara, and Lining Yao. 2018. 4DMesh: 4D Printing Morphing Non-
+   Developable Mesh Surfaces. In Proceedings of the 31st Annual ACM Symposium on
+   User Interface Software and Technology (Berlin, Germany) (UIST ’18). Association
+   for Computing Machinery, New York, NY, USA, 623–635.  https://doi.org/10.1145/
+   3242587.3242625
+Guanyun Wang, Lining Yao, Wen Wang, Jifei Ou, Chin-Yi Cheng, and Hiroshi Ishii.
+   2016. XPrint: A Modularized Liquid Printer for Smart Materials Deposition. In
+   Proceedings of the 2016 CHI Conference on Human Factors in Computing Systems
+   (San Jose, California, USA) (CHI ’16). Association for Computing Machinery, New
+   York, NY, USA, 5743–5752.  https://doi.org/10.1145/2858036.2858281
+Karl D.D. Willis, Cheng Xu, Kuan-Ju Wu, Golan Levin, and Mark D. Gross. 2010.
+   Interactive Fabrication: New Interfaces for Digital Fabrication. In Proceedings of
+   the Fifth International Conference on Tangible, Embedded, and Embodied Interaction
+   (Funchal, Portugal) (TEI ’11). Association for Computing Machinery, New York, NY,
+   USA, 69–72.  https://doi.org/10.1145/1935701.1935716

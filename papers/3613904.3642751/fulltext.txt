@@ -1,0 +1,925 @@
+[page 1]
+Tandem: Reproducible Digital Fabrication Workflows as
+                  Multimodal Programs
+
+                Jasper Tran O’Leary                             Thrisha Ramesh
+                jaspero@cs.washington.edu                             thrisha@cs.washington.edu
+                  University of Washington                                 University of Washington
+                     Seattle, Washington, USA                                       Seattle, Washington, USA
+
+                    Octi Zhang                              Nadya Peek
+                octipus@cs.washington.edu                             peek@cs.washington.edu
+                  University of Washington                                 University of Washington
+                     Seattle, Washington, USA                                       Seattle, Washington, USA
+
+Figure 1: Tandem brings the disparate digital and physical elements needed for computer-controlled fabrication workfows
+together into a single program: a richly annotated computational notebook (orange).
+
+ABSTRACT                              CCS CONCEPTS
+Experimental digital fabrication workfows are increasingly com­       • Human-centered computing → Interactive systems and
+mon in human-computer interaction research, but are difcult to re­      tools; • Applied computing → Computer-aided manufactur­
+produce. We present Tandem, a software library that lets a fabricator      ing; • Software and its engineering → Domain specifc lan­
+implement an end-to-end fabrication workfow as a computational      guages.
+notebook program that others can run to physically reproduce the
+workfow. Tandem notebook programs read and write to CAD and   KEYWORDS
+CAM software, project augmented reality interfaces onto machines       Digital fabrication, computational notebooks, programming lan­
+for manual interventions, and directly control fabrication machines.      guages, open-source software
+Fabricators can also denote potential mismatches between the phys­
+                                           ACM Reference Format:ical and the digital as explicit assertions in code. Using two-sided
+                                                                              Jasper Tran O’Leary, Thrisha Ramesh, Octi Zhang, and Nadya Peek. 2024.
+CNC milling as an example, we demonstrate how to implement a
+                                                                 Tandem: Reproducible Digital Fabrication Workfows as Multimodal Pro­
+complex workfow as a single program that can be re-run by others                                                                          grams. In Proceedings of the CHI Conference on Human Factors in Computing
+while supporting quality control and improving reproducibility.         Systems (CHI ’24), May 11–16, 2024, Honolulu, HI, USA. ACM, New York, NY,
+                                                                USA, 16 pages. https://doi.org/10.1145/3613904.3642751
+
+                                               1  INTRODUCTION
+                                                      From 3D printing self-supporting edible structures [82] to laser
+                                                                      cutting fne-tuned haptic devices [85], experimental digital fabri­
+                                                                        cation workfows feature unconventional ways of working with
+This work is licensed under a Creative Commons Attribution International
+4.0 License.                                                            code, machines, and materials. These workfows string together
+                                                                       multiple software tools, demand precise tuning of machine and ma­
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                             terial setups, and require manual intervention. In human-computer
+© 2024 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-0330-0/24/05                                            interaction (HCI) and beyond, researchers have been pioneering
+https://doi.org/10.1145/3613904.3642751                                      experimental workfows as a burgeoning topic of work.
+
+[page 2]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Tran O’Leary et al.
+
+Figure 2: Tandem System Architecture. (Left) the notebook interacts with Fusion 360 CAD and CAM, with the AR Overlay, and
+with the CNC mill via HTTP requests. the notebook makes these requests to a dedicated backend server that forwards the
+requests to the respective tool application, e.g., an add-in we wrote for Fusion 360. The AR overlay (bottom right) prompts the
+fabricator to make adjustments to the physical setup. (Right) Tandem’s API communicates over HTTP with tool applications
+in the notebook. Top: sending a value calculated in the notebook to be set as a user parameter in Fusion 360 CAD; Middle:
+automatically generating a toolpath in Fusion 360 CAM to mill alignment holes; Bottom: rendering boxes on the mill’s bed at
+specifed positions using the AR overlay.
+
+   Yet, despite the rise of experimental digital fabrication in HCI,       milling. In contrast, with digital-only programming, Siena can eas­
+we are missing a robust way to share working implementations of        ily fork repositories, run the code to get an immediate result, read
+research with others. In contrast, in felds like the basic sciences, re­      parts of code in depth, and experiment with her own changes.
+producibility of past research is fundamental [2, 50, 55]. Researchers         In particular, three challenges stand out for Siena in replicating
+and practitioners should be able to reproduce, validate, and build      Florence’s workfow.
+upon prior work. In the case of experimental fabrication, those who
+                                                                                       (1) Florence uses several disparate software tools interdepen­would beneft from reproducibility are not only novices to digi­
+                                                                                    dently, including conventional CAD/CAM software. There istal fabrication, but also experts unfamiliar with a newly invented
+                                                              no single environment to present a linear sequence of stepsfabrication workfow.
+                                                                                  for Siena to execute in code.  To illustrate this scenario, consider two personas separated by
+                                                                                       (2) Siena must adjust physical machine and material settings togeographical distance: Florence, a community wood shop manager
+                                                                match assumptions made in digital code, or vice-versa; it iswho is experienced with CNC milling; and Siena, an HCI researcher
+                                                                        difcult for Siena to know when to manually intervene andwho is working on new interaction techniques for bringing craft-
+                                                      how to do so.based techniques to CNC mill control. Florence has developed a
+                                                                                       (3) Each step of Florence’s workfow has implicit preconditionsworkfow for doing two-sided milling, where a fabricator carefully
+                                                                    about what must be satisfed before running the mill. It ismills on two opposite sides of a workpiece using a conventional
+                                                                        difcult for Florence to explicitly formulate these “gotchas”3-axis mill. Siena is eager to learn two-sided milling not only to
+                                                                       so that Siena does not repeat the same mistakes Florenceincrease the types of objects she can manufacture on her CNC mill,
+                                                                         encountered.but also to apply techniques used in Florence’s workfow to her
+own research.                                                            To provide an infrastructure for implementing reproducible ver­
+  However, there is currently no way for Florence to create repro­                                                                        sions of novel fabrication workfows, we present Tandem, a library
+ducible versions of her novel digital fabrication workfows beyond     and backend that lets fabricators like Florence implement their
+writing a tutorial—a helpful but incomplete representation. When                                                                         entire workfow as a computational notebook program (Figure 1).
+Siena follows text or video tutorials (e.g., [3, 25, 34, 44, 74]), she must                                                                  Florence uses Tandem’s API to author her workfow as function
+manually re-implement every step of the workfow using her own                                                                                   calls to CAD and CAM software, to an augmented reality (AR) over­
+software tools and machine hardware. Imprecise re-implementation                                                                       lay for manual interventions, and to the CNC mill itself (Figure 2).
+can result in errors that are time-consuming and difcult to debug                                                       Tandem also lets Florence include assertions in her code that check
+because Siena needs to reason about interdependent physical and                                                                      preconditions that she provides before fabricators like Siena execute
+digital states. Figure 3 shows example errors that arise in two-sided                                                                     error-prone milling steps. Fabricators like Siena then reproduce the
+                                                      workfow simply by executing the code, following instructions that
+
+[page 3]
+Tandem                                                                                         CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+Figure 3: Examples of Errors that Arise in Two-Sided Milling. (1) A milled alignment hole is too narrow for the dowel to ft,
+requiring a second set of holes to be milled. (2) The CAD design of a spoon features a handle that is too narrow and gets torn
+of by the mill. (3) Flipping the workpiece over an axis that deviates too much from an assumed axis of rotation results in an
+invalid post-milling geometry. (4) An error taken from an online forum [64] where a fabricator reported misaligned features
+while milling a guitar. Another forum user responded that the reason was that the alignment holes were asymmetric across the
+axis of rotation assumed by the original poster.
+
+the notebook produces, and manually intervening as directed by       [46], 3D printing of editable materials [82] and translating audio
+the AR overlay; Siena may also interact with the code itself if she      data to printed ceramic ware [10]. In the last case, the authors noted
+wishes to adjust parts of the workfow.                               the difculty of explicitly representing the “how-to” of machine-
+  We evaluate the feasibility of Tandem by implementing an entire      material negotiation, writing that the necessary “close relationship
+end-to-end two-sided milling workfow as a computational note­     with the machine was possible because [Author 2] already had
+book program and producing four artifacts as a result (Section 7).     an excellent understanding and anticipating of what the printer
+We chose two-sided milling as an example novel fabrication pro­     could do, including the innovative use of the dwell command for
+cess because it is more difcult than many; it involves tool changes,      the production of texture.” These comments showcase how experi­
+synchronizing machine and material setups in physical and digital      mental workfows make assumptions about the physical setup that
+states, measurement and manual inspection, and experimenting      are difcult for future fabricators to implement. Not every paper
+with milling feed and speed. We elected to explore this single work­      includes the necessary details to navigate these assumptions, and,
+fow in depth rather than explore multiple digital fabrication work­     even in those that do, it remains difcult for other fabricators to
+fows at a shallower level. While Tandem’s features are most clearly       translate experimental details into working code.
+showcased in two-sided milling, they can be applied to many other        Experimental workfows, and their potential for physical-digital
+novel fabrication processes as well, including 3D printing, laser      mismatches, also encompass subtractive manufacturing workfows
+cutting, and laboratory automation (see subsection 8.3).               other than two-sided CNC milling. For example, Zheng et al. [85]
+  The structure of the paper is as follows: after describing related      presented a technique for producing small haptic devices using
+work, we frst walk through how a fabricator who reproduces a      only a laser cutter and POM material. While the authors developed
+workfow (Siena) uses a Tandem notebook; then, we walk through      a computational design sandbox for developing swatches of mech­
+how an authoring fabricator (Florence) implements the workfow’s      anisms, swatch production is specifc to Zheng et al.’s particular
+CAD, CAM and machine control functionality using Tandem’s API     workfow. There is no simple way to generalize this approach to
+(Section 4). We then detail how Florence programs physical steps      diferent materials, machines, or toolpath choices. The same issue
+using the AR overlay (Section 5), and how Florence guards against      holds true for fabrication techniques that involve stencil-based pro­
+a large class of easily preventable errors using assertions (Section 6).      duction, for example, with biodegradable conductive materials [31]
+Finally, we describe the demonstration artifacts fabricated with the     and conductive ceramic ware [84]. Subtractive workfows for cus­
+notebook alongside artifact-specifc assertions (Section 7) before     tom wood joinery [35] can fail if the corresponding digital tool does
+concluding with lines of future work that are now possible with a      not model any unpredictable behavior with the milling machine.
+reproducible fabrication workfow (Section 8).                     Tandem aims to support such existing work in experimental
+                                                                          fabrication and help generalize the material- and machine-specifc
+2  RELATED WORK                                           constraints that authors have already explored in their respective
+                                                           workfows. By documenting both computational functionality and
+2.1  Replicating Experimental Digital                                                                 necessary human interventions, Tandem helps fabricators make
+     Fabrication in HCI                                          their work more reproducible by others [2, 55].
+We built Tandem to support the burgeoning body of work in human-
+computer interaction that studies new ways of using digital fabrica­
+tion machines. For example, experimental additive manufacturing
+workfows include: printing with Play-Doh [4], printing garments
+via selective underextrusion [15], printing a wireframe of an object
+
+[page 4]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Tran O’Leary et al.
+
+Figure 4: Schematic of Two-Sided Milling a Propeller in Tandem. The fabricator, Siena, mills alignment holes in a sheet of wood
+and inserts two dowels to form the alignment jig � ��� (white). Moving to the main workpiece ����� from which the propeller
+will be milled (yellow), she mills the ����� down to exactly �� in height and mills two additional alignment holes. We denote
+the top and bottom faces of ����� as �� (red) and �� (blue), respectively. Next, she fxtures ����� on top of ���� and mills �� in
+two passes: a roughing pass and a fnishing pass (not shown). Finally, fipping ����� over the predetermined axis of rotation �®,
+Siena mills all areas reachable from the bottom of the propeller into �� , again in two passes.
+
+2.2  Programming Tools for Fabrication              do not generalize to other cases. Tandem brings material-aware
+While many existing tools support programming for digital fabri­      logic of these examples to a single programming environment.
+cation, few address concerns in experimental workfows that span       Few prior works feature full-fedged programming environments
+digital and physical.                                                   that handle material and machine behavior at all. One example
+  Most programming tools for fabrication focus solely on the CAD     by Fossdal et al. [17, 18] integrates machine and CAM actions
+stage of a workfow, spanning domains such as carpentry [79], de­     within the Grasshopper visual programming environment [45].
+sign enclosures for electronic devices [27], patterned designs for      Other works use Excel [19] or creative Javascript coding environ­
+several types of fabrication processes [24], and countless others.     ments [36, 65]. Tran O’Leary et al. showed how computational
+Research in programming languages has targeted CAD, for exam­      notebooks, normally used for digital-only applications, could be
+ple, by decompiling meshes to parametric CAD [49], improving      extended to provide a versatile programming environment for fab­
+language constructs for parametric histories [6], and generating de­      rication [71]; we build on initial concepts explored in this work to
+signs via reinforcement learning over CAD datasets [77]. However,     form Tandem’s core programming environment. Compared to these
+these works operate wholly within the digital and not the physi­     works, Tandem builds on existing programming environments by
+cal sphere. In contrast, we contribute programming language con­     adding integration with conventional CAD and CAM tools, adding
+structs that tie CAD-level designs to physical concerns. A smaller       integration with augmented reality guidance, and adding assertions
+area of work has investigated structured direct interaction with       to align code with empirical machine and material conditions.
+fabrication machines such as lathes [69], laser cutters [47], large
+format CNC drawing [39], and sheet material manipulation [70]. In
+particular, Piovarči et al. [56], showed how to develop reinforcement     2.3  Physical-Digital Guarantees Outside
+learning algorithms to improve toolpath design using data observed          Fabrication
+from a camera. Overall, these examples are workfow-specifc and     Most previous tools for experimental fabrication, be they one-of
+                                                      workfows or more extensive CAD, CAM, or programming tools,
+                                                                         lack explicit ways to negotiate assumptions made in code with phys­
+                                                                                 ical realities. However, outside of digital fabrication, researchers
+                                                              have indeed been representing physical factors as “frst class” con­
+                                                                     cepts that can be used in code [22]. For example, Vrana et al. [75]
+                                                             proposed a system, Aquarium, that lets scientists program a wet
+                                                                     laboratory workfow both as a high-level fow chart and as a user-
+                                                                       facing step-by-step interface that technicians follow. We were par­
+                                                                               ticularly inspired by Aquarium’s domain-specifc language for build­
+                                                                  ing user-facing workfows that support warnings, preconditions,
+                                                            and links to physical reagent locations and equipment in the lab. In
+                                                                     the same domain, Willsey et al. [78] built a language to implement
+Figure 5: Programming and Handing Of a Notebook. Left)                                                                        lab protocols on a microfuidics machine. The system provides er­
+Florence refnes her two-sided milling process on her own.                                                                       ror correction through the use of computer vision; if the physical
+She then implements the steps of her process in notebook                                                                 confguration of droplets on the machine deviate from an expected
+cells by writing source code with Tandem’s library calls.                                                                                 state, the system creates a new empirical program state and rolls
+Right) Siena navigates to the notebook in the browser, starts                                                              back future commands.
+the Tandem backend on her laptop, and connects it to the                                                                Apart from laboratory automation, formal methods can also
+projector and CNC mill. She works through the notebook to                                                                   guide crafters without expertise in creating foundation-pieced quilts
+replicate Florence’s workfow.                                                                                [37]. Similarly, they have been used extensively to verify VLSI chip
+
+[page 5]
+Tandem                                                                                         CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+Figure 6: Moments from Siena’s Steps in the Notebook. (1) Given the already modeled spoon, Tandem generates the outer and
+tabs that surround the spoon. (2) A completed alignment jig. (3) The main workpiece ����� after being milled to the height of
+the spoon �� . (4) The top face �� of the main workpiece ����� after milling the top-down cut. (5) The bottom face �� of the
+main workpiece ����� after milling the bottom-up cut.
+
+designs [62], robot task specifcations [32, 33], and interactive pro­    3 WALKTHROUGH: REPLICATING AN
+gramming by demonstration with robot arms [59]. In general, we      EXISTING WORKFLOW
+observe existing techniques to write programs that synchronize
+                                             We now provide a high-level walkthrough of how a fabricator like
+steps in code with physical requirements in laboratories, with quilt­
+                                                                  Siena would follow Florence’s notebook to replicate Florence’s
+ing, or with robots. Such techniques have yet to be applied to digital
+                                                          workfow; her goal is to CNC mill a spoon (Section 7). Section 4 pro­
+fabrication tasks. Tandem is a frst step towards refecting machine
+                                                                       vides a code-level explanation of how the workfow is implemented
+and material states, alongside human input, in code itself.
+                                                                         in part of the notebook.
+                                                          To start the walkthrough, Siena would need to have installed
+                                                             Tandem’s backend on her computer; then, she opens an Observable
+                                                                computational notebook [51] in her web browser; the notebook
+                                                                      contains all the source code, prose, and input elements that she uses
+                                                                         to interact with CAD/CAM tools and an AR overlay for interacting
+2.4  Augmented Reality for Fabrication                with the physical setup of materials on the mill’s bed and with
+One goal of Tandem is to help fabricators adjust physical circum­      the mill itself. Note that our implementation provides a messaging
+stances, e.g., adjust the physical setup on a milling machine or       service for the backend to communicate with the Shopbot PRSAlpha
+change the position of the machine’s tool. Tandem does so by provid­      Mill [63] that we use; to use another machine instead, the fabricator
+ing a grammar of AR-based interactions that guides the fabricator     would need a service built for that machine or custom built if one
+to carry out these physical steps (see Section 5). This functionality      does not exist.
+complements an existing body of work in fabrication and human-       Once the notebook is open, Siena proceeds through the 6 note­
+robot interaction (HRI) that leverages AR, for example: machine     book sections, which we represent in respective subsections below.
+maintenance with AR [13, 67], CNC milling with a camera feed    We present the high-level progression of these steps in Figure 4 and
+that supports direct manipulation [48], AR-supported collabora­     moments corresponding to each step in Figure 6.
+tive making with a robot arm [68], and projecting CNC machine
+parameters onto machine safety glass [52].                       3.1  Prepare the CAD File
+   Outside of CNC milling, many HRI papers leverage AR to en­
+                                                                  Siena opens the Fusion 360 CAD fle of the spoon she wants to
+hance interactions between humans and robots; Suzuki et al. [66]
+                                                                            mill in Fusion 360. While there are several approaches to two-sided
+created a taxonomy of several design dimensions for this emerging
+                                                                             milling, Tandem’s current approach uses two alignment dowels that
+space. One focus area is helping people work with understanding
+                                                                  hold the main workpiece, i.e., the piece of material being milled into
+[29] and debugging [7] printed circuit boards by projecting data
+                                                                  a spoon, in the same place after Siena fips it over to mill the second
+from schematics onto the physical boards. Follmer et al. [14] and
+                                                                               side. This means that Siena must add an extra part to her CAD
+Weichel et al. [76] both use AR to prototype interactions for re­
+                                                                                fle, which we call the outer. The outer, pictured in Figure 6 Part 1,
+turning physical 3D scan data back to a programming interface.
+                                                                    contains two precisely positioned holes for the alignment dowels
+Mahapatra et al. [43] further study pain points that fabricators
+                                                          and connects to the spoon itself using tabs. Using the notebook,
+face when working with data from existing physical constraints.
+                                                                  Siena enters the diameter of the dowels she measured and the
+AR methods have also been leveraged for mixed-reality 3D model­
+                                                             notebook automatically generates the outer in Fusion 360 CAD.
+ing [40], 3D printing [12, 54, 80], carving [20, 21, 86], laser cutting
+[47, 57], building-scale construction [83], and for providing tutorials
+for fabrication machines [23, 60, 81].                            3.2  Mill the Alignment Jig
+  These works prototype fxed interactions between a machine      Next, Siena mills the alignment jig, which holds the main workpiece
+and an AR interface. In contrast, Tandem uses programmable AR       of the spoon in place while it is being milled (Figure 6 Part 2). Using
+interfaces within a coding environment—fabricators use AR inter­      the AR overlay, the notebook guides Siena through cutting down
+actions to specify what other fabricators must do to accurately     and positioning the jig workpiece from which she will mill the jig.
+replicate a given workfow.                                    The overlay projects a rectangle onto the the CNC mill’s bed where
+
+[page 6]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Tran O’Leary et al.
+
+the stock material goes. Once the physical stock is synchronized
+with the projection, the notebook changes the overlay to a new
+projection that shows Siena where she should drill screws to fxture      viewof dowelDiam = coeffect_range ([0.1 , 2.0] , {
+                                                                     label : " Dowel Diameter ( in )" ,
+the stock to the mill’s bed. Using the dimensions gathered about        step : 0.01
+the jig workpiece, the notebook then generates a toolpath in Fusion       })
+360 CAM for the machine to mill the alignment holes in the jig
+workpiece. It then guides Siena through manually setting the zero
+                                                              Figure 7: Prompting for User Input with a Coefect Function.(the XYZ origin) on the CNC mill to match the zero assumed by
+                                                Some properties are omitted in the listing for brevity.the toolpath in CAM. Finally, the notebook generates low level
+machine instructions for the toolpath and lets Siena dispatch the
+instructions to the mill directly from the notebook. After the holes
+have been milled in the jig workpiece, Siena presses the dowels      overlay prompts Siena to fip the workpiece in this direction accord­
+into place to complete the jig.                                        ing to �®, which was set previously. Siena then mills the bottom-up
+                                                                    cut (Figure 6 Part 5), removes the main workpiece from the mill,
+                                                           and separates the spoon from the tabs, concluding the workfow.
+3.3  Mill the Main Workpiece to the Correct
+    Height                                               4  IMPLEMENTING A WORKFLOW USING
+Next, Siena moves to the main workpiece and mills it down to the     TANDEM
+exact height of the spoon that will be milled. She mostly repeats
+                                                         To better describe how Florence uses Tandem’s API to implement
+the same steps she took with milling the alignment jig except for
+                                                                  her workfow as a notebook for Siena to use, we walk through the
+using the main workpiece. However, because the mill will remove                                                                code for the frst two sections of the notebook1 : preparing the CAD
+all material above a certain height, she must be careful to screw the
+                                                           model and milling the alignment jig.
+main workpiece to the bed so that the screws lie below the lowest
+cut that the mill will make. To do this, Tandem uses counterbores
+                                                         4.1  Prepare the Model in CADthat position the top of a screw lower than the top of the material
+that it is screwed into, as shown in Figure 6 Part 3 post-milling. The      In our implementation, the notebook communicates, for both CAD
+notebook calculates the depths and locations of the counterbores     and CAM functionality, with Autodesk Fusion 360. We assume that
+that Siena needs to make and projects a visual guide using the AR      Siena has already modeled the object she wishes to fabricate in
+overlay (Figure 12 Right).                                          Fusion 360. Then, she uses the notebook to talk directly to Fusion
+                                                              360 and make necessary adjustments for two-sided milling. For
+                                                                   example, the notebook prompts her to measure the diameter of two
+3.4  Mill Alignment Holes in the Main                                                             dowel to be used to hold the workpiece in place during milling. To
+    Workpiece                                        do this, the notebooks uses a coefect function, which generates a
+Once the main workpiece is milled to the exact height of the spoon,      user input element; when Siena types in the diameter or adjusts the
+Siena works through steps in the notebook to mill alignment holes        slider, that value is captured in the variable dowelDiam, as shown
+in the main workpiece. This is the same as milling holes in the      in the notebook snippet in Figure 7. Since CAD and CAM state is
+alignment jig, except applied to the main workpiece.                   stored in Fusion 360, Siena can still make adjustments in Fusion
+                                                               360 and re-run any necessary efect functions from the notebook.
+3.5  Mill the Top-Down Cut (Face A)                       For all notebook snippets, the notebook cell, which contains the
+                                                                    source code, appears below the result of evaluating the code. In this
+After the four previous preparation steps, Siena is fnally ready to                                                                           case, the coeffect_range function generates the slider element
+mill the spoon itself. The notebook guides Siena through otherwise                                                                           2                                                              above and assigns the current value of the slider to dowelDiam.
+error-prone steps. First, the the notebook generates toolpaths in                                                                Then, in Figure 8, Siena sends the diameter of the dowel to Fu­
+CAM that mill the main workpiece from the “top-down” before                                                                      sion 360 to be set as a user parameter, which is a value that Fusion
+Siena fips the workpiece on the alignment jig and mills “bottom-up”                                                                 360 can reference to set the actual diameter of the hole in CAD, mu­
+from the perspective of the workpiece. Next, the notebook asks                                                                           tating the model accordingly. To do this, she uses an efect function,
+Siena to establish a designated axis of rotation �® around which          i.e., a function that generates a button that, when pressed, sends
+she will fip the part. the notebook adjusts the origins in CAM to      the value to Fusion 360. Efect functions send messages to Fusion
+match this axis. Finally, the notebook prompts the AR overlay to      360 CAD and CAM, to the AR overlay, or to the CNC mill—we refer
+preview the cut before milling so that Siena can visually confrm      to these recipients as tool applications. They take commands as ar­
+that the cut looks correct before dispatching it from the notebook;      guments, which contain parameters that dictate what the receiving
+the workpiece then looks like that shown in Figure 6 Part 4.             tool application should do; for example, Figure 12 shows commands
+                                                                         for changing the AR overlay. We generate a button that must be
+3.6  Mill the Bottom-Up Cut (Face B)
+Now, Siena has milled the spoon completely from the top down­      1The source code for the entire notebook and the Tandem backend can be found at
+                                                                             http://depts.washington.edu/machines/projects/tandem/.
+wards, but she must fip it over to mill the parts that were unreach­       2For those familiar with Observable Notebook’s input functions, coeffect_range is
+able with the workpiece’s frst orientation. To this end, the AR       an alias for Inputs.range.
+
+[page 7]
+Tandem                                                                                         CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+cmdf360_setDowelDiam = ({                                       cmdProjectJigWorkpiece = ({
+  name : " Set Outer Dowel Diameter in Fusion 360 " ,                 marks : [{
+  createParam : [{                                                      type : " box " ,
+     name : " dowelDiam ",                                               location : {
+    value : dowelDiam ,                                                     x: jigWorkpieceDimensions .x ,
+     unit : " in "                                                            y: jigWorkpieceDimensions .y
+  }]                                                                     },
+})                                                                     width : jigWorkpieceDimensions . width ,
+                                                                       height : jigWorkpieceDimensions . height
+                                                                          }] ,
+                                                                       ...
+                                                                       })
+
+effect_f360 (cmdf360_setDowelDiam )
+
+                                                                effect_sendToOverlay (cmdProjectJigWorkpiece )
+Figure 8: Mutating an External CAD Model with an Efect
+Function.
+                                                            Figure 10: Using Position and Dimensional Information to
+                                                           Generate a Command. When sent to the AR overlay, the com­
+                                             mand generates a rectangular projection on the machine’s
+                                                       bed corresponding to the values provided.
+
+viewof jigWorkpieceDimensions = coeffect_form ({                 viewof jigWorkpieceCorrect = coeffect_toggle ({
+  x: coeffect_range ([0 , envMaxXInches ], { ... }) ,                 label : " The jig workpiece is aligned with the
+  y: coeffect_range ([0 , envMaxYInches ], { ... }) ,                      projection ." ,
+  ...                                                              invalidator : jigWorkpieceDimensions
+})                                                                     })
+
+Figure 9: Combining Multiple Coefect Functions with      Figure 11: Coefect Function for Checking that the AR Over-
+coeffect_form. The function evaluates to an object contain­      lay’s Workpiece Projection Aligns with the Physical Work-
+ing the values set on the sliders as values representing the      piece.
+contingent position and dimensions of a workpiece.
+
+                                                                            holes. To properly generate the toolpath for the alignment jig, Siena
+pressed frst, rather than simply sending the value, because Observ­                                                          must measure the physical material’s dimensions and location.
+able Notebook is a live programming environment that frequently                                                            To align the physical dimensions and position of ���� with code
+re-evaluates cells when related cells change. Thus, eagerly sending                                                                          in the notebook, Siena uses a coefect function (sliders) to generate a
+the values would result in extraneous messages being sent.                                                                    contingent list of dimensions and position on the mill bed (Figure 9).
+  Once Siena presses the button, Tandem knows that the model in                                                                        In Figure 10, she then uses the gathered data to construct a
+Fusion 360 has the correct user parameter for the alignment holes.                                                      command for the AR overlay (more information in Section 5). Next,
+Afterwards, the notebook walks her through several more steps,                                                                  she passes the command to an efect function to project a rectangle
+including: generating the outer, which bounds the artifact to be                                                                       of light corresponding to the contingent dimensions via the AR
+milled; generating the alignment holes in the outer; and generating                                                                          overlay, as shown in Figure 12 Photo 1.
+tabs that connect the outer to the artifact. At the end of this note­                                                                      Siena iterates by changing the dimensions on the sliders and/or
+book section, the CAD model is ready to be transformed through                                                                        repositioning or cutting down the jig workpiece. After this iterative
+CAM into toolpaths that dictate the mill’s motion.                                                                         process, the AR projection, representing the dimensions sent from
+                                                                     the notebook, matches the top of the physical jig workpiece. Siena
+4.2  Mill the Alignment Jig                               then checks a box generated by a coefect function (Figure 11) so
+The alignment jig consists of a fat sheet of wood (the jig workpiece       that the function now evaluates to true; this result can subsequently
+����) with two dowels that are press-ft into respective alignment      be used in an assertion (see Section 6).
+
+[page 8]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Tran O’Leary et al.
+
+  Once the dimensions and position in the notebook are matched      four point transforms, Tandem computes a homography that en­
+with the physical setup, the rest of the section generates a CAM      sures that marks appear at the correct � and � location on the bed
+setup with this information, helps Siena zero the tool according to       at depth � = 0. For greater depths, i.e., marks projected on a work­
+                                                                                                                                   �
+the CAM setup, fxtures ����, generates a toolpath from the setup,       piece, we downscale the projection by a factor of 1 − ����� where
+and dispatches the cutting job.                                      � is the thickness of the workpiece and ����� is the distance from
+                                                                     the projector’s lens to the machine bed. With this relatively simple
+5 THE AR OVERLAY                                          calibration technique, we found that test marks projected where
+                                                                       precise within 3mm of the specifed position. More sophisticated  The preceding programming examples show how Florence pro­
+                                                                   techniques could reduce this margin of error.grams the AR overlay to let Siena “read from” and “write to” the
+state of the physical setup. Through a declarative syntax, Florence
+writes code to help Siena position a workpiece, drill fxture screws at
+designated points, double-check machine zeroes, and more. Specif­    6  PHYSICAL DIGITAL ASSERTIONS
+ically, the AR overlay is an interface projected from a projector    When implementing her workfow in Tandem, Florence wants to
+mounted above the CNC mill onto the mill’s bed. We implemented      prevent future fabricators like Siena from encountering the same
+the AR overlay as a standalone web page whose appearance changes      errors she did. As with any novel fabrication workfow, errors
+based on overlay commands (see below) sent from the notebook.        arise from many sources: digital logic, material behavior, artifact
+                                                           geometry (CAD), manufacturing settings (CAM), and setups on
+5.1  Overlay Grammar                                       the physical machine. Further, many errors arise from mismatched
+                                                              assumptions between these disparate factors. For example, CAM
+Siena interacts with the AR overlay by sending commands in JSON
+                                                                 software may assume a given coordinate space origin (the zero),syntax to Tandem’s backend. A command consists of projected
+                                                                 but the zero assumed by the fabricator in their physical setup ismarks, which help her complete a step in the notebook. A mark
+                                                                   diferent (see Figure 16). Errors with novel workfows can range
+could be an outline of where she should place the stock, a crosshair
+                                                            from being time-consuming at best to catastrophic at worst.indicating where the center, or zero, is, or a more complex visu­
+                                                            To solve this problem, Tandem lets workfow implementers like
+alization, such as the toolpath of certain steps, like surfacing the
+                                                                     Florence write physical-digital assertions in the workfow’s code. Instock. For each step in the notebook, Siena can send a group of
+                                                                           digital-only programs, assertions check whether a predicate evalu­marks to the projector using the “Send to Overlay” button, which
+                                                                           ates to true, and, if not, typically halts program execution; for exam­
+appears after calling the respective efect function. The overlay and
+                                                                        ple the Python statement assert material_thickness > 0 willnotebook together provide visual and text directions on how to
+                                                                             raise an exception at runtime if the variable material_thickness
+accurately complete each step needed for the workfow.
+                                                                                           is less than zero. Assertions are available in most modern program­
+  The code snippets included in Figure 12 show the syntax fab­
+                                                       ming languages, including some end user programming environ­ricators use to create diferent overlay commands to send to the
+                                                          ments [5]. The goal of physical-digital assertions is to extend theprojector. Florence specifes several properties in the command
+                                                                 reach of assertions from digital-only code to now include fabrica­for Siena, e.g., the type of mark, mark location, and arguments to
+                                                                        tion workfows.pass to the overlay. For example, for the screwDepth annotation,
+stock thickness and model height are both needed to calculate a
+safe drilling depth.
+                                                         6.1  Example Assertions
+5.2  Toolpath Visualizations                     We briefy walk through examples of how Florence notices where
+                                                               she can write assertions and how she does so in Tandem. As a
+One important mark for overlay commands is toolpath, which
+                                                                 simple example, Florence wants to let fabricators know to install
+projects a visualization of the toolpath for a certain step in the
+                                                               a quarter-inch fat end mill before milling the alignment jig. In­
+milling workfow. For example, Figure 14 shows an overlay for
+                                                                                 tuitively, Florence wants to make sure that Siena and any other
+milling the main workpiece down to the correct height. We imple­
+                                                                         fabricators using the notebook mill the alignment jig only if they
+mented the “toolpath” mark by extending techniques proposed in
+                                                              have frst installed the correct tool. Equivalently, we can say that the
+previous work on AR toolpath visualization [72]. Figure 13 shows
+                                                               code that mills the jig executes only when a prior tool installation
+two overlays corresponding respectively to the roughing and fn­
+                                                                        assertion evaluates to true.ishing passes for �� for the propeller.
+                                                        As basic tool change assertion, Florence writes her precondi­
+                                                                       tion as a predicate in Javascript code as shown in Figure 15. As
+5.3  Calibrating the Overlay                             with other calls to coeffect_toggle, the notebook generates a
+To calibrate the overlay for her machine-projector setup, at the      checkbox with a label instructing Siena to check the box only if she
+beginning of the notebook, Siena projects a calibration rectangle      has manually changed the tool to the specifed end mill. Because
+onto the CNC mill’s bed. She sets the position and dimensions of     coeffect_toggle evaluates to true if the checkbox is checked and
+the rectangle to match a ground truth rectangle on the mill’s bed;       false otherwise, mainEndMillInstalled is a valid predicate. In an
+the rectangle should encompass the area in which she will place      adjacent notebook cell, Florence can also describe in prose why her
+workpieces. Siena then drags the distorted projected rectangle’s      precondition is necessary, e.g., to prevent leftover material that can
+corners to match the ground truth rectangle on the bed. From these       result from drilling the jig with a ball end mill.
+
+[page 9]
+Tandem                                                                                         CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+projectMainStock = ({                    projectMainZero = ({                     projectMainScrewHoles = ({
+  name : " Main Stock Bounds ",                name : " Preview XY Zero ",                  name : " Main Screw Holes ",
+  marks : [{                                 marks : [{                                 marks : [{
+     type : " box ",                               type : " crosshair ",                        type : " sectionAnnotation ",
+    location : {                               location : mainZero                       annotation : " screwDepth ",
+       x: mainStock .x ,                       },                                          location : { ... },
+       y: mainStock .y                           {                                             args : {
+     },                                         type : " box ",                                stockDepth : m. thickness ,
+     width : mainStock . width ,                  outline : true ,                             modelDepth : modelHeight
+     height : mainStock . height                 location { ... }                             }
+   }]                                           }]                                           }]
+})                                           })                                           })
+
+Figure 12: Example Overlay Commands on the Physical Setup (top) and the Command Syntax (bottom). (1) Projecting a red
+rectangle with the same dimensions as the stock helps the user place the stock correctly on the bed before milling. (2) Projecting
+a crosshair at the center (or zero) of the stock helps the user zero the machine at the center of the stock, as assumed in a
+corresponding CAM setup. (3) The screwDepth annotation generates lines that show the top/bottom surfaces of the stock and
+drill bit as well as a label that indicates how deeply the user must drill the screws when securing the stock to the bed before
+milling.
+
+    Figure 13: Toolpath Visualizations for the Roughing (left) and Finishing (right) Milling Passes for �� of the Propeller.
+
+Figure 14: Preventing Leftover Stock while Milling the ����� to the �� . (1) Slight deviations in the physical position of ����� ,
+versus the ideal position, can cause leftover “slivers” of unmilled stock. (2) A screenshot of the web interface for the AR overlay
+with a visualization of the toolpath for cutting down to �� . The red boundary is the calculated boundary of ����� , and the green
+lines represent the path of the end mill. The fabricator adjusts the “stock ofset” option in CAM to increase the bounds of the
+green lines beyond the red boundary. Too little ofset results in unmilled stock, while too much results in wasted time spent
+milling air. The entire rendering in the web interface is warped using an empirically gathered perspective transform to account
+for the positioning of the projector above the machine. (3) The overlay projected onto ����� . (4) ����� after being milled with
+the corrected toolpath.
+
+[page 10]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Tran O’Leary et al.
+
+   Florence then passes mainEndMillInstalled as an argument         Assertions can be more or less useful depending on their im­
+alongside other predicates to the requires function which eval­     plementation in code. For example, Florence could improve the
+uates to true exactly when all the predicates evaluate to true. As      simple checkbox that Siena checks to verify that the correct tool is
+shown in Figure 17, the result of requires is thus a “checklist” of       installed. Namely, she could implement a model that uses computer
+preconditions that must be fulflled before Siena can a run the jig      vision to classify the currently installed tool3. In addition, rather
+milling step on the physical machine. She passes the result to the      than using a hard-coded end mill, Florence could query the current
+efect function effect_sendToMill; if precondFinishing evalu­   CAM setup’s designated tool using a coefect function. Currently,
+ates to false, then the button generated by effect_sendToMill      predicates primarily rely on user verifcation such as checkboxes
+will be disabled to prevent error-prone milling.                         to “sense” physical state; this sufces for many types of assertions
+   Altogether, combination of requires and an efect function    we encountered. Still, in future work, we intend to leverage sensor
+comprises a physical-digital assertion. Florence then repeats the       data, such as video feed, touch sensors, and audio data to automati­
+process for each milling step in the notebook, frst writing pred­      cally satisfy or invalidate assertions based on empirical data (see
+icates that are specifc to each step, then combines them using      subsection 8.2).
+requires whose resulting value she passes to each efect function.          Finally, assertions are not meant to be absolutely binding. Like
+  As a more complicated example, consider the fnal predicate in     any programmer, Siena can check of, rewrite, or remove an asser­
+Figure 17, “CAM zero matches physical zero.” This predicate means       tion if she fnds her own working style is at odds with an assertion
+that the origin used in the CAM setup—where the point (0, 0, 0)       that Florence implemented. Even in this case, Florence’s assertion
+is assumed to be in relation to the stock material—must match         still serves as a “heads up” and Siena can add the assertion back in
+the true physical location at which the machine was zeroed (see       later if needed. Also, we note that physical-digital assertions are
+Figure 16). To zero the machine, Siena must frst move the tool      not the same as design rule checks that occur solely within CAD
+head to the desired location and then run the zeroing command on      or CAM, e.g., checking for collisions while simulating a toolpath.
+the mill, which sets the location to (0, 0, 0). This establishes a local       Instead, these assertions concern potential errors that cross between
+coordinate system relative to the stock material, while the world      physical setup and CAD/CAM, such as synchronizing the zero in
+coordinate system remains relative to the unchanging machine bed.   CAM with the zero set on the machine.
+  To implement this predicate, Florence must check that the origin
+used in the CAM setup visually matches the zero set in hardware    7  DEMONSTRATIONS
+using the overlay and user confrmation. To do so, she writes an                                                        To demonstrate Tandem, we (the authors) used our two-sided
+efect function to safely move the mill’s tool to the zero currently                                                                       milling program to mill four artifacts: a propeller, a spoon, a bowl,
+in hardware. The notebook then prompts fabricators like Siena to                                                          and a printed circuit board (PCB). As we fabricated each artifact,
+visually compare the current position of the tool in hardware with                                                 we documented the challenges we faced, e.g., the spoon snapping
+the zero assumed in the CAM setup; Siena checks the predicate’s                                                                during a roughing operation. To prevent other fabricators from
+checkbox to confrm a visual match.                                                                  encountering these same errors, we formalized assertions for each
+                                                                      object or implemented additional notebook functionality to sup­
+6.2  Scope and Limitations of Assertions                                                                   port future notebook users. Again, in all cases, we assume that
+The goal of assertions is to allow Florence to prevent a large set of      the fabricator has already designed an initial 3D model or PCB
+predictable errors from occurring when Siena uses the notebook      layout of the artifact they wish to produce since Tandem focuses
+by explicitly including checks and preconditions in the notebook’s     on post-modeling steps of the workfow.
+code. Just like in digital-only code, assertions cannot prevent all
+errors. In Tandem’s case, assertions focus on errors that are easily     7.1  Propeller
+preventable as long as Siena is made aware of prerequisite steps such                                              We frst fabricated a drone propeller with extremely thin blades (Fig­
+as mismatched CAM zeros, tool changes, and material positioning.                                                                  ure 19) that are difcult to mill (4.7mm thick, 248mm total length).
+While these checks may be "trivial" to those experienced with a                                                             Because the propeller was relatively long and thin, it was prone
+given workfow, they are easily missed as workfows grow more                                                                       to heavy vibration during the bottom-up cuts. Further, we had to
+complex or deviate from techniques that Siena is used to.                                                                ensure that the line through the alignment holes was completely
+                                                                             parallel to the machine’s y axis to avoid moving the alignment jig
+                                                                          post-fabrication. In one instance, having both a misaligned align­
+                                                        ment axis and insufcient tabs tore through a blade (Figure 3, 3).
+                                                           To minimize the chance of tear-out occurring while milling the
+viewof mainEndMillInstalled = coeffect_toggle ({                  thin blades, we established two assertions: (1) there must be four
+  label : 'The 1/4" flat end mill is installed . '                  tabs holding the propeller to the outer, two at the blade tips and  invalidator : [
+    surfacingEndMillInstalled ,                              two at the center of the propeller, and (2) the alignment holes must
+    ballEndMillInstalled ]                                     be axis aligned. To implement the frst assertion, we simply ask in
+})
+                                                                     the notebook whether the fabricator has manually created four tabs
+
+Figure 15: A basic predicate that prompts the fabricator to      3On CNC mills with automatic tool changers, Florence could design an assertion by
+                                                                                 querying the machine’s hardware for the current tool. However, on more common
+manually check that a given end mill is installed.                       mills without automatic tool changers, more work is required on the notebook side.
+
+[page 11]
+Tandem                                                                                         CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+                                                                                                                                                                                                                                                          �®Figure 16: Potential errors resulting from difering origins between a CAM setup and a physical setup. (Left) A CAM setup ��
+where the origin (“zero”) is designated as the center of the stock on the x and y axes (red), and a CAM setup � ��® where the origin
+is designated as a constant location on the machine bed (blue). (Right) assuming ���® , if the fabricator sets the physical zero �®1 at
+the top left of the stock, the mill will cut through only half of the stock. Similarly, assuming ���® , with �®2 as the physical zero,
+the mill will crash catastrophically into the stock and the bed. Assuming � ��® , if the fabricator zeros on the stock at �®3, then the
+mill will instead cut air far from the stock.
+
+viewof preJig = requires (" Mill Alignment Jig ", [
+  [" The 1/4 -inch flat end mill is installed ",
+     () => jigEndMillInstalled ],                               Figure 18: Minimum Thickness Assertion. From the note­
+  [" Diameter entered into CAD " , existsDowelDiam () ],           book, an efect function enables Fusion 360 CAM’s section
+  [" CAM setup generated " , jigSetup ],                            analysis tool and prompts the fabricator to inspect the mini­
+  [" Alignment jig workpiece fixtured ",
+    jigWorkpieceFixtured ],                      mum thicknesses of the XZ cut planes. After inspecting this,
+  [" CAM zero matches physical zero " , checkJigZeros ()]          the fabricator checks a checkbox in the notebook, which re­
+])                                                           turns true, fulflling the assertion.
+
+  Figure 17: Preconditions for milling the alignment jig.                                                                            (see Figure 20). Despite creative placement of tabs, we found that if
+                                                         any part of the spoon’s handle was below a minimum thickness,
+                                                                    the spoon bowl would tear out during milling.
+in CAD; to implement the second, we projected the location of the
+                                                          To counteract this, we developed an assertion that enforces a
+alignment holes as calculated earlier in the notebook, alongside a
+                                                     minimum thickness requirement along the longest axis of the spoon,line representing the axis of rotation �®. Using a coefect function, we
+                                                                          in our case, the y axis. Formally, we express this assertion as check­
+manually checked whether the true alignment holes corresponded
+                                                                     ing the intersection of the XZ cut plane with the spoon at all points
+with the projected locations; if excessive deviation is observed, we
+                                                        on the y axis through the body of the spoon:
+added code in the notebook bridge to guide the user to re-mill
+the alignment holes. Finally, using the precondition function, we           ∀����� ≤ �� ≤ �����  : ���� (� ∩ ����� (�� )) ≥ ����,
+required both checks before a fabricator could begin the top-down     where � is the body denoting the artifact, in this case the spoon,
+and bottom-up cuts.                                               ����� (�� ) is the XZ cut plane with its origin at (0,�� , 0), ���� is
+                                                                    the minimum thickness (dimension in the z direction) of the inter­
+7.2  Spoon                                                         section of the cut plane and the artifact, and ���� is a user-defned
+Compared to the propeller, fabricating the spoon raised additional     minimum thickness value.
+challenges due to its asymmetrical form in the XZ plane; it has a       To implement this assertion, we added code in the notebook
+low, shallow bowl with a long, thin handle that rises up vertically      bridge that analyzes the CAD model in Fusion 360. For now, it opens
+
+[page 12]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Tran O’Leary et al.
+
+         Figure 19: The Propeller Milled from Fir.
+
+the model in section analysis mode (Figure 18) and asks the user
+to manually verify that the the minimum thickness is met. In the
+                                                                        Figure 20: A Spoon Milled from Fir.
+future, we aim to fully automate this process in the tool application.
+We added this assertion before fabricators mill anything at all; if
+their model is too thin, the notebook will prompt them to edit it in                                                                with a Duet2 control board [9] connected directly to the fabricator’s
+CAD to conform to a minimum thickness requirement.                                                             computer over a single-pair Ethernet connection. To communicate
+                                                                          directly with the mill, we added additional functionality to the
+7.3  Plywood Bowl                                                       Tandem backend to forward HTTP requests sent from the notebook
+Next, we milled a bowl out of a glued stack of plywood. The bowl’s       directly to the Duet2 control board.
+design features multiple layers of laminated wood in its profle
+(Figure 21). We chose the bowl as a larger artifact to mill than the    8  LIMITATIONS AND FUTURE WORK
+previous two, too large, in fact, to mill on most conventional mills
+                                                         8.1  Characterizing and Formalizing Materialfor metal. It measures 300mm wide, 250mm long and 38mm tall.
+   Accordingly, we faced challenges of scale and size. First, unlike         Behavior
+one-sided milling, the maximum thickness of any millable artifact      Currently, Tandem uses standard techniques for accommodating
+is limited by the maximum length below the collet of the shortest      material constraints. For example, if a fabricator uses Tandem to
+end mill. To prevent fabricators from realizing this too late during      generate a setup for milling a step, Tandem sets the feed and speed
+the milling process and then needing to start over, we implemented      values of the mill to an appropriate default for the given material,
+additional checks in the form of a coefect function that asks for the      such as soft wood like fr, hard wood, or plywood. Thus, some
+maximum depth-below-holder values for all end mills to be used      material-specifc assertions are possible; for example, a notebook
+during the process. The coefect function then checks the height of      could prompt the user to verify that they are milling wood and not
+the model and warns the user if the model is too tall for the given     foam for fne detailing work.
+end mills.                                                        However, fabricators often need to experiment with settings like
+   Second, the main workpiece must itself be fabricated in advance      feed and speed depending on the actual results that they obtain
+from pieces of plywood cut from larger stock; we provided ad­     with their mill given a certain material. Tandem does not yet sup­
+ditional functionality for generating the CAD and CAM to mill      port automatic adjustment of parameters based on the observed
+stackable pieces to create the main stock. Namely, for a desired      response of a workpiece being milled. To address this, in future
+artifact thickness �� and plywood thickness �� , we mill exactly �      work, we plan to include support for gathering empirical data about
+pieces from the larger stock, where                                   material response. For example, for milling a propeller, Tandem
+                              ��                                  could support a fabricator like Florence in helping future fabricators
+                      � = ⌈    ⌉,                                     like Siena select an appropriate feed rate for milling the ends of                              ��
+                                                                   the propeller blades, which are prone to excess vibration. In this
+which results in the minimal necessary thickness of the workpiece       case, Tandem would generate several thin test cuts, each milled
+that must be wasted by milling down to artifact height ��             with a diferent feed rate. Tandem would prompt Siena to select
+                     ������� = ��� − �� .                          a rate that does not result in breakage yet is not excessively slow.
+                                                          Her selection would then fulfll an assertion that Siena must select
+7.4  Printed Circuit Board                              an appropriate feed rate for milling the propeller blades.
+As a fnal example, we implemented two-sided milling of a diferent
+                                                         8.2  Automatically Sensing Manualtype of artifact: printed circuit boards (PCBs). We implemented
+a separate notebook program that works with a PCB layout in         Interventions
+Fusion 360 standalone 3D models. Our notebook program takes a     The need for material characterization raises another opportunity
+3D model that Fusion 360 generates from the fabricator’s PCB layout       for future research: integrating sensing into Tandem programs.
+(Figure 22) as input and generates the following CAM operations to       Currently, coefect functions rely on manual verifcation that a fab­
+dispatch to the mill, in order: cutting traces on the top layer, drilling       ricator enters into the notebook by means of user interface elements.
+through-holes, cutting traces on the bottom layer, and cutting out      This approach ofers some benefts, including prompting fabricators
+the outline of the entire board.                                         to physically intervene and identify the state of a physical setup
+   For milling PCBs, we used the Clank open-source small-format       at a tactile level. Further, in most cases, measuring electrical and
+mill [58], which has a static bed and space above the tool carriage      thermal properties of a material requires manual inspection with a
+where we mounted a mini laser projector. We controlled the mill      multimeter or thermometer, respectively. Yet, manual verifcation
+
+[page 13]
+Tandem                                                                                         CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+Figure 21: A Bowl Milled from a Stack of Plywood. Because
+the bowl is ellipsoidal, it cannot be turned on a lathe and
+must be milled.
+
+                                                              Figure 22: A Simple Two-Sided Printed Circuit Board Milledcan be slow, cumbersome, and difcult to characterize features such
+                                                         with Tandem Using a Modifed Notebook.as electrical properties or heat.
+  An important future line of work, then, would be integrating
+automated sensing into Tandem programs. One important sensor
+                                                                            fabricators like Siena adjust feed, extrusion, and pauses at diferent
+would be a camera; though we initially explored camera-projector
+                                                                    points in the toolpath. Florence would design the notebook to
+interactions for the AR overlay, we decided to focus solely on man­
+                                                                     progressively print more complex parts of a wireframe, starting
+ual interventions for the scope of this paper. In future work, we
+                                                              with a single triangle, moving to a surface of triangle, and fnally
+plan to leverage camera support to automate some assertions, such
+                                                                       to concentric slices of the model. Florence would use assertions
+as fnding the position and geometry of a workpiece on the machine
+                                                                       to ensure that Siena debugs and fabricates simpler constructions
+bed. Other techniques like speckle sensing [11] or motor torque
+                                                                   before moving on to more intractable ones. Florence could also
+monitoring [42] could aid novices in setting reasonable initial feed
+                                                                use assertions to analyze the model’s feasibility for the Wireprint
+and speed values like in the example above. Sensing would also let
+                                                                 approach; for example, an assertion could reject geometries with
+fabricators program workfow-specifc versions of runtime mon­
+                                                                overhangs or non-concentric parts and ask the fabricator to redesign
+itoring, e.g., pausing a CNC mill if a workpiece deviates from its
+                                                                  those parts. Finally, while AR functionality would likely not be
+fxturing. We envision a larger body of work that explores imple­
+                                                                      useful for the Wireprint workfow, it could be useful for novel
+menting closed-loop control for fabrication (e.g., as explored by
+                                                  3D printing workfows that involve precisely printing on existing
+Piovarči et al. [56]) in Tandem.
+                                                                  geometries [8, 28].
+
+8.3  Generalization to Non-Milling Fabrication
+                                                         8.4  Notebooks versus External tools
+    Techniques
+                                                       The beneft of the notebook is that Florence can lay out her steps
+Though we designed and implemented Tandem as a platform for any                                                                      sequentially so that Siena can follow along in one environment
+experimental digital fabrication workfow, this paper focuses only                                                               without the additional cognitive load of managing many applica­
+on two-sided CNC milling, a subtractive manufacturing workfow.                                                                       tions at once. Though the notebook uses Tandem’s API to read
+The single-workfow focus let us describe Tandem’s functionality                                                          and write to Fusion 360, the actual state of the CAD model and
+in all the complexity that this single workfow entails. However,                                         CAM setups still lies outside of the notebook. Siena is free to make
+other experimental workfows, such as those mentioned in Section 2,                                                                   adjustments to CAD and CAM in Fusion 360 itself, independently of
+navigate diferent physical-digital mismatches than those faced here.                                                                     the notebook’s instructions. Still, we could imagine a future where
+Nonetheless, this limitation also highlights a strength of Tandem:                                           CAD and CAM functionality were part of the notebook itself; for
+fabricators can program their own workfows and tests that are                                                                 example, a fabricator could simply call a function to open a CAM
+specifc to additive manufacturing and laser cutting.                                                             environment within the notebook. Some tools provide basic CAD
+  As an example, we briefy discuss how Tandem could help a                                                                         functionality for web environments [53] and even for Jupyter [30]
+fabricator like Florence implement an experimental 3D printing                                                                  computational notebooks [26, 61]. Unfortunately, two-sided milling
+technique, Wireprint, as a notebook [46]. Wireprint is a technique                                                                            called for more mature CAD and CAM functionality than these tools
+for 3D printing a wireframe of an object, rather than an entire                                                                         ofer. Ideally, future versions of Fusion 360 could support embedded
+solid body; the approach is difcult to replicate and has not yet                                            CAD and CAM windows inside notebook environments. Alongside
+seen widespread adoption4. The approach involves several steps:                                                                Fusion 360, future fabricators could expand Tandem’s backend to
+designing a geometry in CAD that is feasible with the approach,                                                                         interface with 3D printing-specifc CAM, such as Cura, Formlabs
+generating wireframe triangles from the geometry, and adjusting                                                               PreForm, or Slic3r, all of which have respective APIs [1, 16, 73].
+the printer’s feed, extruder, and pause parameters.
+  Using Tandem, Florence could write efect functions that bring     8.5  Encouraging Practice and Debugging Skills
+the CAD model into the notebook as an STL before passing it
+                                                       The goal of Tandem is to perform all the major steps of a digital
+into the toolpath generation algorithm. She would then write code,
+                                                                           fabrication workfow from a single program and check that prereq­
+possibly using graphical elements from coefect functions, that help
+                                                                                uisites are satisfed during the workfow. It thus complements, not
+4While some forms of the Cura slicer have a wireframe option, the algorithm difers       replaces, the need for craft-specifc knowledge and hands-on tool
+from that proposed by Mueller et al. and is difcult to tune within Cura alone.           education. The notebook scafolds Siena’s understanding of why
+
+[page 14]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Tran O’Leary et al.
+
+she must do something and how the workfow works and how to          [8] Xiang ’Anthony’ Chen, Jeeeun Kim, Jennifer Mankof, Tovi Grossman, Stelian
+avoid errors. Future iterations of fabrication-as-reproducible note­            Coros, and Scott E. Hudson. 2016. Reprise: A Design Tool for Specifying, Gen­
+                                                                                                     erating, and Customizing 3D Printable Adaptations on Everyday Objects. In
+books could include extra steps for encouraging debugging [41]              Proceedings of the 29th Annual Symposium on User Interface Software and Technol­
+and practice [38].                                                                           ogy. ACM, Tokyo Japan, 29–39.  https://doi.org/10.1145/2984511.2984512
+                                                                                                  [9] David Crocker. 2023. Duet 3D.  https://www.duet3d.com/
+                                                                                            [10] Audrey Desjardins and Timea Tihanyi. 2019. ListeningCups: A Case of Data
+9  CONCLUSION                                                                        Tactility and Data Stories. In Proceedings of the 2019 on Designing Interactive
+Through sustained attention to an example experimental workfow—            Systems Conference (DIS ’19). Association for Computing Machinery, New York,
+                                                                                  NY, USA, 147–160.  https://doi.org/10.1145/3322276.3323694
+two-sided CNC milling—we have shown why reproducing work­        [11] Mustafa Doga Dogan, Steven Vidal Acevedo Colon, Varnika Sinha, Kaan Akşit,
+fows is unexpectedly complicated yet crucial for research and           and Stefanie Mueller. 2021. SensiCut: Material-Aware Laser Cutting Using Speckle
+                                                                                          Sensing and Deep Learning. In The 34th Annual ACM Symposium on User Interface
+practice. Through Tandem, we addressed this issue by making shar­             Software and Technology (UIST ’21). Association for Computing Machinery, New
+ing experimental workfows more like sharing code. Tandem breaks             York, NY, USA, 24–38.  https://doi.org/10.1145/3472749.3474733
+the diferent parts that must occur into programmable components:        [12] Eythor R. Eiriksson, David B. Pedersen, Jeppe R. Frisvad, Linda Skovmand,
+                                                                                            Valentin Heun, Pattie Maes, and Henrik Aanæs. 2017. Augmented Reality In­
+changes to the design of 3D models, changes to the movements              terfaces for Additive Manufacturing. In Image Analysis, Puneet Sharma and
+of machines, control of machines themselves, and the setup of the              Filippo Maria Bianchi (Eds.), Vol. 10269. Springer International Publishing, Cham,
+physical environment as necessitated by decisions in software. Tan­            515–525.  https://doi.org/10.1007/978-3-319-59126-1_43 Book Title: Image Anal­
+                                                                                                       ysis Series Title: Lecture Notes in Computer Science.
+dem programs explicitly include unspoken preconditions that allow        [13] Steven Feiner, Blair Macintyre, and Dorée Seligmann. 1993. Knowledge-based
+future fabricators to safely carry out and modify workfows, rather           augmented reality. Commun. ACM 36, 7 (July 1993), 53–62.  https://doi.org/10.
+                                                                                          1145/159544.159587
+than leave this knowledge as informal lore passed down only in        [14] Sean Follmer, David Carr, Emily Lovell, and Hiroshi Ishii. 2010. CopyCAD:
+machine shops and makerspaces.                                                Remixing Physical Objects with Copy and Paste from the Real World. In Adjunct
+   Overall, Tandem challenges an unsustainable status quo of a             Proceedings of the 23Nd Annual ACM Symposium on User Interface Software and
+                                                                                         Technology (UIST ’10). ACM, New York, NY, USA, 381–382.  https://doi.org/10.
+workfow as an abstract concept spread across multiple pieces of             1145/1866218.1866230
+software and physical assumptions. Instead, Tandem provides the        [15] Jack Forman, Mustafa Doga Dogan, Hamilton Forsythe, and Hiroshi Ishii. 2020.
+computational “glue” for concrete implementations of fabrication              DefeXtiles: 3D Printing Quasi-Woven Fabric via Under-Extrusion. In Proceedings                                                                                                       of the 33rd Annual ACM Symposium on User Interface Software and Technology
+research. Through programming, Tandem unites disparate require­            (UIST ’20). Association for Computing Machinery, New York, NY, USA, 1222–1233.
+ments for experimental fabrication in HCI and encourages a holistic,             https://doi.org/10.1145/3379337.3415876
+                                                                                            [16] Formlabs. 2023. PreForm.  https://formlabs.com/software/#preform
+reproducible notation of physical-digital labor.                                 [17] Frikk Fossdal, Rogardt Heldal, and Nadya Peek. 2021. Interactive Digital Fabrica­
+                                                                                                tion Machine Control Directly Within a CAD Environment. In Symposium on
+ACKNOWLEDGMENTS                                                    Computational Fabrication (SCF ’21). Association for Computing Machinery, New
+                                                                                               York, NY, USA, 1–15.  https://doi.org/10.1145/3485114.3485120
+We thank the anonymous reviewers whose insightful critique on        [18] Frikk H Fossdal, Vinh Nguyen, Rogardt Heldal, Corie L. Cobb, and Nadya Peek.
+an earlier manuscript helped us revise and produce a more cogent              2023. Vespidae: A Programming Framework for Developing Digital Fabrication
+                                                                            Workfows. In Proceedings of the 2023 ACM Designing Interactive Systems Con­
+paper for publication. We also thank Sandy Kaplan for her incisive              ference (DIS ’23). Association for Computing Machinery, New York, NY, USA,
+editing and feedback on earlier drafts of the paper. Finally, this             2034–2049.  https://doi.org/10.1145/3563657.3596106
+work was graciously supported by the National Science Foundation        [19] Andrew Gleadall. 2021. FullControl GCode Designer: Open-source software for
+                                                                                           unconstrained design in additive manufacturing. Additive Manufacturing 46 (Oct.
+(award #2024435) and by the Alfred P. Sloan Foundation.                          2021), 102109.  https://doi.org/10.1016/j.addma.2021.102109
+                                                                                            [20] Ammar Hattab and Gabriel Taubin. 2019. Interactive Fabrication of CSG Models
+REFERENCES                                                                  withTangible,AssistedEmbedded,Carving.andIn EmbodiedProceedingsInteractionof the Thirteenth(TEI ’19).InternationalAssociationConferencefor Comput­on
+ [1] Alessandro Ranellucci. 2023. Slic3r - Open source 3D printing toolbox.  https:             ing Machinery, New York, NY, USA, 677–682.  https://doi.org/10.1145/3294109.
+      //slic3r.org/                                                                       3295644
+ [2] Fabien C. Y. Benureau and Nicolas P. Rougier. 2018. Re-run, Repeat, Reproduce,        [21] Ammar Hattab and Gabriel Taubin. 2019. Rough carving of 3D models with
+     Reuse, Replicate: Transforming Code into Scientifc Contributions. Frontiers in              spatial augmented reality. In Proceedings of the ACM Symposium on Computa­
+     Neuroinformatics 11 (2018).  https://www.frontiersin.org/articles/10.3389/fninf.              tional Fabrication (SCF ’19). Association for Computing Machinery, Pittsburgh,
+     2017.00069                                                                             Pennsylvania, 1–10.  https://doi.org/10.1145/3328939.3328998
+ [3] Bray Lab Contributors. 2023.  Flip-Cut (2 Sided Milling) Instructions – Bray        [22] Ian Holland and Jamie A. Davies. 2020. Automation in the Life Science Research
+     Lab.  https://sites.tufts.edu/bray/theshop/cnc-router/fip-cut-2-sided-milling­             Laboratory. Frontiers in Bioengineering and Biotechnology 8 (2020).  https://www.
+      instructions/                                                                                  frontiersin.org/article/10.3389/fbioe.2020.571777
+ [4] Leah Buechley and Ruby Ta. 2023. 3D Printable Play-Dough: New Biodegrad­        [23] Gaoping Huang, Xun Qian, Tianyi Wang, Fagun Patel, Maitreya Sreeram,
+     able Materials and Creative Possibilities for Digital Fabrication. In Proceed­           Yuanzhi Cao, Karthik Ramani, and Alexander J. Quinn. 2021. AdapTutAR: An
+     ings of the 2023 CHI Conference on Human Factors in Computing Systems (CHI            Adaptive Tutoring System for Machine Tasks in Augmented Reality. In Pro­
+      ’23). Association for Computing Machinery, New York, NY, USA, 1–15.  https:             ceedings of the 2021 CHI Conference on Human Factors in Computing Systems
+     //doi.org/10.1145/3544548.3580813                                                  (CHI ’21). Association for Computing Machinery, New York, NY, USA, 1–15.
+ [5] M. Burnett, C. Cook, O. Pendse, G. Rothermel, J. Summet, and C. Wallace. 2003.             https://doi.org/10.1145/3411764.3445283
+     End-user software engineering with assertions in the spreadsheet paradigm. In        [24] Jennifer Jacobs and Leah Buechley. 2013. Codeable Objects: Computational
+     25th International Conference on Software Engineering, 2003. Proceedings. 93–103.           Design and Digital Fabrication for Novice Programmers. In Proceedings of the
+     https://doi.org/10.1109/ICSE.2003.1201191 ISSN: 0270-5257.                            SIGCHI Conference on Human Factors in Computing Systems (CHI ’13). ACM, New
+ [6] Dan Cascaval, Mira Shalah, Phillip Quinn, Rastislav Bodik, Maneesh Agrawala,             York, NY, USA, 1589–1598.  https://doi.org/10.1145/2470654.2466211
+    and Adriana Schulz. 2021. Diferentiable 3D CAD Programs for Bidirectional        [25] Jeremiah Langston. 2020. Milling a 2 side contoured part using dowel pin indexing
+      Editing. arXiv:2110.01182 [cs] (Oct. 2021).  http://arxiv.org/abs/2110.01182 arXiv:              features (Fusion 360).  https://www.youtube.com/watch?v=nh5sYFraaBI
+     2110.01182.                                                                            [26] JupyterCAD Development Team. 2023. JupyterCAD — JupyterCAD documenta­
+ [7] Ishan Chatterjee, Tadeusz Pforte, Aspen Tng, Farshid Salemi Parizi, Chaoran               tion.  https://jupytercad.readthedocs.io/en/latest/
+     Chen, and Shwetak Patel. 2022. ARDW: An Augmented Reality Workbench        [27] Jun Kato and Masataka Goto. 2017. f3.js: A Parametric Design Tool for Physical
+      for Printed Circuit Board Debugging. In Proceedings of the 35th Annual ACM           Computing Devices for Both Interaction Designers and End-users. In Proceedings
+    Symposium on User Interface Software and Technology (UIST ’22). Association               of the 2017 Conference on Designing Interactive Systems (DIS ’17). Association for
+      for Computing Machinery, New York, NY, USA, 1–16.  https://doi.org/10.1145/           Computing Machinery, New York, NY, USA, 1099–1110.  https://doi.org/10.1145/
+     3526113.3545684                                                                     3064663.3064681
+
+[page 15]
+Tandem                                                                                         CHI ’24, May 11–16, 2024, Honolulu, HI, USA
+
+[28] Jeeeun Kim, Clement Zheng, Haruki Takahashi, Mark D Gross, Daniel Ash-        [47] Stefanie Mueller, Pedro Lopes, and Patrick Baudisch. 2012. Interactive construc­
+     brook, and Tom Yeh. 2018. Compositional 3D Printing: Expanding & Supporting               tion: interactive fabrication of functional mechanical devices. Proceedings of the
+    Workfows Towards Continuous Fabrication. In Proceedings of the 2Nd ACM             25th annual ACM symposium on User interface software and technology (Oct. 2012),
+    Symposium on Computational Fabrication (SCF ’18). ACM, New York, NY, USA,            599–606. https://doi.org/10.1145/2380116.2380191 Conference Name: UIST ’12:
+      5:1–5:10.  https://doi.org/10.1145/3213512.3213518                                 The 25th Annual ACM Symposium on User Interface Software and Technology
+[29] Yoonji Kim, Hyein Lee, Ramkrishna Prasad, Seungwoo Je, Youngkyung Choi,            ISBN: 9781450315807 Place: Cambridge Massachusetts USA Publisher: ACM.
+     Daniel Ashbrook, Ian Oakley, and Andrea Bianchi. 2020. SchemaBoard: Support­        [48] Florian Müller, Maximilian Barnikol, Markus Funk, Martin Schmitz, and Max
+     ing Correct Assembly of Schematic Circuits using Dynamic In-Situ Visualization.            Mühlhäuser. 2018. CaMea: Camera-Supported Workpiece Measurement for CNC
+     In Proceedings of the 33rd Annual ACM Symposium on User Interface Software             Milling Machines. In Proceedings of the 11th PErvasive Technologies Related to
+     and Technology (UIST ’20). Association for Computing Machinery, New York, NY,              Assistive Environments Conference (PETRA ’18). Association for Computing Ma­
+    USA, 987–998.  https://doi.org/10.1145/3379337.3415887                                     chinery, New York, NY, USA, 345–350.  https://doi.org/10.1145/3197768.3201569
+[30] Thomas Kluyver, Benjamin Ragan-Kelley, Fernando Pérez, Brian Granger,        [49] Chandrakana Nandi, James R. Wilcox, Pavel Panchekha, Taylor Blau, Dan Gross­
+     Matthias Bussonnier, Jonathan Frederic, Kyle Kelley, Jessica Hamrick, Jason           man, and Zachary Tatlock. 2018. Functional Programming for Compiling and
+     Grout, Sylvain Corlay, Paul Ivanov, Damián Avila, Safa Abdalla, Carol Willing,           Decompiling Computer-aided Design. Proc. ACM Program. Lang. 2, ICFP (July
+    and Jupyter development team. 2016. Jupyter Notebooks – a publishing format              2018), 99:1–99:31.  https://doi.org/10.1145/3236794
+      for reproducible computational workfows. In Proceedings of the 20th International        [50] National Academies. 2019. Reproducibility and Replicability in Science. National
+     Conference on Electronic Publishing, Fernando Loizides and Birgit Scmidt (Eds.).           Academies Press.
+     IOS Press, 87–90. https://doi.org/10.3233/978-1-61499-649-1-87                       [51] Observable Notebook. 2023. Observable Notebook.  https://observablehq.com
+[31] Marion Koelle, Madalina Nicolae, Aditya Shekhar Nittala, Marc Teyssier, and        [52] Alex Olwal, Jonny Gustafsson, and Christofer Lindfors. 2008. Spatial augmented
+     Jürgen Steimle. 2022. Prototyping Soft Devices with Interactive Bioplastics. In               reality on industrial CNC-machines. In Proceedings of Electronic Imaging 2008,
+     Proceedings of the 35th Annual ACM Symposium on User Interface Software and             Ian E. McDowall and Margaret Dolinsky (Eds.). San Jose, CA, 680409.  https:
+     Technology (UIST ’22). Association for Computing Machinery, New York, NY,             //doi.org/10.1117/12.760960
+    USA, 1–16.  https://doi.org/10.1145/3526113.3545623                                   [53] Onshape. 2022. Onshape.  https://www.onshape.com/en/
+[32] Hadas Kress-Gazit, Kerstin Eder, Guy Hofman, Henny Admoni, Brenna Argall,        [54] Huaishu Peng, Jimmy Briggs, Cheng-Yao Wang, Kevin Guo, Joseph Kider, Stefanie
+     Rüdiger Ehlers, Christofer Heckman, Nils Jansen, Ross Knepper, Jan Křetínský,             Mueller, Patrick Baudisch, and François Guimbretière. 2018. RoMA: Interactive
+     Shelly Levy-Tzedek, Jamy Li, Todd Murphey, Laurel Riek, and Dorsa Sadigh. 2021.             Fabrication with Augmented Reality and a Robotic 3D Printer. In Proceedings of
+     Formalizing and guaranteeing human-robot interaction. Commun. ACM 64, 9              the 2018 CHI Conference on Human Factors in Computing Systems (CHI ’18). ACM,
+     (Aug. 2021), 78–84.  https://doi.org/10.1145/3433637                           New York, NY, USA, 579:1–579:12.  https://doi.org/10.1145/3173574.3174153
+[33] Hadas Kress-Gazit, Morteza Lahijanian, and Vasumathi Raman. 2018. Synthesis        [55] Jefrey M. Perkel. 2021.  Reactive, reproducible, collaborative: computational
+      for Robots: Guarantees and Feedback for Robot Behavior. Annu. Rev. Control            notebooks evolve. Nature 593, 7857 (May 2021), 156–157.  https://doi.org/10.
+     Robot. Auton. Syst. 1, 1 (May 2018), 211–236.  https://doi.org/10.1146/annurev­            1038/d41586-021-01174-w
+     control-060117-104838                                                                [56] Michal Piovarči, Michael Foshey, Jie Xu, Timmothy Erps, Vahid Babaei, Piotr
+[34] Don LaCourse. 2017. 2-Sided (Flip) Machining Explored.  https://mecsoft.com/             Didyk, Szymon Rusinkiewicz, Wojciech Matusik, and Bernd Bickel. 2022. Closed-
+     blog/2-sided-fip-machining-explored/                                                  loop control of direct ink writing via reinforcement learning. ACM Trans. Graph.
+[35] Maria Larsson, Hironori Yoshida, Nobuyuki Umetani, and Takeo Igarashi. 2020.              41, 4 (July 2022), 112:1–112:10.  https://doi.org/10.1145/3528223.3530144
+     Tsugite: Interactive Design and Fabrication of Wood Joints. In Proceedings of        [57] Troels A Rasmussen and Timothy Merritt. 2018. ProjecTables: Augmented CNC
+     the 33rd Annual ACM Symposium on User Interface Software and Technology              tools for sustainable creative practices. International Journal of Architectural
+     (UIST ’20). Association for Computing Machinery, New York, NY, USA, 317–327.           Computing 16, 3 (Sept. 2018), 227–242. https://doi.org/10.1177/1478077118792356
+     https://doi.org/10.1145/3379337.3415899                                                     Publisher: SAGE Publications.
+[36] Lauren Lee McCarthy. 2023. p5.js.  https://p5js.org/                                   [58] Jake Read. 2023. Clank: Fabricatable, Modular CNC.  https://clank.tools/
+[37] Mackenzie Leake, Gilbert Bernstein, Abe Davis, and Maneesh Agrawala. 2021.        [59] Nico Ritschel, Anand Ashok Sawant, David Weintrop, Reid Holmes, Alberto Bac­
+   A mathematical foundation for foundation paper pieceable quilts. ACM Trans.                chelli, Ronald Garcia, Chandrika K R, Avijit Mandal, Patrick Francis, and David C.
+     Graph. 40, 4 (July 2021), 65:1–65:14.  https://doi.org/10.1145/3450626.3459853               Shepherd. 2023. Training industrial end-user programmers with interactive tuto­
+[38] Mackenzie Leake, Kathryn Jin, Abe Davis, and Stefanie Mueller. 2023. InStitches:                 rials. Software: Practice and Experience 53, 3 (2023), 729–747.  https://doi.org/10.
+    Augmenting Sewing Patterns with Personalized Material-Efcient Practice. In             1002/spe.3167 _eprint: https://onlinelibrary.wiley.com/doi/pdf/10.1002/spe.3167.
+     Proceedings of the 2023 CHI Conference on Human Factors in Computing Systems        [60] Matthew Ryan. 2022. Immersive Virtual Reality Error Management Training for
+     (CHI ’23). Association for Computing Machinery, New York, NY, USA, 1–14.        CNC Machining Setup Procedures. Theses (April 2022).  https://scholarworks.rit.
+     https://doi.org/10.1145/3544548.3581499                                                  edu/theses/11190
+[39] Jingyi Li, Jennifer Jacobs, Michelle Chang, and Björn Hartmann. 2017. Direct        [61] Phil Schatzmann. 2023. OpenSCAD Kernel for Jupyter.   https://github.com/
+    and Immediate Drawing with CNC Machines. In Proceedings of the 1st Annual            pschatzmann/jupyter-openscad-kernel original-date: 2020-02-26T09:42:36Z.
+   ACM Symposium on Computational Fabrication (SCF ’17). ACM, New York, NY,        [62] Erik Seligman, E. Thomas Schubert, and M. V. Achutha Kiran Kumar. 2015. Formal
+    USA, 11:1–11:2.  https://doi.org/10.1145/3083157.3096344                                    verifcation: an essential toolkit for modern VLSI design. Elsevier/MK, Morgan
+[40] Min Liu, Yunbo Zhang, Jing Bai, Yuanzhi Cao, Jefrey M. Alperovich, and Karthik           Kaufmann is an imprint of Elsevier, Amsterdam ; Boston.
+     Ramani. 2017. WireFab: Mix-Dimensional Modeling and Fabrication for 3D Mesh        [63] Shopbot Tools. 2022.  ShopBot.    https://www.shopbottools.com/products/
+     Models. In Proceedings of the 2017 CHI Conference on Human Factors in Computing              accessories/atc
+     Systems. ACM, 965–976.  https://doi.org/10.1145/3025453.3025619                      [64] Thomas Stevens. 2019. Rotation error when fipping stock - CNC Machines /
+[41] Joanne Lo, Cesar Torres, Isabel Yang, Jasper O’Leary, Danny Kaufman, Wilmot            Shapeoko.  https://community.carbide3d.com/t/rotation-error-when-fipping­
+      Li, Mira Dontcheva, and Eric Paulos. 2016. Aesthetic Electronics: Designing,             stock/15236/6
+     Sketching, and Fabricating Circuits Through Digital Exploration. In Proceedings of        [65] Blair Subbaraman and Nadya Peek. 2022. p5.fab: Direct Control of Digital Fab­
+      the 29th Annual Symposium on User Interface Software and Technology (UIST ’16).              rication Machines from a Creative Coding Environment. In Proceedings of the
+    ACM, New York, NY, USA, 665–676.  https://doi.org/10.1145/2984511.2984579              2022 ACM Designing Interactive Systems Conference (DIS ’22). Association for
+[42] Benjamin Lutz, Philip Howell, Daniel Regulin, Bastian Engelmann, and Jörg           Computing Machinery, New York, NY, USA, 1148–1161.  https://doi.org/10.1145/
+     Franke. 2021. Towards Material-Batch-Aware Tool Condition Monitoring. Journal             3532106.3533496
+      of Manufacturing and Materials Processing 5, 4 (Dec. 2021), 103.  https://doi.org/        [66] Ryo Suzuki, Adnan Karim, Tian Xia, Hooman Hedayati, and Nicolai Marquardt.
+     10.3390/jmmp5040103 Number: 4 Publisher: Multidisciplinary Digital Publishing              2022. Augmented Reality and Robotics: A Survey and Taxonomy for AR-enhanced
+      Institute.                                                                 Human-Robot Interaction and Robotic Interfaces. In Proceedings of the 2022 CHI
+[43] Chandan Mahapatra, Jonas Kjeldmand Jensen, Michael McQuaid, and Daniel             Conference on Human Factors in Computing Systems (CHI ’22). Association for
+     Ashbrook. 2019. Barriers to End-User Designers of Augmented Fabrication. In           Computing Machinery, New York, NY, USA, 1–33.   https://doi.org/10.1145/
+     Proceedings of the 2019 CHI Conference on Human Factors in Computing Systems             3491102.3517719
+     (CHI ’19). Association for Computing Machinery, Glasgow, Scotland Uk, 1–15.        [67] Sławomir K. Tadeja, Luca O. Solari Bozzi, Kerr D. G. Samson, Sebastian W. Pat­
+     https://doi.org/10.1145/3290605.3300613                                                     tinson, and Thomas Bohné. 2023. Exploring the repair process of a 3D printer
+[44] Martin Barfoed. 2016. Two Sided 3D Milling using Pin Method. CAD and CAM             using augmented reality-based guidance. Computers & Graphics 117 (Dec. 2023),
+      in Fusion 360. https://www.youtube.com/watch?v=Ce6mYKMAoX8                      134–144.  https://doi.org/10.1016/j.cag.2023.10.017
+[45] McNeel. 2023. Grasshopper.  https://www.grasshopper3d.com/                        [68] Rundong Tian and Eric Paulos. 2021. Adroid: Augmenting Hands-on Making
+[46] Stefanie Mueller, Sangha Im, Serafma Gurevich, Alexander Teibrich, Lisa Pfsterer,            with a Collaborative Robot. In The 34th Annual ACM Symposium on User Interface
+     François Guimbretière, and Patrick Baudisch. 2014. WirePrint: 3D printed pre­             Software and Technology (UIST ’21). Association for Computing Machinery, New
+     views for fast prototyping. In Proceedings of the 27th annual ACM symposium on             York, NY, USA, 270–281.  https://doi.org/10.1145/3472749.3474749
+     User interface software and technology (UIST ’14). Association for Computing Ma­
+      chinery, New York, NY, USA, 273–280.  https://doi.org/10.1145/2642918.2647359
+
+[page 16]
+CHI ’24, May 11–16, 2024, Honolulu, HI, USA                                                                                                 Tran O’Leary et al.
+
+[69] Rundong Tian, Vedant Saran, Mareike Kritzler, Florian Michahelles, and Eric               Strauss, and Luis Ceze. 2019. Puddle: A Dynamic, Error-Correcting, Full-Stack Mi­
+     Paulos. 2019. Turn-by-Wire: Computationally Mediated Physical Fabrication. In              crofuidics Platform. In Proceedings of the Twenty-Fourth International Conference
+     Proceedings of the 32Nd Annual ACM Symposium on User Interface Software and            on Architectural Support for Programming Languages and Operating Systems (AS­
+     Technology (UIST ’19). ACM, New York, NY, USA, 713–725.  https://doi.org/10.          PLOS ’19). Association for Computing Machinery, Providence, RI, USA, 183–197.
+     1145/3332165.3347918                                                                      https://doi.org/10.1145/3297858.3304027
+[70] Iremnur Tokac, J. Philips, H. Bruyninckx, and A. Vande Moere. 2021. Fabrication        [79] Chenming Wu, Haisen Zhao, Chandrakana Nandi, Jefrey I. Lipton, Zachary
+     grammars: bridging design and robotics to control emergent material expressions.             Tatlock, and Adriana Schulz. 2019. Carpentry Compiler. ACM Trans. Graph. 38,
+     Construction Robotics (2021). https://link.springer.com/article/10.1007/s41693­            6 (Nov. 2019), 195:1–195:14.  https://doi.org/10.1145/3355089.3356518
+     021-00053-0                                                                           [80] Junichi Yamaoka and Yasuaki Kakehi. 2016. MiragePrinter: interactive fabrication
+[71] Jasper Tran O’Leary, Gabrielle Benabdallah, and Nadya Peek. 2023. Imprimer:           on a 3D printer with a mid-air display. In ACM SIGGRAPH 2016 Studio (SIGGRAPH
+     Computational Notebooks for CNC Milling. In Proceedings of the 2023 CHI Confer­                ’16). Association for Computing Machinery, New York, NY, USA, 1–2.  https:
+     ence on Human Factors in Computing Systems (CHI ’23). Association for Computing             //doi.org/10.1145/2929484.2929489
+     Machinery, New York, NY, USA, 1–15.  https://doi.org/10.1145/3544548.3581334        [81] Chih-Kai Yang, Yu-Hsi Chen, Tung-Jui Chuang, Kalpana Shankhwar, and Shana
+[72] Jasper Tran O’Leary, Eunice Jun, and Nadya Peek. 2022. Improving Programming             Smith. 2020. An augmented reality-based training system with a natural user
+     for Exploratory Digital Fabrication with Inline Machine Control and Styled              interface for manual milling operations. Virtual Reality 24, 3 (Sept. 2020), 527–539.
+     Toolpath Visualizations. In Proceedings of the 7th Annual ACM Symposium on             https://doi.org/10.1007/s10055-019-00415-8
+     Computational Fabrication (SCF ’22). Association for Computing Machinery, New        [82] Humphrey Yang, Danli Luo, Kuanren Qian, and Lining Yao. 2021. Freeform
+     York, NY, USA, 1–12.  https://doi.org/10.1145/3559400.3561998                              Fabrication of Fluidic Edible Materials. In Proceedings of the 2021 CHI Conference
+[73] Ultimaker. 2021.  Ultimaker/Cura Printer Defnitions.    https://github.com/           on Human Factors in Computing Systems (CHI ’21). Association for Computing
+     Ultimaker/Cura                                                                     Machinery, New York, NY, USA, 1–10.  https://doi.org/10.1145/3411764.3445097
+[74] Vectric Ltd. 2021. Introduction to Two Sided Machining | Vectric V11 Tutorials.        [83] Hironori Yoshida, Takeo Igarashi, Yusuke Obuchi, Yosuke Takami, Jun Sato, Mika
+     https://www.youtube.com/watch?v=wfqag7m9erw                                        Araki, Masaaki Miki, Kosuke Nagata, Kazuhide Sakai, and Syunsuke Igarashi.
+[75] Justin Vrana, Orlando de Lange, Yaoyu Yang, Garrett Newman, Ayesha Saleem,             2015. Architecture-scale human-assisted additive manufacturing. ACM Trans.
+    Abraham Miller, Cameron Cordray, Samer Halabiya, Michelle Parks, Eriberto            Graph. 34, 4 (July 2015), 88:1–88:8.  https://doi.org/10.1145/2766951
+     Lopez, Sarah Goldberg, Benjamin Keller, Devin Strickland, and Eric Klavins.        [84] Clement Zheng, Bo Han, Xin Liu, Laura Devendorf, Hans Tan, and Ching Chiuan
+     2021. Aquarium: open-source laboratory software for design, execution and data             Yen. 2023. Crafting Interactive Circuits on Glazed Ceramic Ware. In Proceedings
+    management. Synthetic Biology 6, 1 (Jan. 2021).  https://doi.org/10.1093/synbio/              of the 2023 CHI Conference on Human Factors in Computing Systems (CHI ’23).
+     ysab006                                                                               Association for Computing Machinery, New York, NY, USA, 1–18.  https://doi.
+[76] Christian Weichel, John Hardy, Jason Alexander, and Hans Gellersen. 2015.             org/10.1145/3544548.3580836
+    ReForm: Integrating Physical and Digital Design Through Bidirectional Fab­        [85] Clement Zheng, Zhen Zhou Yong, Hongnan Lin, HyunJoo Oh, and Ching Chiuan
+      rication. In Proceedings of the 28th Annual ACM Symposium on User Inter­             Yen. 2022. Shape-Haptics: Planar & Passive Force Feedback Mechanisms for
+     face Software & Technology (UIST ’15). ACM, New York, NY, USA, 93–102.             Physical Interfaces. In Proceedings of the 2022 CHI Conference on Human Factors
+     https://doi.org/10.1145/2807442.2807451                                                     in Computing Systems (CHI ’22). Association for Computing Machinery, New
+[77] Karl D. D. Willis, Yewen Pu, Jieliang Luo, Hang Chu, Tao Du, Joseph G.             York, NY, USA, 1–15.  https://doi.org/10.1145/3491102.3501829
+    Lambourne, Armando Solar-Lezama, and Wojciech Matusik. 2020.  Fusion        [86] Amit Zoran and Joseph A. Paradiso. 2013. FreeD: A Freehand Digital Sculpting
+     360 Gallery: A Dataset and Environment for Programmatic CAD Reconstruc­             Tool. In Proceedings of the SIGCHI Conference on Human Factors in Computing
+      tion. arXiv:2010.02392 [cs] (Oct. 2020).  http://arxiv.org/abs/2010.02392 arXiv:            Systems (CHI ’13). ACM, New York, NY, USA, 2613–2616.  https://doi.org/10.
+     2010.02392.                                                                           1145/2470654.2481361
+[78] Max Willsey, Ashley P. Stephenson, Chris Takahashi, Pranav Vaid, Bichlien H.
+     Nguyen, Michal Piszczek, Christine Betts, Sharon Newman, Sarang Joshi, Karin
